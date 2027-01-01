@@ -1,0 +1,999 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>flow-m082 五区多任务研究路线与集成预测分类架构图</title>
+<style>
+  :root {
+    --canvas-bg: #FFFFFF;
+    --ink-primary: #1A1A1A;
+    --ink-secondary: #4D5566;
+    --ink-muted: #718096;
+    --grid-line: #CBD5E1;
+
+    --c1: #4B749F;
+    --c1-soft: #DEEBF6;
+    --c1-tint: #BDD7EE;
+    --c1-ink: #1F4E79;
+
+    --c2: #C26163;
+    --c2-soft: #FDDFDF;
+    --c2-tint: #FDCDCE;
+    --c2-ink: #9E383A;
+
+    --c3: #C9961A;
+    --c3-soft: #FFF2CC;
+    --c3-tint: #FFD965;
+    --c3-ink: #BC7B09;
+
+    --c4: #548235;
+    --c4-soft: #E2EFD9;
+    --c4-tint: #C5E0B3;
+    --c4-ink: #385723;
+
+    --c5: #5C78AE;
+    --c5-soft: #DAE2F3;
+    --c5-tint: #C5D3EE;
+    --c5-ink: #203864;
+
+    --c6: #76B89A;
+    --c6-soft: #EEF6F2;
+    --c6-tint: #CDE7DC;
+    --c6-ink: #3A6B57;
+  }
+
+  * {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+  }
+
+  body {
+    margin: 0;
+    padding: 0;
+    background: var(--canvas-bg);
+    font-family: "Times New Roman", "Noto Serif SC", "Source Han Serif SC", "STSong", "SimSun", Georgia, serif;
+    color: var(--ink-primary);
+    -webkit-font-smoothing: antialiased;
+  }
+
+  .fig {
+    position: relative;
+    width: 800px;
+    height: 604px;
+    background: var(--canvas-bg);
+    overflow: hidden;
+    padding: 8px 14px;
+    display: flex;
+    gap: 16px;
+  }
+
+  /* 左栏与右栏非对称布局（左栏顶部保留原始错落留白） */
+  .col-left {
+    width: 246px;
+    flex-shrink: 0;
+    display: flex;
+    flex-direction: column;
+  }
+
+  .col-right {
+    width: 510px;
+    flex-shrink: 0;
+    display: flex;
+    flex-direction: column;
+  }
+
+  /* 通用锐角虚线分区面板 */
+  .panel {
+    position: relative;
+    border-radius: 0;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+  }
+
+  .dash-frame {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    pointer-events: none;
+    overflow: visible;
+  }
+
+  .panel-title {
+    position: relative;
+    z-index: 2;
+    font-size: 14.8px;
+    font-weight: 700;
+    color: var(--ink-primary);
+    text-align: center;
+    line-height: 1.22;
+  }
+
+  .subbox-label {
+    font-size: 14.5px;
+    font-weight: 400;
+    color: var(--ink-primary);
+    text-align: center;
+    line-height: 1.18;
+  }
+
+  /* ==================== (a) 数据预处理 ==================== */
+  .panel-a {
+    margin-top: 50px;
+    height: 298px;
+    background: var(--c3-soft);
+    padding: 12px 14px 7px 14px;
+    align-items: center;
+  }
+
+  .source-brand {
+    position: relative;
+    z-index: 2;
+    width: 200px;
+    height: 48px;
+    background: var(--canvas-bg);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+    padding: 4px 8px;
+  }
+
+  .brand-text {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    justify-content: center;
+    line-height: 1.06;
+  }
+
+  .brand-main {
+    font-size: 19.5px;
+    font-weight: 900;
+    color: var(--ink-primary);
+    letter-spacing: 0.5px;
+  }
+
+  .brand-sub {
+    font-size: 14.4px;
+    font-weight: 400;
+    color: var(--ink-secondary);
+    margin-top: 2px;
+  }
+
+  .raw-banner {
+    position: relative;
+    z-index: 2;
+    width: 200px;
+    height: 36px;
+    background: var(--c3-tint);
+    border: 1.2px solid var(--c3);
+    border-radius: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 14.5px;
+    font-weight: 400;
+    color: var(--ink-primary);
+  }
+
+  .down-arrow-wrap {
+    position: relative;
+    z-index: 2;
+    height: 32px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  .subbox-corr {
+    position: relative;
+    z-index: 2;
+    width: 216px;
+    height: 108px;
+    padding: 6px 10px 9px 10px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+  }
+
+  .subbox-corr::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: 0;
+    background: var(--c3-tint);
+    opacity: 0.24;
+    pointer-events: none;
+  }
+
+  .subbox-corr > :not(.dash-frame) {
+    position: relative;
+    z-index: 2;
+  }
+
+  .subbox-corr > .dash-frame {
+    z-index: 1;
+  }
+
+  .corr-bracket {
+    display: block;
+    width: 196px;
+    height: 14px;
+    margin-top: 2px;
+  }
+
+  .corr-pair {
+    width: 100%;
+    display: flex;
+    gap: 10px;
+  }
+
+  .corr-card {
+    flex: 1;
+    height: 50px;
+    background: transparent;
+    border: 1.1px solid var(--ink-primary);
+    border-radius: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    font-size: 14.5px;
+    font-weight: 400;
+    color: var(--ink-primary);
+    line-height: 1.18;
+  }
+
+  /* ==================== (e) 核心属性维度 ==================== */
+  .panel-e {
+    margin-top: 26px;
+    height: 210px;
+    background: var(--c4-soft);
+    padding: 13px 14px 7px 14px;
+  }
+
+  .attr-body {
+    position: relative;
+    z-index: 2;
+    flex: 1;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding-bottom: 5px;
+  }
+
+  .attr-icons {
+    width: 66px;
+    flex-shrink: 0;
+    height: 100%;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: space-around;
+    padding: 2px 0;
+  }
+
+  .attr-stack {
+    flex: 1;
+    height: 100%;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    padding: 4px 0;
+  }
+
+  .attr-box {
+    height: 40px;
+    background: var(--c4-tint);
+    border: 1.2px solid var(--c4);
+    border-radius: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    font-size: 14.5px;
+    font-weight: 400;
+    color: var(--ink-primary);
+  }
+
+  /* ==================== (b) 任务一 ==================== */
+  .panel-b {
+    height: 200px;
+    margin-bottom: 8px;
+    background: var(--c2-soft);
+    padding: 9px 12px 6px 12px;
+  }
+
+  .b-body {
+    position: relative;
+    z-index: 2;
+    height: 160px;
+    display: flex;
+    justify-content: space-between;
+    gap: 14px;
+  }
+
+  .b-left {
+    position: relative;
+    width: 338px;
+    height: 160px;
+    flex-shrink: 0;
+    background: var(--c2-tint);
+    padding: 5px 8px 8px 12px;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+  }
+
+  .b-rows {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    padding-right: 72px;
+    margin-top: 2px;
+  }
+
+  .b-row {
+    display: flex;
+    align-items: center;
+    height: 36px;
+  }
+
+  .b-node-l {
+    width: 82px;
+    height: 36px;
+    flex-shrink: 0;
+    background: transparent;
+    border: 1.1px solid var(--ink-primary);
+    border-radius: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    font-size: 14.4px;
+    font-weight: 400;
+    color: var(--ink-primary);
+    line-height: 1.15;
+  }
+
+  .b-row-arrow {
+    width: 20px;
+    height: 14px;
+    flex-shrink: 0;
+  }
+
+  .b-node-r {
+    width: 144px;
+    height: 36px;
+    flex-shrink: 0;
+    background: transparent;
+    border: 1.1px solid var(--ink-primary);
+    border-radius: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    font-size: 14.4px;
+    font-weight: 400;
+    color: var(--ink-primary);
+    line-height: 1.15;
+    padding: 0 3px;
+  }
+
+  .b-corr-svg {
+    position: absolute;
+    right: 7px;
+    top: 63px;
+    width: 70px;
+    height: 76px;
+    overflow: visible;
+    pointer-events: none;
+  }
+
+  .b-corr-tag {
+    position: absolute;
+    right: 36px;
+    top: 95px;
+    font-size: 14.4px;
+    font-weight: 400;
+    color: var(--ink-primary);
+    line-height: 1.1;
+    white-space: nowrap;
+  }
+
+  .b-right {
+    position: relative;
+    width: 134px;
+    height: 160px;
+    flex-shrink: 0;
+    background: var(--c2-tint);
+    padding: 5px 10px 9px 10px;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+  }
+
+  .mode-stack {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 0;
+    margin-top: 2px;
+  }
+
+  .mode-card {
+    width: 100%;
+    height: 44px;
+    background: transparent;
+    border: 1.1px solid var(--ink-primary);
+    border-radius: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    font-size: 14.4px;
+    font-weight: 400;
+    color: var(--ink-primary);
+    line-height: 1.16;
+  }
+
+  /* ==================== (c) 任务二 ==================== */
+  .panel-c {
+    height: 222px;
+    margin-bottom: 6px;
+    background: var(--c1-soft);
+    padding: 7px 12px 6px 12px;
+  }
+
+  .c-body {
+    position: relative;
+    z-index: 2;
+    height: 185px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    width: 100%;
+  }
+
+  .c-feat {
+    position: relative;
+    width: 114px;
+    height: 142px;
+    margin-top: 18px;
+    flex-shrink: 0;
+    background: var(--c1-tint);
+    padding: 7px 6px 9px 6px;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+  }
+
+  .c-feat-card {
+    height: 40px;
+    background: transparent;
+    border: 1.1px solid var(--ink-primary);
+    border-radius: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    font-size: 14.4px;
+    font-weight: 400;
+    color: var(--ink-primary);
+    line-height: 1.15;
+  }
+
+  .c-arrow-left {
+    width: 24px;
+    margin-top: 20px;
+    flex-shrink: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  .c-arrow-right {
+    width: 26px;
+    margin-top: -30px;
+    flex-shrink: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  /* 5层锐角纯白堆叠 BP 神经网络卡片 */
+  .nn-stack {
+    position: relative;
+    width: 224px;
+    height: 176px;
+    flex-shrink: 0;
+  }
+
+  .nn-layer {
+    position: absolute;
+    width: 204px;
+    height: 156px;
+    border-radius: 0;
+    border: 1.1px solid var(--ink-primary);
+    background: var(--canvas-bg);
+  }
+
+  .nn-layer-4 { left: 20px; top: 0px; }
+  .nn-layer-3 { left: 15px; top: 5px; }
+  .nn-layer-2 { left: 10px; top: 10px; }
+  .nn-layer-1 { left: 5px;  top: 15px; }
+
+  .nn-front {
+    left: 0;
+    top: 20px;
+    padding: 2px 2px 3px 2px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: space-between;
+  }
+
+  .nn-caption {
+    font-size: 14.5px;
+    font-weight: 400;
+    color: var(--ink-primary);
+    line-height: 1.08;
+  }
+
+  .bagging-box {
+    width: 92px;
+    height: 38px;
+    margin-top: -30px;
+    flex-shrink: 0;
+    background: var(--c1-tint);
+    border: 1.2px solid var(--c1-ink);
+    border-radius: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    font-size: 15.5px;
+    font-weight: 700;
+    color: var(--ink-primary);
+    line-height: 1.1;
+  }
+
+  /* ==================== (d) 任务三 ==================== */
+  .panel-d {
+    height: 152px;
+    background: var(--c5-soft);
+    padding: 7px 12px 5px 12px;
+  }
+
+  .d-stage {
+    position: relative;
+    z-index: 2;
+    width: 486px;
+    height: 116px;
+  }
+
+  .d-wires {
+    position: absolute;
+    inset: 0;
+    width: 486px;
+    height: 116px;
+    pointer-events: none;
+  }
+
+  .d-node {
+    position: absolute;
+    background: transparent;
+    border: 1.1px solid var(--ink-primary);
+    border-radius: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    font-size: 14.4px;
+    font-weight: 400;
+    color: var(--ink-primary);
+    line-height: 1.14;
+    padding: 1px 3px;
+  }
+</style>
+</head>
+<body>
+<div class="fig">
+
+  <!-- 左栏：(a) + (e) -->
+  <div class="col-left">
+
+    <!-- (a) 数据预处理 -->
+    <div class="panel panel-a">
+      <svg class="dash-frame" viewBox="0 0 246 298" preserveAspectRatio="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+        <rect x="0.8" y="0.8" width="244.4" height="296.4" fill="none" stroke="var(--ink-primary)" stroke-width="1.35" stroke-dasharray="14 6"/>
+      </svg>
+
+      <!-- 顶栏白底无框多源数据标识 -->
+      <div class="source-brand">
+        <svg width="36" height="36" viewBox="0 0 36 36" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+          <rect x="1.5" y="1.5" width="33" height="33" rx="3" fill="#FFFFFF" stroke="var(--ink-primary)" stroke-width="2.2"/>
+          <!-- 中行：白 / 金黄 / 绿 -->
+          <rect x="12.5" y="12.5" width="11" height="11" fill="var(--c3)"/>
+          <rect x="23.5" y="12.5" width="10.5" height="11" fill="var(--c4)"/>
+          <!-- 底行：绿 / 绿 / 绿 -->
+          <rect x="2" y="23.5" width="10.5" height="10.5" fill="var(--c4)"/>
+          <rect x="12.5" y="23.5" width="11" height="10.5" fill="var(--c4)"/>
+          <rect x="23.5" y="23.5" width="10.5" height="10.5" fill="var(--c4)"/>
+          <!-- 网格黑线 -->
+          <line x1="12.5" y1="1.5" x2="12.5" y2="34.5" stroke="var(--ink-primary)" stroke-width="2"/>
+          <line x1="23.5" y1="1.5" x2="23.5" y2="34.5" stroke="var(--ink-primary)" stroke-width="2"/>
+          <line x1="1.5" y1="12.5" x2="34.5" y2="12.5" stroke="var(--ink-primary)" stroke-width="2"/>
+          <line x1="1.5" y1="23.5" x2="34.5" y2="23.5" stroke="var(--ink-primary)" stroke-width="2"/>
+          <rect x="1.5" y="1.5" width="33" height="33" rx="3" fill="none" stroke="var(--ink-primary)" stroke-width="2.2"/>
+        </svg>
+        <div class="brand-text">
+          <div class="brand-main" data-edit="1">多源观测</div>
+          <div class="brand-sub" data-edit="1">公开数据集</div>
+        </div>
+      </div>
+
+      <div class="raw-banner" data-edit="1">社媒与平台观测数据</div>
+
+      <div class="down-arrow-wrap">
+        <svg width="28" height="30" viewBox="0 0 28 30" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+          <path d="M10 1 H18 V17 H25 L14 29 L3 17 H10 Z" fill="var(--c3-ink)"/>
+        </svg>
+      </div>
+
+      <div class="subbox-corr">
+        <svg class="dash-frame" viewBox="0 0 216 108" preserveAspectRatio="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+          <rect x="0.7" y="0.7" width="214.6" height="106.6" fill="none" stroke="var(--ink-primary)" stroke-width="1.2" stroke-dasharray="10 4"/>
+        </svg>
+        <div class="subbox-label" data-edit="1">数据清洗与校正</div>
+        <!-- 顶部圆肩拱桥支架连接两列校正对象 -->
+        <svg class="corr-bracket" viewBox="0 0 196 14" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+          <path d="M 46 14 C 46 5, 52 2.5, 62 2.5 H 134 C 144 2.5, 150 5, 150 14" fill="none" stroke="var(--ink-primary)" stroke-width="1.15"/>
+        </svg>
+        <div class="corr-pair">
+          <div class="corr-card" data-edit="1">样本实体</div>
+          <div class="corr-card" data-edit="1">上报<br>频次</div>
+        </div>
+      </div>
+
+      <div class="panel-title" data-edit="1">（a）数据预处理</div>
+    </div>
+
+    <!-- (e) 核心属性维度 -->
+    <div class="panel panel-e">
+      <svg class="dash-frame" viewBox="0 0 246 210" preserveAspectRatio="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+        <rect x="0.8" y="0.8" width="244.4" height="208.4" fill="none" stroke="var(--ink-primary)" stroke-width="1.35" stroke-dasharray="14 6"/>
+      </svg>
+
+      <div class="attr-body">
+        <div class="attr-icons">
+          <!-- 经典亮黄灵感灯泡图标 -->
+          <svg width="46" height="58" viewBox="0 0 46 58" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+            <defs>
+              <radialGradient id="bulbGrad" cx="38%" cy="32%" r="65%">
+                <stop offset="0%" stop-color="#FFFCE0"/>
+                <stop offset="40%" stop-color="#FFE43B"/>
+                <stop offset="85%" stop-color="#F5B800"/>
+                <stop offset="100%" stop-color="#D48D00"/>
+              </radialGradient>
+            </defs>
+            <!-- 灯泡主体 -->
+            <path d="M23 4 C13.5 4 7 11 7 20 C7 26.5 11.2 31.5 14.5 36.2 C15.8 38 16.4 40 16.5 42.2 H29.5 C29.6 40 30.2 38 31.5 36.2 C34.8 31.5 39 26.5 39 20 C39 11 32.5 4 23 4 Z" fill="url(#bulbGrad)" stroke="#222222" stroke-width="1.35"/>
+            <!-- 左上高光 -->
+            <ellipse cx="16.5" cy="14.5" rx="4.2" ry="6.2" transform="rotate(-24 16.5 14.5)" fill="#FFFFFF" opacity="0.65"/>
+            <!-- V型钨丝支架 -->
+            <path d="M20.2 41.5 L18.2 21.5 M25.8 41.5 L27.8 21.5" fill="none" stroke="#6B4400" stroke-width="1.2" stroke-linecap="round"/>
+            <path d="M18.2 21.5 Q20.5 23.5 23 21.5 Q25.5 23.5 27.8 21.5" fill="none" stroke="#8A5600" stroke-width="1.1"/>
+            <!-- 深灰螺纹灯座 -->
+            <rect x="16.2" y="42.2" width="13.6" height="3.2" rx="1" fill="#555555" stroke="#222222" stroke-width="0.9"/>
+            <rect x="16.6" y="45.6" width="12.8" height="3.2" rx="1" fill="#444444" stroke="#222222" stroke-width="0.9"/>
+            <rect x="17.2" y="49.0" width="11.6" height="2.8" rx="1" fill="#555555" stroke="#222222" stroke-width="0.9"/>
+            <path d="M19.2 52 H26.8 C26.2 54.6 24.8 55.6 23 55.6 C21.2 55.6 19.8 54.6 19.2 52 Z" fill="#333333"/>
+          </svg>
+
+          <!-- 经典倾斜黄色便签与黑图钉图标 -->
+          <svg width="56" height="56" viewBox="0 0 56 56" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+            <!-- 投影 -->
+            <polygon points="8,16 42,8 50,42 15,52" fill="#8C9984" opacity="0.45"/>
+            <!-- 倾斜黄便签纸 -->
+            <g transform="rotate(-12 28 28)">
+              <path d="M10 10 L46 10 L47 45 C36 46 24 46 11 45 C9 33 10 21 10 10 Z" fill="#FFF36D" stroke="#222222" stroke-width="1.15"/>
+              <path d="M10 10 C12 21 12 34 11 45" fill="none" stroke="#222222" stroke-width="2.1"/>
+              <!-- 手写波浪笔记线 -->
+              <path d="M17 20 Q21 18.5 25 20 T33 19.5 T39 20" fill="none" stroke="#222222" stroke-width="1.2" stroke-linecap="round"/>
+              <path d="M17 26 Q22 24.5 27 26 T38 25.5" fill="none" stroke="#222222" stroke-width="1.2" stroke-linecap="round"/>
+              <path d="M17 32 Q21 30.8 25 32.2 T34 31.5 T41 32" fill="none" stroke="#222222" stroke-width="1.2" stroke-linecap="round"/>
+              <path d="M17 38 Q22 36.8 28 38.2 T37 37.5" fill="none" stroke="#222222" stroke-width="1.2" stroke-linecap="round"/>
+              <!-- 黑色图钉 -->
+              <line x1="28" y1="10" x2="28" y2="15" stroke="#111111" stroke-width="1.8"/>
+              <circle cx="28" cy="8.5" r="3.4" fill="#1A1A1A"/>
+              <circle cx="26.8" cy="7.3" r="1.1" fill="#777777"/>
+            </g>
+          </svg>
+        </div>
+
+        <div class="attr-stack">
+          <div class="attr-box" data-edit="1">规模特征</div>
+          <div class="attr-box" data-edit="1">位置分布</div>
+          <div class="attr-box" data-edit="1">其他属性</div>
+        </div>
+      </div>
+
+      <div class="panel-title" data-edit="1">（e）核心属性维度</div>
+    </div>
+
+  </div>
+
+  <!-- 右栏：(b) + (c) + (d) -->
+  <div class="col-right">
+
+    <!-- (b) 任务一：规模预测与模式选择分析 -->
+    <div class="panel panel-b">
+      <svg class="dash-frame" viewBox="0 0 510 200" preserveAspectRatio="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+        <rect x="0.8" y="0.8" width="508.4" height="198.4" fill="none" stroke="var(--c2)" stroke-width="1.4" stroke-dasharray="14 6"/>
+      </svg>
+
+      <div class="b-body">
+        <!-- 区间预测子框 -->
+        <div class="b-left">
+          <svg class="dash-frame" viewBox="0 0 338 160" preserveAspectRatio="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+            <rect x="0.7" y="0.7" width="336.6" height="158.6" fill="none" stroke="var(--ink-primary)" stroke-width="1.15" stroke-dasharray="10 4"/>
+          </svg>
+          <div class="subbox-label" data-edit="1">区间预测建模</div>
+          <div class="b-rows">
+            <div class="b-row">
+              <div class="b-node-l" data-edit="1">趋势表征</div>
+              <svg class="b-row-arrow" viewBox="0 0 20 14" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+                <line x1="0" y1="7" x2="14.5" y2="7" stroke="var(--c2-ink)" stroke-width="1.3"/>
+                <polygon points="13.5,3.8 19.5,7 13.5,10.2" fill="var(--c2-ink)"/>
+              </svg>
+              <div class="b-node-r" data-edit="1">三阶高斯回归</div>
+            </div>
+            <div class="b-row">
+              <div class="b-node-l" data-edit="1">随机波动</div>
+              <svg class="b-row-arrow" viewBox="0 0 20 14" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+                <line x1="0" y1="7" x2="14.5" y2="7" stroke="var(--c2-ink)" stroke-width="1.3"/>
+                <polygon points="13.5,3.8 19.5,7 13.5,10.2" fill="var(--c2-ink)"/>
+              </svg>
+              <div class="b-node-r" data-edit="1">非齐次泊松过程</div>
+            </div>
+            <div class="b-row">
+              <div class="b-node-l" data-edit="1">热度时效</div>
+              <svg class="b-row-arrow" viewBox="0 0 20 14" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+                <line x1="0" y1="7" x2="14.5" y2="7" stroke="var(--c2-ink)" stroke-width="1.3"/>
+                <polygon points="13.5,3.8 19.5,7 13.5,10.2" fill="var(--c2-ink)"/>
+              </svg>
+              <div class="b-node-r" data-edit="1">热度松弛函数</div>
+            </div>
+          </div>
+
+          <!-- 宽渐宽弧形修正回溯箭头 -->
+          <svg class="b-corr-svg" viewBox="0 0 70 76" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+            <path d="M 3 66 C 60 66, 65 26, 19 18 L 20 11 L 3 20 L 18 30 L 19 24 C 52 29, 50 60, 3 62 Z" fill="var(--c2)" opacity="0.88"/>
+          </svg>
+          <div class="b-corr-tag" data-edit="1">修正</div>
+        </div>
+
+        <!-- 模式选择子框 -->
+        <div class="b-right">
+          <svg class="dash-frame" viewBox="0 0 134 160" preserveAspectRatio="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+            <rect x="0.7" y="0.7" width="132.6" height="158.6" fill="none" stroke="var(--ink-primary)" stroke-width="1.15" stroke-dasharray="10 4"/>
+          </svg>
+          <div class="subbox-label" data-edit="1">模式选择分析</div>
+          <div class="mode-stack">
+            <div class="mode-card" data-edit="1">高难模式<br>占比</div>
+            <svg width="16" height="28" viewBox="0 0 16 28" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+              <line x1="8" y1="6" x2="8" y2="22" stroke="var(--c2-ink)" stroke-width="1.3"/>
+              <polygon points="4.8,7 8,1 11.2,7" fill="var(--c2-ink)"/>
+              <polygon points="4.8,21 8,27 11.2,21" fill="var(--c2-ink)"/>
+            </svg>
+            <div class="mode-card" data-edit="1">核心属性特征</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="panel-title" data-edit="1">（b）任务一：规模预测与模式选择分析</div>
+    </div>
+
+    <!-- (c) 任务二：结果分布预测模型 -->
+    <div class="panel panel-c">
+      <svg class="dash-frame" viewBox="0 0 510 222" preserveAspectRatio="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+        <rect x="0.8" y="0.8" width="508.4" height="220.4" fill="none" stroke="var(--c1)" stroke-width="1.4" stroke-dasharray="14 6"/>
+      </svg>
+
+      <div class="c-body">
+        <div class="c-feat">
+          <svg class="dash-frame" viewBox="0 0 114 142" preserveAspectRatio="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+            <rect x="0.7" y="0.7" width="112.6" height="140.6" fill="none" stroke="var(--ink-primary)" stroke-width="1.15" stroke-dasharray="10 4"/>
+          </svg>
+          <div class="subbox-label" data-edit="1">数据特征<br>提取</div>
+          <div class="c-feat-card" data-edit="1">核心属性特征</div>
+          <div class="c-feat-card" data-edit="1">高难模式<br>占比</div>
+        </div>
+
+        <div class="c-arrow-left">
+          <svg width="22" height="18" viewBox="0 0 22 18" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+            <path d="M0 5.5 H12.5 V1 L22 9 L12.5 17 V12.5 H0 Z" fill="var(--c1-ink)"/>
+          </svg>
+        </div>
+
+        <!-- 5层白底黑框锐角堆叠 BP 神经网络 -->
+        <div class="nn-stack">
+          <div class="nn-layer nn-layer-4"></div>
+          <div class="nn-layer nn-layer-3"></div>
+          <div class="nn-layer nn-layer-2"></div>
+          <div class="nn-layer nn-layer-1"></div>
+          <div class="nn-layer nn-front">
+            <svg width="200" height="130" viewBox="0 0 200 130" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+              <!-- 层标题 -->
+              <text x="40" y="15" text-anchor="middle" font-size="14.5" fill="var(--ink-secondary)">输入层</text>
+              <text x="100" y="15" text-anchor="middle" font-size="14.5" fill="var(--ink-secondary)">隐藏层</text>
+              <text x="160" y="15" text-anchor="middle" font-size="14.5" fill="var(--ink-secondary)">输出层</text>
+
+              <!-- 纵向虚线层间分隔线 -->
+              <line x1="69" y1="22" x2="69" y2="127" stroke="var(--ink-muted)" stroke-width="0.9" stroke-dasharray="3 2.5" opacity="0.55"/>
+              <line x1="131" y1="22" x2="131" y2="127" stroke="var(--ink-muted)" stroke-width="0.9" stroke-dasharray="3 2.5" opacity="0.55"/>
+
+              <!-- 输入层 → 隐藏层 全连接 -->
+              <g stroke="var(--c6)" stroke-width="0.85" opacity="0.72">
+                <line x1="50" y1="38" x2="93" y2="33"/>
+                <line x1="50" y1="38" x2="93" y2="53"/>
+                <line x1="50" y1="38" x2="93" y2="97"/>
+                <line x1="50" y1="38" x2="93" y2="117"/>
+
+                <line x1="50" y1="63" x2="93" y2="33"/>
+                <line x1="50" y1="63" x2="93" y2="53"/>
+                <line x1="50" y1="63" x2="93" y2="97"/>
+                <line x1="50" y1="63" x2="93" y2="117"/>
+
+                <line x1="50" y1="110" x2="93" y2="33"/>
+                <line x1="50" y1="110" x2="93" y2="53"/>
+                <line x1="50" y1="110" x2="93" y2="97"/>
+                <line x1="50" y1="110" x2="93" y2="117"/>
+              </g>
+
+              <!-- 隐藏层 → 输出层 全连接 -->
+              <g stroke="var(--c4)" stroke-width="0.85" opacity="0.58">
+                <line x1="107" y1="33" x2="150" y2="38"/>
+                <line x1="107" y1="53" x2="150" y2="38"/>
+                <line x1="107" y1="97" x2="150" y2="38"/>
+                <line x1="107" y1="117" x2="150" y2="38"/>
+
+                <line x1="107" y1="33" x2="150" y2="63"/>
+                <line x1="107" y1="53" x2="150" y2="63"/>
+                <line x1="107" y1="97" x2="150" y2="63"/>
+                <line x1="107" y1="117" x2="150" y2="63"/>
+
+                <line x1="107" y1="33" x2="150" y2="110"/>
+                <line x1="107" y1="53" x2="150" y2="110"/>
+                <line x1="107" y1="97" x2="150" y2="110"/>
+                <line x1="107" y1="117" x2="150" y2="110"/>
+              </g>
+
+              <!-- 左输入与右输出短箭头 -->
+              <g stroke="var(--ink-muted)" stroke-width="1.1">
+                <line x1="6" y1="38" x2="23" y2="38"/>
+                <polygon points="22,35.5 27.5,38 22,40.5" fill="var(--ink-muted)"/>
+                <line x1="6" y1="63" x2="23" y2="63"/>
+                <polygon points="22,60.5 27.5,63 22,65.5" fill="var(--ink-muted)"/>
+                <line x1="6" y1="110" x2="23" y2="110"/>
+                <polygon points="22,107.5 27.5,110 22,112.5" fill="var(--ink-muted)"/>
+
+                <line x1="172.5" y1="38" x2="189" y2="38"/>
+                <polygon points="188,35.5 193.5,38 188,40.5" fill="var(--ink-muted)"/>
+                <line x1="172.5" y1="63" x2="189" y2="63"/>
+                <polygon points="188,60.5 193.5,63 188,65.5" fill="var(--ink-muted)"/>
+                <line x1="172.5" y1="110" x2="189" y2="110"/>
+                <polygon points="188,107.5 193.5,110 188,112.5" fill="var(--ink-muted)"/>
+              </g>
+
+              <!-- 输入层深灰实心圆节点 -->
+              <circle cx="40" cy="38" r="10.5" fill="var(--ink-secondary)"/>
+              <text x="40" y="42.5" text-anchor="middle" font-size="14.5" font-style="italic" fill="#FFFFFF">x₁</text>
+              <circle cx="40" cy="63" r="10.5" fill="var(--ink-secondary)"/>
+              <text x="40" y="67.5" text-anchor="middle" font-size="14.5" font-style="italic" fill="#FFFFFF">x₂</text>
+              <!-- 纵向省略点 -->
+              <circle cx="40" cy="80.5" r="1.4" fill="var(--ink-secondary)"/>
+              <circle cx="40" cy="86.5" r="1.4" fill="var(--ink-secondary)"/>
+              <circle cx="40" cy="92.5" r="1.4" fill="var(--ink-secondary)"/>
+              <circle cx="40" cy="110" r="10.5" fill="var(--ink-secondary)"/>
+              <text x="40" y="114.5" text-anchor="middle" font-size="14.5" font-style="italic" fill="#FFFFFF">xₙ</text>
+
+              <!-- 隐藏层浅青绿圆节点 -->
+              <circle cx="100" cy="33" r="7.5" fill="var(--c6)"/>
+              <circle cx="100" cy="53" r="7.5" fill="var(--c6)"/>
+              <circle cx="100" cy="69" r="1.4" fill="var(--c6-ink)"/>
+              <circle cx="100" cy="75" r="1.4" fill="var(--c6-ink)"/>
+              <circle cx="100" cy="81" r="1.4" fill="var(--c6-ink)"/>
+              <circle cx="100" cy="97" r="7.5" fill="var(--c6)"/>
+              <circle cx="100" cy="117" r="7.5" fill="var(--c6)"/>
+
+              <!-- 输出层柔和绿实心圆节点 -->
+              <circle cx="160" cy="38" r="10.5" fill="var(--c4)" opacity="0.78"/>
+              <text x="160" y="42.5" text-anchor="middle" font-size="14.5" font-style="italic" fill="#FFFFFF">y₁</text>
+              <circle cx="160" cy="63" r="10.5" fill="var(--c4)" opacity="0.78"/>
+              <text x="160" y="67.5" text-anchor="middle" font-size="14.5" font-style="italic" fill="#FFFFFF">y₂</text>
+              <circle cx="160" cy="80.5" r="1.4" fill="var(--c4)"/>
+              <circle cx="160" cy="86.5" r="1.4" fill="var(--c4)"/>
+              <circle cx="160" cy="92.5" r="1.4" fill="var(--c4)"/>
+              <circle cx="160" cy="110" r="10.5" fill="var(--c4)" opacity="0.78"/>
+              <text x="160" y="114.5" text-anchor="middle" font-size="14.5" font-style="italic" fill="#FFFFFF">yₖ</text>
+            </svg>
+            <div class="nn-caption" data-edit="1">BP 神经网络</div>
+          </div>
+        </div>
+
+        <div class="c-arrow-right">
+          <svg width="22" height="18" viewBox="0 0 22 18" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+            <path d="M0 5.5 H12.5 V1 L22 9 L12.5 17 V12.5 H0 Z" fill="var(--c1-ink)"/>
+          </svg>
+        </div>
+
+        <div class="bagging-box" data-edit="1">Bagging</div>
+      </div>
+
+      <div class="panel-title" data-edit="1">（c）任务二：结果分布预测模型</div>
+    </div>
+
+    <!-- (d) 任务三：难度分级与分类模型 -->
+    <div class="panel panel-d">
+      <svg class="dash-frame" viewBox="0 0 510 152" preserveAspectRatio="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+        <rect x="0.8" y="0.8" width="508.4" height="150.4" fill="none" stroke="var(--c5)" stroke-width="1.4" stroke-dasharray="14 6"/>
+      </svg>
+
+      <div class="d-stage">
+        <svg class="d-wires" viewBox="0 0 486 116" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+          <!-- 上报结果分布 → K-Means 聚类 (上箭头) -->
+          <line x1="51" y1="67" x2="51" y2="54" stroke="var(--c5-ink)" stroke-width="1.2"/>
+          <polygon points="47.8,55 51,48.5 54.2,55" fill="var(--c5-ink)"/>
+
+          <!-- K-Means 聚类 → 难度特征归纳 (右箭头) -->
+          <line x1="102" y1="26" x2="116" y2="26" stroke="var(--c5-ink)" stroke-width="1.2"/>
+          <polygon points="115,22.8 121.5,26 115,29.2" fill="var(--c5-ink)"/>
+
+          <!-- 圆肩右括号 } 汇入相关系数 -->
+          <path d="M 227 26 C 234 26, 236 30, 236 39 V 77 C 236 86, 234 90, 227 90" fill="none" stroke="var(--c5-ink)" stroke-width="1.2"/>
+          <line x1="236" y1="58" x2="244" y2="58" stroke="var(--c5-ink)" stroke-width="1.2"/>
+
+          <!-- 相关系数 → 欧氏距离度量 (右箭头) -->
+          <line x1="344" y1="58" x2="356" y2="58" stroke="var(--c5-ink)" stroke-width="1.2"/>
+          <polygon points="355,54.8 361.5,58 355,61.2" fill="var(--c5-ink)"/>
+
+          <!-- 新样本输入 → 欧氏距离度量 (粗短深蓝向下块箭头) -->
+          <path d="M419 32.5 H429 V37 H433.5 L424 42 L414.5 37 H419 Z" fill="var(--c5-ink)"/>
+
+          <!-- 欧氏距离度量 → 难度等级分类 (粗短深蓝向下块箭头) -->
+          <path d="M419 74.5 H429 V79 H433.5 L424 84 L414.5 79 H419 Z" fill="var(--c5-ink)"/>
+        </svg>
+
+        <!-- 第1列 -->
+        <div class="d-node" style="left:0px; top:5px; width:102px; height:43px;" data-edit="1">K-Means<br>聚类</div>
+        <div class="d-node" style="left:0px; top:67px; width:102px; height:44px;" data-edit="1">上报结果<br>分布数据</div>
+
+        <!-- 第2列 -->
+        <div class="d-node" style="left:122px; top:5px; width:104px; height:43px;" data-edit="1">难度特征<br>归纳</div>
+        <div class="d-node" style="left:122px; top:67px; width:104px; height:44px;" data-edit="1">核心属性特征</div>
+
+        <!-- 第3列 -->
+        <div class="d-node" style="left:244px; top:36px; width:100px; height:44px;" data-edit="1">相关系数<br>筛选分析</div>
+
+        <!-- 第4列 -->
+        <div class="d-node" style="left:362px; top:0px; width:124px; height:32px;" data-edit="1">新样本输入</div>
+        <div class="d-node" style="left:362px; top:42px; width:124px; height:32px;" data-edit="1">欧氏距离度量</div>
+        <div class="d-node" style="left:362px; top:84px; width:124px; height:32px;" data-edit="1">难度等级分类</div>
+      </div>
+
+      <div class="panel-title" data-edit="1">（d）任务三：难度分级与分类模型</div>
+    </div>
+
+  </div>
+
+</div>
+</body>
+</html>

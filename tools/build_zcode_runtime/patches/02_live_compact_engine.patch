@@ -1,0 +1,1959 @@
+diff --git a/apps/zcode-cli/packages/contracts/src/events/session.events.ts b/apps/zcode-cli/packages/contracts/src/events/session.events.ts
+index ebce7524..05ec95ab 100644
+--- a/apps/zcode-cli/packages/contracts/src/events/session.events.ts
++++ b/apps/zcode-cli/packages/contracts/src/events/session.events.ts
+@@ -896,6 +896,7 @@ export interface NetworkRequestStatusPayload {
+ }
+
+ export interface ModelCompletePayload {
++  liveCutSkipReason?: string;
+   cacheHit?: {
+     inputTokens: number;
+     cacheReadTokens: number;
+diff --git a/apps/zcode-cli/packages/core/src/compact/index.ts b/apps/zcode-cli/packages/core/src/compact/index.ts
+index bbef8efb..012f00cf 100644
+--- a/apps/zcode-cli/packages/core/src/compact/index.ts
++++ b/apps/zcode-cli/packages/core/src/compact/index.ts
+@@ -1,4 +1,5 @@
+ export {
++  appendPinAnchorsInstruction,
+   buildCompactPrompt,
+   buildCompactSummaryMessage,
+   formatCompactSummary,
+@@ -52,3 +53,25 @@ export type {
+   LocalMicrocompactPolicyConfig,
+   LocalMicrocompactResult,
+ } from "./microcompact.js";
++export {
++  DEFAULT_LIVE_CHUNK_MAX_TOKENS,
++  DEFAULT_LIVE_CHUNK_MIN_TOKENS,
++  DEFAULT_LIVE_CUT_MIN_TOKENS,
++  DEFAULT_LIVE_KEEP_ROUNDS,
++  DEFAULT_LIVE_POINTER_TOKENS,
++  DEFAULT_LIVE_STOP_MARGIN_TOKENS,
++  LIVE_COMPACT_MARKER,
++  applyLiveCut,
++  formatPinAnchorsBlock,
++  loadPinAnchors,
++  planLiveCut,
++} from "./live-compact.js";
++export type {
++  LiveCompactApplyResult,
++  LiveCompactMessage,
++  LiveCompactOptions,
++  LiveCutSpan,
++  PinAnchorsDocument,
++} from "./live-compact.js";
++export { writeShadowBackup } from "./live-shadow.js";
++export type { ShadowBackupInput, ShadowBackupResult } from "./live-shadow.js";
+diff --git a/apps/zcode-cli/packages/core/src/compact/live-compact.ts b/apps/zcode-cli/packages/core/src/compact/live-compact.ts
+new file mode 100644
+index 00000000..2643ffca
+--- /dev/null
++++ b/apps/zcode-cli/packages/core/src/compact/live-compact.ts
+@@ -0,0 +1,622 @@
++/** 在已压缩前缀和近期工具轮之间选择完整区间，经原文备份校验后生成卡片。 */
++import { randomUUID } from "node:crypto";
++import { readFileSync } from "node:fs";
++import type { ModelMessageContent } from "@zcode/contracts";
++import { estimateMessageTokens } from "./manual.js";
++import {
++  shadowPath,
++  writeShadowBackup,
++  type ShadowBackupInput,
++  type ShadowBackupResult,
++} from "./live-shadow.js";
++
++export const LIVE_COMPACT_MARKER = "[Live Compact Extract]";
++export const DEFAULT_LIVE_CUT_MIN_TOKENS = 24_000;
++export const DEFAULT_LIVE_KEEP_ROUNDS = 3;
++export const DEFAULT_LIVE_POINTER_TOKENS = 32_000;
++export const DEFAULT_LIVE_CHUNK_MIN_TOKENS = 1_500;
++export const DEFAULT_LIVE_CHUNK_MAX_TOKENS = 32_000;
++export const DEFAULT_LIVE_STOP_MARGIN_TOKENS = 8_000;
++
++const REWRITE_HORIZON = 4;
++
++const RESEARCH_LINE_RE =
++  /(?:\barxiv:\d{4}\.\d{4,5}\b|\bdoi:\s*10\.\d{4,}\/|\b10\.\d{4,9}\/\S+|^\$\$|\\(?:frac|sum|prod|int|alpha|beta|gamma|lambda|cdot|begin\{equation\})\b|\b(?:Figure|Table|Eq\.?)\s*\d|\bsha256\b|\b[a-f0-9]{64}\b)/i;
++const OBLIGATION_LINE_RE =
++  /(?:\b(?:must|never|do not|required|shall not|forbidden|preserve)\b|必须|不要|禁止|不得|不能|严禁|保留)/i;
++const FAILURE_LINE_RE =
++  /(?:^|\s)(?:FAIL(?:ED)?\b|Error:|Exception:|Traceback\b|panic:|AssertionError|(?:Type|Value|Runtime|Import|Syntax)Error\b)/i;
++const NONZERO_EXIT_RE =
++  /(?:\[exit code:\s*(?!0\b)-?\d+\s*\]|\[Command finished with exit code\s+(?!0\b)-?\d+\]|^exit_code=\s*(?!0\b)-?\d+)/m;
++
++export interface PinAnchorsDocument {
++  task_contract_numbers: string[];
++  user_decisions_rejected: string[];
++  active_repair_ticket: string[];
++  current_scope_allowlist: string[];
++  artifact_manifest_head: string[];
++}
++
++export interface LiveCompactMessage {
++  role: "system" | "user" | "assistant" | "tool";
++  content: ModelMessageContent;
++  toolCalls?: Array<{ id: string; name: string; input: unknown }>;
++  toolCallId?: string;
++  toolName?: string;
++  isError?: boolean;
++}
++
++export interface LiveCompactOptions {
++  liveCutMinTokens?: number;
++  keepRounds?: number;
++  pointerTokens?: number;
++  chunkMinTokens?: number;
++  chunkMaxTokens?: number;
++  hardThresholdTokens?: number;
++  minFloorIndex?: number;
++  shadowDir?: string;
++  pinAnchorsFile?: string;
++  sessionId?: string;
++  shadowWriter?: (
++    input: ShadowBackupInput,
++    key: string,
++  ) => ShadowBackupResult | Promise<ShadowBackupResult>;
++}
++
++export interface LiveCutSpan {
++  kind: "span" | "pointer";
++  start: number;
++  end: number;
++  tokens: number;
++}
++
++export interface LiveCompactApplyResult<T extends LiveCompactMessage> {
++  applied: boolean;
++  reason:
++    | "below_min_tokens"
++    | "above_stop_line"
++    | "no_eligible_span"
++    | "shadow_backup_failed"
++    | "not_shorter"
++    | "not_worthwhile"
++    | "shadow_capacity"
++    | "applied";
++  messages: T[];
++  preTokens: number;
++  postTokens: number;
++  tokensSaved: number;
++  floorIndex: number;
++  shadowFile?: string;
++  pointerCount: number;
++  clearedMessageCount: number;
++  clearedToolCallIds: string[];
++  keptToolCallIds: string[];
++  cutSpan?: LiveCutSpan;
++}
++
++function normalizeStringList(raw: unknown): string[] {
++  if (!Array.isArray(raw)) return [];
++  return raw.map((item) => String(item ?? "").trim()).filter((item) => item.length > 0);
++}
++
++/**
++ * Load 5-category pin anchors from disk; returns null if absent or unreadable.
++ */
++export function loadPinAnchors(filePath: string | undefined): PinAnchorsDocument | null {
++  const path = String(filePath || "").trim();
++  if (!path) return null;
++  try {
++    const parsed = JSON.parse(readFileSync(path, "utf8")) as Record<string, unknown>;
++    if (!parsed || typeof parsed !== "object") return null;
++    const doc: PinAnchorsDocument = {
++      task_contract_numbers: normalizeStringList(parsed.task_contract_numbers),
++      user_decisions_rejected: normalizeStringList(parsed.user_decisions_rejected),
++      active_repair_ticket: normalizeStringList(parsed.active_repair_ticket),
++      current_scope_allowlist: normalizeStringList(parsed.current_scope_allowlist),
++      artifact_manifest_head: normalizeStringList(parsed.artifact_manifest_head),
++    };
++    const total =
++      doc.task_contract_numbers.length +
++      doc.user_decisions_rejected.length +
++      doc.active_repair_ticket.length +
++      doc.current_scope_allowlist.length +
++      doc.artifact_manifest_head.length;
++    return total > 0 ? doc : null;
++  } catch {
++    return null;
++  }
++}
++
++/**
++ * Format loaded pin anchors into a verbatim instruction block for hard compaction prompts.
++ */
++export function formatPinAnchorsBlock(anchors: PinAnchorsDocument | null): string {
++  if (!anchors) return "";
++  const sections: Array<[string, string[]]> = [
++    ["TASK_CONTRACT_NUMBERS", anchors.task_contract_numbers],
++    ["USER_DECISIONS_REJECTED", anchors.user_decisions_rejected],
++    ["ACTIVE_REPAIR_TICKET", anchors.active_repair_ticket],
++    ["CURRENT_SCOPE_ALLOWLIST", anchors.current_scope_allowlist],
++    ["ARTIFACT_MANIFEST_HEAD", anchors.artifact_manifest_head],
++  ];
++  const lines: string[] = ["MANDATORY PINNED ANCHORS (MUST BE PRESERVED VERBATIM IN SUMMARY):"];
++  for (const [label, items] of sections) {
++    if (items.length === 0) continue;
++    lines.push(`- ${label}:`);
++    for (const item of items) {
++      lines.push(`  * ${item}`);
++    }
++  }
++  return lines.length > 1 ? lines.join("\n") : "";
++}
++
++function collectAnchorStrings(anchors: PinAnchorsDocument | null): string[] {
++  if (!anchors) return [];
++  return [
++    ...anchors.task_contract_numbers,
++    ...anchors.user_decisions_rejected,
++    ...anchors.active_repair_ticket,
++    ...anchors.current_scope_allowlist,
++    ...anchors.artifact_manifest_head,
++  ];
++}
++
++function visibleTextOf(message: LiveCompactMessage): string {
++  if (typeof message.content === "string") return message.content;
++  if (!Array.isArray(message.content)) return "";
++  const parts: string[] = [];
++  for (const block of message.content) {
++    if (!block || typeof block !== "object") continue;
++    // Strip reasoning/thinking blocks when measuring or extracting compacted text.
++    if (block.type === "reasoning") continue;
++    if (block.type === "text" && typeof block.text === "string") {
++      parts.push(block.text);
++    } else if (block.type === "image" || block.type === "video" || block.type === "file") {
++      // 模型可见的卡片只标明媒体类型，完整二进制内容留在备份。
++      parts.push(`[${block.type} ${block.mediaType}]`);
++      if (block.type === "file" && block.text) parts.push(block.text);
++    } else if (block.type === "resource_link" || block.type === "tool_reference") {
++      parts.push(`[${block.type}]`);
++    }
++  }
++  return parts.join("\n");
++}
++
++function messageTokenEstimate(message: LiveCompactMessage): number {
++  return estimateMessageTokens([message]);
++}
++
++function isLiveCheckpointMessage(message: LiveCompactMessage): boolean {
++  const text = visibleTextOf(message);
++  return text.startsWith(LIVE_COMPACT_MARKER);
++}
++
++function isToolFailureMessage(message: LiveCompactMessage, text: string): boolean {
++  if (message.isError) return true;
++  if (/^(?:\[stderr\]|Traceback \(most recent call last\):)/m.test(text)) return true;
++  if (NONZERO_EXIT_RE.test(text)) return true;
++  const body = text.trim();
++  if (body.startsWith("{") && body.endsWith("}")) {
++    try {
++      const parsed = JSON.parse(body) as Record<string, unknown>;
++      if (parsed.ok === false || parsed.isError === true || parsed.success === false) return true;
++      if (typeof parsed.exitCode === "number" && parsed.exitCode !== 0) return true;
++    } catch {
++      // Not valid JSON.
++    }
++  }
++  return false;
++}
++
++interface ToolRound {
++  start: number;
++  end: number;
++}
++
++/**
++ * Identify all complete balanced assistant(toolCalls) -> tool(toolCallId) rounds
++ * and per-index open-call balance metadata.
++ */
++function analyzeToolBalance(messages: readonly LiveCompactMessage[]): {
++  balancedBefore: boolean[];
++  balancedAfter: boolean[];
++  rounds: ToolRound[];
++} {
++  const n = messages.length;
++  const balancedBefore: boolean[] = [];
++  const balancedAfter: boolean[] = [];
++  const rounds: ToolRound[] = [];
++
++  const openIds = new Set<string>();
++  let openCount = 0;
++  let roundStart = -1;
++
++  for (let i = 0; i < n; i += 1) {
++    const msg = messages[i]!;
++    balancedBefore[i] = openCount === 0;
++
++    if (msg.role === "assistant" && Array.isArray(msg.toolCalls) && msg.toolCalls.length > 0) {
++      if (openCount === 0) roundStart = i;
++      for (const call of msg.toolCalls) {
++        if (call.id) openIds.add(call.id);
++        openCount += 1;
++      }
++    } else if (msg.role === "tool") {
++      if (msg.toolCallId && openIds.has(msg.toolCallId)) {
++        openIds.delete(msg.toolCallId);
++        openCount = Math.max(0, openCount - 1);
++      } else if (openCount > 0) {
++        openCount -= 1;
++      } else {
++        // Orphaned tool result: mark surrounding boundary unbalanced.
++        balancedBefore[i] = false;
++      }
++      if (openCount === 0 && roundStart >= 0) {
++        rounds.push({ start: roundStart, end: i });
++        roundStart = -1;
++      }
++    }
++
++    balancedAfter[i] = openCount === 0;
++  }
++
++  return { balancedBefore, balancedAfter, rounds };
++}
++
++function findRightmostCheckpointIndex(messages: readonly LiveCompactMessage[]): number {
++  for (let i = messages.length - 1; i >= 0; i -= 1) {
++    if (isLiveCheckpointMessage(messages[i]!)) {
++      return i;
++    }
++  }
++  return -1;
++}
++
++function isInstruction(message: LiveCompactMessage): boolean {
++  return message.role === "user" || message.role === "system";
++}
++
++function extractImportantLines(
++  text: string,
++  failed: boolean,
++  anchorStrings: readonly string[],
++  maxLines: number,
++): string[] {
++  const rawLines = text
++    .replace(/\r\n/g, "\n")
++    .split("\n")
++    .map((line) => line.trim())
++    .filter((line) => line.length > 0);
++  const kept: string[] = [];
++  const seen = new Set<string>();
++
++  const push = (line: string) => {
++    const clipped = line.length > 260 ? `${line.slice(0, 260)} ...` : line;
++    if (seen.has(clipped) || kept.length >= maxLines) return;
++    seen.add(clipped);
++    kept.push(clipped);
++  };
++
++  for (const line of rawLines) {
++    if (
++      RESEARCH_LINE_RE.test(line) ||
++      OBLIGATION_LINE_RE.test(line) ||
++      anchorStrings.some((anchor) => anchor.length >= 4 && line.includes(anchor))
++    ) {
++      push(line);
++    }
++  }
++
++  if (failed) {
++    for (const line of rawLines) {
++      if (FAILURE_LINE_RE.test(line) || NONZERO_EXIT_RE.test(line)) {
++        push(line);
++      }
++    }
++    if (rawLines.length > 0) push(rawLines[0]!);
++    for (const tailLine of rawLines.slice(-4)) {
++      push(tailLine);
++    }
++  } else if (kept.length === 0 && rawLines.length > 0) {
++    push(rawLines[0]!);
++    if (rawLines.length > 1) push(rawLines[rawLines.length - 1]!);
++  }
++
++  return kept;
++}
++
++function buildPointerText(
++  message: LiveCompactMessage,
++  shadowFile: string | undefined,
++  anchorStrings: readonly string[],
++): string {
++  const fullText = visibleTextOf(message);
++  const failed = isToolFailureMessage(message, fullText);
++  const toolLabel = message.toolName || "tool";
++  const callId = message.toolCallId || "unknown";
++  const important = extractImportantLines(fullText, failed, anchorStrings, failed ? 20 : 12);
++  const lines = [
++    `${LIVE_COMPACT_MARKER} Pointerized oversized tool result`,
++    `Tool: ${toolLabel} (callId=${callId}, status=${failed ? "ERROR" : "ok"}, chars=${fullText.length})`,
++    ...(shadowFile ? [`Full output archived at: ${shadowFile}`] : []),
++    ...(important.length > 0 ? ["Key retained lines:", ...important.map((l) => `| ${l}`)] : []),
++  ];
++  return lines.join("\n");
++}
++
++function buildSpanExtractText(
++  spanMessages: readonly LiveCompactMessage[],
++  shadowFile: string | undefined,
++  anchors: PinAnchorsDocument | null,
++): string {
++  const anchorStrings = collectAnchorStrings(anchors);
++  const toolSummaries: string[] = [];
++  const retainedFacts: string[] = [];
++  const seenFacts = new Set<string>();
++  const matchedAnchors = new Set<string>();
++
++  for (const msg of spanMessages) {
++    const text = visibleTextOf(msg);
++    for (const anchor of anchorStrings) {
++      if (anchor.length >= 4 && text.includes(anchor)) {
++        matchedAnchors.add(anchor);
++      }
++    }
++    if (msg.role === "tool") {
++      const failed = isToolFailureMessage(msg, text);
++      toolSummaries.push(
++        `- [${msg.toolName || "tool"}:${msg.toolCallId || "?"}] ${failed ? "FAILED" : "ok"} (${text.length} chars)`,
++      );
++      for (const line of extractImportantLines(text, failed, anchorStrings, failed ? 14 : 6)) {
++        if (!seenFacts.has(line) && retainedFacts.length < 36) {
++          seenFacts.add(line);
++          retainedFacts.push(`[tool] ${line}`);
++        }
++      }
++    } else if (msg.role === "assistant") {
++      for (const line of extractImportantLines(text, false, anchorStrings, 6)) {
++        if (RESEARCH_LINE_RE.test(line) && !seenFacts.has(line) && retainedFacts.length < 36) {
++          seenFacts.add(line);
++          retainedFacts.push(`[assistant] ${line}`);
++        }
++      }
++    }
++  }
++
++  const lines: string[] = [
++    LIVE_COMPACT_MARKER,
++    `Compacted ${spanMessages.length} earlier messages (non-authoritative excerpt; active task stays in latest user message).`,
++    ...(shadowFile ? [`Shadow backup: ${shadowFile}`] : []),
++    ...(matchedAnchors.size > 0
++      ? ["Pinned anchors preserved verbatim:", ...[...matchedAnchors].map((a) => `- ${a}`)]
++      : []),
++    ...(toolSummaries.length > 0 ? ["Tool calls in span:", ...toolSummaries.slice(0, 20)] : []),
++    ...(retainedFacts.length > 0 ? ["Retained facts:", ...retainedFacts] : []),
++  ];
++  return lines.join("\n");
++}
++
++/**
++ * Select the newest legal prefix-safe cut span or oversized tool pointer
++ * strictly at or after `floorIndex` and strictly before the kept recent rounds.
++ */
++export function planLiveCut(
++  messages: readonly LiveCompactMessage[],
++  options: LiveCompactOptions = {},
++): { span: LiveCutSpan | null; floorIndex: number; keptToolCallIds: string[] } {
++  const { balancedBefore, balancedAfter, rounds } = analyzeToolBalance(messages);
++  const keepRounds = Math.max(1, Math.floor(options.keepRounds ?? DEFAULT_LIVE_KEEP_ROUNDS));
++  const chunkMin = Math.max(1, Math.floor(options.chunkMinTokens ?? DEFAULT_LIVE_CHUNK_MIN_TOKENS));
++  const chunkMax = Math.max(
++    chunkMin,
++    Math.floor(options.chunkMaxTokens ?? DEFAULT_LIVE_CHUNK_MAX_TOKENS),
++  );
++  const pointerTokens = Math.max(
++    1,
++    Math.floor(options.pointerTokens ?? DEFAULT_LIVE_POINTER_TOKENS),
++  );
++
++  const lastCheckpoint = findRightmostCheckpointIndex(messages);
++  const firstUser = messages.findIndex((m) => m.role === "user" && !isLiveCheckpointMessage(m));
++  const floorIndex = Math.max(
++    0,
++    options.minFloorIndex ?? 0,
++    lastCheckpoint >= 0 ? lastCheckpoint + 1 : 0,
++    firstUser >= 0 ? firstUser + 1 : 0,
++  );
++
++  const eligibleRounds = rounds.filter((r) => r.start >= floorIndex);
++  const keptRounds = eligibleRounds.slice(-keepRounds);
++  const keptToolCallIds: string[] = [];
++  for (const r of keptRounds) {
++    for (let i = r.start; i <= r.end; i += 1) {
++      const id = messages[i]?.toolCallId;
++      if (id) keptToolCallIds.push(id);
++    }
++  }
++
++  // 指令是不可跨越的分隔点，两侧完整的工具轮均可参与压缩。
++  const maxEnd = keptRounds.length > 0 ? keptRounds[0]!.start - 1 : messages.length - 1;
++
++  if (maxEnd < floorIndex || maxEnd >= messages.length) {
++    return { span: null, floorIndex, keptToolCallIds };
++  }
++
++  const tokenSizes = messages.map(messageTokenEstimate);
++
++  // 1. Prefer pointerizing an oversized tool result within [floorIndex, maxEnd] (keeps tool pairing exact).
++  for (let i = maxEnd; i >= floorIndex; i -= 1) {
++    const msg = messages[i]!;
++    if (msg.role === "tool" && (tokenSizes[i] ?? 0) >= pointerTokens) {
++      return {
++        span: { kind: "pointer", start: i, end: i, tokens: tokenSizes[i] ?? 0 },
++        floorIndex,
++        keptToolCallIds,
++      };
++    }
++  }
++
++  // 2. Otherwise select the newest balanced span [start, end] within [floorIndex, maxEnd].
++  let end = maxEnd;
++  while (end >= floorIndex) {
++    while (end >= floorIndex && (!balancedAfter[end] || isInstruction(messages[end]!))) {
++      end -= 1;
++    }
++    if (end < floorIndex) break;
++
++    let start = end;
++    let total = tokenSizes[end] ?? 0;
++    while (start > floorIndex) {
++      const prev = start - 1;
++      if (isInstruction(messages[prev]!)) break;
++      if (total + (tokenSizes[prev] ?? 0) > chunkMax) break;
++      start = prev;
++      total += tokenSizes[prev] ?? 0;
++    }
++
++    // Align left edge to a balanced boundary so no tool_use/tool_result pair is split.
++    while (start <= end && !balancedBefore[start]) {
++      total -= tokenSizes[start] ?? 0;
++      start += 1;
++    }
++
++    if (
++      start <= end &&
++      balancedBefore[start] &&
++      balancedAfter[end] &&
++      total >= chunkMin &&
++      total <= chunkMax
++    ) {
++      return {
++        span: { kind: "span", start, end, tokens: total },
++        floorIndex,
++        keptToolCallIds,
++      };
++    }
++
++    // Step left past an indivisible/undersized group to find an older legal balanced span.
++    end = Math.min(end - 1, start - 1);
++  }
++
++  return { span: null, floorIndex, keptToolCallIds };
++}
++
++/**
++ * Execute one prefix-preserving live compaction cut on a message array.
++ */
++export async function applyLiveCut<T extends LiveCompactMessage>(input: {
++  messages: readonly T[];
++  options?: LiveCompactOptions;
++  makeCheckpointMessage: (text: string) => T;
++  replaceToolContent: (message: T, text: string) => T;
++}): Promise<LiveCompactApplyResult<T>> {
++  const options = input.options ?? {};
++  const preTokens = estimateMessageTokens(input.messages);
++  const liveCutMinTokens = Math.max(
++    1,
++    Math.floor(options.liveCutMinTokens ?? DEFAULT_LIVE_CUT_MIN_TOKENS),
++  );
++  const hardThreshold = options.hardThresholdTokens;
++  const stopLine =
++    hardThreshold && hardThreshold > DEFAULT_LIVE_STOP_MARGIN_TOKENS
++      ? hardThreshold - DEFAULT_LIVE_STOP_MARGIN_TOKENS
++      : undefined;
++
++  const baseFloor = Math.max(0, options.minFloorIndex ?? 0);
++  function skip(
++    reason: LiveCompactApplyResult<T>["reason"],
++    floorIndex = baseFloor,
++    keptToolCallIds: string[] = [],
++  ): LiveCompactApplyResult<T> {
++    return {
++      applied: false,
++      reason,
++      messages: [...input.messages],
++      preTokens,
++      postTokens: preTokens,
++      tokensSaved: 0,
++      floorIndex,
++      pointerCount: 0,
++      clearedMessageCount: 0,
++      clearedToolCallIds: [],
++      keptToolCallIds,
++    };
++  }
++  if (preTokens < liveCutMinTokens) return skip("below_min_tokens");
++  if (stopLine !== undefined && preTokens >= stopLine) return skip("above_stop_line");
++
++  const { span, floorIndex, keptToolCallIds } = planLiveCut(input.messages, options);
++  if (!span) return skip("no_eligible_span", floorIndex, keptToolCallIds);
++  const shadowDir = options.shadowDir?.trim();
++  if (!shadowDir) return skip("shadow_backup_failed", floorIndex, keptToolCallIds);
++
++  const sessionId = options.sessionId || "default";
++  const key = randomUUID();
++  const shadowFile = shadowPath(shadowDir, sessionId, key);
++  const cutMessages = input.messages.slice(span.start, span.end + 1);
++  const anchors = loadPinAnchors(options.pinAnchorsFile);
++  const replacement =
++    span.kind === "pointer"
++      ? input.replaceToolContent(
++          input.messages[span.start]!,
++          buildPointerText(input.messages[span.start]!, shadowFile, collectAnchorStrings(anchors)),
++        )
++      : input.makeCheckpointMessage(buildSpanExtractText(cutMessages, shadowFile, anchors));
++  const nextMessages = [
++    ...input.messages.slice(0, span.start),
++    replacement,
++    ...input.messages.slice(span.end + 1),
++  ];
++  const postTokens = estimateMessageTokens(nextMessages);
++  const tokensSaved = preTokens - postTokens;
++  if (tokensSaved <= 0) return skip("not_shorter", floorIndex, keptToolCallIds);
++
++  // 重写区间从切点延伸至尾部。日常至少节省一张卡片和部分后缀重算量。
++  const rewriteTokens = estimateMessageTokens(nextMessages.slice(span.start));
++  const minimum = Math.max(
++    messageTokenEstimate(replacement),
++    Math.ceil(rewriteTokens / REWRITE_HORIZON),
++  );
++  const urgent = stopLine !== undefined && preTokens >= stopLine - DEFAULT_LIVE_STOP_MARGIN_TOKENS;
++  if (!urgent && tokensSaved < minimum) {
++    return skip("not_worthwhile", floorIndex, keptToolCallIds);
++  }
++
++  const writer = options.shadowWriter ?? writeShadowBackup;
++  const backup = await writer(
++    {
++      shadowDir,
++      sessionId,
++      payload: {
++        kind: span.kind,
++        start: span.start,
++        end: span.end,
++        floorIndex,
++        preTokens,
++        messages: cutMessages,
++      },
++    },
++    key,
++  );
++  if (!backup.ok || backup.filePath !== shadowFile) {
++    return skip(backup.reason ?? "shadow_backup_failed", floorIndex, keptToolCallIds);
++  }
++  const clearedToolCallIds = cutMessages.flatMap((message) =>
++    message.role === "tool" && message.toolCallId ? [message.toolCallId] : [],
++  );
++  return {
++    applied: true,
++    reason: "applied",
++    messages: nextMessages,
++    preTokens,
++    postTokens,
++    tokensSaved,
++    floorIndex: span.start + 1,
++    shadowFile,
++    pointerCount: span.kind === "pointer" ? 1 : 0,
++    clearedMessageCount: cutMessages.length,
++    clearedToolCallIds,
++    keptToolCallIds,
++    cutSpan: span,
++  };
++}
+diff --git a/apps/zcode-cli/packages/core/src/compact/live-shadow.ts b/apps/zcode-cli/packages/core/src/compact/live-shadow.ts
+new file mode 100644
+index 00000000..d95b9ebe
+--- /dev/null
++++ b/apps/zcode-cli/packages/core/src/compact/live-shadow.ts
+@@ -0,0 +1,99 @@
++/** 保存经校验的原始消息，容量不足时保留已有备份和当前上下文。 */
++import { createHash, randomUUID } from "node:crypto";
++import { link, mkdir, open, opendir, readFile, stat, unlink } from "node:fs/promises";
++import { join, resolve } from "node:path";
++
++const DEFAULT_SESSION_BYTES = 256 * 1024 * 1024;
++
++export interface ShadowBackupInput {
++  shadowDir: string;
++  sessionId: string;
++  payload: unknown;
++  maxBytes?: number;
++}
++
++export interface ShadowBackupResult {
++  ok: boolean;
++  filePath?: string;
++  sha256?: string;
++  bytes?: number;
++  reason?: "shadow_capacity" | "shadow_backup_failed";
++  error?: string;
++}
++
++function sha256(value: Buffer | string): string {
++  return createHash("sha256").update(value).digest("hex");
++}
++
++function sessionDirectory(root: string, id: string): string {
++  // 常规会话使用原始标识。任意自定义标识须避免大小写、截断和字符替换碰撞。
++  const segment = /^sess_[a-z0-9_-]{1,59}$/.test(id) ? id : `id_${sha256(id)}`;
++  return join(resolve(root), segment);
++}
++
++export function shadowPath(root: string, sessionId: string, key: string): string {
++  return join(sessionDirectory(root, sessionId), `cut_${key}.json`);
++}
++
++async function fitsBudget(folder: string, available: number): Promise<boolean> {
++  if (available < 0) return false;
++  for await (const entry of await opendir(folder)) {
++    if (!entry.isFile()) continue;
++    try {
++      available -= (await stat(join(folder, entry.name))).size;
++    } catch (error) {
++      // 其他写入者可能刚刚完成临时文件发布。
++      if ((error as NodeJS.ErrnoException).code === "ENOENT") continue;
++      throw error;
++    }
++    if (available < 0) return false;
++  }
++  return true;
++}
++
++/** 同目录写入并校验，原子发布时禁止替换任何已存在的文件。 */
++export async function writeShadowBackup(
++  input: ShadowBackupInput,
++  key = randomUUID(),
++): Promise<ShadowBackupResult> {
++  const root = input.shadowDir.trim();
++  if (!root) return { ok: false, error: "shadowDir is empty" };
++  const folder = sessionDirectory(root, input.sessionId);
++  const finalPath = shadowPath(root, input.sessionId, key);
++  const tempPath = join(folder, `.cut_${randomUUID()}.tmp`);
++  const limit = input.maxBytes ?? DEFAULT_SESSION_BYTES;
++  let ownsTemp = false;
++  let published = false;
++  try {
++    const bytes = Buffer.from(JSON.stringify(input.payload) + "\n");
++    const digest = sha256(bytes);
++    await mkdir(folder, { recursive: true });
++    if (!(await fitsBudget(folder, limit - bytes.length))) {
++      return { ok: false, reason: "shadow_capacity" };
++    }
++    const file = await open(tempPath, "wx", 0o600);
++    ownsTemp = true;
++    try {
++      await file.writeFile(bytes);
++      await file.sync();
++    } finally {
++      await file.close();
++    }
++    // 把并发写入的临时文件也计入本会话预算。容量不足时不回收历史卡片引用的原文。
++    if (!(await fitsBudget(folder, limit))) {
++      return { ok: false, reason: "shadow_capacity" };
++    }
++    await link(tempPath, finalPath);
++    published = true;
++    const saved = await readFile(finalPath);
++    if (saved.length !== bytes.length || sha256(saved) !== digest) {
++      throw new Error("shadow checksum mismatch");
++    }
++    return { ok: true, filePath: finalPath, sha256: digest, bytes: bytes.length };
++  } catch (error) {
++    if (published) await unlink(finalPath).catch(() => {});
++    return { ok: false, reason: "shadow_backup_failed", error: String(error) };
++  } finally {
++    if (ownsTemp) await unlink(tempPath).catch(() => {});
++  }
++}
+diff --git a/apps/zcode-cli/packages/core/src/runtime/deps.ts b/apps/zcode-cli/packages/core/src/runtime/deps.ts
+index 06bf6605..3111ac3a 100644
+--- a/apps/zcode-cli/packages/core/src/runtime/deps.ts
++++ b/apps/zcode-cli/packages/core/src/runtime/deps.ts
+@@ -45,6 +45,8 @@ export {
+   CompactTrigger,
+   CompactTimelineDisplay,
+   CompactTimelineStatus,
++  MicrocompactStrategy,
++  MicrocompactTrigger,
+   CoreErrorType,
+   EventReducer,
+   HookEventName,
+@@ -308,17 +310,21 @@ export {
+   COMPACT_PROMPT_TOO_LONG_USER_MESSAGE,
+   DEFAULT_COMPACT_CONTEXT_WINDOW,
+   MAX_COMPACT_PROMPT_TOO_LONG_RETRIES,
++  appendPinAnchorsInstruction,
++  applyLiveCut,
+   buildCompactPrompt,
+   buildCompactSummaryMessage,
+   buildManualCompactBoundary,
+   createCompactBoundaryId,
+   estimateMessageTokens,
+   formatCompactSummary,
++  formatPinAnchorsBlock,
+   getAutoCompactOutputReserveTokens,
+   getAutoCompactThreshold,
+   getMessagesToSummarize,
+   getUsageTotalTokens,
+   hasCompactSummaryBlock,
++  loadPinAnchors,
+   maybeLocalMicrocompactMessages,
+   selectCompactSummaryText,
+   shouldAutoCompact,
+diff --git a/apps/zcode-cli/packages/core/src/runtime/methods/microcompact.ts b/apps/zcode-cli/packages/core/src/runtime/methods/microcompact.ts
+index ed8799f5..c8d361ba 100644
+--- a/apps/zcode-cli/packages/core/src/runtime/methods/microcompact.ts
++++ b/apps/zcode-cli/packages/core/src/runtime/methods/microcompact.ts
+@@ -1,6 +1,22 @@
++/** 在会话存储中保留小切替换记录，按活跃分支重建模型历史。 */
++import { createHash, randomUUID } from "node:crypto";
++import { z } from "zod";
++import type { MessageId, ToolCallId } from "@zcode/contracts";
++import {
++  countContextPrefixMessages,
++  isRuntimeAttachmentEntry,
++  type ModelInputMessage,
++  type RuntimeMessageEntry,
++  type RuntimeMessageMessageEntry,
++} from "../../agent/message-history.js";
++import { LIVE_COMPACT_MARKER, type LiveCutSpan } from "../../compact/live-compact.js";
++
+ import {
+   CompactPhase,
++  MicrocompactStrategy,
++  MicrocompactTrigger,
+   SessionEventType,
++  applyLiveCut,
+   buildDefaultMicrocompactThreshold,
+   getAutoCompactThreshold,
+   traceContextToLogContext,
+@@ -31,10 +47,16 @@ export async function microcompactIfNeeded(
+     turnRequestState: TurnRequestState;
+   },
+ ): Promise<void> {
+-  if (this.config.compact?.enabled === false) return;
++  delete context.turnRequestState.liveCutSkipReason;
++  if (this.config.compact?.enabled === false || this.config.compact?.mode === "off") return;
+   throwIfTurnAborted(abortSignal);
+
+   const autoConfig = resolveAutoCompactPolicyConfig(this, context.model);
++  if (autoConfig.mode === "live_plus_hard") {
++    await runLivePlusHardMicrocompact(this, autoConfig, turnTraceContext, events, context);
++    return;
++  }
++
+   const microcompactConfig = resolveLocalMicrocompactConfig(autoConfig);
+   const useMidConversationSystem = shouldUseMidConversationSystem(this.config, context.model);
+   const result = maybeLocalMicrocompactRuntimeEntries({
+@@ -69,6 +91,7 @@ export async function microcompactIfNeeded(
+
+   const payload = {
+     ...result.payload,
++    compactKind: "native" as const,
+     traceId: turnTraceContext.traceId,
+     turnId: turnTraceContext.turnId,
+   };
+@@ -90,6 +113,128 @@ export async function microcompactIfNeeded(
+   });
+ }
+
++async function runLivePlusHardMicrocompact(
++  runtime: AgentRuntimeInternal,
++  autoConfig: AutoCompactPolicyConfig,
++  turnTraceContext: TraceContext,
++  events: SessionEvent[],
++  context: {
++    model: Model;
++    modelStepIndex: number;
++    phase: CompactPhase;
++    turnRequestState: TurnRequestState;
++  },
++): Promise<void> {
++  const entries = context.turnRequestState.entries;
++  const messageSlots = liveMessageSlots(entries);
++  if (messageSlots.length === 0) return;
++
++  const hardThresholdTokens = getAutoCompactThreshold(autoConfig);
++  const sessionId = runtime.sessionId;
++
++  const result = await applyLiveCut({
++    messages: messageSlots.map((slot) => slot.entry.message),
++    options: {
++      liveCutMinTokens: autoConfig.liveCutMinTokens,
++      keepRounds: autoConfig.keepRounds,
++      pointerTokens: autoConfig.pointerTokens,
++      hardThresholdTokens,
++      shadowDir: autoConfig.shadowDir,
++      pinAnchorsFile: autoConfig.pinAnchorsFile,
++      sessionId,
++    },
++    makeCheckpointMessage: (text) => ({
++      role: "user",
++      content: text,
++    }),
++    replaceToolContent: (msg, text) => ({
++      ...msg,
++      content: text,
++    }),
++  });
++
++  if (!result.applied || !result.cutSpan) {
++    context.turnRequestState.liveCutSkipReason = result.reason;
++    runtime.logger?.debug("Live microcompact skipped", {
++      ...traceContextToLogContext(turnTraceContext),
++      event: "compact.live.skipped",
++      estimatedTokenCount: result.preTokens,
++      floorIndex: result.floorIndex,
++      modelStepIndex: context.modelStepIndex,
++      module: "core.runtime",
++      phase: context.phase,
++      reason: result.reason,
++    });
++    return;
++  }
++
++  const { cutSpan } = result;
++  const nextEntries = await commitLiveCut(
++    runtime,
++    entries,
++    messageSlots,
++    cutSpan,
++    result.messages[cutSpan.start]!.content,
++  );
++  if (!nextEntries) {
++    context.turnRequestState.liveCutSkipReason = "checkpoint_failed";
++    runtime.logger?.warn("Live compact checkpoint unavailable", {
++      ...traceContextToLogContext(turnTraceContext),
++      event: "compact.live.checkpoint_failed",
++      module: "core.runtime",
++    });
++    return;
++  }
++
++  runtime.messageHistory.replaceMessages(
++    preserveCanonicalContextPrefix(
++      runtime.messageHistory.borrowReadOnlyRuntimeEntries(),
++      nextEntries,
++    ),
++  );
++  context.turnRequestState.entries = nextEntries;
++
++  const payload = {
++    trigger: MicrocompactTrigger.TokenPressure,
++    strategy: MicrocompactStrategy.LocalToolResultClear,
++    compactKind: "live_cut" as const,
++    preMicrocompactTokenCount: result.preTokens,
++    postMicrocompactTokenCount: result.postTokens,
++    tokensSaved: result.tokensSaved,
++    clearedToolCallIds: result.clearedToolCallIds as ToolCallId[],
++    keptToolCallIds: result.keptToolCallIds as ToolCallId[],
++    clearedMessageCount: result.clearedMessageCount,
++    floorIndex: result.floorIndex,
++    ...(result.shadowFile ? { shadowFile: result.shadowFile } : {}),
++    pointerCount: result.pointerCount,
++    traceId: turnTraceContext.traceId,
++    turnId: turnTraceContext.turnId,
++  };
++  const event = runtime.createEvent(
++    SessionEventType.MicrocompactBoundary,
++    payload,
++    turnTraceContext,
++  );
++  await runtime.appendEvent(event, turnTraceContext);
++  events.push(event);
++
++  runtime.logger?.info("Live microcompact applied", {
++    ...traceContextToLogContext(turnTraceContext),
++    clearedMessageCount: payload.clearedMessageCount,
++    compactKind: payload.compactKind,
++    event: "compact.live.applied",
++    floorIndex: payload.floorIndex,
++    modelStepIndex: context.modelStepIndex,
++    module: "core.runtime",
++    phase: context.phase,
++    pointerCount: payload.pointerCount,
++    postMicrocompactTokenCount: payload.postMicrocompactTokenCount,
++    preMicrocompactTokenCount: payload.preMicrocompactTokenCount,
++    shadowFile: payload.shadowFile,
++    tokensSaved: payload.tokensSaved,
++  });
++}
++
+ function resolveLocalMicrocompactConfig(
+   config: AutoCompactPolicyConfig,
+ ): LocalMicrocompactPolicyConfig {
+@@ -102,3 +247,181 @@ function resolveLocalMicrocompactConfig(
+       buildDefaultMicrocompactThreshold(fullCompactThreshold),
+   };
+ }
++
++const ENTRY_TYPE = "runtime/live_compact";
++const checkpointSchema = z.object({
++  anchor: z.string().min(1),
++  kind: z.enum(["span", "pointer"]),
++  start: z.number().int().nonnegative(),
++  length: z.number().int().positive(),
++  tool: z
++    .object({ ordinal: z.number().int().nonnegative(), offset: z.number().int().nonnegative() })
++    .optional(),
++  digest: z.string().length(64),
++  card: z.string().startsWith(LIVE_COMPACT_MARKER),
++});
++
++type Checkpoint = z.infer<typeof checkpointSchema>;
++type Slot = { origIndex: number; entry: RuntimeMessageMessageEntry };
++
++/** 规划和重放共用不含前缀及附件的消息坐标。 */
++function liveMessageSlots(entries: readonly RuntimeMessageEntry[]): Slot[] {
++  const slots: Slot[] = [];
++  for (let i = countContextPrefixMessages(entries); i < entries.length; i++) {
++    const entry = entries[i]!;
++    if (!isRuntimeAttachmentEntry(entry)) slots.push({ origIndex: i, entry });
++  }
++  return slots;
++}
++
++// 重建会改变内容块的元数据和纯文本的包装形式，工具 ID 也可能在不同轮次重复。
++function identity(message: ModelInputMessage) {
++  const content =
++    typeof message.content === "string"
++      ? [{ type: "text" as const, text: message.content }]
++      : message.content;
++  const blocks = content.flatMap((block): unknown[] => {
++    switch (block.type) {
++      case "text":
++        return block.text ? [["text", block.text]] : [];
++      case "reasoning":
++        return [];
++      case "video":
++      case "image":
++        return [[block.type, block.mediaType, block.dataUrl]];
++      case "file":
++        return [["file", block.mediaType, block.uri, block.dataUrl, block.text]];
++      case "tool_reference":
++        return [["tool_reference", block.toolName]];
++      case "resource_link":
++        return [["resource_link", block.uri]];
++    }
++  });
++  return [
++    message.role,
++    message.toolCalls?.map(({ id, name, input }) => [id, name, input]) ?? [],
++    message.toolCallId,
++    message.toolName,
++    Boolean(message.isError),
++    blocks,
++  ];
++}
++
++function orderedFields(_: string, value: unknown) {
++  if (!value || typeof value !== "object" || Array.isArray(value)) return value;
++  const fields = value as Record<string, unknown>;
++  return Object.fromEntries(
++    Object.keys(fields)
++      .sort()
++      .map((key) => [key, fields[key]]),
++  );
++}
++
++function fingerprint(slots: Slot[], start: number, length: number): string {
++  const hash = createHash("sha256");
++  // 单条指针只替换结果，校验时还要匹配发起它的调用及参数。
++  let first = start;
++  if (slots[first]!.entry.message.role === "tool") {
++    while (first > 0 && slots[first]!.entry.message.role === "tool") first--;
++  }
++  for (let i = first; i < start + length; i++) {
++    hash.update(JSON.stringify(identity(slots[i]!.entry.message), orderedFields));
++  }
++  return hash.digest("hex");
++}
++
++function replaceCut(
++  entries: readonly RuntimeMessageEntry[],
++  slots: Slot[],
++  kind: LiveCutSpan["kind"],
++  card: string,
++): RuntimeMessageEntry[] {
++  const { origIndex: start, entry } = slots[0]!;
++  const end = slots.at(-1)!.origIndex;
++  const next = [...entries];
++  if (kind === "pointer") {
++    next[start] = { ...entry, message: { ...entry.message, content: card }, tokens: undefined };
++  } else {
++    const attachments = entries.slice(start, end + 1).filter(isRuntimeAttachmentEntry);
++    next.splice(start, end - start + 1, ...attachments, {
++      kind: "message",
++      message: { role: "user", content: card },
++      metadata: { source: "shared_context" },
++    });
++  }
++  return next;
++}
++
++/** 持久化成功才交付替换结果，存储失败时调用方保留原条目。 */
++async function commitLiveCut(
++  runtime: AgentRuntimeInternal,
++  entries: readonly RuntimeMessageEntry[],
++  slots: Slot[],
++  span: LiveCutSpan,
++  card: ModelInputMessage["content"],
++): Promise<RuntimeMessageEntry[] | undefined> {
++  if (typeof card !== "string") return;
++  const selected = slots.slice(span.start, span.end + 1);
++  if (runtime.sessionStore) {
++    const store = runtime.sessionStore;
++    const anchor = runtime.latestConversationMessageId;
++    if (!anchor || !store.saveSessionEntry || !store.sessionEntries) return;
++    const offset = selected.findIndex(({ entry }) => entry.message.role === "tool");
++    const ordinal = slots
++      .slice(0, span.start)
++      .filter(({ entry }) => entry.message.role === "tool").length;
++    const data: Checkpoint = {
++      anchor,
++      kind: span.kind,
++      start: span.start,
++      length: selected.length,
++      ...(offset < 0 ? {} : { tool: { ordinal, offset } }),
++      digest: fingerprint(slots, span.start, selected.length),
++      card,
++    };
++    const now = runtime.now().getTime();
++    try {
++      await store.saveSessionEntry({
++        id: `${runtime.sessionId}:live:${randomUUID()}`,
++        sessionID: runtime.sessionId,
++        type: ENTRY_TYPE,
++        touchSession: false,
++        time: { created: now, updated: now },
++        data,
++      });
++    } catch {
++      return;
++    }
++  }
++  return replaceCut(entries, selected, span.kind, card);
++}
++
++/** 只重放未被硬压或回滚排除的完整区段，位置或内容不一致时保留原文。 */
++export async function restoreLiveCuts(
++  runtime: AgentRuntimeInternal,
++  active: ReadonlySet<MessageId>,
++) {
++  const store = runtime.sessionStore;
++  if (!store?.sessionEntries || active.size === 0) return;
++  const rows = await store.sessionEntries({ sessionID: runtime.sessionId, type: ENTRY_TYPE });
++  const original = runtime.messageHistory.borrowReadOnlyRuntimeEntries();
++  let entries = original;
++  for (const row of rows) {
++    const parsed = checkpointSchema.safeParse(row.data);
++    if (!parsed.success || !active.has(parsed.data.anchor as MessageId)) continue;
++    const cut = parsed.data;
++    const slots = liveMessageSlots(entries);
++    let start = cut.start;
++    if (cut.tool) {
++      const positions = slots.flatMap(({ entry }, i) => (entry.message.role === "tool" ? [i] : []));
++      const position = positions[cut.tool.ordinal];
++      if (position === undefined) continue;
++      start = position - cut.tool.offset;
++    }
++    if (start < 0 || start + cut.length > slots.length) continue;
++    if (fingerprint(slots, start, cut.length) !== cut.digest) continue;
++    const selected = slots.slice(start, start + cut.length);
++    entries = replaceCut(entries, selected, cut.kind, cut.card);
++  }
++  if (entries !== original) runtime.messageHistory.replaceMessages(entries);
++}
+diff --git a/apps/zcode-cli/packages/core/src/runtime/methods/resume.ts b/apps/zcode-cli/packages/core/src/runtime/methods/resume.ts
+index 3ebe3e63..dc2dfc7c 100644
+--- a/apps/zcode-cli/packages/core/src/runtime/methods/resume.ts
++++ b/apps/zcode-cli/packages/core/src/runtime/methods/resume.ts
+@@ -38,6 +38,7 @@ import {
+ } from "./workspace-checkpoint-persistence.js";
+ import { mainTurnCacheHitAggregateFromMessages } from "./turn-model-step-usage.js";
+ import { loadPromptSnapshot } from "../helpers/prompt-snapshot.js";
++import { restoreLiveCuts } from "./microcompact.js";
+ import { stageSessionStartContext } from "./hooks.js";
+ import { collectPreviousRuntimeAgentInterruptions } from "./background-notifications.js";
+ import { isSubagentDispatchToolName } from "../../tool/compat.js";
+@@ -208,6 +209,7 @@ export async function resumeFromStore(
+     rewindKeptMessageIds,
+     rewindTargetMessageId,
+   });
++  await restoreLiveCuts(this, new Set(timelineActiveMessages.map((message) => message.info.id)));
+   const latestAssistant = [...timelineActiveMessages]
+     .reverse()
+     .find((message) => message.info.role === "assistant");
+diff --git a/apps/zcode-cli/packages/core/src/runtime/methods/rewind-message.ts b/apps/zcode-cli/packages/core/src/runtime/methods/rewind-message.ts
+index c8045a3c..5a6be095 100644
+--- a/apps/zcode-cli/packages/core/src/runtime/methods/rewind-message.ts
++++ b/apps/zcode-cli/packages/core/src/runtime/methods/rewind-message.ts
+@@ -42,6 +42,7 @@ import type {
+ } from "../types.js";
+ import type { AgentRuntimeInternal } from "../internal.js";
+ import { rebuildContextPrefix } from "./context-refresh.js";
++import { restoreLiveCuts } from "./microcompact.js";
+ import { mainTurnCacheHitAggregateFromMessages } from "./turn-model-step-usage.js";
+
+ export async function rewindToMessage(
+@@ -791,6 +792,7 @@ async function rebuildConversationDerivedState(
+     ...branchOptions,
+     includeCompactPreservedSegment: false,
+   });
++  await restoreLiveCuts(this, new Set(timelineActiveMessages.map((message) => message.info.id)));
+   const latestAssistant = [...timelineActiveMessages]
+     .reverse()
+     .find((message) => message.info.role === "assistant");
+diff --git a/apps/zcode-cli/packages/core/src/runtime/methods/turn-loop-state.ts b/apps/zcode-cli/packages/core/src/runtime/methods/turn-loop-state.ts
+index 59ae6595..22c08e5f 100644
+--- a/apps/zcode-cli/packages/core/src/runtime/methods/turn-loop-state.ts
++++ b/apps/zcode-cli/packages/core/src/runtime/methods/turn-loop-state.ts
+@@ -79,6 +79,7 @@ export interface ReactiveCompactLoopContext {
+ }
+
+ export interface TurnRequestState {
++  liveCutSkipReason?: string;
+   /** 本次请求候选，只有提交有效 assistant 时才成为历史事实。 */
+   toolSearchDelivery?: ToolSearchDelivery;
+   entries: readonly RuntimeMessageEntry[];
+diff --git a/apps/zcode-cli/packages/core/src/runtime/methods/turn-model-step.ts b/apps/zcode-cli/packages/core/src/runtime/methods/turn-model-step.ts
+index 661cd2a9..7f693843 100644
+--- a/apps/zcode-cli/packages/core/src/runtime/methods/turn-model-step.ts
++++ b/apps/zcode-cli/packages/core/src/runtime/methods/turn-model-step.ts
+@@ -798,6 +798,9 @@ async function runModelBackedTurnStepImpl(
+       stopReason: result.finishReason,
+       usage: result.usage,
+       ...(cacheHit ? { cacheHit } : {}),
++      ...(state.turnRequestState.liveCutSkipReason
++        ? { liveCutSkipReason: state.turnRequestState.liveCutSkipReason }
++        : {}),
+       ...(fileChanges ? { fileChanges } : {}),
+       ...(querySource === "main_turn" && result.contextUsageBreakdown
+         ? { contextUsageBreakdown: result.contextUsageBreakdown }
+diff --git a/apps/zcode-cli/packages/core/tests/live-compact-nma.test.ts b/apps/zcode-cli/packages/core/tests/live-compact-nma.test.ts
+new file mode 100644
+index 00000000..b356461d
+--- /dev/null
++++ b/apps/zcode-cli/packages/core/tests/live-compact-nma.test.ts
+@@ -0,0 +1,454 @@
++import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
++import { tmpdir } from "node:os";
++import { dirname, join } from "node:path";
++import { afterEach, describe, expect, it } from "vitest";
++import {
++  LIVE_COMPACT_MARKER,
++  appendPinAnchorsInstruction,
++  applyLiveCut,
++  buildCompactPrompt,
++  formatPinAnchorsBlock,
++  getAutoCompactThreshold,
++  loadPinAnchors,
++  shouldAutoCompact,
++  writeShadowBackup,
++  type LiveCompactMessage,
++} from "../src/compact/index.js";
++
++const tempDirs: string[] = [];
++
++function makeTempDir(): string {
++  const dir = mkdtempSync(join(tmpdir(), "nma-compact-test-"));
++  tempDirs.push(dir);
++  return dir;
++}
++
++afterEach(() => {
++  while (tempDirs.length > 0) {
++    const dir = tempDirs.pop()!;
++    rmSync(dir, { recursive: true, force: true });
++  }
++});
++
++function makeToolRound(id: string, bodyChars: number, extraLine = ""): LiveCompactMessage[] {
++  const filler = "x ".repeat(Math.max(10, Math.floor(bodyChars / 2)));
++  const content = extraLine ? `${extraLine}\n${filler}` : filler;
++  return [
++    {
++      role: "assistant",
++      content: `Calling tool ${id}`,
++      toolCalls: [{ id, name: "Read", input: { path: `file_${id}.txt` } }],
++    },
++    {
++      role: "tool",
++      toolCallId: id,
++      toolName: "Read",
++      content,
++    },
++  ];
++}
++
++function assertBalancedToolPairs(messages: readonly LiveCompactMessage[]): void {
++  let open = new Set<string>();
++  for (const msg of messages) {
++    if (msg.role === "assistant" && msg.toolCalls?.length) {
++      for (const call of msg.toolCalls) {
++        open.add(call.id);
++      }
++    } else if (msg.role === "tool") {
++      expect(msg.toolCallId).toBeTruthy();
++      expect(open.has(msg.toolCallId!)).toBe(true);
++      open.delete(msg.toolCallId!);
++    }
++  }
++  expect(open.size).toBe(0);
++}
++
++describe("live-compact prefix preservation, tool pairing, shadow backup, and pin anchors", () => {
++  it("preserves monotonic prefix floor and keeps balanced tool pairs across multiple cuts", async () => {
++    const dir = makeTempDir();
++    const shadowDir = join(dir, "shadow");
++    const messages: LiveCompactMessage[] = [
++      { role: "user", content: "Initial task contract prompt" },
++      ...makeToolRound("call_1", 10_000, "doi: 10.1000/test.2026"),
++      ...makeToolRound("call_2", 10_000, "$$\\frac{dy}{dt} = -k y$$"),
++      ...makeToolRound("call_3", 4_000),
++      ...makeToolRound("call_4", 4_000),
++      ...makeToolRound("call_5", 4_000),
++    ];
++
++    const first = await applyLiveCut({
++      messages,
++      options: {
++        liveCutMinTokens: 500,
++        keepRounds: 3,
++        chunkMinTokens: 200,
++        chunkMaxTokens: 32_000,
++        pointerTokens: 32_000,
++        shadowDir,
++        sessionId: "sess-prefix",
++      },
++      makeCheckpointMessage: (text) => ({ role: "user", content: text }),
++      replaceToolContent: (msg, text) => ({ ...msg, content: text }),
++    });
++
++    expect(first.applied).toBe(true);
++    expect(first.tokensSaved).toBeGreaterThan(0);
++    expect(first.shadowFile).toBeTruthy();
++    expect(existsSync(first.shadowFile!)).toBe(true);
++    expect(first.messages[0]).toEqual(messages[0]);
++    assertBalancedToolPairs(first.messages);
++
++    // Append new rounds and cut again: earlier checkpoint and prefix stay byte-for-byte untouched.
++    const prefixBeforeSecondCut = first.messages.slice(0, first.floorIndex);
++    const expanded: LiveCompactMessage[] = [
++      ...first.messages,
++      ...makeToolRound("call_6", 12_000),
++      ...makeToolRound("call_7", 4_000),
++      ...makeToolRound("call_8", 4_000),
++    ];
++
++    const second = await applyLiveCut({
++      messages: expanded,
++      options: {
++        liveCutMinTokens: 500,
++        keepRounds: 3,
++        chunkMinTokens: 200,
++        chunkMaxTokens: 32_000,
++        pointerTokens: 32_000,
++        minFloorIndex: first.floorIndex,
++        shadowDir,
++        sessionId: "sess-prefix",
++      },
++      makeCheckpointMessage: (text) => ({ role: "user", content: text }),
++      replaceToolContent: (msg, text) => ({ ...msg, content: text }),
++    });
++
++    expect(second.applied).toBe(true);
++    expect(second.floorIndex).toBeGreaterThanOrEqual(first.floorIndex);
++    expect(second.messages.slice(0, first.floorIndex)).toEqual(prefixBeforeSecondCut);
++    assertBalancedToolPairs(second.messages);
++  });
++
++  it("cuts completed tools after a follow-up without absorbing the instruction or recent rounds", async () => {
++    const prefix: LiveCompactMessage[] = [
++      { role: "user", content: "Say ok." },
++      { role: "assistant", content: "ok" },
++      { role: "user", content: "Calculate the matrix with dataset B." },
++    ];
++    const recent = ["last_1", "last_2", "last_3"].flatMap((id) => makeToolRound(id, 500));
++    const result = await applyLiveCut({
++      messages: [...prefix, ...makeToolRound("read_data", 12000), ...recent],
++      options: { shadowDir: makeTempDir(), liveCutMinTokens: 1000 },
++      makeCheckpointMessage: (content) => ({ role: "user", content }),
++      replaceToolContent: (message, content) => ({ ...message, content }),
++    });
++    expect(result.applied).toBe(true);
++    expect(result.messages.slice(0, prefix.length)).toEqual(prefix);
++    expect(result.clearedToolCallIds).toEqual(["read_data"]);
++    expect(result.messages.slice(-recent.length)).toEqual(recent);
++    assertBalancedToolPairs(result.messages);
++  });
++
++  it("pointerizes oversized failed tool output while retaining error diagnostics", async () => {
++    const dir = makeTempDir();
++    const shadowDir = join(dir, "shadow");
++    const hugeFailure = [
++      "Traceback (most recent call last):",
++      '  File "solve_q2.py", line 42, in <module>',
++      "ValueError: singular matrix in constraint block",
++      "padding ".repeat(8_000),
++      "[exit code: 1]",
++    ].join("\n");
++
++    const messages: LiveCompactMessage[] = [
++      { role: "user", content: "Run solver" },
++      {
++        role: "assistant",
++        content: "Running solve_q2.py",
++        toolCalls: [{ id: "big_fail", name: "Bash", input: { command: "python solve_q2.py" } }],
++      },
++      {
++        role: "tool",
++        toolCallId: "big_fail",
++        toolName: "Bash",
++        isError: true,
++        content: hugeFailure,
++      },
++      ...makeToolRound("keep_1", 500),
++      ...makeToolRound("keep_2", 500),
++      ...makeToolRound("keep_3", 500),
++    ];
++
++    const res = await applyLiveCut({
++      messages,
++      options: {
++        liveCutMinTokens: 500,
++        keepRounds: 3,
++        pointerTokens: 2_000,
++        shadowDir,
++        sessionId: "sess-ptr",
++      },
++      makeCheckpointMessage: (text) => ({ role: "user", content: text }),
++      replaceToolContent: (msg, text) => ({ ...msg, content: text }),
++    });
++
++    expect(res.applied).toBe(true);
++    expect(res.pointerCount).toBe(1);
++    assertBalancedToolPairs(res.messages);
++    const replacedTool = res.messages[2]!;
++    expect(String(replacedTool.content)).toContain(LIVE_COMPACT_MARKER);
++    expect(String(replacedTool.content)).toContain("ValueError: singular matrix");
++    expect(String(replacedTool.content)).toContain("[exit code: 1]");
++  });
++
++  it("fails closed without mutating history when shadow backup fails", async () => {
++    const messages: LiveCompactMessage[] = [
++      { role: "user", content: "Task" },
++      ...makeToolRound("c1", 12_000),
++      ...makeToolRound("c2", 1_000),
++      ...makeToolRound("c3", 1_000),
++      ...makeToolRound("c4", 1_000),
++    ];
++
++    const res = await applyLiveCut({
++      messages,
++      options: {
++        liveCutMinTokens: 500,
++        keepRounds: 3,
++        chunkMinTokens: 200,
++        shadowDir: "/unused",
++        shadowWriter: () => ({ ok: false, error: "simulated disk write failure" }),
++      },
++      makeCheckpointMessage: (text) => ({ role: "user", content: text }),
++      replaceToolContent: (msg, text) => ({ ...msg, content: text }),
++    });
++
++    expect(res.applied).toBe(false);
++    expect(res.reason).toBe("shadow_backup_failed");
++    expect(res.messages).toEqual(messages);
++  });
++
++  it("preserves both originals when a resumed writer reuses the session directory", async () => {
++    const target = { shadowDir: makeTempDir(), sessionId: "sess_test" };
++    const first = await writeShadowBackup({ ...target, payload: { value: "first" } });
++    const next = await writeShadowBackup({ ...target, payload: { value: "second" } });
++    expect(first.ok && next.ok).toBe(true);
++    expect(JSON.parse(readFileSync(first.filePath!, "utf8")).value).toBe("first");
++    expect(JSON.parse(readFileSync(next.filePath!, "utf8")).value).toBe("second");
++    expect(next.filePath).not.toBe(first.filePath);
++  });
++
++  it("publishes only one complete original if two writers claim the same name", async () => {
++    const target = { shadowDir: makeTempDir(), sessionId: "sess_parallel" };
++    const results = await Promise.all(
++      ["first", "second"].map((value) =>
++        writeShadowBackup(
++          { ...target, payload: { value } },
++          "aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee",
++        ),
++      ),
++    );
++    expect(results.filter((result) => result.ok)).toHaveLength(1);
++    const winner = results.findIndex((result) => result.ok);
++    const saved = JSON.parse(readFileSync(results[winner]!.filePath!, "utf8"));
++    expect(saved.value).toBe(["first", "second"][winner]);
++  });
++
++  it("isolates session names and keeps existing files when capacity is exhausted", async () => {
++    const target = { shadowDir: makeTempDir(), payload: { data: "a".repeat(200) } };
++    const [a, b] = await Promise.all(
++      ["a/b", "a b"].map((sessionId) => writeShadowBackup({ ...target, sessionId })),
++    );
++    expect(dirname(a!.filePath!)).not.toBe(dirname(b!.filePath!));
++    expect(dirname(a!.filePath!)).toBe(
++      join(target.shadowDir, "id_c14cddc033f64b9dea80ea675cf280a015e672516090a5626781153dc68fea11"),
++    );
++    const full = await writeShadowBackup({ ...target, sessionId: "a b", maxBytes: 300 });
++    expect(full.ok).toBe(false);
++    expect(full.reason).toBe("shadow_capacity");
++    expect(JSON.parse(readFileSync(b!.filePath!, "utf8"))).toEqual(target.payload);
++  });
++
++  it("describes media and distinguishes a diagnostic from a successful response", async () => {
++    const media = makeToolRound("plot", 500);
++    const dataUrl = "data:image/png;base64,iVBORw0KGgo=";
++    media[1]!.content = [{ type: "image", mediaType: "image/png", dataUrl }];
++    const failed = makeToolRound("check", 500);
++    failed[1]!.content = JSON.stringify({ ok: false, error: "DIAG_TEST_FAILED" });
++    const messages: LiveCompactMessage[] = [
++      ...media,
++      ...failed,
++      ...makeToolRound("data", 12000),
++      ...makeToolRound("last", 500),
++    ];
++    const cut = await applyLiveCut({
++      messages,
++      options: { shadowDir: makeTempDir(), liveCutMinTokens: 1000, keepRounds: 1 },
++      makeCheckpointMessage: (content) => ({ role: "user", content }),
++      replaceToolContent: (message, content) => ({ ...message, content }),
++    });
++    const card = String(cut.messages[0]!.content);
++    expect(card).toContain("image/png");
++    expect(card).not.toContain(dataUrl);
++    expect(card).toContain("[Read:check] FAILED");
++    expect(card).toContain("DIAG_TEST_FAILED");
++    expect(card).toContain("[Read:data] ok");
++    expect(readFileSync(cut.shadowFile!, "utf8")).toContain(dataUrl);
++  });
++
++  it("rejects marginal savings before writing a backup", async () => {
++    const messages = [...makeToolRound("old", 800), ...makeToolRound("last", 3000)];
++    let writes = 0;
++    const cut = await applyLiveCut({
++      messages,
++      options: {
++        liveCutMinTokens: 500,
++        keepRounds: 1,
++        chunkMinTokens: 100,
++        shadowDir: makeTempDir(),
++        shadowWriter: () => {
++          writes++;
++          return { ok: true, filePath: "cut.json" };
++        },
++      },
++      makeCheckpointMessage: (content) => ({ role: "user", content }),
++      replaceToolContent: (message, content) => ({ ...message, content }),
++    });
++    expect(writes).toBe(0);
++    expect(cut.reason).toBe("not_worthwhile");
++    expect(cut.messages).toEqual(messages);
++  });
++
++  it("requires a verified backup before replacing history", async () => {
++    const messages = [...makeToolRound("old", 12000), ...makeToolRound("last", 500)];
++    const cut = await applyLiveCut({
++      messages,
++      options: { liveCutMinTokens: 500, keepRounds: 1 },
++      makeCheckpointMessage: (content) => ({ role: "user", content }),
++      replaceToolContent: (message, content) => ({ ...message, content }),
++    });
++    expect(cut.applied).toBe(false);
++    expect(cut.reason).toBe("shadow_backup_failed");
++    expect(cut.messages).toEqual(messages);
++  });
++
++  it("writes atomic shadow backup with verified SHA256 digest", async () => {
++    const dir = makeTempDir();
++    const res = await writeShadowBackup({
++      shadowDir: join(dir, "shadow"),
++      sessionId: "s/1:bad*chars",
++      payload: { hello: "world", count: 42 },
++    });
++    expect(res.ok).toBe(true);
++    expect(res.filePath).toBeTruthy();
++    expect(res.sha256).toMatch(/^[a-f0-9]{64}$/);
++    const reloaded = JSON.parse(readFileSync(res.filePath!, "utf8")) as { count: number };
++    expect(reloaded.count).toBe(42);
++  });
++
++  it("preserves all 5 pin anchor categories in live extract and hard compact prompt", async () => {
++    const dir = makeTempDir();
++    const pinFile = join(dir, "pin_anchors.json");
++    writeFileSync(
++      pinFile,
++      JSON.stringify({
++        task_contract_numbers: ["page_width_mm=160.0"],
++        user_decisions_rejected: ["REJECTED_GENETIC_ALGORITHM_Q2"],
++        active_repair_ticket: ["TICKET-42: fix fig_q2 overlap"],
++        current_scope_allowlist: ["work/code/problem_2.py"],
++        artifact_manifest_head: ["work/reports/DERIVATION_LEDGER.md#sha256:abc123"],
++      }),
++      "utf8",
++    );
++
++    const loaded = loadPinAnchors(pinFile);
++    expect(loaded).not.toBeNull();
++    const block = formatPinAnchorsBlock(loaded);
++    const hardPrompt = buildCompactPrompt(appendPinAnchorsInstruction("Keep formulas", block));
++
++    expect(hardPrompt).toContain("page_width_mm=160.0");
++    expect(hardPrompt).toContain("REJECTED_GENETIC_ALGORITHM_Q2");
++    expect(hardPrompt).toContain("TICKET-42: fix fig_q2 overlap");
++    expect(hardPrompt).toContain("work/code/problem_2.py");
++    expect(hardPrompt).toContain("work/reports/DERIVATION_LEDGER.md#sha256:abc123");
++
++    const messages: LiveCompactMessage[] = [
++      { role: "user", content: "Solve problem" },
++      ...makeToolRound("c1", 10_000, "Note: REJECTED_GENETIC_ALGORITHM_Q2 applies"),
++      ...makeToolRound("c2", 1_000),
++      ...makeToolRound("c3", 1_000),
++      ...makeToolRound("c4", 1_000),
++    ];
++    const res = await applyLiveCut({
++      messages,
++      options: {
++        liveCutMinTokens: 500,
++        keepRounds: 3,
++        chunkMinTokens: 200,
++        shadowDir: makeTempDir(),
++        pinAnchorsFile: pinFile,
++      },
++      makeCheckpointMessage: (text) => ({ role: "user", content: text }),
++      replaceToolContent: (msg, text) => ({ ...msg, content: text }),
++    });
++    expect(res.applied).toBe(true);
++    expect(String(res.messages[1]?.content)).toContain("REJECTED_GENETIC_ALGORITHM_Q2");
++  });
++
++  it("enforces exact hardThresholdTokens clamping for 500K, 1M, 200K, and mode=off", () => {
++    // 500K + 32K out => 450K; 500K + 64K out => safely clamped to 447K
++    expect(
++      getAutoCompactThreshold({
++        contextWindow: 500_000,
++        maxOutputTokens: 32_768,
++        hardThresholdTokens: 450_000,
++      }),
++    ).toBe(450_000);
++    expect(
++      getAutoCompactThreshold({
++        contextWindow: 500_000,
++        maxOutputTokens: 65_536,
++        hardThresholdTokens: 450_000,
++      }),
++    ).toBe(447_000);
++
++    // 1M + 32K or 64K out => 550K
++    expect(
++      getAutoCompactThreshold({
++        contextWindow: 1_000_000,
++        maxOutputTokens: 32_768,
++        hardThresholdTokens: 550_000,
++      }),
++    ).toBe(550_000);
++    expect(
++      getAutoCompactThreshold({
++        contextWindow: 1_000_000,
++        maxOutputTokens: 65_536,
++        hardThresholdTokens: 550_000,
++      }),
++    ).toBe(550_000);
++
++    // 200K + 32K out => 166K even if hardThresholdTokens is 550K
++    expect(
++      getAutoCompactThreshold({
++        contextWindow: 200_000,
++        maxOutputTokens: 32_768,
++        hardThresholdTokens: 550_000,
++      }),
++    ).toBe(166_000);
++
++    // mode="off" completely disables auto compact
++    const offDecision = shouldAutoCompact({
++      messages: [
++        { role: "user", content: "a" },
++        { role: "assistant", content: "b" },
++        { role: "user", content: "c" },
++      ],
++      config: { mode: "off", contextWindow: 500_000 },
++      hasEnoughHistory: true,
++    });
++    expect(offDecision.shouldCompact).toBe(false);
++    expect(offDecision.reason).toBe("disabled");
++  });
++});
+diff --git a/apps/zcode-cli/packages/core/tests/live-replay.test.ts b/apps/zcode-cli/packages/core/tests/live-replay.test.ts
+new file mode 100644
+index 00000000..e693e98d
+--- /dev/null
++++ b/apps/zcode-cli/packages/core/tests/live-replay.test.ts
+@@ -0,0 +1,247 @@
++/** 会话重建时只采用本分支上与原消息一致的小切记录。 */
++import { mkdtempSync, rmSync } from "node:fs";
++import { tmpdir } from "node:os";
++import { join } from "node:path";
++import {
++  CompactPhase,
++  createMessageId,
++  createRootTraceContext,
++  createSessionId,
++  type SessionEntryInfo,
++  type SessionEvent,
++} from "@zcode/contracts";
++import { afterAll, describe, expect, it } from "vitest";
++import {
++  createRuntimeAssistantEntry,
++  createRuntimeToolResultEntry,
++  createRuntimeUserEntry,
++  MessageHistoryImpl,
++  type RuntimeMessageEntry,
++} from "../src/agent/message-history.js";
++import { LIVE_COMPACT_MARKER } from "../src/compact/index.js";
++import type { AgentRuntimeInternal } from "../src/runtime/internal.js";
++import { microcompactIfNeeded, restoreLiveCuts } from "../src/runtime/methods/microcompact.js";
++import type { TurnRequestState } from "../src/runtime/methods/turn-loop-state.js";
++import { createTestRuntimeModel } from "./test-runtime-model.js";
++
++const sessionId = createSessionId("sess_replay");
++const shadowDir = mkdtempSync(join(tmpdir(), "live-replay-"));
++afterAll(() => rmSync(shadowDir, { recursive: true, force: true }));
++const anchor = createMessageId("msg_anchor");
++const model = createTestRuntimeModel({
++  contextWindow: 500_000,
++  generateText: async () => {
++    throw new Error("Unexpected model request");
++  },
++});
++
++function round(id: string, text: string): RuntimeMessageEntry[] {
++  return [
++    createRuntimeAssistantEntry("", [{ id, name: "Read", input: { path: id } }]),
++    createRuntimeToolResultEntry(id, "Read", text, false),
++  ];
++}
++
++const request = [
++  createRuntimeUserEntry("Keep this instruction"),
++  ...round("first", "payload ".repeat(2200)),
++  ...round("last", "recent"),
++];
++
++function makeRuntime(records: SessionEntryInfo[], pointerTokens = 32_000) {
++  const messageHistory = new MessageHistoryImpl();
++  messageHistory.init("system");
++  messageHistory.addEntries(request);
++  return {
++    config: {
++      compact: {
++        mode: "live_plus_hard",
++        shadowDir,
++        liveCutMinTokens: 1000,
++        keepRounds: 1,
++        pointerTokens,
++      },
++    },
++    messageHistory,
++    sessionId,
++    latestConversationMessageId: anchor,
++    now: () => new Date(1000),
++    sessionStore: {
++      saveSessionEntry: async (entry: SessionEntryInfo) => {
++        records.push(structuredClone(entry));
++      },
++      sessionEntries: async () => structuredClone(records),
++    },
++    createEvent: (type: string, payload: unknown) => ({ type, payload }),
++    appendEvent: async () => {},
++  } as unknown as AgentRuntimeInternal;
++}
++
++async function execute(runtime: AgentRuntimeInternal) {
++  const events: SessionEvent[] = [];
++  const state: TurnRequestState = {
++    entries: runtime.messageHistory.toRuntimeEntries(),
++    outputTokenContinuationCount: 0,
++  };
++  await microcompactIfNeeded.call(
++    runtime,
++    createRootTraceContext({ sessionId }),
++    events,
++    undefined,
++    {
++      model,
++      modelStepIndex: 2,
++      phase: CompactPhase.MidTurn,
++      turnRequestState: state,
++    },
++  );
++  return { events, state };
++}
++
++describe("live compaction replay", () => {
++  it("commits the checkpoint before replacing any history or publishing a cut", async () => {
++    const runtime = makeRuntime([]);
++    const original = runtime.messageHistory.toRuntimeEntries();
++    runtime.sessionStore!.saveSessionEntry = async () => {
++      throw new Error("write failed");
++    };
++    const { events, state } = await execute(runtime);
++    expect(state.entries).toEqual(original);
++    expect(runtime.messageHistory.toRuntimeEntries()).toEqual(original);
++    expect(events).toHaveLength(0);
++    expect(state.liveCutSkipReason).toBe("checkpoint_failed");
++  });
++
++  it("persists a compact card without copying the original tool payload", async () => {
++    const records: SessionEntryInfo[] = [];
++    const { events } = await execute(makeRuntime(records));
++    expect(events).toHaveLength(1);
++    expect(records).toHaveLength(1);
++    expect(JSON.stringify(records)).toContain(LIVE_COMPACT_MARKER);
++    expect(JSON.stringify(records)).not.toContain("payload ".repeat(500));
++  });
++
++  it.each([2_000, 32_000])(
++    "replays identical messages with pointer threshold %i",
++    async (threshold) => {
++      const records: SessionEntryInfo[] = [];
++      const warm = makeRuntime(records, threshold);
++      const { events } = await execute(warm);
++      expect(events).toHaveLength(1);
++      const resumed = makeRuntime(records);
++      resumed.messageHistory.addEntries([createRuntimeUserEntry("next instruction")]);
++      await restoreLiveCuts(resumed, new Set([anchor]));
++      expect(resumed.messageHistory.toRuntimeEntries()).toEqual([
++        ...warm.messageHistory.toRuntimeEntries(),
++        createRuntimeUserEntry("next instruction"),
++      ]);
++      expect(records).toHaveLength(1);
++    },
++  );
++
++  it("ignores a checkpoint after rewind or hard compaction excludes its anchor", async () => {
++    const records: SessionEntryInfo[] = [];
++    await execute(makeRuntime(records));
++    const resumed = makeRuntime(records);
++    const original = resumed.messageHistory.toRuntimeEntries();
++    await restoreLiveCuts(resumed, new Set([createMessageId("msg_replacement")]));
++    expect(resumed.messageHistory.toRuntimeEntries()).toEqual(original);
++  });
++
++  it("never substitutes a different result with the same tool id", async () => {
++    const records: SessionEntryInfo[] = [];
++    await execute(makeRuntime(records));
++    const resumed = makeRuntime(records);
++    resumed.messageHistory.replaceMessages([
++      request[0]!,
++      ...round("first", "different result"),
++      ...request.slice(3),
++    ]);
++    const original = resumed.messageHistory.toRuntimeEntries();
++    await restoreLiveCuts(resumed, new Set([anchor]));
++    expect(resumed.messageHistory.toRuntimeEntries()).toEqual(original);
++  });
++
++  it.each([2_000, 32_000])(
++    "matches arguments structurally even with reused ids and identical output at %i",
++    async (threshold) => {
++      const records: SessionEntryInfo[] = [];
++      const warm = makeRuntime(records, threshold);
++      const history = (input: unknown) => [
++        request[0]!,
++        createRuntimeAssistantEntry("", [{ id: "first", name: "Read", input }]),
++        ...request.slice(2),
++      ];
++      warm.messageHistory.replaceMessages(
++        history({ path: "first", limits: { offset: 0, count: 4 } }),
++      );
++      await execute(warm);
++      expect(records).toHaveLength(1);
++      const resumed = makeRuntime(records);
++      resumed.messageHistory.replaceMessages(
++        history({ limits: { count: 4, offset: 0 }, path: "first" }),
++      );
++      await restoreLiveCuts(resumed, new Set([anchor]));
++      expect(JSON.stringify(resumed.messageHistory.toRuntimeEntries())).toContain(
++        LIVE_COMPACT_MARKER,
++      );
++      resumed.messageHistory.replaceMessages(
++        history({ limits: { count: 4, offset: 1 }, path: "first" }),
++      );
++      await restoreLiveCuts(resumed, new Set([anchor]));
++      expect(JSON.stringify(resumed.messageHistory.toRuntimeEntries())).not.toContain(
++        LIVE_COMPACT_MARKER,
++      );
++    },
++  );
++
++  it("replays multiple cuts in order with media, attachments and repeated ids", async () => {
++    const records: SessionEntryInfo[] = [];
++    const warm = makeRuntime(records);
++    const media = {
++      type: "image" as const,
++      mediaType: "image/png",
++      dataUrl: "data:image/png;base64,AA==",
++    };
++    const attachment = {
++      kind: "attachment" as const,
++      content: "reminder",
++      metadata: { source: "shared_context" as const },
++    };
++    const imageRound = [
++      createRuntimeAssistantEntry("", [{ id: "img", name: "Read", input: {} }]),
++      attachment,
++      createRuntimeToolResultEntry("img", "Read", [media], false),
++    ];
++    const first = [request[0]!, ...imageRound, ...request.slice(1)];
++    warm.messageHistory.replaceMessages(first);
++    await execute(warm);
++    const second = [createRuntimeUserEntry("continue"), ...request.slice(1)];
++    warm.messageHistory.addEntries(second);
++    await execute(warm);
++    expect(records).toHaveLength(2);
++    const resumed = makeRuntime(records);
++    const hydrated = createRuntimeToolResultEntry(
++      "img",
++      "Read",
++      [
++        {
++          ...media,
++          source: { kind: "inline", id: "asset" },
++        },
++      ],
++      false,
++    );
++    resumed.messageHistory.replaceMessages([
++      ...first.slice(0, 3),
++      hydrated,
++      ...first.slice(4),
++      ...second,
++    ]);
++    await restoreLiveCuts(resumed, new Set([anchor]));
++    const restored = resumed.messageHistory.toRuntimeEntries();
++    expect(restored).toContainEqual(attachment);
++    expect(JSON.stringify(restored)).not.toContain("data:image/png");
++    expect(restored).toEqual(warm.messageHistory.toRuntimeEntries());
++  });
++});

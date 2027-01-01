@@ -1,0 +1,668 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>三任务分阶段统计预测、关联规则与混合效应建模框架</title>
+<style>
+  :root {
+    --canvas-bg: #ffffff;
+    --panel-bg: #f3f3f3;
+    --ink-primary: #1a1a1a;
+    --ink-secondary: #4d4d4d;
+    --ink-muted: #7f7f7f;
+    --grid-line: #d6d6d6;
+
+    /* Blue: PART 1 & Consequent */
+    --c1: #5b9bd5;
+    --c1-soft: #c8ddef;
+    --c1-tint: #9dc3e6;
+    --c1-ink: #0070c0;
+
+    /* Green: PART 3 & GRI & Brace */
+    --c2: #548235;
+    --c2-soft: #e2efda;
+    --c2-tint: #c5e0b4;
+    --c2-ink: #385723;
+
+    /* Red-Orange: TASK/PART Headers & Antecedent */
+    --c3: #e8380d;
+    --c3-soft: #fdebe7;
+    --c3-tint: #f8cbc0;
+    --c3-ink: #e51c1c;
+
+    /* Gold/Yellow: PART 2 */
+    --c4: #bf9000;
+    --c4-soft: #fff8e6;
+    --c4-tint: #ffe699;
+    --c4-ink: #7f6000;
+
+    /* Rose Pink: TASK 2 Fixed/Random/Model & Brace */
+    --c5: #f06292;
+    --c5-soft: #fce4f0;
+    --c5-tint: #fbd9e9;
+    --c5-ink: #c2185b;
+
+    /* Neutral Grey: Dashed Frames & Statistical Boxes */
+    --c6: #7f7f7f;
+    --c6-soft: #f3f3f3;
+    --c6-tint: #d9d9d9;
+    --c6-ink: #333333;
+  }
+
+  * {
+    margin: 0;
+    padding: 0;
+    box-sizing: border-box;
+  }
+
+  html, body {
+    margin: 0;
+    padding: 0;
+    background: var(--canvas-bg);
+    color: var(--ink-primary);
+    font-family: "Times New Roman", "Noto Serif SC", "Source Han Serif SC", "STSong", "SimSun", Georgia, serif;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  .fig {
+    width: 800px;
+    height: 703px;
+    background: var(--canvas-bg);
+    position: relative;
+    overflow: hidden;
+  }
+
+  /* ===== Background Dashed Containers ===== */
+  .zone-bg {
+    position: absolute;
+    background: var(--panel-bg);
+    z-index: 0;
+  }
+
+  /* ===== Full-Canvas Vector Layer (Dashed Frames, Braces, Arrows, Emblem) ===== */
+  .svg-layer {
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 800px;
+    height: 703px;
+    z-index: 3;
+    pointer-events: none;
+  }
+
+  /* ===== Section & Part Italic Serif Labels ===== */
+  .task-lbl {
+    position: absolute;
+    font-family: "Times New Roman", Georgia, serif;
+    font-size: 18px;
+    font-weight: 700;
+    font-style: italic;
+    color: var(--c3);
+    line-height: 1.1;
+    letter-spacing: 0.2px;
+    z-index: 4;
+  }
+
+  .part-lbl {
+    position: absolute;
+    font-family: "Times New Roman", Georgia, serif;
+    font-size: 14.5px;
+    font-weight: 700;
+    font-style: italic;
+    color: var(--c3);
+    line-height: 1.1;
+    letter-spacing: 0.2px;
+    z-index: 4;
+  }
+
+  /* ===== Generic Box Base ===== */
+  .box {
+    position: absolute;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    font-size: 14px;
+    line-height: 1.25;
+    color: var(--ink-primary);
+    border-radius: 0;
+    z-index: 2;
+  }
+
+  /* ===== PART 1 Blue Boxes ===== */
+  .p1-dot {
+    background: var(--c1-soft);
+    border: 1.25px dotted var(--c6);
+    padding: 0 6px;
+  }
+
+  .p1-bold-italic {
+    font-weight: 700;
+    font-style: italic;
+  }
+
+  .p1-split {
+    position: absolute;
+    border: 1.3px solid var(--c1-tint);
+    border-radius: 0;
+    display: flex;
+    flex-direction: column;
+    z-index: 2;
+    overflow: hidden;
+  }
+  .p1-split-top {
+    flex: 0 0 28px;
+    background: var(--c1-tint);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 14px;
+    color: var(--ink-primary);
+    line-height: 1.15;
+  }
+  .p1-split-bot {
+    flex: 1 1 auto;
+    background: var(--canvas-bg);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 13.2px;
+    color: var(--ink-primary);
+    line-height: 1.15;
+  }
+
+  .p1-leaf {
+    background: var(--canvas-bg);
+    border: 1.3px solid var(--c1-tint);
+    font-size: 13.5px;
+    padding: 0 4px;
+  }
+
+  /* ===== PART 2 Yellow Boxes ===== */
+  .p2-fill {
+    background: var(--c4-tint);
+    border: 1.3px dashed var(--c4);
+    padding: 2px 8px;
+  }
+
+  .p2-hollow {
+    background: transparent;
+    border: 1.3px dashed var(--c4);
+    font-size: 13.5px;
+    padding: 0 8px;
+  }
+
+  /* ===== PART 3 Green Boxes ===== */
+  .p3-dot {
+    background: var(--c2-tint);
+    border: 1.3px dotted var(--ink-primary);
+    flex-direction: row;
+    white-space: nowrap;
+    padding: 0 6px;
+  }
+
+  .p3-solid {
+    background: var(--c2-tint);
+    border: none;
+    padding: 0 8px;
+  }
+
+  .p3-corr {
+    position: absolute;
+    background: var(--canvas-bg);
+    border: 1.5px solid var(--c2);
+    border-radius: 0;
+    z-index: 2;
+  }
+  .p3-corr-hdr {
+    height: 23px;
+    background: var(--c2-tint);
+    border-bottom: 1.2px solid var(--c2);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 14px;
+    font-weight: 700;
+    color: var(--ink-primary);
+    line-height: 1.1;
+  }
+
+  .corr-tag {
+    position: absolute;
+    font-size: 12.8px;
+    font-style: italic;
+    line-height: 1.1;
+    text-align: center;
+    z-index: 4;
+  }
+  .corr-tag.ant {
+    color: var(--c3-ink);
+  }
+  .corr-tag.cons {
+    color: var(--c1-ink);
+  }
+
+  .formula-box {
+    position: absolute;
+    display: flex;
+    flex-direction: row;
+    align-items: center;
+    justify-content: center;
+    font-family: "Times New Roman", Georgia, serif;
+    font-size: 14.5px;
+    line-height: 1;
+    color: var(--ink-primary);
+    background: var(--canvas-bg);
+    white-space: nowrap;
+    z-index: 2;
+  }
+  .formula-box.ant {
+    border: 1.2px dashed var(--c3-ink);
+  }
+  .formula-box.cons {
+    border: 1.2px dashed var(--c1-ink);
+  }
+
+  .plus-sign {
+    position: absolute;
+    font-family: "Times New Roman", Georgia, serif;
+    font-size: 14px;
+    font-weight: 700;
+    color: var(--ink-primary);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    z-index: 4;
+  }
+
+  .gri-pill {
+    position: absolute;
+    background: var(--canvas-bg);
+    border: 1.3px solid var(--c2);
+    border-radius: 9px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-family: "Times New Roman", Georgia, serif;
+    font-size: 14px;
+    color: var(--c2);
+    z-index: 2;
+  }
+
+  /* ===== TASK 2 Boxes ===== */
+  .t2-pink-card {
+    position: absolute;
+    border: 1px solid var(--grid-line);
+    border-radius: 0;
+    display: flex;
+    flex-direction: column;
+    z-index: 2;
+    overflow: hidden;
+  }
+  .t2-pink-hdr {
+    flex: 0 0 24px;
+    background: var(--c5-soft);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 13.5px;
+    color: var(--ink-primary);
+    line-height: 1.1;
+  }
+  .t2-pink-body {
+    flex: 1 1 auto;
+    background: var(--canvas-bg);
+    display: flex;
+    flex-direction: row;
+    align-items: center;
+    justify-content: center;
+    font-size: 13.5px;
+    color: var(--ink-primary);
+    line-height: 1.1;
+  }
+
+  .t2-grey {
+    background: transparent;
+    border: 1.25px solid var(--c6);
+    padding: 2px 6px;
+  }
+
+  .t2-pink-fill {
+    background: var(--c5-tint);
+    border: 1.25px solid var(--c6);
+    font-weight: 700;
+    padding: 2px 6px;
+  }
+
+  /* ===== TASK 3 White Rounded Card ===== */
+  .t3-card {
+    position: absolute;
+    background: var(--canvas-bg);
+    border: none;
+    border-radius: 10px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    font-size: 14px;
+    line-height: 1.45;
+    color: var(--ink-primary);
+    padding: 4px 6px;
+    z-index: 2;
+  }
+
+  /* ===== Floating Arrow & Math Labels ===== */
+  .lbl {
+    position: absolute;
+    font-size: 13.2px;
+    line-height: 1.15;
+    color: var(--ink-primary);
+    z-index: 4;
+    white-space: nowrap;
+  }
+
+  .math-it {
+    font-family: "Times New Roman", Georgia, serif;
+    font-style: italic;
+  }
+
+  sub {
+    font-size: 12.2px;
+    line-height: 0;
+    position: relative;
+    bottom: -2.6px;
+    vertical-align: baseline;
+  }
+
+  .zbar-wrap {
+    position: absolute;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-family: "Times New Roman", Georgia, serif;
+    font-size: 15.5px;
+    color: var(--ink-primary);
+    z-index: 4;
+  }
+  .bar-z {
+    display: inline-block;
+    position: relative;
+    font-style: italic;
+    line-height: 1;
+  }
+  .bar-z::before {
+    content: "";
+    position: absolute;
+    left: 0.5px;
+    right: -0.5px;
+    top: 2px;
+    height: 1.1px;
+    background: var(--ink-primary);
+  }
+
+  .rot-lbl {
+    position: absolute;
+    font-size: 13px;
+    line-height: 1.1;
+    color: var(--ink-primary);
+    white-space: nowrap;
+    transform-origin: center center;
+    z-index: 4;
+  }
+</style>
+</head>
+<body>
+<div class="fig">
+
+  <!-- ==================== BACKGROUND SHADED ZONES ==================== -->
+  <!-- TASK 1 pale grey container background -->
+  <div class="zone-bg" style="left:16px; top:37px; width:768px; height:406px;"></div>
+  <!-- TASK 2 & 3 pale grey container background -->
+  <div class="zone-bg" style="left:16px; top:486px; width:768px; height:205px;"></div>
+
+  <!-- ==================== SECTION HEADERS ==================== -->
+  <div class="task-lbl" style="left:16px; top:9px;" data-edit="1">TASK 1</div>
+  <div class="part-lbl" style="left:28px; top:416px;" data-edit="1">PART 1</div>
+  <div class="part-lbl" style="left:310px; top:46px;" data-edit="1">PART 2</div>
+  <div class="part-lbl" style="right:26px; top:257px;" data-edit="1">PART 3</div>
+
+  <div class="task-lbl" style="left:16px; top:458px;" data-edit="1">TASK 2</div>
+  <div class="task-lbl" style="right:16px; top:458px;" data-edit="1">TASK 3</div>
+
+  <!-- ==================== TASK 1 · PART 1 (LEFT COLUMN) ==================== -->
+  <div class="box p1-dot" style="left:36px; top:60px; width:246px; height:28px;" data-edit="1">零膨胀 Beta 回归模型</div>
+  <div class="lbl" style="left:168px; top:97px; font-family:'Times New Roman',Georgia,serif; font-size:13.5px;" data-edit="1">MCMC</div>
+
+  <div class="box p1-dot" style="left:36px; top:122px; width:246px; height:28px;" data-edit="1">拟合模型参数</div>
+
+  <div class="box p1-dot" style="left:36px; top:169px; width:246px; height:44px;" data-edit="1">参数后验概率<br>分布估计</div>
+  <div class="lbl" style="left:168px; top:222px;" data-edit="1">随机模拟</div>
+
+  <div class="box p1-dot p1-bold-italic" style="left:36px; top:247px; width:246px; height:27px;" data-edit="1">目标期综合预测榜单</div>
+
+  <div class="p1-split" style="left:64px; top:292px; width:190px; height:54px;">
+    <div class="p1-split-top" data-edit="1">与基准期结果对比</div>
+    <div class="p1-split-bot" data-edit="1">典型样本组 (N=20)</div>
+  </div>
+
+  <div class="box p1-leaf" style="left:36px; top:376px; width:116px; height:28px;" data-edit="1">表现提升样本</div>
+  <div class="box p1-leaf" style="left:166px; top:376px; width:116px; height:28px;" data-edit="1">表现下降样本</div>
+
+  <!-- ==================== TASK 1 · PART 2 (TOP-RIGHT) ==================== -->
+  <div class="box p2-fill" style="left:434px; top:60px; width:126px; height:28px;" data-edit="1">零膨胀结构项</div>
+
+  <div class="box p2-fill" style="left:392px; top:111px; width:210px; height:64px;" data-edit="1">特定零记录样本<br>实现首次突破的<br>概率预测模型</div>
+
+  <div class="lbl" style="left:332px; top:181px;" data-edit="1">人口规模</div>
+  <div class="lbl" style="left:564px; top:181px;" data-edit="1">经济总量 (GDP)</div>
+
+  <div class="box p2-hollow" style="left:322px; top:204px; width:350px; height:32px;" data-edit="1">典型零突破潜力样本：样本 A、样本 B、样本 C</div>
+
+  <!-- ==================== TASK 1 · PART 3 (BOTTOM-RIGHT) ==================== -->
+  <div class="box p3-dot" style="left:318px; top:284px; width:134px; height:28px;" data-edit="1"><span>指标份额：<span class="math-it">z<sub>i</sub></span></span></div>
+
+  <div class="zbar-wrap" style="left:486px; top:284px; width:28px; height:28px;" data-edit="1"><span><span class="bar-z">z</span><sub class="math-it">i</sub></span></div>
+
+  <div class="box p3-solid" style="left:552px; top:284px; width:212px; height:28px;" data-edit="1">细分维度权重评估</div>
+
+  <div class="box p3-dot" style="left:318px; top:344px; width:150px; height:28px;" data-edit="1"><span>项目类别：<span class="math-it">x<sub>i</sub></span></span></div>
+  <div class="box p3-dot" style="left:318px; top:385px; width:150px; height:28px;" data-edit="1"><span>项目数量：<span class="math-it">y<sub>i</sub></span></span></div>
+
+  <!-- Correlation Analysis Compound Box -->
+  <div class="p3-corr" style="left:498px; top:328px; width:266px; height:100px;">
+    <div class="p3-corr-hdr" data-edit="1">关联规则分析</div>
+  </div>
+  <div class="corr-tag ant" style="left:506px; top:353px; width:114px;" data-edit="1">前件项</div>
+  <div class="corr-tag cons" style="left:618px; top:353px; width:68px;" data-edit="1">后件项</div>
+
+  <!-- Row 1 formulas -->
+  <div class="formula-box ant" style="left:506px; top:371px; width:114px; height:22px;" data-edit="1"><span><span class="math-it">φ<sub>i</sub></span>&nbsp;=&nbsp;<span class="math-it">ω</span><sub>1</sub><span class="math-it">x<sub>i</sub></span>&nbsp;+&nbsp;<span class="math-it">ω</span><sub>2</sub><span class="math-it">y<sub>i</sub></span></span></div>
+  <div class="plus-sign" style="left:620px; top:371px; width:12px; height:22px;">+</div>
+  <div class="formula-box cons" style="left:632px; top:371px; width:42px; height:22px;" data-edit="1"><span><span class="math-it">m<sub>c</sub></span></span></div>
+
+  <!-- Row 2 formulas -->
+  <div class="formula-box ant" style="left:506px; top:400px; width:74px; height:22px;" data-edit="1"><span><span class="math-it">if<sub>int</sub></span>,&nbsp;<span class="math-it">if<sub>par</sub></span></span></div>
+  <div class="plus-sign" style="left:580px; top:400px; width:12px; height:22px;">+</div>
+  <div class="formula-box cons" style="left:592px; top:400px; width:84px; height:22px;" data-edit="1"><span><span class="math-it">if<sub>have</sub></span>,&nbsp;<span class="math-it">if<sub>max</sub></span></span></div>
+
+  <!-- GRI Pill -->
+  <div class="gri-pill" style="left:710px; top:383px; width:46px; height:26px;" data-edit="1">GRI</div>
+
+  <!-- ==================== TASK 2 (BOTTOM-LEFT) ==================== -->
+  <!-- Left pink-header cards -->
+  <div class="t2-pink-card" style="left:34px; top:504px; width:150px; height:49px;">
+    <div class="t2-pink-hdr" data-edit="1">固定效应因子</div>
+    <div class="t2-pink-body" data-edit="1"><span><span class="math-it">if</span><sub>核心因子</sub></span></div>
+  </div>
+
+  <div class="t2-pink-card" style="left:34px; top:576px; width:150px; height:49px;">
+    <div class="t2-pink-hdr" data-edit="1">随机区组效应</div>
+    <div class="t2-pink-body" data-edit="1">区域，个体</div>
+  </div>
+
+  <!-- Middle-left statistical boxes -->
+  <div class="box t2-grey" style="left:222px; top:504px; width:174px; height:29px;" data-edit="1">混合效应模型</div>
+  <div class="box t2-grey" style="left:222px; top:554px; width:174px; height:29px;" data-edit="1">方差分析 (ANOVA)</div>
+  <div class="lbl" style="left:208px; top:587px; width:94px; text-align:right;" data-edit="1">组间方差较小</div>
+  <div class="box t2-pink-fill" style="left:222px; top:606px; width:174px; height:29px;" data-edit="1">固定效应模型</div>
+
+  <!-- Rotated split labels flanking Fixed-effect -> Box-Cox diagonal arrow -->
+  <div class="rot-lbl" style="left:403px; top:540px; transform:rotate(-55.8deg);" data-edit="1">非正态</div>
+  <div class="rot-lbl" style="left:415px; top:587px; transform:rotate(-55.8deg);" data-edit="1">残差分布</div>
+
+  <!-- Middle-right Box-Cox & Heteroscedasticity boxes -->
+  <div class="box t2-grey" style="left:466px; top:504px; width:208px; height:29px;" data-edit="1">Box-Cox 幂变换</div>
+  <div class="lbl" style="left:579px; top:549px;" data-edit="1">QQ 图检验</div>
+  <div class="box t2-grey" style="left:466px; top:579px; width:208px; height:48px;" data-edit="1">满足正态分布假设<br>存在异方差现象</div>
+
+  <!-- Bottom feedback row -->
+  <div class="box t2-grey" style="left:34px; top:646px; width:188px; height:30px;" data-edit="1">模型修正与检验</div>
+  <div class="lbl" style="left:272px; top:653px; font-size:13.5px; letter-spacing:0.3px;" data-edit="1">异方差条件下采用 White 稳健标准误修正估计</div>
+
+  <!-- ==================== TASK 3 (BOTTOM-RIGHT) ==================== -->
+  <div class="t3-card" style="left:701px; top:543px; width:72px; height:92px;" data-edit="1">凝练若干<br>原创性<br>策略洞见</div>
+
+  <!-- ==================== FULL-CANVAS SVG LAYER ==================== -->
+  <svg class="svg-layer" viewBox="0 0 800 703" width="800" height="703" xmlns="http://www.w3.org/2000/svg">
+    <defs>
+      <!-- Sharp academic black arrowhead -->
+      <marker id="arr-k" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
+        <path d="M 0,1.2 L 9.2,5 L 0,8.8 L 2.1,5 Z" fill="var(--ink-primary)"/>
+      </marker>
+
+      <!-- Vibrant multi-color brushstroke gradient for top-right 20/28 emblem -->
+      <linearGradient id="ribbon-g1" x1="0%" y1="0%" x2="100%" y2="100%">
+        <stop offset="0%" stop-color="#ffd02b"/>
+        <stop offset="42%" stop-color="#ff6b35"/>
+        <stop offset="76%" stop-color="#e83f78"/>
+        <stop offset="100%" stop-color="#9b36b5"/>
+      </linearGradient>
+      <linearGradient id="ribbon-g2" x1="20%" y1="0%" x2="80%" y2="100%">
+        <stop offset="0%" stop-color="#22d3ee"/>
+        <stop offset="55%" stop-color="#06b6d4"/>
+        <stop offset="100%" stop-color="#3b82f6"/>
+      </linearGradient>
+      <linearGradient id="ribbon-g3" x1="0%" y1="100%" x2="100%" y2="0%">
+        <stop offset="0%" stop-color="#facc15"/>
+        <stop offset="55%" stop-color="#fb7185"/>
+        <stop offset="100%" stop-color="#f97316"/>
+      </linearGradient>
+    </defs>
+
+    <!-- ===== 1. DASHED CONTAINER BORDERS & INTERNAL DIVIDERS ===== -->
+    <!-- TASK 1 outer dashed border -->
+    <rect x="16" y="37" width="768" height="406" fill="none" stroke="var(--c6)" stroke-width="1.6" stroke-dasharray="7,4.5"/>
+    <!-- TASK 1 vertical divider (PART 1 | PART 2 & 3) -->
+    <line x1="299" y1="37" x2="299" y2="443" stroke="var(--c6)" stroke-width="1.6" stroke-dasharray="7,4.5"/>
+    <!-- TASK 1 horizontal divider (PART 2 / PART 3) -->
+    <line x1="299" y1="250" x2="784" y2="250" stroke="var(--c6)" stroke-width="1.6" stroke-dasharray="7,4.5"/>
+
+    <!-- TASK 2 & 3 outer dashed border -->
+    <rect x="16" y="486" width="768" height="205" fill="none" stroke="var(--c6)" stroke-width="1.6" stroke-dasharray="7,4.5"/>
+    <!-- TASK 2 | TASK 3 vertical divider -->
+    <line x1="690" y1="486" x2="690" y2="691" stroke="var(--c6)" stroke-width="1.6" stroke-dasharray="7,4.5"/>
+
+    <!-- ===== 2. PART 1 ARROWS ===== -->
+    <line x1="159" y1="88" x2="159" y2="120" stroke="var(--ink-primary)" stroke-width="1.2" marker-end="url(#arr-k)"/>
+    <line x1="159" y1="150" x2="159" y2="167" stroke="var(--ink-primary)" stroke-width="1.2" marker-end="url(#arr-k)"/>
+    <line x1="159" y1="213" x2="159" y2="245" stroke="var(--ink-primary)" stroke-width="1.2" marker-end="url(#arr-k)"/>
+    <line x1="159" y1="274" x2="159" y2="290" stroke="var(--ink-primary)" stroke-width="1.2" marker-end="url(#arr-k)"/>
+    <!-- Forking arrows to Better/Worse leaves -->
+    <line x1="159" y1="346" x2="96" y2="375" stroke="var(--ink-primary)" stroke-width="1.2" marker-end="url(#arr-k)"/>
+    <line x1="159" y1="346" x2="222" y2="375" stroke="var(--ink-primary)" stroke-width="1.2" marker-end="url(#arr-k)"/>
+
+    <!-- ===== 3. PART 2 ARROWS ===== -->
+    <!-- Long cross-divider arrow from PART 1 Box 1 to PART 2 Box 1 -->
+    <line x1="282" y1="74" x2="432" y2="74" stroke="var(--ink-primary)" stroke-width="1.2" marker-end="url(#arr-k)"/>
+    <!-- Down arrow Box 1 -> Box 2 -->
+    <line x1="497" y1="88" x2="497" y2="109" stroke="var(--ink-primary)" stroke-width="1.2" marker-end="url(#arr-k)"/>
+    <!-- Converging arrows into Box 3 top-center (497, 203) -->
+    <line x1="497" y1="175" x2="497" y2="202" stroke="var(--ink-primary)" stroke-width="1.2" marker-end="url(#arr-k)"/>
+    <path d="M 392,190 Q 456,190 495,202" fill="none" stroke="var(--ink-primary)" stroke-width="1.15"/>
+    <path d="M 559,190 Q 528,190 499,202" fill="none" stroke="var(--ink-primary)" stroke-width="1.15"/>
+
+    <!-- ===== 4. PART 2 TOP-RIGHT STYLIZED EMBLEM (20/28 + 5 INTERLOCKING RINGS) ===== -->
+    <g transform="translate(676, 49)">
+      <!-- Bold geometric black '2' (top-left, visual silhouette matching heavy L) -->
+      <path d="M 10,8 L 22,8 L 22,36 L 44,36 L 44,46 L 10,46 Z" fill="#0f0f0f"/>
+      <!-- Vibrant multi-stroke ribbon 'A' / dynamic peak emblem (top-right) -->
+      <path d="M 55,44 C 58,28 65,12 73,6 C 78,2 82,7 79,15 C 75,26 68,36 61,44 Z" fill="url(#ribbon-g1)"/>
+      <path d="M 72,7 C 79,11 84,26 91,42 C 92,45 86,47 83,43 C 77,33 74,21 69,11 Z" fill="url(#ribbon-g2)"/>
+      <path d="M 50,31 C 62,25 76,24 89,29 C 92,30 90,35 86,34 C 74,31 63,32 53,36 C 49,37 47,33 50,31 Z" fill="url(#ribbon-g3)" opacity="0.92"/>
+      <!-- Subtle accent brush highlight -->
+      <path d="M 65,14 C 69,9 75,8 77,13 C 74,14 70,17 67,22 Z" fill="#fde047" opacity="0.88"/>
+
+      <!-- Heavy chunky geometric black '28' (middle row) -->
+      <!-- Stylized blocky '2' -->
+      <path d="M 9,66 C 9,54 19,49 32,49 C 43,49 51,55 51,64 C 51,71 46,76 36,80 L 29,82 L 51,82 L 51,92 L 9,92 L 9,83 C 9,77 15,73 25,70 C 33,67 36,66 36,63 C 36,60 33,59 29,59 C 24,59 22,61 21,66 Z" fill="#0f0f0f"/>
+      <!-- Stylized blocky '8' -->
+      <path d="M 54,60 C 54,53 62,49 74,49 C 86,49 94,53 94,60 C 94,65 90,68 85,70 C 91,72 95,76 95,81 C 95,89 86,93 74,93 C 62,93 53,89 53,81 C 53,76 57,72 63,70 C 58,68 54,65 54,60 Z M 67,61 C 67,64 70,65 74,65 C 78,65 81,64 81,61 C 81,58 78,57 74,57 C 70,57 67,58 67,61 Z M 66,80 C 66,83 70,85 74,85 C 78,85 82,83 82,80 C 82,77 78,75 74,75 C 70,75 66,77 66,80 Z" fill="#0f0f0f" fill-rule="evenodd"/>
+
+      <!-- 5 Crisp Interlocking Colored Rings (bottom row) -->
+      <g fill="none" stroke-width="2.65" stroke-linecap="round">
+        <!-- Base 5 full rings -->
+        <circle cx="23" cy="112" r="13.2" stroke="#0081c8"/>
+        <circle cx="52" cy="112" r="13.2" stroke="#111111"/>
+        <circle cx="81" cy="112" r="13.2" stroke="#ee334e"/>
+        <circle cx="37.5" cy="125" r="13.2" stroke="#fcb131"/>
+        <circle cx="66.5" cy="125" r="13.2" stroke="#00a651"/>
+
+        <!-- True over-under interlock arcs (exact circle-arc trig on r=13.2) -->
+        <!-- Blue (23,112) over Yellow (37.5,125) at upper-right crossing -->
+        <path d="M 35.4,107.5 A 13.2,13.2 0 0 1 35.4,116.5" stroke="#f3f3f3" stroke-width="4.4"/>
+        <path d="M 35.4,107.5 A 13.2,13.2 0 0 1 35.4,116.5" stroke="#0081c8" stroke-width="2.65"/>
+        <!-- Yellow (37.5,125) over Black (52,112) at upper-left crossing -->
+        <path d="M 37.5,111.8 A 13.2,13.2 0 0 1 43.1,113.0" stroke="#f3f3f3" stroke-width="4.4"/>
+        <path d="M 37.5,111.8 A 13.2,13.2 0 0 1 43.1,113.0" stroke="#fcb131" stroke-width="2.65"/>
+        <!-- Black (52,112) over Green (66.5,125) at upper-right crossing -->
+        <path d="M 64.4,107.5 A 13.2,13.2 0 0 1 64.4,116.5" stroke="#f3f3f3" stroke-width="4.4"/>
+        <path d="M 64.4,107.5 A 13.2,13.2 0 0 1 64.4,116.5" stroke="#111111" stroke-width="2.65"/>
+        <!-- Green (66.5,125) over Red (81,112) at upper-left crossing -->
+        <path d="M 66.5,111.8 A 13.2,13.2 0 0 1 72.1,113.0" stroke="#f3f3f3" stroke-width="4.4"/>
+        <path d="M 66.5,111.8 A 13.2,13.2 0 0 1 72.1,113.0" stroke="#00a651" stroke-width="2.65"/>
+      </g>
+    </g>
+
+    <!-- ===== 5. PART 3 ARROWS & GREEN CURLY BRACE ===== -->
+    <!-- Row 1: z_i -> zbar_i -> importance -->
+    <line x1="452" y1="298" x2="484" y2="298" stroke="var(--ink-primary)" stroke-width="1.2" marker-end="url(#arr-k)"/>
+    <line x1="514" y1="298" x2="550" y2="298" stroke="var(--ink-primary)" stroke-width="1.2" marker-end="url(#arr-k)"/>
+
+    <!-- Green right curly brace spanning x_i & y_i -->
+    <path d="M 474,344 C 481,344 481,351 481,360 L 481,369 C 481,375 484,378 490,378.5 C 484,379 481,382 481,388 L 481,397 C 481,406 481,413 474,413"
+          fill="none" stroke="var(--c2)" stroke-width="1.45" stroke-linecap="round"/>
+
+    <!-- Inside Correlation Analysis: converging arrows into GRI pill -->
+    <line x1="674" y1="382" x2="708" y2="395" stroke="var(--ink-primary)" stroke-width="1.15" marker-end="url(#arr-k)"/>
+    <line x1="676" y1="411" x2="708" y2="397" stroke="var(--ink-primary)" stroke-width="1.15" marker-end="url(#arr-k)"/>
+
+    <!-- ===== 6. TASK 2 PINK CURLY BRACE & ARROWS ===== -->
+    <!-- Pink right curly brace spanning Fixed factor & Random block -->
+    <path d="M 190,504 C 197,504 197,513 197,526 L 197,550 C 197,559 200,563.5 205,564.5 C 200,565.5 197,570 197,579 L 197,603 C 197,616 197,625 190,625"
+          fill="none" stroke="var(--c5)" stroke-width="1.5" stroke-linecap="round"/>
+
+    <!-- Diagonal up-right arrow from pink brace tip to Mixed effects model -->
+    <line x1="205" y1="564.5" x2="221" y2="520" stroke="var(--ink-primary)" stroke-width="1.2" marker-end="url(#arr-k)"/>
+
+    <!-- Middle-left vertical arrows -->
+    <line x1="309" y1="533" x2="309" y2="552" stroke="var(--ink-primary)" stroke-width="1.2" marker-end="url(#arr-k)"/>
+    <line x1="309" y1="583" x2="309" y2="604" stroke="var(--ink-primary)" stroke-width="1.2" marker-end="url(#arr-k)"/>
+
+    <!-- Long diagonal arrow from Fixed-effect model (396, 620) to Box-Cox transformation (464, 519) -->
+    <line x1="396" y1="620" x2="464" y2="520" stroke="var(--ink-primary)" stroke-width="1.25" marker-end="url(#arr-k)"/>
+
+    <!-- Middle-right vertical arrow Box-Cox -> Normal distribution -->
+    <line x1="570" y1="533" x2="570" y2="577" stroke="var(--ink-primary)" stroke-width="1.2" marker-end="url(#arr-k)"/>
+
+    <!-- Short diagonal down-left arrow Normal distribution -> White robust SE text -->
+    <line x1="560" y1="627" x2="550" y2="649" stroke="var(--ink-primary)" stroke-width="1.2" marker-end="url(#arr-k)"/>
+
+    <!-- Bottom horizontal left arrow White robust SE -> Correction, inspection -->
+    <line x1="266" y1="661" x2="224" y2="661" stroke="var(--ink-primary)" stroke-width="1.2" marker-end="url(#arr-k)"/>
+  </svg>
+
+</div>
+</body>
+</html>

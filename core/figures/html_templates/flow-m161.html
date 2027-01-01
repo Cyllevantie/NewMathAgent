@@ -1,0 +1,513 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>多阶段生命周期状态转移流程图</title>
+<style>
+  :root {
+    --canvas-bg: #FFFFFF;
+    --ink-primary: #111111;
+    --ink-secondary: #111111;
+    --ink-muted: #444444;
+    --grid-line: #CCCCCC;
+
+    /* Native 1:1 palette eyedropped from 2017_68940_p10_fig1.png (pure monochrome black-on-white) */
+    --c1: #111111;
+    --c1-soft: #FFFFFF;
+    --c1-tint: #FFFFFF;
+    --c1-ink: #111111;
+
+    --c2: #111111;
+    --c2-soft: #FFFFFF;
+    --c2-tint: #FFFFFF;
+    --c2-ink: #111111;
+
+    --c3: #111111;
+    --c3-soft: #FFFFFF;
+    --c3-tint: #FFFFFF;
+    --c3-ink: #111111;
+
+    --c4: #111111;
+    --c4-soft: #FFFFFF;
+    --c4-tint: #FFFFFF;
+    --c4-ink: #111111;
+
+    --c5: #111111;
+    --c5-soft: #FFFFFF;
+    --c5-tint: #FFFFFF;
+    --c5-ink: #111111;
+
+    --c6: #111111;
+    --c6-soft: #FFFFFF;
+    --c6-tint: #FFFFFF;
+    --c6-ink: #111111;
+  }
+
+  * {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+  }
+
+  body {
+    background: var(--canvas-bg);
+    font-family: "Arial", "Helvetica Neue", "Noto Sans SC", "Microsoft YaHei", "PingFang SC", sans-serif;
+    color: var(--ink-primary);
+    -webkit-font-smoothing: antialiased;
+  }
+
+  .fig {
+    position: relative;
+    width: 800px;
+    height: 556px;
+    background: var(--canvas-bg);
+    overflow: hidden;
+  }
+
+  /* Master SVG connector layer */
+  svg.wires {
+    position: absolute;
+    inset: 0;
+    width: 800px;
+    height: 556px;
+    z-index: 2;
+    pointer-events: none;
+  }
+
+  /* Top-row stacked stage boxes (sharp 90-deg corners, predefined-process lower box) */
+  .stage-node {
+    position: absolute;
+    top: 24px;
+    width: 85px;
+    z-index: 4;
+    display: flex;
+    flex-direction: column;
+  }
+
+  .stage-head {
+    height: 43px;
+    border: 1.5px solid var(--ink-primary);
+    border-radius: 0;
+    background: var(--c1-soft);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    line-height: 1.22;
+    padding: 2px 2px;
+    text-align: center;
+  }
+
+  .stage-head .age,
+  .stage-head .phase {
+    font-size: 14.2px;
+    font-weight: 400;
+    color: var(--ink-primary);
+    white-space: nowrap;
+  }
+
+  .stage-body {
+    position: relative;
+    height: 56.5px;
+    margin-top: -1.5px;
+    border: 1.5px solid var(--ink-primary);
+    border-radius: 0;
+    background: var(--canvas-bg);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 2px 11px;
+    text-align: center;
+  }
+
+  /* Predefined-process inner vertical sidebars */
+  .stage-body::before,
+  .stage-body::after {
+    content: "";
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    width: 8px;
+    background: var(--c1-soft);
+  }
+
+  .stage-body::before {
+    left: 0;
+    border-right: 1.5px solid var(--ink-primary);
+  }
+
+  .stage-body::after {
+    right: 0;
+    border-left: 1.5px solid var(--ink-primary);
+  }
+
+  .stage-title {
+    font-size: 14.4px;
+    font-weight: 400;
+    color: var(--ink-primary);
+    line-height: 1.2;
+    white-space: nowrap;
+  }
+
+  /* Semantic palette hooks (pure white/black in native; softly tinted when recolored) */
+  .s-edu .stage-head,
+  .s-edu .stage-body::before,
+  .s-edu .stage-body::after { background: var(--c2-soft); }
+
+  .s-work .stage-head,
+  .s-work .stage-body::before,
+  .s-work .stage-body::after { background: var(--c3-soft); }
+
+  .s-ret .stage-head,
+  .s-ret .stage-body::before,
+  .s-ret .stage-body::after { background: var(--c4-soft); }
+
+  .s-end .stage-head { background: var(--c5-soft); }
+
+  /* D-shaped Delay/Terminator box for Death (NO inner vertical bars) */
+  .s-end .stage-body {
+    border-radius: 0 29px 29px 0;
+    background: var(--c5-soft);
+    padding: 2px 12px 2px 8px;
+  }
+
+  .s-end .stage-body::before,
+  .s-end .stage-body::after {
+    display: none;
+  }
+
+  /* Left column: 4 stacked Education boxes (Predefined Process + plain Duration rectangle) */
+  .edu-box {
+    position: absolute;
+    left: 51px;
+    width: 153px;
+    height: 56px;
+    z-index: 4;
+    display: flex;
+    align-items: stretch;
+    background: var(--canvas-bg);
+    border: 1.5px solid var(--ink-primary);
+    border-radius: 0;
+  }
+
+  .edu-deg {
+    position: relative;
+    width: 98px;
+    border-right: 1.5px solid var(--ink-primary);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 2px 12px;
+    text-align: center;
+    flex-shrink: 0;
+  }
+
+  .edu-deg::before,
+  .edu-deg::after {
+    content: "";
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    width: 9px;
+    background: var(--c2-soft);
+  }
+
+  .edu-deg::before {
+    left: 0;
+    border-right: 1.5px solid var(--ink-primary);
+  }
+
+  .edu-deg::after {
+    right: 0;
+    border-left: 1.5px solid var(--ink-primary);
+  }
+
+  .edu-deg-txt {
+    font-size: 14.2px;
+    font-weight: 400;
+    color: var(--ink-primary);
+    line-height: 1.25;
+  }
+
+  .edu-dur {
+    flex: 1;
+    background: var(--c2-soft);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 14.2px;
+    font-weight: 400;
+    color: var(--ink-primary);
+    white-space: nowrap;
+  }
+
+  /* Right-center predefined-process state boxes */
+  .state-box {
+    position: absolute;
+    left: 415px;
+    width: 111px;
+    height: 56px;
+    z-index: 4;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 2px 14px;
+    background: var(--canvas-bg);
+    border: 1.5px solid var(--ink-primary);
+    border-radius: 0;
+    text-align: center;
+  }
+
+  .state-box::before,
+  .state-box::after {
+    content: "";
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    width: 10px;
+  }
+
+  .state-box::before {
+    left: 0;
+    border-right: 1.5px solid var(--ink-primary);
+  }
+
+  .state-box::after {
+    right: 0;
+    border-left: 1.5px solid var(--ink-primary);
+  }
+
+  .state-unemp { top: 192px; }
+  .state-unemp::before, .state-unemp::after { background: var(--c5-soft); }
+
+  .state-check { top: 304px; }
+  .state-check::before, .state-check::after { background: var(--c4-soft); }
+
+  .state-txt {
+    font-size: 14.3px;
+    font-weight: 400;
+    color: var(--ink-primary);
+    line-height: 1.24;
+  }
+
+  /* Plain floating edge labels (no background pill, no border) */
+  .edge-lbl {
+    position: absolute;
+    z-index: 5;
+    font-size: 14.2px;
+    font-weight: 400;
+    line-height: 1.25;
+    color: var(--ink-primary);
+    text-align: center;
+    white-space: nowrap;
+  }
+
+  .lbl-stage1 {
+    left: 107px;
+    top: 68px;
+    width: 83px;
+  }
+
+  .lbl-school {
+    left: 22px;
+    top: 158px;
+    width: 210px;
+  }
+
+  .lbl-lose {
+    left: 336px;
+    top: 149px;
+    width: 48px;
+    white-space: normal;
+  }
+
+  .lbl-better {
+    left: 336px;
+    top: 261px;
+    width: 74px;
+    white-space: normal;
+  }
+
+  .lbl-grad {
+    left: 336px;
+    top: 340px;
+    width: 64px;
+  }
+
+  .lbl-home {
+    left: 486px;
+    top: 391px;
+    width: 152px;
+  }
+
+  .lbl-nojob {
+    left: 120px;
+    top: 515px;
+    width: 266px;
+  }
+</style>
+</head>
+<body>
+<div class="fig" id="fig-root">
+
+  <!-- Crisp orthogonal black wire layer (exact 90-degree bends, sharp filled triangle arrowheads) -->
+  <svg class="wires" viewBox="0 0 800 556" xmlns="http://www.w3.org/2000/svg">
+    <defs>
+      <marker id="arr-c1" viewBox="0 0 10.5 7.5" refX="10.2" refY="3.75" markerWidth="10.5" markerHeight="7.5" markerUnits="userSpaceOnUse" orient="auto">
+        <path d="M 0 0.2 L 10.5 3.75 L 0 7.3 Z" fill="var(--c1)"/>
+      </marker>
+      <marker id="arr-c2" viewBox="0 0 10.5 7.5" refX="10.2" refY="3.75" markerWidth="10.5" markerHeight="7.5" markerUnits="userSpaceOnUse" orient="auto">
+        <path d="M 0 0.2 L 10.5 3.75 L 0 7.3 Z" fill="var(--c2)"/>
+      </marker>
+      <marker id="arr-c3" viewBox="0 0 10.5 7.5" refX="10.2" refY="3.75" markerWidth="10.5" markerHeight="7.5" markerUnits="userSpaceOnUse" orient="auto">
+        <path d="M 0 0.2 L 10.5 3.75 L 0 7.3 Z" fill="var(--c3)"/>
+      </marker>
+      <marker id="arr-c4" viewBox="0 0 10.5 7.5" refX="10.2" refY="3.75" markerWidth="10.5" markerHeight="7.5" markerUnits="userSpaceOnUse" orient="auto">
+        <path d="M 0 0.2 L 10.5 3.75 L 0 7.3 Z" fill="var(--c4)"/>
+      </marker>
+      <marker id="arr-c5" viewBox="0 0 10.5 7.5" refX="10.2" refY="3.75" markerWidth="10.5" markerHeight="7.5" markerUnits="userSpaceOnUse" orient="auto">
+        <path d="M 0 0.2 L 10.5 3.75 L 0 7.3 Z" fill="var(--c5)"/>
+      </marker>
+    </defs>
+
+    <!-- 1. Top row horizontal main progression arrows -->
+    <path d="M 107 94 L 190 94" fill="none" stroke="var(--c1)" stroke-width="1.5" marker-end="url(#arr-c1)"/>
+    <path d="M 443 94 L 526 94" fill="none" stroke="var(--c3)" stroke-width="1.5" marker-end="url(#arr-c3)"/>
+    <path d="M 611 94 L 694 94" fill="none" stroke="var(--c4)" stroke-width="1.5" marker-end="url(#arr-c4)"/>
+
+    <!-- 2. Student -> Left distribution spine -> 4 Education tracks -->
+    <path d="M 232.5 122 L 232.5 150 L 22 150 L 22 430"
+          fill="none" stroke="var(--c2)" stroke-width="1.5" stroke-linejoin="miter"/>
+    <path d="M 22 220 L 51 220" fill="none" stroke="var(--c2)" stroke-width="1.5" marker-end="url(#arr-c2)"/>
+    <path d="M 22 290 L 51 290" fill="none" stroke="var(--c2)" stroke-width="1.5" marker-end="url(#arr-c2)"/>
+    <path d="M 22 360 L 51 360" fill="none" stroke="var(--c2)" stroke-width="1.5" marker-end="url(#arr-c2)"/>
+    <path d="M 22 430 L 51 430" fill="none" stroke="var(--c2)" stroke-width="1.5" marker-end="url(#arr-c2)"/>
+
+    <!-- 3. 4 Education tracks -> Collector spine -> Graduate -> Employment Check -->
+    <path d="M 204 220 L 310 220 L 310 430 L 204 430"
+          fill="none" stroke="var(--c2)" stroke-width="1.5" stroke-linejoin="miter"/>
+    <path d="M 204 290 L 310 290" fill="none" stroke="var(--c2)" stroke-width="1.5"/>
+    <path d="M 204 360 L 310 360" fill="none" stroke="var(--c2)" stroke-width="1.5"/>
+    <path d="M 310 332 L 415 332" fill="none" stroke="var(--c2)" stroke-width="1.5" marker-end="url(#arr-c2)"/>
+
+    <!-- 4. Working (left) -> Lose Job (Unemployment) & Look for Better Job (tee into Graduate line) -->
+    <path d="M 358 94 L 331 94 L 331 332"
+          fill="none" stroke="var(--c5)" stroke-width="1.5" stroke-linejoin="miter"/>
+    <path d="M 331 220 L 415 220" fill="none" stroke="var(--c5)" stroke-width="1.5" marker-end="url(#arr-c5)"/>
+
+    <!-- 5. Unemployment -> Employment Check -->
+    <path d="M 470.5 248 L 470.5 304" fill="none" stroke="var(--c5)" stroke-width="1.5" marker-end="url(#arr-c5)"/>
+
+    <!-- 6. Employment Check (right) -> Inner Return Loop -> Working (bottom) -->
+    <path d="M 526 332 L 554 332 L 554 150 L 400.5 150 L 400.5 122"
+          fill="none" stroke="var(--c3)" stroke-width="1.5" stroke-linejoin="miter" marker-end="url(#arr-c3)"/>
+
+    <!-- 7. Employment Check (bottom) -> Stay-at-home outer loop -> Retired (bottom) -->
+    <path d="M 470.5 381 L 638 381 L 638 136 L 568.5 136 L 568.5 122"
+          fill="none" stroke="var(--c4)" stroke-width="1.5" stroke-linejoin="miter" marker-end="url(#arr-c4)"/>
+
+    <!-- 8. Employment Check (bottom) -> Solid bottom re-education loop -> Education left spine -->
+    <path d="M 470.5 360 L 470.5 507 L 22 507 L 22 431"
+          fill="none" stroke="var(--c1)" stroke-width="1.5" stroke-linejoin="miter" marker-end="url(#arr-c1)"/>
+  </svg>
+
+  <!-- TOP ROW: 5 Lifecycle Stage Nodes -->
+  <div class="stage-node s-born" style="left: 22px;">
+    <div class="stage-head">
+      <span class="age" data-edit="1">年龄 0–4</span>
+      <span class="phase" data-edit="1">生命阶段 0</span>
+    </div>
+    <div class="stage-body">
+      <span class="stage-title" data-edit="1">出生</span>
+    </div>
+  </div>
+
+  <div class="stage-node s-edu" style="left: 190px;">
+    <div class="stage-head">
+      <span class="age" data-edit="1">年龄 5–17</span>
+      <span class="phase" data-edit="1">生命阶段 2</span>
+    </div>
+    <div class="stage-body">
+      <span class="stage-title" data-edit="1">学生</span>
+    </div>
+  </div>
+
+  <div class="stage-node s-work" style="left: 358px;">
+    <div class="stage-head">
+      <span class="age" data-edit="1">年龄 20–69</span>
+      <span class="phase" data-edit="1">生命阶段 3</span>
+    </div>
+    <div class="stage-body">
+      <span class="stage-title" data-edit="1">工作</span>
+    </div>
+  </div>
+
+  <div class="stage-node s-ret" style="left: 526px;">
+    <div class="stage-head">
+      <span class="age" data-edit="1">年龄 &gt;70</span>
+      <span class="phase" data-edit="1">生命阶段 4</span>
+    </div>
+    <div class="stage-body">
+      <span class="stage-title" data-edit="1">退休</span>
+    </div>
+  </div>
+
+  <div class="stage-node s-end" style="left: 694px;">
+    <div class="stage-head">
+      <span class="age" data-edit="1">年龄 ~100</span>
+    </div>
+    <div class="stage-body">
+      <span class="stage-title" data-edit="1">死亡</span>
+    </div>
+  </div>
+
+  <!-- LEFT COLUMN: 4 Stacked Education Tracks -->
+  <div class="edu-box" style="top: 192px;">
+    <div class="edu-deg">
+      <span class="edu-deg-txt" data-edit="1">专科学位</span>
+    </div>
+    <div class="edu-dur" data-edit="1">2 年</div>
+  </div>
+
+  <div class="edu-box" style="top: 262px;">
+    <div class="edu-deg">
+      <span class="edu-deg-txt" data-edit="1">本科学位</span>
+    </div>
+    <div class="edu-dur" data-edit="1">4 年</div>
+  </div>
+
+  <div class="edu-box" style="top: 332px;">
+    <div class="edu-deg">
+      <span class="edu-deg-txt" data-edit="1">硕士学位</span>
+    </div>
+    <div class="edu-dur" data-edit="1">6 年</div>
+  </div>
+
+  <div class="edu-box" style="top: 402px;">
+    <div class="edu-deg">
+      <span class="edu-deg-txt" data-edit="1">博士学位</span>
+    </div>
+    <div class="edu-dur" data-edit="1">8 年</div>
+  </div>
+
+  <!-- RIGHT-CENTER: Unemployment & Employment Check -->
+  <div class="state-box state-unemp">
+    <span class="state-txt" data-edit="1">失业状态</span>
+  </div>
+
+  <div class="state-box state-check">
+    <span class="state-txt" data-edit="1">就业状态<br>核验</span>
+  </div>
+
+  <!-- FLOATING EDGE LABELS (exact 1:1 count and positions) -->
+  <div class="edge-lbl lbl-stage1" data-edit="1">生命阶段 1</div>
+  <div class="edge-lbl lbl-school" data-edit="1">小学 + 中学教育</div>
+  <div class="edge-lbl lbl-lose" data-edit="1">失去<br>工作</div>
+  <div class="edge-lbl lbl-better" data-edit="1">寻求<br>更好工作</div>
+  <div class="edge-lbl lbl-grad" data-edit="1">毕业</div>
+  <div class="edge-lbl lbl-home" data-edit="1">全职居家家长</div>
+  <div class="edge-lbl lbl-nojob" data-edit="1">完成学业后未能实现就业</div>
+
+</div>
+</body>
+</html>

@@ -3,26 +3,28 @@
 
 The archive is an opt-in helper, built only when the user runs
 ``python -m lib.delivery support`` (or sets ``support_submit``); ``package()``
-never builds it automatically.  It contains code, results, registered data and,
-when a separate appendix project exists, the appendix paper.  It never contains
-the solution PDF or internal reports.
+never builds it automatically.  It contains code, results, registered data, and optional demo/run notes.  It never
+contains the solution PDF (which already includes the appendix) or internal reports.
 """
 from __future__ import annotations
 
 import json
+import os
+import uuid
 import zipfile
 from pathlib import Path
+
+from lib.utils.atomic_write import replace_with_retry
 
 from .core import support_archive_name
 from .safe_walk import walk_files
 
 DEFAULT_SOURCES = ("code", "results", "figures/data", "demo", "运行说明.md")
-# Appendix projects are optional: APMCM's appendix may live in the solution PDF
-# instead.  The demo and run instructions are produced after the writing stage,
+# The demo and run instructions are produced after the writing stage,
 # so their absence during an early packaging pass is not an error.  A declared
 # optional source that is absent is skipped quietly; any other missing source
 # stays a warning.
-OPTIONAL_SOURCES = {"paper_appendix/main.pdf", "demo", "运行说明.md"}
+OPTIONAL_SOURCES = {"demo", "运行说明.md"}
 SKIP_DIRS = {"__pycache__", ".git"}
 
 
@@ -37,7 +39,9 @@ def support_sources(root) -> tuple[list[str], list[str]]:
     raw = submission.get("support_sources") if isinstance(submission, dict) else None
     if raw is None:
         sources = list(DEFAULT_SOURCES)
-        sources += sorted(rel for rel in OPTIONAL_SOURCES if (root / rel).is_file())
+        for rel in sorted(OPTIONAL_SOURCES):
+            if (root / rel).is_file() and rel not in sources:
+                sources.append(rel)
         return sources, []
     if not isinstance(raw, list) or not raw:
         raise ValueError("submission.support_sources 必须是非空字符串数组")
@@ -68,6 +72,18 @@ def _iter_files(root: Path, rel: str):
         yield file, Path(rel) / inner
 
 
+def _forbidden_archive_reason(arc: str) -> str:
+    if arc.startswith("paper/"):
+        return "论文正文目录"
+    if arc.startswith("reports/"):
+        return "内部报告"
+    if arc.startswith("产物/论文/") or arc.startswith("产物/AI使用说明/"):
+        return "交付论文/AI说明"
+    if arc.startswith(".workspace/"):
+        return "内部状态目录"
+    return ""
+
+
 def build_support_archive(root) -> dict:
     """Write the archive; return its path, file count and byte size."""
     root = Path(root).resolve()
@@ -75,24 +91,36 @@ def build_support_archive(root) -> dict:
     if not name:
         raise ValueError("paper/structure.json 没有可用的 submission.support 命名")
     sources, warnings = support_sources(root)
-    entries, seen = [], set()
+    entries, seen, forbidden = [], set(), []
     for rel in sources:
         for file, arc in _iter_files(root, rel):
             real = file.resolve()
             if real in seen or not real.is_file():
                 continue
+            arc_text = arc.as_posix()
+            reason = _forbidden_archive_reason(arc_text)
+            if reason:
+                forbidden.append(f"{arc_text}（{reason}）")
+                continue
             seen.add(real)
-            entries.append((file, arc.as_posix()))
+            entries.append((file, arc_text))
+    if forbidden:
+        raise ValueError("支撑材料包含不允许提交的文件：" + "；".join(sorted(forbidden)))
     if not entries:
         raise ValueError("支撑材料没有任何文件：检查 submission.support_sources")
     out = root / "submission" / name
     out.parent.mkdir(parents=True, exist_ok=True)
-    tmp = out.with_name(out.name + ".tmp")
+    tmp = out.with_name(f".{out.name}.{uuid.uuid4().hex[:12]}.tmp")
     try:
         with zipfile.ZipFile(tmp, "w", compression=zipfile.ZIP_DEFLATED) as zf:
             for file, arc in sorted(entries, key=lambda x: x[1]):
                 zf.write(file, arc)
-        tmp.replace(out)
+        try:
+            with tmp.open("rb+") as fh:
+                os.fsync(fh.fileno())
+        except OSError:
+            pass
+        replace_with_retry(tmp, out)
     finally:
         tmp.unlink(missing_ok=True)
     return {"status": "PASS", "path": out.relative_to(root).as_posix(),

@@ -1,0 +1,501 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>flow-m136</title>
+<style>
+  :root {
+    --canvas-bg: #FFFFFF;
+    --ink-primary: #141414;
+    --ink-secondary: #5B6168;
+    --ink-muted: #868D94;
+    --grid-line: #B8C0C8;
+
+    --c1: #7C9A84;
+    --c1-soft: #E9F4EC;
+    --c1-tint: #D4EADB;
+    --c1-ink: #1F402A;
+
+    --c2: #22B2CF;
+    --c2-soft: #E8F2FD;
+    --c2-tint: #81D4E6;
+    --c2-ink: #125E70;
+
+    --c3: #2DB6AC;
+    --c3-soft: #E4F7F5;
+    --c3-tint: #6AD4CB;
+    --c3-ink: #135A55;
+
+    --c4: #274195;
+    --c4-soft: #EAEDF9;
+    --c4-tint: #D1D8F3;
+    --c4-ink: #1D2D66;
+
+    --c5: #6A7BC2;
+    --c5-soft: #D1D7F3;
+    --c5-tint: #B4C3EA;
+    --c5-ink: #273266;
+
+    --c6: #D95B3E;
+    --c6-soft: #FCEEE9;
+    --c6-tint: #F5C9BC;
+    --c6-ink: #A3371E;
+  }
+
+  * {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+  }
+
+  html, body {
+    background: var(--canvas-bg);
+    font-family: "Calibri", "Arial", "Noto Sans SC", "Microsoft YaHei", "PingFang SC", sans-serif;
+    color: var(--ink-primary);
+    -webkit-font-smoothing: antialiased;
+  }
+
+  .fig {
+    position: relative;
+    width: 840px;
+    height: 460px;
+    background: var(--canvas-bg);
+    overflow: hidden;
+  }
+
+  /* Dashed zone panels */
+  .zone {
+    position: absolute;
+    border-radius: 6px;
+    border-style: dashed;
+  }
+
+  .zone-s1 {
+    left: 8px;
+    top: 7px;
+    width: 507px;
+    height: 239px;
+    background: var(--c1-soft);
+    border-width: 1px;
+    border-color: var(--ink-muted);
+  }
+
+  .zone-s2 {
+    left: 533px;
+    top: 7px;
+    width: 298px;
+    height: 446px;
+    background: var(--c2-soft);
+    border-width: 1px;
+    border-color: var(--ink-muted);
+  }
+
+  .zone-s4 {
+    left: 8px;
+    top: 265px;
+    width: 237px;
+    height: 188px;
+    background: var(--c5-soft);
+    border-width: 1.1px;
+    border-color: #3D4150;
+  }
+
+  .zone-s3 {
+    left: 262px;
+    top: 265px;
+    width: 253px;
+    height: 188px;
+    background: var(--c4-soft);
+    border-width: 1px;
+    border-color: #6B707B;
+  }
+
+  /* Plain bold black zone titles (no colored pill badges) */
+  .zone-head {
+    position: absolute;
+    display: flex;
+    flex-direction: column;
+    color: var(--ink-primary);
+    line-height: 1.24;
+  }
+
+  .zh-line {
+    font-size: 15.5px;
+    font-weight: 700;
+    color: var(--ink-primary);
+  }
+
+  .head-s1 {
+    left: 16px;
+    top: 22px;
+    width: 146px;
+    align-items: center;
+    text-align: center;
+  }
+
+  .head-s2 {
+    left: 546px;
+    top: 27px;
+    width: 136px;
+    align-items: center;
+    text-align: center;
+  }
+
+  .head-s3 {
+    left: 273px;
+    top: 273px;
+    align-items: flex-start;
+    text-align: left;
+  }
+  .head-s3 .zh-indent {
+    padding-left: 34px;
+  }
+
+  .head-s4 {
+    left: 14px;
+    top: 273px;
+    width: 225px;
+    align-items: center;
+    text-align: center;
+  }
+  .head-s4 .zh-line {
+    font-size: 15px;
+  }
+
+  /* Shared flat box layout */
+  .node {
+    position: absolute;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    color: var(--ink-primary);
+  }
+
+  /* Step 1: Sky-blue indicator pills (flat, 2 lines) */
+  .ind-pill {
+    left: 22px;
+    width: 102px;
+    height: 43px;
+    border-radius: 999px;
+    background: var(--c2-tint);
+    border: none;
+    font-size: 15px;
+    font-weight: 700;
+    line-height: 1.15;
+  }
+  .p-si { top: 75px; }
+  .p-sd { top: 137px; }
+  .p-st { top: 199px; }
+
+  /* Step 1: GDM / EWM soft ice-blue rounded boxes */
+  .wt-box {
+    top: 90px;
+    width: 66px;
+    height: 64px;
+    border-radius: 7px;
+    background: var(--c2-soft);
+    border: 1px solid var(--ink-muted);
+    font-size: 19px;
+    font-weight: 700;
+    letter-spacing: 0.3px;
+    line-height: 1.1;
+  }
+  .wt-gdm { left: 176px; }
+  .wt-ewm { left: 247px; }
+
+  /* Step 1: Sharp 90-deg transparent rectangle for weight calculation */
+  .wt-calc {
+    left: 176px;
+    top: 166px;
+    width: 137px;
+    height: 57px;
+    border-radius: 0px;
+    background: transparent;
+    border: 1px solid var(--ink-secondary);
+    font-size: 16px;
+    font-weight: 500;
+    line-height: 1.3;
+  }
+
+  /* Step 1: Transparent rounded frame for 3D coordinate axes */
+  .plot-box {
+    position: absolute;
+    left: 332px;
+    top: 83px;
+    width: 156px;
+    height: 148px;
+    border-radius: 7px;
+    background: transparent;
+    border: 1px solid var(--ink-muted);
+  }
+
+  /* Step 2: Sky-blue elasticity circles (borderless flat fill) */
+  .em-circle {
+    left: 580px;
+    width: 67px;
+    height: 67px;
+    border-radius: 50%;
+    background: var(--c2-tint);
+    border: none;
+    flex-direction: row;
+    font-size: 21px;
+    font-weight: 700;
+    line-height: 1;
+  }
+  .em-sub {
+    font-size: 15px;
+    font-weight: 700;
+    margin-left: 1px;
+    position: relative;
+    top: 1px;
+  }
+  .c-em { top: 75px; }
+  .c-et { top: 149px; }
+
+  /* Step 2: Sharp 90-deg transparent rectangle for elasticity indicators */
+  .elas-box {
+    left: 548px;
+    top: 222px;
+    width: 132px;
+    height: 57px;
+    border-radius: 0px;
+    background: transparent;
+    border: 1px solid var(--ink-secondary);
+    font-size: 16px;
+    font-weight: 500;
+    line-height: 1.3;
+  }
+
+  /* Step 2: Flat borderless periwinkle Target Curved-surface circle */
+  .hub-circle {
+    left: 691px;
+    top: 76px;
+    width: 122px;
+    height: 124px;
+    border-radius: 50%;
+    background: var(--c5-tint);
+    border: none;
+    font-size: 17px;
+    font-weight: 700;
+    line-height: 1.32;
+    padding: 0 10px;
+  }
+
+  /* Step 2: Vision rounded cards (single clean label, no invented subtitles) */
+  .vision-card {
+    left: 565px;
+    width: 234px;
+    height: 57px;
+    border-radius: 7px;
+    background: var(--c4-tint);
+    border: 1px solid var(--ink-muted);
+    font-weight: 700;
+  }
+  .vc-prop {
+    top: 303px;
+    font-size: 17.5px;
+    line-height: 1.2;
+  }
+  .vc-comp {
+    top: 375px;
+    font-size: 16px;
+    line-height: 1.26;
+  }
+
+  /* Step 3: Staggered turquoise timeline pills */
+  .term-pill {
+    height: 32px;
+    border-radius: 999px;
+    background: var(--c3-tint);
+    border: 0.9px solid var(--c1);
+    font-size: 15.5px;
+    font-weight: 700;
+    line-height: 1.15;
+  }
+  .tp-short { left: 356px; top: 320px; width: 136px; }
+  .tp-mid   { left: 324px; top: 363px; width: 142px; }
+  .tp-long  { left: 287px; top: 406px; width: 136px; }
+
+  /* Step 4: Influence Analysis & N-Verhulst Validity cards */
+  .inf-card {
+    left: 23px;
+    top: 328px;
+    width: 96px;
+    height: 112px;
+    border-radius: 6px;
+    background: var(--c3-tint);
+    border: 0.9px solid var(--c1);
+    font-size: 16px;
+    font-weight: 700;
+    line-height: 1.35;
+  }
+
+  .verhulst-card {
+    left: 132px;
+    top: 328px;
+    width: 98px;
+    height: 49px;
+    border-radius: 6px;
+    background: var(--c2-soft);
+    border: 1px solid color-mix(in srgb, var(--c4) 64%, #ffffff);
+    font-size: 15px;
+    font-weight: 700;
+    line-height: 1.22;
+  }
+
+  .valid-card {
+    left: 132px;
+    top: 391px;
+    width: 98px;
+    height: 49px;
+    border-radius: 6px;
+    background: var(--c3-tint);
+    border: 0.9px solid var(--c1);
+    font-size: 15.5px;
+    font-weight: 700;
+    line-height: 1.2;
+  }
+
+  /* Overlay SVG arrows */
+  .wires {
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 840px;
+    height: 460px;
+    pointer-events: none;
+    z-index: 4;
+  }
+</style>
+</head>
+<body>
+<div class="fig">
+  <!-- Four Dashed Zones -->
+  <div class="zone zone-s1"></div>
+  <div class="zone zone-s2"></div>
+  <div class="zone zone-s4"></div>
+  <div class="zone zone-s3"></div>
+
+  <!-- Zone Headers -->
+  <div class="zone-head head-s1">
+    <span class="zh-line" data-edit="1">Step 1: 综合评估</span>
+    <span class="zh-line" data-edit="1">(3DVA 模型)</span>
+  </div>
+
+  <div class="zone-head head-s2">
+    <span class="zh-line" data-edit="1">Step 2: 目标愿景</span>
+    <span class="zh-line" data-edit="1">(CST 模型)</span>
+  </div>
+
+  <div class="zone-head head-s3">
+    <span class="zh-line" data-edit="1">Step 3: 政策建议</span>
+    <span class="zh-line zh-indent" data-edit="1">与时间轴</span>
+  </div>
+
+  <div class="zone-head head-s4">
+    <span class="zh-line" data-edit="1">Step 4: 有效性检验</span>
+    <span class="zh-line" data-edit="1">与影响因素分析</span>
+  </div>
+
+  <!-- Step 1: Indicator Pills -->
+  <div class="node ind-pill p-si" data-edit="1">SI<br>影响指标</div>
+  <div class="node ind-pill p-sd" data-edit="1">SD<br>动态指标</div>
+  <div class="node ind-pill p-st" data-edit="1">ST<br>时空指标</div>
+
+  <!-- Step 1: Weighting Modules -->
+  <div class="node wt-box wt-gdm" data-edit="1">GDM</div>
+  <div class="node wt-box wt-ewm" data-edit="1">EWM</div>
+  <div class="node wt-calc" data-edit="1">计算综合<br>指标权重</div>
+
+  <!-- Step 1: Clean 3D Coordinate Axes Plot (exact 1:1 original) -->
+  <div class="plot-box">
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 156 148" width="156" height="148" style="display:block;">
+      <defs>
+        <marker id="ax-si" viewBox="0 0 10 10" refX="7.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto">
+          <path d="M1,1.8 L8.5,5 L1,8.2 L2.6,5 z" fill="var(--c6)"/>
+        </marker>
+        <marker id="ax-st" viewBox="0 0 10 10" refX="7.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto">
+          <path d="M1,1.8 L8.5,5 L1,8.2 L2.6,5 z" fill="var(--c2)"/>
+        </marker>
+        <marker id="ax-sd" viewBox="0 0 10 10" refX="7.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto">
+          <path d="M1,1.8 L8.5,5 L1,8.2 L2.6,5 z" fill="var(--c4)"/>
+        </marker>
+      </defs>
+      <!-- Three crisp 3D coordinate arrows from shared origin -->
+      <line x1="65" y1="78" x2="65" y2="18" stroke="var(--c6)" stroke-width="1.9" marker-end="url(#ax-si)"/>
+      <line x1="65" y1="78" x2="128" y2="78" stroke="var(--c2)" stroke-width="1.9" marker-end="url(#ax-st)"/>
+      <line x1="65" y1="78" x2="36" y2="127" stroke="var(--c4)" stroke-width="1.9" marker-end="url(#ax-sd)"/>
+      <!-- Colored Axis Labels -->
+      <text x="49" y="25" font-size="15" font-weight="700" fill="var(--c6)" text-anchor="middle" font-family="Calibri, Arial, sans-serif">SI</text>
+      <text x="140" y="83" font-size="15" font-weight="700" fill="var(--c2)" text-anchor="middle" font-family="Calibri, Arial, sans-serif">ST</text>
+      <text x="21" y="132" font-size="15" font-weight="700" fill="var(--c4)" text-anchor="middle" font-family="Calibri, Arial, sans-serif">SD</text>
+    </svg>
+  </div>
+
+  <!-- Step 2: Elasticity Circles & Indicator Box -->
+  <div class="node em-circle c-em"><span data-edit="1">E<span class="em-sub">m</span></span></div>
+  <div class="node em-circle c-et"><span data-edit="1">E<span class="em-sub">θ</span></span></div>
+  <div class="node elas-box" data-edit="1">弹性特征<br>指标</div>
+
+  <!-- Step 2: Target Curved-Surface Circle -->
+  <div class="node hub-circle" data-edit="1">目标<br>约束<br>曲面</div>
+
+  <!-- Step 2: Vision Cards -->
+  <div class="node vision-card vc-prop" data-edit="1">愿景方案设计</div>
+  <div class="node vision-card vc-comp" data-edit="1">愿景方案与<br>现状水平对比</div>
+
+  <!-- Step 3: Diagonal Policy Timeline Pills -->
+  <div class="node term-pill tp-short" data-edit="1">短期策略</div>
+  <div class="node term-pill tp-mid" data-edit="1">中期策略</div>
+  <div class="node term-pill tp-long" data-edit="1">长期策略</div>
+
+  <!-- Step 4: Influence Analysis & N-Verhulst Validity -->
+  <div class="node inf-card" data-edit="1">影响因素<br>分析</div>
+  <div class="node verhulst-card" data-edit="1">N-Verhulst<br>预测模型</div>
+  <div class="node valid-card" data-edit="1">有效性检验</div>
+
+  <!-- Master Overlay Arrows SVG -->
+  <svg class="wires" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 840 460">
+    <defs>
+      <marker id="ar-grey" viewBox="0 0 10 10" refX="7.5" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+        <path d="M1,1.6 L8.5,5 L1,8.4 L2.5,5 z" fill="var(--ink-secondary)"/>
+      </marker>
+      <marker id="ar-black" viewBox="0 0 10 10" refX="7.5" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+        <path d="M1,1.6 L8.5,5 L1,8.4 L2.5,5 z" fill="var(--ink-primary)"/>
+      </marker>
+    </defs>
+
+    <!-- Step 1: 3 pills converging to horizontal arrow into 3D plot box -->
+    <line x1="124" y1="96.5" x2="149" y2="156.5" stroke="var(--ink-secondary)" stroke-width="1.05" marker-end="url(#ar-grey)"/>
+    <line x1="124" y1="220.5" x2="149" y2="160.5" stroke="var(--ink-secondary)" stroke-width="1.05" marker-end="url(#ar-grey)"/>
+    <line x1="124" y1="158.5" x2="330" y2="158.5" stroke="var(--ink-secondary)" stroke-width="1.05" marker-end="url(#ar-grey)"/>
+
+    <!-- Step 1 -> Step 2 horizontal bridge -->
+    <line x1="515" y1="126" x2="532" y2="126" stroke="var(--ink-secondary)" stroke-width="1.1" marker-end="url(#ar-grey)"/>
+
+    <!-- Step 2: Em & E_theta converging to left edge of Target Curved-surface -->
+    <line x1="647" y1="108.5" x2="690" y2="136.5" stroke="var(--ink-secondary)" stroke-width="1.05" marker-end="url(#ar-grey)"/>
+    <line x1="647" y1="182.5" x2="690" y2="139.5" stroke="var(--ink-secondary)" stroke-width="1.05" marker-end="url(#ar-grey)"/>
+
+    <!-- Step 2: Target Hub straight down to Vision Proposal, down to Compare Vision -->
+    <line x1="752" y1="200" x2="752" y2="302" stroke="var(--ink-secondary)" stroke-width="1.05" marker-end="url(#ar-grey)"/>
+    <line x1="682" y1="360" x2="682" y2="374" stroke="var(--ink-secondary)" stroke-width="1.05" marker-end="url(#ar-grey)"/>
+
+    <!-- Step 2 -> Step 3 horizontal bridge -->
+    <line x1="533" y1="359" x2="516" y2="359" stroke="var(--ink-secondary)" stroke-width="1.1" marker-end="url(#ar-grey)"/>
+
+    <!-- Step 3: Short -> Medium -> Long shallow diagonal arrows -->
+    <line x1="424" y1="352" x2="397" y2="362.5" stroke="var(--ink-secondary)" stroke-width="1.05" marker-end="url(#ar-grey)"/>
+    <line x1="391" y1="395" x2="361" y2="405.5" stroke="var(--ink-secondary)" stroke-width="1.05" marker-end="url(#ar-grey)"/>
+
+    <!-- Step 3 -> Step 4 horizontal bridge (crisp black) -->
+    <line x1="262" y1="359" x2="246" y2="359" stroke="var(--ink-primary)" stroke-width="1.1" marker-end="url(#ar-black)"/>
+
+    <!-- Step 4: N-Verhulst straight down to Validity (crisp black) -->
+    <line x1="181" y1="377" x2="181" y2="390" stroke="var(--ink-primary)" stroke-width="1.1" marker-end="url(#ar-black)"/>
+  </svg>
+</div>
+</body>
+</html>

@@ -1,0 +1,17 @@
+\clearpage
+\appendix
+\phantomsection
+\section*{Appendix}
+\addcontentsline{toc}{section}{Appendix}
+% The appendix counts toward the 25-page limit for MCM/ICM (include all appendices inside your 25-page budget).
+% Keep core model/mechanism/result figures in the main body; only demote secondary diagnostic figures here if
+% the compiled paper approaches or exceeds 25 pages. Include supplementary derivations, extra tables, and
+% OPTIONAL curated code excerpts: 20-40 key lines per listing with a caption and one-sentence note on what it verifies.
+% Note on official submission packaging: separate program/data files go in the electronic support bundle,
+% NOT uploaded as loose files in the paper PDF itself — showing selected key code INSIDE the PDF appendix is
+% allowed and encouraged for reproducibility. Do not dump entire repositories or raw datasets into the PDF.
+% Appendix figures/tables (if any) are auto-numbered A1, A2, ... and must be cited in the body with \ref{fig:...}.
+\renewcommand{\thefigure}{A\arabic{figure}}
+\setcounter{figure}{0}
+\renewcommand{\thetable}{A\arabic{table}}
+\setcounter{table}{0}

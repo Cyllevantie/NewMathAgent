@@ -1,0 +1,243 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>flow-m151 五阶主干展开多主体均衡建模与长期效应流程图</title>
+<style>
+  :root {
+    --canvas-bg: #FFFFFF;
+    --ink-primary: #000000;
+    --ink-secondary: #1A1A1A;
+    --ink-muted: #4D4D4D;
+    --grid-line: #CBD5E1;
+
+    /* Native MCM O-award exact eyedropped palette */
+    --c1: #4F81BD; --c1-soft: #EEECE1; --c1-tint: #DCE6F1; --c1-ink: #000000;
+    --c2: #558ED5; --c2-soft: #EDF4FC; --c2-tint: #D6E6F7; --c2-ink: #1D4E89;
+    --c3: #3366FF; --c3-soft: #EBF0FF; --c3-tint: #D6E0FF; --c3-ink: #1A3FB5;
+    --c4: #4F81BD; --c4-soft: #EEECE1; --c4-tint: #DCE6F1; --c4-ink: #000000;
+    --c5: #558ED5; --c5-soft: #EDF4FC; --c5-tint: #D6E6F7; --c5-ink: #1D4E89;
+    --c6: #3366FF; --c6-soft: #EBF0FF; --c6-tint: #D6E0FF; --c6-ink: #1A3FB5;
+  }
+
+  * {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+  }
+
+  body {
+    margin: 0;
+    background: var(--canvas-bg);
+    font-family: "Calibri", "Segoe UI", "Arial", "Noto Sans SC", "Microsoft YaHei", "PingFang SC", sans-serif;
+    color: var(--ink-primary);
+    -webkit-font-smoothing: antialiased;
+  }
+
+  .fig {
+    position: relative;
+    width: 800px;
+    height: 522px;
+    background: var(--canvas-bg);
+    overflow: hidden;
+  }
+
+  /* Full-canvas SVG overlay for spine arrows, organic mind-map curves, bracket & right arrow */
+  .wires {
+    position: absolute;
+    inset: 0;
+    width: 800px;
+    height: 522px;
+    pointer-events: none;
+    z-index: 2;
+  }
+
+  /* Left vertical spine boxes: warm beige fill + solid steel-blue border + subtle rounded corners */
+  .spine-box {
+    position: absolute;
+    left: 12px;
+    width: 310px;
+    background: var(--c1-soft);
+    border: 3px solid var(--c1);
+    border-radius: 6px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    padding: 2px 12px;
+    color: var(--ink-primary);
+    font-size: 16.5px;
+    font-weight: 700;
+    line-height: 1.32;
+    letter-spacing: 0.2px;
+    z-index: 3;
+  }
+
+  .box-1 { top: 9px;   height: 55px; }
+  .box-2 { top: 112px; height: 36px; }
+  .box-3 { top: 208px; height: 55px; }
+  .box-4 { top: 354px; height: 36px; }
+  .box-5 { top: 468px; height: 36px; }
+
+  /* Right-side mind-map underlined branches (no boxes, no bullets, crisp snug blue underline) */
+  .branch {
+    position: absolute;
+    left: 337px;
+    height: 25px;
+    display: inline-flex;
+    align-items: flex-end;
+    padding: 0 9px 3px 7px;
+    border-bottom: 2px solid var(--c2);
+    background: transparent;
+    color: var(--ink-primary);
+    font-size: 14.8px;
+    font-weight: 400;
+    line-height: 1.15;
+    white-space: nowrap;
+    z-index: 3;
+  }
+
+  /* Row 4 top branch slightly indented to match original wider organic curve */
+  .branch-r4-top {
+    left: 342px;
+    top: 300px;
+    height: 25px;
+    padding: 0 10px 3px 8px;
+  }
+
+  /* Row 4 bottom multi-line branch sitting directly over a single long blue underline */
+  .branch-multi {
+    position: absolute;
+    left: 340px;
+    top: 365px;
+    width: 298px;
+    height: 61px;
+    display: block;
+    padding: 0 6px 3px 8px;
+    border-bottom: 2px solid var(--c2);
+    background: transparent;
+    color: var(--ink-primary);
+    font-size: 14.2px;
+    font-weight: 400;
+    line-height: 1.32;
+    z-index: 3;
+  }
+
+  /* Row 2 inline bold-italic equilibrium state label centered on the royal-blue arrow */
+  .eq-label {
+    position: absolute;
+    left: 560px;
+    top: 118.5px;
+    transform: translate(-50%, -50%);
+    background: var(--canvas-bg);
+    padding: 0 4px;
+    color: var(--ink-primary);
+    font-size: 14.2px;
+    font-weight: 700;
+    font-style: italic;
+    line-height: 1.1;
+    white-space: nowrap;
+    z-index: 4;
+  }
+
+  /* Row 2 final right plain outcome text (no box, no badge) */
+  .feasibility {
+    position: absolute;
+    left: 646px;
+    top: 108px;
+    height: 22px;
+    display: flex;
+    align-items: center;
+    color: var(--ink-primary);
+    font-size: 14.8px;
+    font-weight: 400;
+    line-height: 1.15;
+    white-space: nowrap;
+    z-index: 3;
+  }
+</style>
+</head>
+<body>
+<div class="fig">
+
+  <svg class="wires" viewBox="0 0 800 522" xmlns="http://www.w3.org/2000/svg">
+    <defs>
+      <marker id="arr-blk" viewBox="0 0 10 10" refX="8.2" refY="5" markerWidth="6.8" markerHeight="6.8" orient="auto">
+        <path d="M0.5,1 L8.8,5 L0.5,9 Z" fill="var(--ink-primary)"/>
+      </marker>
+      <marker id="arr-blue" viewBox="0 0 10 10" refX="8.2" refY="5" markerWidth="6.8" markerHeight="6.8" orient="auto">
+        <path d="M0.5,1 L9,5 L0.5,9 L2.2,5 Z" fill="var(--c3)"/>
+      </marker>
+    </defs>
+
+    <!-- Main vertical black spine arrows (Box 1 -> 2 -> 3 -> 4 -> 5) -->
+    <line x1="167" y1="64"  x2="167" y2="111.5" stroke="var(--ink-primary)" stroke-width="1.7" marker-end="url(#arr-blk)"/>
+    <line x1="167" y1="148" x2="167" y2="207.5" stroke="var(--ink-primary)" stroke-width="1.7" marker-end="url(#arr-blk)"/>
+    <line x1="167" y1="263" x2="167" y2="353.5" stroke="var(--ink-primary)" stroke-width="1.7" marker-end="url(#arr-blk)"/>
+    <line x1="167" y1="390" x2="167" y2="467.5" stroke="var(--ink-primary)" stroke-width="1.7" marker-end="url(#arr-blk)"/>
+
+    <!-- Row 2 organic fan-out curves from Box 2 right center (321, 130) to underlines y=91, 117, 143, 169 -->
+    <path d="M321,130 C324,104 328,91 338,91"  fill="none" stroke="var(--c2)" stroke-width="1.2" stroke-linecap="round"/>
+    <path d="M321,130 C325,121 329,117 338,117" fill="none" stroke="var(--c2)" stroke-width="1.2" stroke-linecap="round"/>
+    <path d="M321,130 C325,139 329,143 338,143" fill="none" stroke="var(--c2)" stroke-width="1.2" stroke-linecap="round"/>
+    <path d="M321,130 C324,156 328,169 338,169" fill="none" stroke="var(--c2)" stroke-width="1.2" stroke-linecap="round"/>
+
+    <!-- Row 2 royal-blue square bracket ] with center stub + horizontal equilibrium arrow -->
+    <path d="M468,67 L476,67 L476,170 L468,170" fill="none" stroke="var(--c3)" stroke-width="2.0" stroke-linejoin="miter"/>
+    <line x1="476" y1="118.5" x2="483" y2="118.5" stroke="var(--c3)" stroke-width="2.0"/>
+    <line x1="486" y1="118.5" x2="638" y2="118.5" stroke="var(--c3)" stroke-width="2.0" marker-end="url(#arr-blue)"/>
+
+    <!-- Row 3 organic fan-out curves from Box 3 right center (321, 235.5) to underlines y=197, 223, 249, 275 -->
+    <path d="M321,235.5 C324,210 328,197 338,197" fill="none" stroke="var(--c2)" stroke-width="1.2" stroke-linecap="round"/>
+    <path d="M321,235.5 C325,227 329,223 338,223" fill="none" stroke="var(--c2)" stroke-width="1.2" stroke-linecap="round"/>
+    <path d="M321,235.5 C325,244 329,249 338,249" fill="none" stroke="var(--c2)" stroke-width="1.2" stroke-linecap="round"/>
+    <path d="M321,235.5 C324,261 328,275 338,275" fill="none" stroke="var(--c2)" stroke-width="1.2" stroke-linecap="round"/>
+
+    <!-- Row 4 organic fan-out curves from Box 4 right center (321, 372) to top y=324 and bottom y=425 -->
+    <path d="M321,372 C325,342 331,324 343,324" fill="none" stroke="var(--c2)" stroke-width="1.2" stroke-linecap="round"/>
+    <path d="M321,372 C325,402 330,425 341,425" fill="none" stroke="var(--c2)" stroke-width="1.2" stroke-linecap="round"/>
+
+    <!-- Row 4 internal short vertical black downward arrow below top branch -->
+    <line x1="409" y1="332" x2="409" y2="358" stroke="var(--ink-primary)" stroke-width="1.7" marker-end="url(#arr-blk)"/>
+
+    <!-- Row 5 organic fan-out curves from Box 5 right center (321, 486) to underlines y=460, 486, 512 -->
+    <path d="M321,486 C325,469 329,460 338,460" fill="none" stroke="var(--c2)" stroke-width="1.2" stroke-linecap="round"/>
+    <line x1="321" y1="486" x2="338" y2="486" stroke="var(--c2)" stroke-width="1.2"/>
+    <path d="M321,486 C325,503 329,512 338,512" fill="none" stroke="var(--c2)" stroke-width="1.2" stroke-linecap="round"/>
+  </svg>
+
+  <!-- Left 5 Main Spine Boxes -->
+  <div class="spine-box box-1" data-edit="1">提出全局分布式多主体<br>系统总体设计方案</div>
+  <div class="spine-box box-2" data-edit="1">构建 DSGE 动态均衡模型</div>
+  <div class="spine-box box-3" data-edit="1">确定关键影响参数<br>(PCA)</div>
+  <div class="spine-box box-4" data-edit="1">建立风险监管机制</div>
+  <div class="spine-box box-5" data-edit="1">预测长期演化效应 (SAR)</div>
+
+  <!-- Row 2 Branches + Equilibrium Arrow Label + Feasibility Outcome -->
+  <div class="branch" style="top: 67px;"  data-edit="1">家庭部门</div>
+  <div class="branch" style="top: 93px;"  data-edit="1">生产制造部门</div>
+  <div class="branch" style="top: 119px;" data-edit="1">商业机构与中介</div>
+  <div class="branch" style="top: 145px;" data-edit="1">核心调控机构</div>
+
+  <div class="eq-label" data-edit="1">系统均衡状态</div>
+  <div class="feasibility" data-edit="1">判定系统运行可行性</div>
+
+  <!-- Row 3 Branches (PCA parameters) -->
+  <div class="branch" style="top: 173px;" data-edit="1">可达性</div>
+  <div class="branch" style="top: 199px;" data-edit="1">增长性</div>
+  <div class="branch" style="top: 225px;" data-edit="1">稳定性</div>
+  <div class="branch" style="top: 251px;" data-edit="1">安全性</div>
+
+  <!-- Row 4 Branches (Regulatory mechanism + KNN classifier over VSM) -->
+  <div class="branch branch-r4-top" data-edit="1">监管机制总体设计</div>
+  <div class="branch-multi" data-edit="1">异常风险识别与监测分析：基于向量空间模型<br>(VSM) 构建 K 近邻 (KNN) 分类判别模型，<br>实现多维特征空间下的风险模式检测</div>
+
+  <!-- Row 5 Branches (SAR long-term effects) -->
+  <div class="branch" style="top: 436px;" data-edit="1">现有行业与机构运行格局</div>
+  <div class="branch" style="top: 462px;" data-edit="1">长期经济增长效应</div>
+  <div class="branch" style="top: 488px;" data-edit="1">跨区域协同发展与国家间长期宏观关系格局</div>
+
+</div>
+</body>
+</html>

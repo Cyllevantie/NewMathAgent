@@ -1,0 +1,63 @@
+{
+  "schema_version": 1,
+  "unit": "U4",
+  "status": "passed",
+  "updated_at": "2026-12-18T08:35:45.350684+00:00",
+  "methods_by_question": {
+    "Q1": [
+      "fig_tech_roadmap(A)",
+      "fig_spatial(B)"
+    ],
+    "Q2": [
+      "fig_tech_roadmap(A)",
+      "fig_cost_structure(B)",
+      "fig_fleet_mix(B)"
+    ],
+    "Q3": [
+      "fig_q3_replan_flow(A)",
+      "fig_q3_events(B)"
+    ],
+    "validation": [
+      "fig_sensitivity(B)"
+    ]
+  },
+  "key_metrics": [
+    "figure_count",
+    "track_A_html_katex",
+    "track_B_matplotlib",
+    "track_C_physical3d",
+    "min_print_font_pt",
+    "all_vision_passed"
+  ],
+  "artifact_paths": [
+    "figures/fig_cost_structure.pdf",
+    "figures/fig_cost_structure.png",
+    "figures/fig_fleet_mix.pdf",
+    "figures/fig_fleet_mix.png",
+    "figures/fig_q3_events.pdf",
+    "figures/fig_q3_events.png",
+    "figures/fig_q3_replan_flow.html",
+    "figures/fig_q3_replan_flow.pdf",
+    "figures/fig_q3_replan_flow.png",
+    "figures/fig_sensitivity.pdf",
+    "figures/fig_sensitivity.png",
+    "figures/fig_spatial.pdf",
+    "figures/fig_spatial.png",
+    "figures/fig_tech_roadmap.html",
+    "figures/fig_tech_roadmap.pdf",
+    "figures/fig_tech_roadmap.png",
+    "figures/gen_cost_structure.py",
+    "figures/gen_fleet_mix.py",
+    "figures/gen_q3_events.py",
+    "figures/gen_sensitivity.py"
+  ],
+  "open_risks": [
+    "无 3D 实体或空间场对象，track C 未出图，qa_physical3d 为 NOT_APPLICABLE，非缺件。",
+    "视觉提示均为 info 级，未触发退码 1，可在正文定稿前按需微调。"
+  ],
+  "decisions_summary": {
+    "accepted": [],
+    "rejected": []
+  },
+  "notes": "7 张图均按单图流式闭环逐张 check_figure；fig_sensitivity 与 fig_q3_events 经返修后通过，无超 3 轮仍退码 1 的图件。数据图脚本 100% 从 results/ 与 reports/ 冻结文件加载，无硬编码数组。图表叙事规划见 figures/registry.json 各条目 narrative 字段；正文引用 latex_includes.tex 的 label。"
+}

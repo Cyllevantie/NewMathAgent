@@ -1,0 +1,226 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>水平树状研究框架与多模型路线图</title>
+<style>
+:root {
+  --canvas-bg: #FFFFFF;
+  --ink-primary: #3B3B3E;
+  --ink-secondary: #4A4A4E;
+  --ink-muted: #6E6E73;
+  --grid-line: #E5E5EA;
+
+  /* Authentic XMind minimalist indigo-blue + flat neutral gray palette */
+  --c1: #5856D5;
+  --c1-soft: #F4F4F5;
+  --c1-tint: #E8E8FA;
+  --c1-ink: #363499;
+
+  --c2: #6B69DC;
+  --c2-soft: #F4F4F5;
+  --c2-tint: #E6E6FA;
+  --c2-ink: #363499;
+
+  --c3: #4644B8;
+  --c3-soft: #F4F4F5;
+  --c3-tint: #E4E4F8;
+  --c3-ink: #2D2B80;
+}
+
+* {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+html, body {
+  background: var(--canvas-bg);
+  font-family: "Calibri", "Segoe UI", "Arial", "Noto Sans SC", "Microsoft YaHei", "PingFang SC", sans-serif;
+  color: var(--ink-primary);
+  -webkit-font-smoothing: antialiased;
+}
+
+.fig {
+  position: relative;
+  width: 800px;
+  height: 684px;
+  background: var(--canvas-bg);
+  overflow: hidden;
+}
+
+/* Crisp SVG tree wires & underlines */
+.wires {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 800px;
+  height: 684px;
+  z-index: 1;
+  pointer-events: none;
+}
+
+/* Level 0: Root node ("本文工作" / Our Work) */
+.root-node {
+  position: absolute;
+  left: 12px;
+  top: 335px;
+  width: 145px;
+  height: 43px;
+  border-radius: 6px;
+  background: var(--c1);
+  color: #FFFFFF;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 19px;
+  font-weight: 500;
+  letter-spacing: 0.6px;
+  line-height: 1;
+  z-index: 3;
+}
+
+/* Level 1: Flat light-gray primary topic boxes (zero border, zero shadow) */
+.p-box {
+  position: absolute;
+  left: 216px;
+  height: 35px;
+  border-radius: 5px;
+  background: var(--c1-soft);
+  color: var(--ink-primary);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 15px;
+  font-weight: 400;
+  letter-spacing: 0.2px;
+  line-height: 1;
+  z-index: 3;
+}
+
+/* Level 2 & Level 3: Plain borderless text floating cleanly above the SVG underline */
+.lbl {
+  position: absolute;
+  height: 20px;
+  display: flex;
+  align-items: flex-end;
+  font-size: 14.2px;
+  font-weight: 400;
+  color: var(--ink-primary);
+  line-height: 1.15;
+  white-space: nowrap;
+  z-index: 3;
+}
+</style>
+</head>
+<body>
+<div class="fig">
+
+  <!-- Exact 1:1 XMind Rounded-Elbow Tree Connectors & Underlines -->
+  <svg class="wires" viewBox="0 0 800 684" fill="none" xmlns="http://www.w3.org/2000/svg">
+    <g stroke="var(--c1)" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+
+      <!-- ===== ROOT STUB & MAIN SPINE (x=178) ===== -->
+      <line x1="157" y1="356" x2="178" y2="356"/>
+
+      <!-- Upper main spine -> Model 1 (y=120) & Model 2 (y=270) -->
+      <path d="M 178 356 L 178 128 Q 178 120 186 120 L 216 120"/>
+      <path d="M 178 278 Q 178 270 186 270 L 216 270"/>
+
+      <!-- Lower main spine -> Model 3 (y=442), Sensitivity (y=510), Optimization (y=558), Guidance (y=607) -->
+      <path d="M 178 356 L 178 599 Q 178 607 186 607 L 216 607"/>
+      <path d="M 178 434 Q 178 442 186 442 L 216 442"/>
+      <path d="M 178 502 Q 178 510 186 510 L 216 510"/>
+      <path d="M 178 550 Q 178 558 186 558 L 216 558"/>
+
+      <!-- ===== MODEL 1 SUB-TREE (stub y=120, sub-trunk x=321) ===== -->
+      <line x1="302" y1="120" x2="321" y2="120"/>
+      <!-- Sub 1: Logistic 演化模型 (y=80, x=321..474) -->
+      <path d="M 321 120 L 321 86 Q 321 80 327 80 L 474 80"/>
+      <!-- Split at x=474 -> Leaf 1a (y=62) & Leaf 1b (y=98) -->
+      <path d="M 474 80 L 474 68 Q 474 62 480 62 L 652 62"/>
+      <path d="M 474 80 L 474 92 Q 474 98 480 98 L 678 98"/>
+
+      <!-- Sub 2 & Sub 3: Continuous straight underlines (y=133, y=168) -->
+      <path d="M 321 120 L 321 162 Q 321 168 327 168 L 674 168"/>
+      <path d="M 321 127 Q 321 133 327 133 L 636 133"/>
+
+      <!-- ===== MODEL 2 SUB-TREE (stub y=270, sub-trunk x=321) ===== -->
+      <line x1="302" y1="270" x2="321" y2="270"/>
+      <!-- Sub 1: 综合效益模型 (y=226, x=321..454) -->
+      <path d="M 321 270 L 321 232 Q 321 226 327 226 L 454 226"/>
+      <!-- Split at x=454 -> Leaf 2a (y=208) & Leaf 2b (y=243, longest line to x=786) -->
+      <path d="M 454 226 L 454 214 Q 454 208 460 208 L 660 208"/>
+      <path d="M 454 226 L 454 237 Q 454 243 460 243 L 774 243"/>
+
+      <!-- Sub 2: 影响因素 (y=314, x=321..416) -> 3 branches (y=279, 314 straight, 349) -->
+      <path d="M 321 270 L 321 308 Q 321 314 327 314 L 594 314"/>
+      <path d="M 416 314 L 416 285 Q 416 279 422 279 L 580 279"/>
+      <path d="M 416 314 L 416 343 Q 416 349 422 349 L 640 349"/>
+
+      <!-- ===== MODEL 3 SUB-TREE (stub y=442, sub-trunk x=321) ===== -->
+      <line x1="302" y1="442" x2="321" y2="442"/>
+      <!-- Sub 1: 多约束修正模型 (y=407, x=321..478) -->
+      <path d="M 321 442 L 321 413 Q 321 407 327 407 L 478 407"/>
+      <!-- Split at x=478 -> Leaf 3a (y=389) & Leaf 3b (y=425) -->
+      <path d="M 478 407 L 478 395 Q 478 389 484 389 L 628 389"/>
+      <path d="M 478 407 L 478 419 Q 478 425 484 425 L 672 425"/>
+
+      <!-- Sub 2: 关键因素 (y=478, x=321..416) -> 2 branches (y=460, 495) -->
+      <path d="M 321 442 L 321 472 Q 321 478 327 478 L 416 478"/>
+      <path d="M 416 478 L 416 466 Q 416 460 422 460 L 680 460"/>
+      <path d="M 416 478 L 416 489 Q 416 495 422 495 L 566 495"/>
+
+      <!-- ===== MODEL 5 (OPTIMIZATION) SINGLE STRAIGHT UNDERLINE (y=558) ===== -->
+      <line x1="382" y1="558" x2="668" y2="558"/>
+
+    </g>
+  </svg>
+
+  <!-- ===== LEVEL 0: ROOT NODE ===== -->
+  <div class="root-node" data-edit="1">本文工作</div>
+
+  <!-- ===== LEVEL 1: PRIMARY GRAY BOXES ===== -->
+  <div class="p-box" style="top: 103px; width: 86px;" data-edit="1">模型一</div>
+  <div class="p-box" style="top: 253px; width: 86px;" data-edit="1">模型二</div>
+  <div class="p-box" style="top: 425px; width: 86px;" data-edit="1">模型三</div>
+  <div class="p-box" style="top: 492px; width: 128px;" data-edit="1">灵敏度分析</div>
+  <div class="p-box" style="top: 541px; width: 166px;" data-edit="1">模型求解与优化</div>
+  <div class="p-box" style="top: 589px; width: 94px;" data-edit="1">指导建议</div>
+
+  <!-- ===== MODEL 1: LEVEL 2 & LEVEL 3 LABELS ===== -->
+  <div class="lbl" style="left: 342px; top: 54px;" data-edit="1">Logistic 演化模型</div>
+  <div class="lbl" style="left: 494px; top: 36px;" data-edit="1">考虑外部环境胁迫强度</div>
+  <div class="lbl" style="left: 494px; top: 72px;" data-edit="1">考虑多主体竞争与协同作用</div>
+
+  <div class="lbl" style="left: 342px; top: 107px;" data-edit="1">趋势预测</div>
+  <div class="lbl" style="left: 448px; top: 107px;" data-edit="1">预测系统规模动态演化轨迹</div>
+
+  <div class="lbl" style="left: 342px; top: 142px;" data-edit="1">情景条件</div>
+  <div class="lbl" style="left: 448px; top: 142px;" data-edit="1">周期性与非周期性外部扰动工况</div>
+
+  <!-- ===== MODEL 2: LEVEL 2 & LEVEL 3 LABELS ===== -->
+  <div class="lbl" style="left: 342px; top: 200px;" data-edit="1">综合效益模型</div>
+  <div class="lbl" style="left: 474px; top: 182px;" data-edit="1">引入广义承载量与存量概念</div>
+  <div class="lbl" style="left: 474px; top: 217px;" data-edit="1">度量多主体系统在扰动下的整体综合协同效益</div>
+
+  <div class="lbl" style="left: 342px; top: 288px;" data-edit="1">影响因素</div>
+  <div class="lbl" style="left: 436px; top: 253px;" data-edit="1">多主体系统组成数量</div>
+  <div class="lbl" style="left: 436px; top: 288px;" data-edit="1">不同类型异质主体特征</div>
+  <div class="lbl" style="left: 436px; top: 323px;" data-edit="1">外部环境扰动强度与发生频率</div>
+
+  <!-- ===== MODEL 3: LEVEL 2 & LEVEL 3 LABELS ===== -->
+  <div class="lbl" style="left: 342px; top: 381px;" data-edit="1">多约束修正模型</div>
+  <div class="lbl" style="left: 498px; top: 363px;" data-edit="1">考虑外部污染损耗</div>
+  <div class="lbl" style="left: 498px; top: 399px;" data-edit="1">考虑资源与空间缩减约束</div>
+
+  <div class="lbl" style="left: 342px; top: 452px;" data-edit="1">关键因素</div>
+  <div class="lbl" style="left: 436px; top: 434px;" data-edit="1">多主体系统的整体综合协同效益水平</div>
+  <div class="lbl" style="left: 436px; top: 469px;" data-edit="1">核心主体规模大小</div>
+
+  <!-- ===== MODEL 5: OPTIMIZATION LABEL ===== -->
+  <div class="lbl" style="left: 410px; top: 532px;" data-edit="1">四阶龙格-库塔法 (Runge-Kutta Method)</div>
+
+</div>
+</body>
+</html>

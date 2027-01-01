@@ -1,0 +1,616 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>星型四模块综合建模与评价研究框架</title>
+<style>
+:root {
+  --canvas-bg: #ffffff;
+  --ink-primary: #1a1f26;
+  --ink-secondary: #374151;
+  --ink-muted: #5a6577;
+  --grid-line: #b9c5d4;
+
+  /* Star 3: Aqua / Ice-Turquoise (exact sampled from original) */
+  --c1: #74d4ce;
+  --c1-soft: #d7f6f6;
+  --c1-tint: #b4eae6;
+  --c1-ink: #103b39;
+
+  /* Star 3 Back & Gold Accents */
+  --c2: #f4a127;
+  --c2-soft: #fed770;
+  --c2-tint: #ffba4d;
+  --c2-ink: #7a4406;
+
+  /* Star 1: Soft Mint Green */
+  --c3: #96cc7f;
+  --c3-soft: #e5f3dc;
+  --c3-tint: #cde5bc;
+  --c3-ink: #1c3816;
+
+  /* Star 2: Steel Blue / Silver-Slate */
+  --c4: #8498b3;
+  --c4-soft: #dce3ed;
+  --c4-tint: #c4cfdf;
+  --c4-ink: #17212e;
+
+  /* Star 4: Blush Pink & Star 1 Pink Back */
+  --c5: #ea9dae;
+  --c5-soft: #fbdce2;
+  --c5-tint: #feeaeb;
+  --c5-ink: #5e1828;
+
+  /* Star 2 Back: Royal Blue -> Deep Violet; Star 4 Back Lime Accent */
+  --c6: #6f53d6;
+  --c6-soft: #4d80e4;
+  --c6-tint: #cde282;
+  --c6-ink: #342473;
+}
+
+html, body {
+  margin: 0;
+  padding: 0;
+  background: var(--canvas-bg);
+}
+
+body {
+  -webkit-font-smoothing: antialiased;
+  text-rendering: geometricPrecision;
+  font-family: "Times New Roman", "Noto Serif SC", "Source Han Serif SC", "STSong", "SimSun", Georgia, serif;
+}
+
+.fig {
+  position: relative;
+  width: 800px;
+  height: 480px;
+  background: var(--canvas-bg);
+  overflow: hidden;
+  box-sizing: border-box;
+  color: var(--ink-primary);
+}
+
+.fig *, .fig *::before, .fig *::after {
+  box-sizing: border-box;
+}
+
+/* Pure inline sub/sup (NO position:relative) so PDF text streams stay in natural reading order */
+.fig sub {
+  font-size: 12.2px;
+  vertical-align: -0.18em;
+  line-height: 0;
+}
+
+.fig sup {
+  font-size: 12.2px;
+  vertical-align: 0.24em;
+  line-height: 0;
+}
+
+.fig i {
+  font-style: italic;
+}
+
+.svg-layer {
+  position: absolute;
+  inset: 0;
+  width: 800px;
+  height: 480px;
+  pointer-events: none;
+}
+
+.svg-bg { z-index: 1; }
+.svg-arrows { z-index: 4; }
+.svg-emblem { z-index: 5; }
+
+/* Borderless organic academic serif text nodes inside each star */
+.st {
+  position: absolute;
+  z-index: 6;
+  font-size: 12.3px;
+  line-height: 1.18;
+  font-weight: 700;
+  text-align: center;
+  margin: 0;
+  padding: 0;
+  white-space: nowrap;
+}
+
+.st-wrap {
+  white-space: normal;
+}
+
+.st-s1 { color: var(--c3-ink); }
+.st-s2 { color: var(--c4-ink); }
+.st-s3 { color: var(--c1-ink); }
+.st-s4 { color: var(--c5-ink); }
+
+.st-head {
+  font-size: 12.6px;
+  font-weight: 800;
+  letter-spacing: 0.15px;
+}
+
+.st-eq {
+  font-size: 12.2px;
+  font-weight: 700;
+  letter-spacing: -0.1px;
+}
+
+/* Star 2 authentic crisp white bordered Phase & Key Finding callout tags */
+.s2-badge {
+  position: absolute;
+  z-index: 7;
+  background: var(--canvas-bg);
+  border: 1px solid color-mix(in srgb, var(--c4) 88%, #0f172a);
+  border-radius: 3.5px;
+  padding: 1.5px 4.5px;
+  font-size: 12.2px;
+  line-height: 1.15;
+  font-weight: 700;
+  color: var(--c4-ink);
+  text-align: center;
+  box-shadow: 0 1px 2.5px rgba(24, 34, 48, 0.16);
+}
+
+/* Tilted badges (Phase III & IV): use crisp inset border via box-shadow so rotated CSS border doesn't register as a diagonal PDF stroke cutting through its own axis-aligned text bbox */
+.s2-badge-tilt {
+  border: none;
+  box-shadow: inset 0 0 0 1px #768ba6, 0 1px 2.5px rgba(24, 34, 48, 0.16);
+}
+
+/* Star 4 subtle translucent highlight strip behind core equation */
+.s4-eqband {
+  background: rgba(255, 255, 255, 0.60);
+  border-top: 0.8px solid var(--c5);
+  border-bottom: 0.8px solid var(--c5);
+  padding: 1.5px 5px;
+}
+
+/* Star 1 authentic white-framed academic micro-plots */
+.s1-plot {
+  position: absolute;
+  z-index: 6;
+  background: var(--canvas-bg);
+  border: 0.9px solid #5a665a;
+  padding: 1px;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.08);
+}
+</style>
+</head>
+<body>
+<div class="fig" role="img" aria-label="星型四模块综合建模与评价研究框架">
+
+  <!-- Layer 1: Four Giant Twin-Layered Beveled Stars + Authentic Scattered Accent Stars -->
+  <svg class="svg-layer svg-bg" viewBox="0 0 800 480" xmlns="http://www.w3.org/2000/svg">
+    <defs>
+      <!-- Soft inner lighting gradients matching original PNG -->
+      <radialGradient id="gS1Front" cx="48%" cy="46%" r="58%">
+        <stop offset="0%" stop-color="#f3fbee"/>
+        <stop offset="68%" stop-color="var(--c3-soft)"/>
+        <stop offset="100%" stop-color="var(--c3-tint)"/>
+      </radialGradient>
+      <linearGradient id="gS1Back" x1="15%" y1="15%" x2="88%" y2="88%">
+        <stop offset="0%" stop-color="var(--c5-tint)"/>
+        <stop offset="100%" stop-color="#f8ced7"/>
+      </linearGradient>
+      <linearGradient id="gS2Front" x1="15%" y1="10%" x2="88%" y2="92%">
+        <stop offset="0%" stop-color="#eff3f8"/>
+        <stop offset="55%" stop-color="var(--c4-soft)"/>
+        <stop offset="100%" stop-color="var(--c4-tint)"/>
+      </linearGradient>
+      <linearGradient id="gS2Back" x1="85%" y1="15%" x2="18%" y2="92%">
+        <stop offset="0%" stop-color="var(--c6-soft)"/>
+        <stop offset="55%" stop-color="var(--c6)"/>
+        <stop offset="100%" stop-color="#8b7be2"/>
+      </linearGradient>
+      <radialGradient id="gS3Front" cx="50%" cy="48%" r="60%">
+        <stop offset="0%" stop-color="#f0fdfd"/>
+        <stop offset="66%" stop-color="var(--c1-soft)"/>
+        <stop offset="100%" stop-color="var(--c1-tint)"/>
+      </radialGradient>
+      <linearGradient id="gS3Back" x1="25%" y1="5%" x2="90%" y2="95%">
+        <stop offset="0%" stop-color="var(--c2-soft)"/>
+        <stop offset="52%" stop-color="var(--c2-tint)"/>
+        <stop offset="100%" stop-color="var(--c2)"/>
+      </linearGradient>
+      <radialGradient id="gS4Front" cx="50%" cy="48%" r="60%">
+        <stop offset="0%" stop-color="#fff2f5"/>
+        <stop offset="68%" stop-color="var(--c5-soft)"/>
+        <stop offset="100%" stop-color="#f6c7d2"/>
+      </radialGradient>
+      <linearGradient id="gS4Back" x1="15%" y1="12%" x2="86%" y2="92%">
+        <stop offset="0%" stop-color="#f7bbc3"/>
+        <stop offset="52%" stop-color="var(--c6-tint)"/>
+        <stop offset="100%" stop-color="#c3dc7a"/>
+      </linearGradient>
+
+      <!-- Small accent star gradients -->
+      <linearGradient id="gAccOlive" x1="0%" y1="0%" x2="100%" y2="100%">
+        <stop offset="0%" stop-color="#e3e4c3"/>
+        <stop offset="100%" stop-color="#a8ae79"/>
+      </linearGradient>
+      <linearGradient id="gAccBeige" x1="0%" y1="0%" x2="100%" y2="100%">
+        <stop offset="0%" stop-color="#f3eadf"/>
+        <stop offset="100%" stop-color="#d4bfae"/>
+      </linearGradient>
+      <linearGradient id="gAccGold" x1="0%" y1="0%" x2="100%" y2="100%">
+        <stop offset="0%" stop-color="#ffea85"/>
+        <stop offset="100%" stop-color="#f5b935"/>
+      </linearGradient>
+      <linearGradient id="gAccCyan" x1="0%" y1="0%" x2="100%" y2="100%">
+        <stop offset="0%" stop-color="#9be0ff"/>
+        <stop offset="100%" stop-color="#48b3ec"/>
+      </linearGradient>
+      <linearGradient id="gAccPurp" x1="0%" y1="0%" x2="100%" y2="100%">
+        <stop offset="0%" stop-color="#9462d4"/>
+        <stop offset="100%" stop-color="#5a349e"/>
+      </linearGradient>
+      <linearGradient id="gAccDark" x1="0%" y1="0%" x2="100%" y2="100%">
+        <stop offset="0%" stop-color="#6b727d"/>
+        <stop offset="45%" stop-color="#14171c"/>
+        <stop offset="100%" stop-color="#050608"/>
+      </linearGradient>
+      <linearGradient id="gAccCoral" x1="0%" y1="0%" x2="100%" y2="100%">
+        <stop offset="0%" stop-color="#f89aa8"/>
+        <stop offset="100%" stop-color="#df5d73"/>
+      </linearGradient>
+
+      <filter id="softDrop" x="-10%" y="-10%" width="120%" height="120%">
+        <feDropShadow dx="0" dy="1.8" stdDeviation="2.0" flood-color="rgba(20,30,45,0.13)"/>
+      </filter>
+    </defs>
+
+    <rect x="0" y="0" width="800" height="480" fill="var(--canvas-bg)"/>
+
+    <!-- Background scattered accent stars -->
+    <!-- Olive star upper-left -->
+    <polygon points="104.6,138.1 109.4,154.8 126.5,157.8 112.0,167.5 114.5,184.7 100.9,173.9 85.3,181.6 91.2,165.3 79.2,152.8 96.5,153.5"
+             fill="url(#gAccOlive)" stroke="none"/>
+    <!-- Muted olive star tucked under Star 1 bottom notch (authentic to original PNG) -->
+    <polygon points="154.0,330.0 158.0,342.0 171.0,344.0 160.5,351.8 162.5,364.5 151.8,356.8 140.0,362.5 144.2,350.2 135.0,341.0 148.0,341.2"
+             fill="url(#gAccOlive)" stroke="none" opacity="0.88"/>
+    <!-- Beige star between Star 1 & Star 2 -->
+    <polygon points="232.8,164.5 242.5,179.0 259.7,176.5 248.9,190.1 256.6,205.7 240.3,199.8 227.8,211.8 228.5,194.5 213.1,186.4 229.8,181.6"
+             fill="url(#gAccBeige)" stroke="none"/>
+    <!-- Sky star near Star 2 top-left -->
+    <polygon points="288.6,201.5 289.8,211.1 299.0,214.3 290.2,218.4 290.0,228.1 283.4,221.0 274.1,223.8 278.8,215.3 273.3,207.4 282.8,209.2"
+             fill="url(#gAccCyan)" stroke="none"/>
+    <!-- Cyan star bottom-left between Star 1 & Star 2 -->
+    <polygon points="250.0,364.3 252.4,375.8 263.8,378.6 253.6,384.5 254.5,396.3 245.7,388.4 234.8,392.8 239.6,382.0 232.0,373.0 243.7,374.3"
+             fill="url(#gAccCyan)" stroke="none"/>
+    <!-- Coral accent star tucked between Star 2 bottom-right and Star 4 bottom-left -->
+    <polygon points="416.0,428.0 421.0,437.0 431.0,438.5 423.5,445.5 425.0,455.5 416.0,450.5 407.0,455.5 408.5,445.5 401.0,438.5 411.0,437.0"
+             fill="url(#gAccCoral)" stroke="none" opacity="0.90"/>
+    <!-- Sunny gold star right of Star 3 -->
+    <polygon points="717.6,134.7 719.8,150.5 734.9,155.4 720.6,162.4 720.6,178.3 709.6,166.8 694.4,171.8 701.9,157.7 692.5,144.8 708.2,147.6"
+             fill="url(#gAccGold)" stroke="none"/>
+
+    <!-- ===== All 4 Offset Back Stars (matching original PNG) ===== -->
+    <!-- Star 4 Back (Coral -> Lime-Yellow) -->
+    <polygon points="604.0,202.0 654.0,284.0 758.0,296.0 686.0,366.0 704.0,460.0 610.0,420.0 518.0,464.0 532.0,370.0 458.0,308.0 560.0,286.0"
+             fill="url(#gS4Back)" stroke="none"/>
+    <!-- Star 3 Back (Warm Gold -> Tangerine Orange) -->
+    <polygon points="586.0,288.0 572.0,192.0 462.0,152.0 564.0,110.0 572.0,14.0 656.0,82.0 768.0,56.0 714.0,148.0 784.0,242.0 664.0,218.0"
+             fill="url(#gS3Back)" stroke="none"/>
+    <!-- Star 1 Back (Soft Blush Pink - borderless fill so stroke never triggers line_through_text on Star 1) -->
+    <polygon points="130.0,108.0 180.0,192.0 286.0,192.0 214.0,264.0 246.0,364.0 150.0,322.0 64.0,382.0 80.0,280.0 4.0,222.0 100.0,202.0"
+             fill="url(#gS1Back)" stroke="none"/>
+    <!-- Star 2 Back (Royal Blue -> Deep Violet) -->
+    <polygon points="424.0,160.0 454.0,264.0 566.0,296.0 462.0,356.0 466.0,470.0 374.0,406.0 256.0,444.0 300.0,336.0 230.0,248.0 350.0,250.0"
+             fill="url(#gS2Back)" stroke="none"/>
+
+    <!-- ===== EXACT 1:1 Z-ORDER: Star 4 -> Star 3 -> Star 2 -> Star 1 ===== -->
+
+    <!-- ===== Star 4 Front (Bottom-Right Blush Pink) + Inner White Bevel Rim ===== -->
+    <polygon points="558.0,200.0 624.0,280.0 750.0,274.0 692.0,358.0 716.0,446.0 612.0,428.0 520.0,474.0 518.0,388.0 434.0,332.0 524.0,290.0"
+             fill="url(#gS4Front)" stroke="var(--c5)" stroke-width="2.0" stroke-linejoin="miter" filter="url(#softDrop)"/>
+    <polygon points="559.0,209.0 622.5,283.5 741.5,278.0 688.5,357.5 709.5,440.0 612.0,424.5 525.0,466.5 521.5,386.0 443.0,333.5 527.5,293.0"
+             fill="none" stroke="#ffffff" stroke-width="1.4" stroke-opacity="0.78" stroke-linejoin="miter"/>
+
+    <!-- ===== Star 3 Front (Top-Right INVERTED Aqua) + Inner White Bevel Rim ===== -->
+    <polygon points="624.0,308.0 560.0,204.0 436.0,192.0 534.0,128.0 512.0,32.0 612.0,86.0 742.0,44.0 692.0,140.0 788.0,222.0 686.0,208.0"
+             fill="url(#gS3Front)" stroke="var(--c1)" stroke-width="2.2" stroke-linejoin="miter" filter="url(#softDrop)"/>
+    <polygon points="624.0,299.5 563.0,201.5 445.0,190.0 537.5,129.0 517.5,39.5 612.0,89.5 735.5,50.0 688.5,141.0 779.0,218.5 684.0,205.5"
+             fill="none" stroke="#ffffff" stroke-width="1.5" stroke-opacity="0.80" stroke-linejoin="miter"/>
+
+    <!-- ===== Star 2 Front (Center-Bottom Steel Blue, ON TOP OF Star 4!) + Inner White Bevel Rim ===== -->
+    <polygon points="354.0,148.0 412.0,234.0 538.0,248.0 448.0,334.0 484.0,452.0 378.0,428.0 246.0,472.0 278.0,358.0 186.0,284.0 300.0,246.0"
+             fill="url(#gS2Front)" stroke="var(--c4)" stroke-width="2.2" stroke-linejoin="miter" filter="url(#softDrop)"/>
+    <polygon points="354.5,157.0 410.0,237.5 529.0,250.5 444.0,333.0 478.0,445.0 378.0,424.5 254.0,464.0 282.0,356.5 195.5,286.5 303.0,249.5"
+             fill="none" stroke="#ffffff" stroke-width="1.5" stroke-opacity="0.76" stroke-linejoin="miter"/>
+
+    <!-- ===== Star 1 Front (Left Mint Green, ON TOP OF Star 2!) + Inner White Bevel Rim ===== -->
+    <polygon points="176.0,112.0 212.0,198.0 326.0,226.0 236.0,284.0 228.0,394.0 142.0,334.0 46.0,368.0 62.0,274.0 10.0,196.0 118.0,194.0"
+             fill="url(#gS1Front)" stroke="var(--c3)" stroke-width="2.0" stroke-linejoin="miter" filter="url(#softDrop)"/>
+    <polygon points="175.0,121.0 209.5,200.5 316.5,227.5 232.5,283.0 224.0,386.0 142.5,330.5 52.5,361.5 66.5,273.5 18.0,200.0 120.0,197.0"
+             fill="none" stroke="#ffffff" stroke-width="1.5" stroke-opacity="0.82" stroke-linejoin="miter"/>
+
+    <!-- Foreground decorative stars tucked inside/around the main stars (matching original) -->
+    <!-- Metallic dark star left of title -->
+    <polygon points="168.0,73.3 174.1,83.6 186.0,82.0 178.1,91.0 183.2,101.8 172.2,97.0 163.5,105.3 164.7,93.4 154.2,87.6 165.9,85.0"
+             fill="url(#gAccDark)" stroke="#a8b0ba" stroke-width="1.5" stroke-linejoin="miter"/>
+    <!-- Bold black star right of title -->
+    <polygon points="484.1,96.2 487.4,111.4 502.7,114.2 489.3,122.1 491.3,137.4 479.7,127.2 465.7,133.8 471.9,119.6 461.2,108.4 476.7,109.8"
+             fill="url(#gAccDark)" stroke="#a3abb6" stroke-width="1.8" stroke-linejoin="miter"/>
+    <!-- Small pale-pink star tucked in Star 1 bottom-left tip -->
+    <polygon points="62.0,334.0 64.5,341.0 72.0,342.0 66.0,346.8 67.5,354.0 61.2,350.0 54.5,353.5 56.5,346.5 51.0,341.5 58.5,340.8"
+             fill="#f6bcc7" stroke="none" opacity="0.9"/>
+    <!-- Small dark-blue star on Star 2 right shoulder -->
+    <polygon points="509.0,249.0 512.5,254.8 519.2,254.0 514.6,259.2 517.4,265.2 511.2,262.6 506.2,267.0 506.6,260.4 500.8,257.2 507.4,255.6"
+             fill="#3a609a" stroke="none"/>
+    <!-- Deep purple star tucked in Star 2 bottom-right leg (clear of all text) -->
+    <polygon points="454.0,394.0 459.2,404.0 470.2,403.6 462.5,411.6 466.2,422.2 456.2,417.2 447.5,424.0 449.0,413.0 439.8,406.8 450.8,404.8"
+             fill="url(#gAccPurp)" stroke="none"/>
+    <!-- Warm yellow star inside Star 3 left wing -->
+    <polygon points="498.1,164.3 499.9,174.6 509.9,177.4 500.7,182.3 501.1,192.7 493.6,185.5 483.9,189.0 488.4,179.7 482.0,171.5 492.3,173.0"
+             fill="url(#gAccGold)" stroke="none"/>
+    <!-- Small pale-blue star inside Star 4 bottom-left leg -->
+    <polygon points="532.1,431.3 537.5,439.4 547.1,438.0 541.1,445.6 545.4,454.4 536.3,451.0 529.3,457.8 529.7,448.1 521.1,443.5 530.4,440.9"
+             fill="#cdebf7" stroke="none"/>
+    <!-- Small pink star inside Star 4 bottom-right leg (clear of equations) -->
+    <polygon points="680.0,404.0 682.0,412.2 690.4,413.8 683.2,418.4 684.2,426.8 677.6,421.4 669.8,424.8 673.0,416.8 667.2,410.6 675.8,411.2"
+             fill="#f6bcc7" stroke="none"/>
+  </svg>
+
+  <!-- Layer 2: Glossy Chrome / Metallic Floating Title Wordmark (Top-Center-Left, NO Card Box!) -->
+  <svg class="svg-layer svg-emblem" viewBox="0 0 800 480" xmlns="http://www.w3.org/2000/svg">
+    <defs>
+      <linearGradient id="chromeText" x1="0%" y1="0%" x2="8%" y2="100%">
+        <stop offset="0%" stop-color="#a2acb9"/>
+        <stop offset="18%" stop-color="#191e26"/>
+        <stop offset="43%" stop-color="#d2d8e2"/>
+        <stop offset="55%" stop-color="#0d1016"/>
+        <stop offset="82%" stop-color="#434d5e"/>
+        <stop offset="100%" stop-color="#07090d"/>
+      </linearGradient>
+      <filter id="chromeShadow" x="-10%" y="-10%" width="125%" height="130%">
+        <feDropShadow dx="1.5" dy="2.4" stdDeviation="1.7" flood-color="rgba(15,23,42,0.30)"/>
+      </filter>
+    </defs>
+
+    <g transform="rotate(-4.5 326 74)" filter="url(#chromeShadow)">
+      <text x="326" y="61" text-anchor="middle"
+            font-family="'Microsoft YaHei', 'PingFang SC', 'Arial Black', sans-serif"
+            font-size="41" font-weight="900" letter-spacing="2"
+            fill="url(#chromeText)" stroke="#9da6b5" stroke-width="0.95" paint-order="stroke"
+            data-edit="1">多维建模</text>
+      <text x="232" y="92" text-anchor="middle"
+            font-family="'Microsoft YaHei', 'PingFang SC', sans-serif"
+            font-size="15.2" font-weight="800"
+            fill="url(#chromeText)" stroke="#a3acb9" stroke-width="0.35" paint-order="stroke"
+            data-edit="1">四阶</text>
+      <text x="232" y="110" text-anchor="middle"
+            font-family="'Microsoft YaHei', 'PingFang SC', sans-serif"
+            font-size="15.2" font-weight="800"
+            fill="url(#chromeText)" stroke="#a3acb9" stroke-width="0.35" paint-order="stroke"
+            data-edit="1">协同</text>
+      <text x="354" y="111" text-anchor="middle"
+            font-family="'Microsoft YaHei', 'PingFang SC', 'Arial Black', sans-serif"
+            font-size="41" font-weight="900" letter-spacing="2"
+            fill="url(#chromeText)" stroke="#9da6b5" stroke-width="0.95" paint-order="stroke"
+            data-edit="1">研究框架</text>
+    </g>
+  </svg>
+
+  <!-- Layer 3: Crisp Thin Organic Internal Workflow Arrows inside Each Star -->
+  <svg class="svg-layer svg-arrows" viewBox="0 0 800 480" xmlns="http://www.w3.org/2000/svg">
+    <defs>
+      <marker id="mS1" viewBox="0 0 10 10" refX="7.5" refY="5" markerWidth="5.2" markerHeight="5.2" orient="auto-start-reverse">
+        <path d="M 1 1.5 L 8.5 5 L 1 8.5" fill="none" stroke="#3c6234" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+      </marker>
+      <marker id="mS2" viewBox="0 0 10 10" refX="7.5" refY="5" markerWidth="5.2" markerHeight="5.2" orient="auto-start-reverse">
+        <path d="M 1 1.5 L 8.5 5 L 1 8.5" fill="none" stroke="#283548" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+      </marker>
+      <marker id="mS3" viewBox="0 0 10 10" refX="7.5" refY="5" markerWidth="5.2" markerHeight="5.2" orient="auto-start-reverse">
+        <path d="M 1 1.5 L 8.5 5 L 1 8.5" fill="none" stroke="#1b635e" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+      </marker>
+      <marker id="mS4" viewBox="0 0 10 10" refX="7.5" refY="5" markerWidth="5.2" markerHeight="5.2" orient="auto-start-reverse">
+        <path d="M 1 1.5 L 8.5 5 L 1 8.5" fill="none" stroke="#963448" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+      </marker>
+    </defs>
+
+    <!-- ===== Star 1 (Green) Internal Arrows ===== -->
+    <!-- Hard Constraint -> Rejection Sampling -->
+    <path d="M 74 230 L 89 238" fill="none" stroke="#3c6234" stroke-width="1.1" marker-end="url(#mS1)"/>
+    <!-- Input Data -> Rejection Sampling -->
+    <path d="M 132 220 L 126 232" fill="none" stroke="#3c6234" stroke-width="1.1" marker-end="url(#mS1)"/>
+    <!-- Dirichlet Prior -> Rejection Sampling -->
+    <path d="M 184 221 L 160 236" fill="none" stroke="#3c6234" stroke-width="1.1" marker-end="url(#mS1)"/>
+    <!-- AR(1) -> Rejection Sampling -->
+    <path d="M 162 256 L 152 253" fill="none" stroke="#3c6234" stroke-width="1.1" marker-end="url(#mS1)"/>
+    <!-- AR(1) -> Kalman Smoother -->
+    <path d="M 184 266 L 184 275" fill="none" stroke="#3c6234" stroke-width="1.1" marker-end="url(#mS1)"/>
+    <!-- Rejection Sampling -> Local Posterior -->
+    <path d="M 114 265 L 110 274" fill="none" stroke="#3c6234" stroke-width="1.1" marker-end="url(#mS1)"/>
+    <!-- Local Posterior -> LP Audit -->
+    <path d="M 103 292 L 101 301" fill="none" stroke="#3c6234" stroke-width="1.1" marker-end="url(#mS1)"/>
+    <!-- Local Posterior -> Kalman Smoother -->
+    <path d="M 138 284 L 143 285" fill="none" stroke="#3c6234" stroke-width="1.1" marker-end="url(#mS1)"/>
+    <!-- Kalman Smoother -> Completed Series -->
+    <path d="M 184 308 L 184 317" fill="none" stroke="#3c6234" stroke-width="1.1" marker-end="url(#mS1)"/>
+    <!-- Tiny wavy AR(1) process micro-curve beside AR(1) label -->
+    <path d="M 222 267 L 222 254 M 222 267 L 246 267" fill="none" stroke="#64748b" stroke-width="0.6" opacity="0.65"/>
+    <path d="M 223 263 C 227 256, 231 267, 235 259 C 239 254, 243 265, 246 258"
+          fill="none" stroke="#c85a6a" stroke-width="1.2"/>
+    <path d="M 223 264 C 230 260, 237 262, 246 259"
+          fill="none" stroke="#45783d" stroke-width="1.0" stroke-dasharray="2 1.5"/>
+
+    <!-- ===== Star 2 (Steel Blue) Internal Arrows ===== -->
+    <!-- Phase I -> Priors -->
+    <path d="M 353 233 L 353 238" fill="none" stroke="#283548" stroke-width="1.1" marker-end="url(#mS2)"/>
+    <!-- Priors -> Problem Def -->
+    <path d="M 353 255 L 353 260" fill="none" stroke="#283548" stroke-width="1.1" marker-end="url(#mS2)"/>
+    <!-- Problem Def -> Sim Engine -->
+    <path d="M 353 277 L 353 283" fill="none" stroke="#283548" stroke-width="1.1" marker-end="url(#mS2)"/>
+    <!-- Sim Engine -> Stability Margin -->
+    <path d="M 353 300 L 353 305" fill="none" stroke="#283548" stroke-width="1.1" marker-end="url(#mS2)"/>
+    <!-- 3-Way Fork: Stability Margin -> Diagnostics -->
+    <path d="M 332 325 L 314 333" fill="none" stroke="#283548" stroke-width="1.05" marker-end="url(#mS2)"/>
+    <path d="M 362 325 L 362 333" fill="none" stroke="#283548" stroke-width="1.05" marker-end="url(#mS2)"/>
+    <path d="M 392 325 L 410 333" fill="none" stroke="#283548" stroke-width="1.05" marker-end="url(#mS2)"/>
+    <!-- 3-Way Merge: Diagnostics -> Key Finding -->
+    <path d="M 316 363 L 340 369" fill="none" stroke="#283548" stroke-width="1.05" marker-end="url(#mS2)"/>
+    <path d="M 364 363 L 364 369" fill="none" stroke="#283548" stroke-width="1.05" marker-end="url(#mS2)"/>
+    <path d="M 412 363 L 388 369" fill="none" stroke="#283548" stroke-width="1.05" marker-end="url(#mS2)"/>
+    <!-- Key Finding -> Strategic Resolution -->
+    <path d="M 370 389 L 370 395" fill="none" stroke="#283548" stroke-width="1.1" marker-end="url(#mS2)"/>
+
+    <!-- ===== Star 3 (Aqua, Inverted) Internal Arrows ===== -->
+    <!-- Raw Judge -> Norm J -->
+    <path d="M 556 95 Q 560 101 566 106" fill="none" stroke="#1b635e" stroke-width="1.1" marker-end="url(#mS3)"/>
+    <!-- Raw Fan -> Robust F -->
+    <path d="M 684 99 Q 678 104 672 108" fill="none" stroke="#1b635e" stroke-width="1.1" marker-end="url(#mS3)"/>
+    <!-- Norm J -> Bayesian Fusion -->
+    <path d="M 578 136 Q 586 142 594 148" fill="none" stroke="#1b635e" stroke-width="1.1" marker-end="url(#mS3)"/>
+    <!-- Robust F -> Bayesian Fusion -->
+    <path d="M 664 137 Q 656 142 648 148" fill="none" stroke="#1b635e" stroke-width="1.1" marker-end="url(#mS3)"/>
+    <!-- Curved Stage Control Loop (Right Wing -> Fusion Weights Formula) -->
+    <path d="M 738 176 Q 726 164 686 172" fill="none" stroke="#1b635e" stroke-width="1.2" marker-end="url(#mS3)"/>
+    <!-- Bayesian Fusion -> Disagreement Penalty -->
+    <path d="M 622 182 L 622 188" fill="none" stroke="#1b635e" stroke-width="1.1" marker-end="url(#mS3)"/>
+    <!-- Disagreement Penalty -> Decision Logic (Bottom Tip) -->
+    <path d="M 622 217 L 622 223" fill="none" stroke="#1b635e" stroke-width="1.1" marker-end="url(#mS3)"/>
+
+    <!-- ===== Star 4 (Blush Pink) Internal Arrows ===== -->
+    <!-- Build Panel -> Merge Social -->
+    <path d="M 560 268 L 560 274" fill="none" stroke="#963448" stroke-width="1.1" marker-end="url(#mS4)"/>
+    <!-- Merge Social -> Core Equation -->
+    <path d="M 566 304 L 570 311" fill="none" stroke="#963448" stroke-width="1.1" marker-end="url(#mS4)"/>
+    <!-- Train XGBoost (Right Wing) -> Core Equation -->
+    <path d="M 652 310 L 642 314" fill="none" stroke="#963448" stroke-width="1.1" marker-end="url(#mS4)"/>
+    <!-- Core Equation -> Cross-validate (Left Wing) -->
+    <path d="M 541 323 L 533 326" fill="none" stroke="#963448" stroke-width="1.1" marker-end="url(#mS4)"/>
+    <!-- Cross-validate curved dashed feedback down to SHAP -->
+    <path d="M 508 351 Q 514 364 532 366" fill="none" stroke="#963448" stroke-width="1.1" stroke-dasharray="3 2" marker-end="url(#mS4)"/>
+    <!-- Core Equation -> SHAP Decomp -->
+    <path d="M 604 335 L 604 343" fill="none" stroke="#963448" stroke-width="1.1" marker-end="url(#mS4)"/>
+    <!-- SHAP Decomp -> Aggregate Impact -->
+    <path d="M 606 379 L 606 386" fill="none" stroke="#963448" stroke-width="1.1" marker-end="url(#mS4)"/>
+  </svg>
+
+  <!-- ==================== STAR 1 CONTENT (Mint Green, Left) ==================== -->
+  <div class="st st-s1 st-head st-wrap" style="left: 136px; top: 156px; width: 66px;" data-edit="1">1 局部<br>贝叶斯重构</div>
+
+  <div class="st st-s1 st-wrap" style="left: 36px; top: 199px; width: 66px;" data-edit="1">硬约束过滤<br>(排名/占比)</div>
+  <div class="st st-s1 st-wrap" style="left: 102px; top: 189px; width: 60px;" data-edit="1">周评分与<br>淘汰约束</div>
+  <div class="st st-s1 st-wrap" style="left: 162px; top: 189px; width: 62px;" data-edit="1">Dirichlet<br>无信息先验</div>
+
+  <div class="st st-s1 st-head st-wrap" style="left: 223px; top: 221px; width: 68px;" data-edit="1">2 时序平滑<br>与缺失补全</div>
+
+  <div class="st st-s1 st-wrap" style="left: 84px; top: 235px; width: 70px;" data-edit="1">概率拒绝<br>采样引擎</div>
+  <div class="st st-s1" style="left: 162px; top: 251px;" data-edit="1">AR(1)先验</div>
+
+  <div class="st st-s1" style="left: 65px; top: 275px;" data-edit="1">局部后验样本</div>
+  <div class="st st-s1 st-wrap" style="left: 144px; top: 277px; width: 76px;" data-edit="1">类卡尔曼平滑<br>(加权移动)</div>
+
+  <div class="st st-s1" style="left: 75px; top: 303px;" data-edit="1">LP可行界</div>
+  <div class="st st-s1 st-wrap" style="left: 147px; top: 319px; width: 74px;" data-edit="1">缺口插补与<br>完整序列</div>
+
+  <!-- Star 1 Bottom-Left Authentic Academic Micro-Plot: LP Feasible Bounds -->
+  <div class="s1-plot" style="left: 72px; top: 320px; width: 58px; height: 32px;">
+    <svg width="54" height="28" viewBox="0 0 60 32" xmlns="http://www.w3.org/2000/svg" style="display:block;">
+      <line x1="8" y1="11" x2="56" y2="11" stroke="#e2e8f0" stroke-width="0.6"/>
+      <line x1="8" y1="19" x2="56" y2="19" stroke="#e2e8f0" stroke-width="0.6"/>
+      <line x1="8" y1="27" x2="56" y2="27" stroke="#334155" stroke-width="0.9"/>
+      <line x1="8" y1="3" x2="8" y2="27" stroke="#334155" stroke-width="0.9"/>
+      <line x1="6" y1="8" x2="8" y2="8" stroke="#334155" stroke-width="0.8"/>
+      <line x1="6" y1="17" x2="8" y2="17" stroke="#334155" stroke-width="0.8"/>
+      <polygon points="10,23 22,13 38,9 54,7 54,23 38,24 22,25 10,26" fill="#bdd7ee" opacity="0.86"/>
+      <polyline points="10,24 22,18 38,14 54,12" fill="none" stroke="#1e4e79" stroke-width="1.4"/>
+      <polyline points="10,23 22,13 38,9 54,7" fill="none" stroke="#4f81bd" stroke-width="0.9"/>
+    </svg>
+  </div>
+
+  <!-- Star 1 Bottom-Right Authentic Academic Micro-Plot: Smoothed Time Series -->
+  <div class="s1-plot" style="left: 158px; top: 351px; width: 54px; height: 27px;">
+    <svg width="50" height="23" viewBox="0 0 54 26" xmlns="http://www.w3.org/2000/svg" style="display:block;">
+      <line x1="5" y1="22" x2="51" y2="22" stroke="#64748b" stroke-width="0.8"/>
+      <line x1="5" y1="3" x2="5" y2="22" stroke="#64748b" stroke-width="0.8"/>
+      <path d="M 7 12 Q 18 8, 28 9 T 50 6 L 50 13 Q 38 14, 28 15 T 7 18 Z" fill="#f3c6cd" opacity="0.55"/>
+      <polyline points="7,17 14,9 21,16 29,6 37,15 44,8 50,12" fill="none" stroke="#9ca3af" stroke-width="1.0"/>
+      <path d="M 7 15 Q 18 11, 28 12 T 50 9" fill="none" stroke="#a63c4b" stroke-width="1.5"/>
+    </svg>
+  </div>
+
+  <!-- ==================== STAR 2 CONTENT (Steel Blue, Center-Bottom) ==================== -->
+  <div class="st st-s2 st-head st-wrap" style="left: 324px; top: 182px; width: 62px;" data-edit="1">C-EVAL<br>评价框架</div>
+
+  <div class="s2-badge" style="left: 306px; top: 213px; width: 98px;" data-edit="1">Phase I: 输入层</div>
+
+  <div class="s2-badge" style="left: 221px; top: 281px; width: 63px;" data-edit="1">Phase II:<br>核心引擎</div>
+
+  <!-- Phase III single-line tilted badge cleanly INSIDE Star 2 right wing (generous clearance from simulation engine text) -->
+  <div class="s2-badge s2-badge-tilt" style="left: 432px; top: 270px; white-space: nowrap; transform: rotate(-27deg);" data-edit="1">Phase III: 诊断</div>
+
+  <div class="st st-s2" style="left: 296px; top: 239px;" data-edit="1">先验 <i>f̂</i> 与历史评分 <i>j</i><sub>t</sub></div>
+  <div class="st st-s2" style="left: 291px; top: 263px;" data-edit="1">问题定义：稳健性量化</div>
+  <div class="st st-s2" style="left: 286px; top: 286px;" data-edit="1">仿真 (<i>M</i><sub>pct</sub>, <i>M</i><sub>rank</sub>, <i>M</i><sub>save</sub>)</div>
+  <div class="st st-s2" style="left: 286px; top: 309px;" data-edit="1">稳定裕度 Δ<i>f</i>：翻转最小扰动</div>
+
+  <!-- 3-Column Diagnostics Row -->
+  <div class="st st-s2 st-wrap" style="left: 285px; top: 334px; width: 54px;" data-edit="1">结构脆弱<br>(CDF)</div>
+  <div class="st st-s2 st-wrap" style="left: 340px; top: 334px; width: 52px;" data-edit="1">纵向审计<br>(时序)</div>
+  <div class="st st-s2 st-wrap" style="left: 392px; top: 334px; width: 54px;" data-edit="1">决策分歧<br>(象限)</div>
+
+  <!-- Key Finding White Box -->
+  <div class="s2-badge" style="left: 296px; top: 370px; white-space: nowrap;" data-edit="1">核心发现：极端机制失衡</div>
+
+  <!-- Strategic Resolution (cleanly above Phase IV and above bottom notch) -->
+  <div class="st st-s2" style="left: 300px; top: 396px;" data-edit="1">策略修正：混合 + 豁免校正</div>
+
+  <!-- Phase IV Tilted Single-Line Badge cleanly INSIDE Star 2 Bottom-Left Leg -->
+  <div class="s2-badge s2-badge-tilt" style="left: 265px; top: 425px; white-space: nowrap; transform: rotate(-18deg);" data-edit="1">Phase IV: 输出层</div>
+
+  <!-- ==================== STAR 3 CONTENT (Aqua Inverted, Top-Right) ==================== -->
+  <!-- Top-Left Ear -->
+  <div class="st st-s3 st-wrap" style="left: 522px; top: 65px; width: 74px;" data-edit="1">评委周评分<br><i>S</i><sub>it</sub>∈[0,30]</div>
+  <div class="st st-s3 st-wrap" style="left: 534px; top: 106px; width: 92px;" data-edit="1">Min-Max缩放<br><i>J</i><sub>it</sub>=(<i>S</i>−min)/Δ</div>
+
+  <!-- Top-Right Ear -->
+  <div class="st st-s3 st-wrap" style="left: 654px; top: 69px; width: 78px;" data-edit="1">票仓估计<br><i>P̂</i><sub>it</sub>∈(0,1)</div>
+  <div class="st st-s3 st-wrap" style="left: 634px; top: 108px; width: 96px;" data-edit="1">Logit→Sigmoid<br><i>F</i><sub>it</sub>=1/(1+<i>e</i><sup>−z</sup>)</div>
+
+  <!-- Center Convergence: Bayesian Fusion -->
+  <div class="st st-s3" style="left: 538px; top: 149px;" data-edit="1">贝叶斯融合 (信度校准权重)</div>
+  <div class="st st-s3" style="left: 558px; top: 166px;" data-edit="1"><i>μ</i><sub>it</sub> = <i>ω</i><sub>J</sub>(<i>t</i>)<i>J</i> + <i>ω</i><sub>F</sub>(<i>t</i>)<i>F</i></div>
+
+  <!-- Far-Right Wing: Dynamic Stage Control -->
+  <div class="st st-s3 st-wrap" style="left: 702px; top: 178px; width: 74px;" data-edit="1">阶段时变因子<br><i>S</i><sub>t</sub>∈[0,1]</div>
+
+  <!-- Lower-Center: Disagreement Penalty -->
+  <div class="st st-s3" style="left: 586px; top: 189px;" data-edit="1">分歧正则惩罚</div>
+  <div class="st st-s3" style="left: 576px; top: 203px;" data-edit="1"><i>T</i> = <i>μ</i> − <i>λ</i>|<i>J</i> − <i>F</i>|</div>
+
+  <!-- Bottom Tip (Pointing Down): Decision Logic (centered at x=624 inside Aqua bottom triangle) -->
+  <div class="st st-s3" style="left: 590px; top: 221px; width: 68px;" data-edit="1">决策逻辑</div>
+  <div class="st st-s3" style="left: 590px; top: 235px; width: 68px;" data-edit="1">1.按<i>T</i>排序</div>
+  <div class="st st-s3" style="left: 590px; top: 249px; width: 68px;" data-edit="1">2.末位豁免</div>
+
+  <!-- ==================== STAR 4 CONTENT (Blush Pink, Bottom-Right) ==================== -->
+  <!-- Top Tip (cleanly left of Star 3 bottom tip and right of Star 2 right wing tip) -->
+  <div class="st st-s4 st-wrap" style="left: 538px; top: 238px; width: 52px;" data-edit="1">构建赛季<br>面板数据</div>
+
+  <!-- Upper-Center (generous clearance from Star 2 Phase III) -->
+  <div class="st st-s4 st-wrap" style="left: 529px; top: 275px; width: 76px;" data-edit="1">融合社媒特征<br>与缺失标记</div>
+
+  <!-- Right Wing -->
+  <div class="st st-s4 st-wrap" style="left: 650px; top: 285px; width: 66px;" data-edit="1">双通道训练<br>XGBoost</div>
+
+  <!-- Left Wing (cleanly below Star 2 right wing & right of Star 2 bottom-right leg) -->
+  <div class="st st-s4 st-wrap" style="left: 468px; top: 320px; width: 64px;" data-edit="1">分周期验证<br>防数据泄漏</div>
+
+  <!-- Center Core Prediction Equation -->
+  <div class="st st-s4 st-eq s4-eqband" style="left: 542px; top: 314px;" data-edit="1"><i>ẑ</i><sub>is</sub><sup>(k)</sup> = <i>f</i><sup>(k)</sup>(<i>x</i><sub>is</sub>), <i>k</i>∈{<i>J</i>,<i>F</i>}</div>
+
+  <!-- Lower-Center SHAP Decomposition -->
+  <div class="st st-s4" style="left: 548px; top: 345px;" data-edit="1">SHAP 预测归因分解</div>
+  <div class="st st-s4 st-eq" style="left: 538px; top: 363px;" data-edit="1"><i>f</i><sup>(k)</sup>(<i>x</i>) = <i>E</i>[<i>f</i>] + Σ<i>φ</i><sub>is,j</sub><sup>(k)</sup></div>
+
+  <!-- Aggregate Subject Impact (strictly above bottom notch y=428) -->
+  <div class="st st-s4" style="left: 548px; top: 388px;" data-edit="1">聚合主体综合影响度</div>
+  <div class="st st-s4 st-eq" style="left: 542px; top: 406px;" data-edit="1"><i>I</i><sup>(k)</sup>(<i>d</i>) = |<i>S</i>|<sup>−1</sup>Σ|<i>φ</i><sub>is,d</sub><sup>(k)</sup>|</div>
+
+</div>
+</body>
+</html>

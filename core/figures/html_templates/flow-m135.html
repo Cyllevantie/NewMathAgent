@@ -1,0 +1,350 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>三元协同评估与双案例实证验证框架</title>
+<style>
+  :root {
+    --canvas-bg: #ffffff;
+    --ink-primary: #222222;
+    --ink-secondary: #333333;
+    --ink-muted: #555555;
+    --grid-line: #222222;
+
+    /* c1: Environment Green (Banner #99ff99, Boxes #ccffcc) */
+    --c1: #99ff99;
+    --c1-tint: #99ff99;
+    --c1-soft: #ccffcc;
+    --c1-ink: #1f1f1f;
+
+    /* c2: Equity Cyan (Banner #66ffff, Boxes #ccffff) */
+    --c2: #66ffff;
+    --c2-tint: #66ffff;
+    --c2-soft: #ccffff;
+    --c2-ink: #1f1f1f;
+
+    /* c3: Economy Yellow (Boxes #ffffcc) */
+    --c3: #f5e67a;
+    --c3-tint: #ffff99;
+    --c3-soft: #ffffcc;
+    --c3-ink: #1f1f1f;
+
+    /* c4: EEE & Case Study Pink (#ffcccc) */
+    --c4: #ff9999;
+    --c4-tint: #ffb8b8;
+    --c4-soft: #ffcccc;
+    --c4-ink: #1f1f1f;
+
+    /* c5: Final Synthesis Lavender (#ccccff) */
+    --c5: #9999ff;
+    --c5-tint: #b8b8ff;
+    --c5-soft: #ccccff;
+    --c5-ink: #1f1f1f;
+
+    /* c6: Neutral connector label backdrop (#f7f7f7) */
+    --c6: #555555;
+    --c6-tint: #e8e8e8;
+    --c6-soft: #f7f7f7;
+    --c6-ink: #1f1f1f;
+  }
+
+  * {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+  }
+
+  html, body {
+    background: var(--canvas-bg);
+    font-family: "Times New Roman", "Noto Serif SC", "Source Han Serif SC", "STSong", "SimSun", Georgia, serif;
+    color: var(--ink-primary);
+    -webkit-font-smoothing: antialiased;
+  }
+
+  .fig {
+    position: relative;
+    width: 840px;
+    height: 350px;
+    background: var(--canvas-bg);
+    overflow: hidden;
+  }
+
+  /* SVG layer for dashed frames & crisp orthogonal connectors */
+  .wires {
+    position: absolute;
+    inset: 0;
+    width: 840px;
+    height: 350px;
+    pointer-events: none;
+    z-index: 1;
+  }
+
+  /* Classic academic print block style: crisp dark outline, subtle 2.5px corner */
+  .box {
+    position: absolute;
+    border: 1.2px solid var(--ink-primary);
+    border-radius: 2.5px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    color: var(--ink-primary);
+    font-weight: 700;
+    z-index: 2;
+  }
+
+  /* Top & bottom overlapping model banners */
+  .banner {
+    left: 59px;
+    width: 310px;
+    height: 30px;
+    font-size: 14.5px;
+    line-height: 1.15;
+    letter-spacing: 0.2px;
+    z-index: 3;
+  }
+
+  .banner-env {
+    top: 16px;
+    background: var(--c1-tint);
+  }
+
+  .banner-equ {
+    top: 304px;
+    background: var(--c2-tint);
+  }
+
+  /* Color fills */
+  .fill-env { background: var(--c1-soft); }
+  .fill-eco { background: var(--c3-soft); }
+  .fill-equ { background: var(--c2-soft); }
+  .fill-pink { background: var(--c4-soft); }
+  .fill-lav { background: var(--c5-soft); }
+
+  /* Row 1: Environment (y_mid = 81) */
+  .pillar-bar {
+    left: 23px;
+    width: 108px;
+    height: 26px;
+    font-size: 15px;
+    line-height: 1.1;
+    letter-spacing: 0.4px;
+  }
+
+  .env-col1 { top: 68px; }
+  .eco-col1 { top: 162px; }
+  .equ-col1 { top: 256px; }
+
+  .multi3 {
+    font-size: 13.5px;
+    line-height: 1.24;
+    padding: 3px 4px;
+  }
+
+  .multi3 span {
+    display: block;
+    white-space: nowrap;
+  }
+
+  .env-col2 { left: 160px; top: 52px; width: 113px; height: 58px; }
+  .env-col3 { left: 305px; top: 52px; width: 110px; height: 58px; }
+
+  /* Row 2: Economy (y_mid = 175) */
+  .eco-col2 {
+    left: 156px;
+    top: 151px;
+    width: 117px;
+    height: 48px;
+    font-size: 14px;
+    line-height: 1.32;
+    padding: 2px 4px;
+  }
+
+  .eco-col2 span {
+    display: block;
+    white-space: nowrap;
+  }
+
+  .eco-col3 {
+    left: 315px;
+    top: 153px;
+    width: 90px;
+    height: 44px;
+    font-size: 14.5px;
+    line-height: 1.15;
+  }
+
+  /* Row 3: Equity (y_mid = 269) */
+  .equ-col2 { left: 160px; top: 240px; width: 113px; height: 58px; }
+  .equ-col3 { left: 305px; top: 240px; width: 110px; height: 58px; }
+
+  /* Center Hub: EEE Model */
+  .eee-hub {
+    left: 438px;
+    top: 151px;
+    width: 88px;
+    height: 48px;
+    font-size: 14.5px;
+    line-height: 1.15;
+    letter-spacing: 0.2px;
+  }
+
+  /* Connector branch text labels (borderless subtle mask matching original) */
+  .stem-label {
+    position: absolute;
+    left: 560px;
+    transform: translate(-50%, -50%);
+    background: var(--c6-soft);
+    color: var(--ink-primary);
+    font-size: 13.5px;
+    font-weight: 700;
+    line-height: 1.15;
+    padding: 0 3px;
+    white-space: nowrap;
+    z-index: 3;
+  }
+
+  .stem-top { top: 130px; }
+  .stem-bot { top: 220px; }
+
+  /* Dual Case Study Boxes */
+  .case-box {
+    left: 594px;
+    width: 72px;
+    height: 48px;
+    font-size: 14.5px;
+    line-height: 1.15;
+  }
+
+  .case-top { top: 57px; }
+  .case-bot { top: 245px; }
+
+  /* Final Synthesis Box (left flush with case-box right edge x=666) */
+  .synth-box {
+    left: 666px;
+    top: 142px;
+    width: 158px;
+    height: 66px;
+    font-size: 14px;
+    line-height: 1.32;
+    padding: 4px 6px;
+  }
+
+  .synth-box span {
+    display: block;
+    white-space: nowrap;
+  }
+</style>
+</head>
+<body>
+<div class="fig">
+
+  <!-- Dashed Enclosures & Crisp Black Orthogonal Arrows -->
+  <svg class="wires" viewBox="0 0 840 350" xmlns="http://www.w3.org/2000/svg">
+    <defs>
+      <marker id="arr" viewBox="0 0 10 7" refX="9.4" refY="3.5" markerWidth="8.5" markerHeight="6" orient="auto" markerUnits="userSpaceOnUse">
+        <path d="M 0 0 L 10 3.5 L 0 7 Z" fill="var(--ink-primary)"/>
+      </marker>
+    </defs>
+
+    <!-- Top & Bottom Sharp-Corner Dashed Enclosures -->
+    <rect x="16" y="31" width="412" height="96" fill="none" stroke="var(--ink-primary)" stroke-width="1.2" stroke-dasharray="6 4"/>
+    <rect x="16" y="223" width="412" height="96" fill="none" stroke="var(--ink-primary)" stroke-width="1.2" stroke-dasharray="6 4"/>
+
+    <!-- Row 1: Environment horizontal arrows -->
+    <line x1="131" y1="81" x2="159.5" y2="81" stroke="var(--ink-primary)" stroke-width="1.2" marker-end="url(#arr)"/>
+    <line x1="273" y1="81" x2="304.5" y2="81" stroke="var(--ink-primary)" stroke-width="1.2" marker-end="url(#arr)"/>
+
+    <!-- Row 2: Economy horizontal arrows -->
+    <line x1="131" y1="175" x2="155.5" y2="175" stroke="var(--ink-primary)" stroke-width="1.2" marker-end="url(#arr)"/>
+    <line x1="273" y1="175" x2="314.5" y2="175" stroke="var(--ink-primary)" stroke-width="1.2" marker-end="url(#arr)"/>
+
+    <!-- Row 3: Equity horizontal arrows -->
+    <line x1="131" y1="269" x2="159.5" y2="269" stroke="var(--ink-primary)" stroke-width="1.2" marker-end="url(#arr)"/>
+    <line x1="273" y1="269" x2="304.5" y2="269" stroke="var(--ink-primary)" stroke-width="1.2" marker-end="url(#arr)"/>
+
+    <!-- Vertical convergence arrows into Net Profit -->
+    <line x1="360" y1="110" x2="360" y2="152.5" stroke="var(--ink-primary)" stroke-width="1.2" marker-end="url(#arr)"/>
+    <line x1="360" y1="240" x2="360" y2="197.5" stroke="var(--ink-primary)" stroke-width="1.2" marker-end="url(#arr)"/>
+
+    <!-- Net Profit -> EEE Model -->
+    <line x1="405" y1="175" x2="437.5" y2="175" stroke="var(--ink-primary)" stroke-width="1.2" marker-end="url(#arr)"/>
+
+    <!-- EEE Model -> T-Split to Case Study Boxes (sharp 90-degree bends) -->
+    <line x1="526" y1="175" x2="560" y2="175" stroke="var(--ink-primary)" stroke-width="1.2"/>
+    <polyline points="560,175 560,81 593.5,81" fill="none" stroke="var(--ink-primary)" stroke-width="1.2" marker-end="url(#arr)"/>
+    <polyline points="560,175 560,269 593.5,269" fill="none" stroke="var(--ink-primary)" stroke-width="1.2" marker-end="url(#arr)"/>
+
+    <!-- Case Study Boxes -> Final Synthesis Box (sharp 90-degree bends) -->
+    <polyline points="666,81 745,81 745,141.5" fill="none" stroke="var(--ink-primary)" stroke-width="1.2" marker-end="url(#arr)"/>
+    <polyline points="666,269 745,269 745,208.5" fill="none" stroke="var(--ink-primary)" stroke-width="1.2" marker-end="url(#arr)"/>
+  </svg>
+
+  <!-- Overlapping Top Banner -->
+  <div class="box banner banner-env" data-edit="1">第一E：环境可持续性模型</div>
+
+  <!-- Row 1: Environment -->
+  <div class="box fill-env pillar-bar env-col1" data-edit="1">环境维度</div>
+
+  <div class="box fill-env multi3 env-col2">
+    <span data-edit="1">碳排放强度</span>
+    <span data-edit="1">水体富营养化</span>
+    <span data-edit="1">土地利用负荷</span>
+  </div>
+
+  <div class="box fill-env multi3 env-col3">
+    <span data-edit="1">征收生态税负</span>
+    <span data-edit="1">调控供给结构</span>
+    <span data-edit="1">引导消费转型</span>
+  </div>
+
+  <!-- Row 2: Economy -->
+  <div class="box fill-eco pillar-bar eco-col1" data-edit="1">经济维度</div>
+
+  <div class="box fill-eco eco-col2">
+    <span data-edit="1">第三E：经济性</span>
+    <span data-edit="1">成本效益模型</span>
+  </div>
+
+  <div class="box fill-eco eco-col3" data-edit="1">综合净效益</div>
+
+  <!-- Row 3: Equity -->
+  <div class="box fill-equ pillar-bar equ-col1" data-edit="1">公平维度</div>
+
+  <div class="box fill-equ multi3 equ-col2">
+    <span data-edit="1">资源短缺群体</span>
+    <span data-edit="1">失衡覆盖比例</span>
+    <span data-edit="1">系统冗余损耗</span>
+  </div>
+
+  <div class="box fill-equ multi3 equ-col3">
+    <span data-edit="1">征收公平税负</span>
+    <span data-edit="1">实施定向分配</span>
+    <span data-edit="1">保障兜底供给</span>
+  </div>
+
+  <!-- Overlapping Bottom Banner -->
+  <div class="box banner banner-equ" data-edit="1">第二E：资源分配公平性模型</div>
+
+  <!-- Center Hub -->
+  <div class="box fill-pink eee-hub" data-edit="1">EEE 模型</div>
+
+  <!-- Branch Labels -->
+  <div class="stem-label stem-top" data-edit="1">实证案例</div>
+  <div class="stem-label stem-bot" data-edit="1">实证案例</div>
+
+  <!-- Dual Case Study Boxes -->
+  <div class="box fill-pink case-box case-top" data-edit="1">发达样本</div>
+  <div class="box fill-pink case-box case-bot" data-edit="1">发展样本</div>
+
+  <!-- Final Synthesis Box -->
+  <div class="box fill-lav synth-box">
+    <span data-edit="1">灵敏度分析</span>
+    <span data-edit="1">研究结论</span>
+    <span data-edit="1">可扩展性与适应性</span>
+  </div>
+
+</div>
+</body>
+</html>

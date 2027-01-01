@@ -1,0 +1,336 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>flow-t014</title>
+<style>
+  :root {
+    --canvas-bg: #ffffff;
+    --ink-primary: #2b3440;
+    --ink-secondary: #4a5568;
+    --ink-muted: #6e7b8b;
+    --grid-line: #d8dee6;
+
+    /* Part 1: Dusty Slate Blue (exact native eyedrop) */
+    --c1: #94aac1;
+    --c1-soft: #eef3f8;
+    --c1-tint: #dce6f0;
+    --c1-ink: #6a84a1;
+
+    /* Part 2: Dusty Mauve Rose (exact native eyedrop) */
+    --c2: #bc778c;
+    --c2-soft: #f9eff2;
+    --c2-tint: #f1dce2;
+    --c2-ink: #8f4d62;
+
+    /* Part 3: Dusty Sage Green (exact native eyedrop) */
+    --c3: #95aca3;
+    --c3-soft: #eef4f1;
+    --c3-tint: #dce8e2;
+    --c3-ink: #688378;
+
+    /* Extended palette slots for theme engine compatibility */
+    --c4: #b5a38e;
+    --c4-soft: #f6f2ed;
+    --c4-tint: #ebe3d9;
+    --c4-ink: #7d6b56;
+
+    --c5: #8a9ab5;
+    --c5-soft: #eef1f6;
+    --c5-tint: #dde3ee;
+    --c5-ink: #5a6c8a;
+
+    --c6: #b88c8c;
+    --c6-soft: #f7efef;
+    --c6-tint: #eedede;
+    --c6-ink: #855959;
+  }
+
+  * {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+  }
+
+  html, body {
+    margin: 0;
+    padding: 0;
+    background: var(--canvas-bg);
+    font-family: "Cambria", "Times New Roman", "Noto Serif SC", "Source Han Serif SC", "STSong", "SimSun", Georgia, serif;
+    color: var(--ink-primary);
+    -webkit-font-smoothing: antialiased;
+  }
+
+  body {
+    display: flex;
+    justify-content: center;
+    align-items: flex-start;
+  }
+
+  .fig {
+    width: 800px;
+    height: 612px;
+    position: relative;
+    overflow: hidden;
+    background: var(--canvas-bg);
+    flex: 0 0 auto;
+  }
+
+  /* Outer Section Panels */
+  .panel {
+    position: absolute;
+    background: var(--canvas-bg);
+    border-radius: 0;
+    z-index: 1;
+  }
+  .panel-1 {
+    left: 12px;
+    top: 12px;
+    width: 254px;
+    height: 350px;
+    border: 1.5px solid var(--c1);
+  }
+  .panel-2 {
+    left: 296px;
+    top: 12px;
+    width: 492px;
+    height: 350px;
+    border: 1.5px solid var(--c2);
+  }
+  .panel-3 {
+    left: 12px;
+    top: 379px;
+    width: 776px;
+    height: 221px;
+    border: 1.5px solid var(--c3);
+  }
+
+  /* Solid Header Bars */
+  .panel-hdr {
+    width: 100%;
+    height: 36px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: var(--canvas-bg);
+    font-size: 16px;
+    font-weight: 700;
+    letter-spacing: 0.4px;
+    line-height: 1.15;
+    text-align: center;
+  }
+  .panel-1 .panel-hdr { background: var(--c1); }
+  .panel-2 .panel-hdr { background: var(--c2); }
+  .panel-3 .panel-hdr { background: var(--c3); }
+
+  /* Nested Sub-Panels inside Part 2 */
+  .subpanel {
+    position: absolute;
+    background: var(--canvas-bg);
+    border-radius: 0;
+    z-index: 2;
+  }
+  .subpanel-strategy {
+    left: 329px;
+    top: 72px;
+    width: 148px;
+    height: 236px;
+    border: 1px solid var(--c2);
+  }
+  .subpanel-eval {
+    left: 532px;
+    top: 138px;
+    width: 241px;
+    height: 170px;
+    border: 1.5px solid var(--c2);
+  }
+  .subpanel-hdr {
+    width: 100%;
+    height: 35px;
+    background: var(--c2);
+    color: var(--canvas-bg);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 15.5px;
+    font-weight: 700;
+    letter-spacing: 0.4px;
+    line-height: 1.15;
+    text-align: center;
+  }
+
+  /* Crisp Sharp-Corner Leaf Boxes */
+  .box {
+    position: absolute;
+    background: var(--canvas-bg);
+    border-radius: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    padding: 2px 6px;
+    font-size: 15px;
+    font-weight: 700;
+    line-height: 1.24;
+    letter-spacing: 0.2px;
+    z-index: 3;
+  }
+  .box-p1 {
+    border: 1.6px solid var(--c1);
+    color: var(--c1);
+  }
+  .box-p2 {
+    border: 1.6px solid var(--c2);
+    color: var(--c2);
+  }
+  .box-p3 {
+    border: 1.6px solid var(--c3);
+    color: var(--c3);
+  }
+  .box-2line {
+    font-size: 14.5px;
+    line-height: 1.22;
+  }
+
+  /* Vector Connectors Layer (over container borders, cleanly joining box edges) */
+  .connectors {
+    position: absolute;
+    inset: 0;
+    width: 800px;
+    height: 612px;
+    pointer-events: none;
+    z-index: 4;
+  }
+</style>
+</head>
+<body>
+  <div class="fig">
+    <!-- ========== OUTER SECTION PANELS ========== -->
+    <div class="panel panel-1">
+      <div class="panel-hdr" data-edit="1">Part 1：模型准备</div>
+    </div>
+
+    <div class="panel panel-2">
+      <div class="panel-hdr" data-edit="1">Part 2：模型构建</div>
+    </div>
+
+    <div class="panel panel-3">
+      <div class="panel-hdr" data-edit="1">Part 3：模型应用与评价</div>
+    </div>
+
+    <!-- ========== PART 2 SUB-PANELS ========== -->
+    <div class="subpanel subpanel-strategy">
+      <div class="subpanel-hdr" data-edit="1">调控策略</div>
+    </div>
+
+    <div class="subpanel subpanel-eval">
+      <div class="subpanel-hdr" data-edit="1">综合评价模型</div>
+    </div>
+
+    <!-- ========== PART 1 BOXES ========== -->
+    <div class="box box-p1" style="left: 40px; top: 82px; width: 198px; height: 40px;" data-edit="1">文献调研与数据收集</div>
+    <div class="box box-p1" style="left: 40px; top: 151px; width: 198px; height: 40px;" data-edit="1">数据概览与预处理</div>
+    <div class="box box-p1" style="left: 40px; top: 220px; width: 198px; height: 40px;" data-edit="1">评价指标因子筛选</div>
+    <div class="box box-p1" style="left: 40px; top: 289px; width: 198px; height: 40px;" data-edit="1">系统约束条件分析</div>
+
+    <!-- ========== PART 2 BOXES ========== -->
+    <div class="box box-p2" style="left: 344px; top: 133px; width: 118px; height: 46px;" data-edit="1">政策干预方案</div>
+    <div class="box box-p2 box-2line" style="left: 344px; top: 205px; width: 118px; height: 46px;" data-edit="1">财政税收<br>资源分配</div>
+
+    <div class="box box-p2" style="left: 532px; top: 72px; width: 241px; height: 51px;" data-edit="1">时空动态模型 (STDM)</div>
+
+    <div class="box box-p2" style="left: 546px; top: 184px; width: 118px; height: 46px;" data-edit="1">指标权重确定</div>
+    <div class="box box-p2 box-2line" style="left: 546px; top: 254px; width: 118px; height: 46px;" data-edit="1">评价指标<br>量化计算</div>
+    <div class="box box-p2" style="left: 688px; top: 219px; width: 76px; height: 46px;" data-edit="1">AHP</div>
+
+    <!-- ========== PART 3 BOXES ========== -->
+    <!-- Column 1 -->
+    <div class="box box-p3" style="left: 25px; top: 428px; width: 128px; height: 40px;" data-edit="1">基准案例 A</div>
+    <div class="box box-p3" style="left: 25px; top: 490px; width: 128px; height: 40px;" data-edit="1">拓展案例 B</div>
+    <div class="box box-p3" style="left: 25px; top: 547px; width: 128px; height: 40px;" data-edit="1">模型参数修正</div>
+
+    <!-- Column 2 -->
+    <div class="box box-p3" style="left: 195px; top: 428px; width: 128px; height: 40px;" data-edit="1">模型结果 1</div>
+    <div class="box box-p3" style="left: 195px; top: 547px; width: 128px; height: 40px;" data-edit="1">模型结果 2</div>
+
+    <!-- Column 3 -->
+    <div class="box box-p3" style="left: 364px; top: 428px; width: 197px; height: 40px;" data-edit="1">结果对比与分析</div>
+    <div class="box box-p3" style="left: 364px; top: 547px; width: 197px; height: 40px;" data-edit="1">灵敏度分析</div>
+
+    <!-- Column 4 -->
+    <div class="box box-p3" style="left: 594px; top: 428px; width: 170px; height: 40px;" data-edit="1">模型优缺点评价</div>
+    <div class="box box-p3" style="left: 594px; top: 547px; width: 170px; height: 40px;" data-edit="1">决策备忘录</div>
+
+    <!-- ========== CRISP ORTHOGONAL SVG CONNECTORS ========== -->
+    <svg class="connectors" viewBox="0 0 800 612" xmlns="http://www.w3.org/2000/svg">
+      <defs>
+        <marker id="arr-c1" viewBox="0 0 10 10" refX="9" refY="5"
+                markerWidth="9.5" markerHeight="10" orient="auto" markerUnits="userSpaceOnUse">
+          <polygon points="0,0.5 10,5 0,9.5" fill="var(--c1)" />
+        </marker>
+        <marker id="arr-c2" viewBox="0 0 10 10" refX="9" refY="5"
+                markerWidth="9.5" markerHeight="10" orient="auto" markerUnits="userSpaceOnUse">
+          <polygon points="0,0.5 10,5 0,9.5" fill="var(--c2)" />
+        </marker>
+        <marker id="arr-c3" viewBox="0 0 10 10" refX="9" refY="5"
+                markerWidth="9.5" markerHeight="10" orient="auto" markerUnits="userSpaceOnUse">
+          <polygon points="0,0.5 10,5 0,9.5" fill="var(--c3)" />
+        </marker>
+      </defs>
+
+      <!-- PART 1 VERTICAL FLOW -->
+      <line x1="139" y1="122" x2="139" y2="149.6" stroke="var(--c1)" stroke-width="1.7" marker-end="url(#arr-c1)" />
+      <line x1="139" y1="191" x2="139" y2="218.6" stroke="var(--c1)" stroke-width="1.7" marker-end="url(#arr-c1)" />
+      <line x1="139" y1="260" x2="139" y2="287.6" stroke="var(--c1)" stroke-width="1.7" marker-end="url(#arr-c1)" />
+
+      <!-- PART 2 ORTHOGONAL FLOWS & FEEDBACK LOOP -->
+      <!-- Policies -> STDM (top) -->
+      <path d="M 462 156 L 498 156 L 498 58 L 652.5 58 L 652.5 70.6"
+            fill="none" stroke="var(--c2)" stroke-width="1.7" stroke-linejoin="miter" marker-end="url(#arr-c2)" />
+
+      <!-- STDM (left) -> Indicators Calculation (left) -->
+      <path d="M 532 97.5 L 512 97.5 L 512 277 L 544.6 277"
+            fill="none" stroke="var(--c2)" stroke-width="1.7" stroke-linejoin="miter" marker-end="url(#arr-c2)" />
+
+      <!-- Tax Revenue Allocation (right) -> Indicators Calculation (bottom) -->
+      <path d="M 462 228 L 498 228 L 498 320 L 605 320 L 605 301.4"
+            fill="none" stroke="var(--c2)" stroke-width="1.7" stroke-linejoin="miter" marker-end="url(#arr-c2)" />
+
+      <!-- Weights & Indicators -> AHP -->
+      <path d="M 664 207 L 674 207 L 674 277 L 664 277"
+            fill="none" stroke="var(--c2)" stroke-width="1.7" stroke-linejoin="miter" />
+      <line x1="674" y1="242" x2="686.6" y2="242"
+            stroke="var(--c2)" stroke-width="1.7" marker-end="url(#arr-c2)" />
+
+      <!-- AHP (bottom) -> Strategy Feedback Loop to Policies & Tax Revenue Allocation -->
+      <path d="M 726 265 L 726 339 L 314 339 L 314 156 L 342.6 156"
+            fill="none" stroke="var(--c2)" stroke-width="1.7" stroke-linejoin="miter" marker-end="url(#arr-c2)" />
+      <line x1="314" y1="228" x2="342.6" y2="228"
+            stroke="var(--c2)" stroke-width="1.7" marker-end="url(#arr-c2)" />
+
+      <!-- PART 3 HORIZONTAL & MERGE FLOWS -->
+      <!-- Case A -> Model Result 1 -->
+      <line x1="153" y1="448" x2="193.6" y2="448" stroke="var(--c3)" stroke-width="1.7" marker-end="url(#arr-c3)" />
+
+      <!-- Case B -> Parameters Modification -->
+      <line x1="89" y1="530" x2="89" y2="545.6" stroke="var(--c3)" stroke-width="1.7" marker-end="url(#arr-c3)" />
+
+      <!-- Parameters Modification -> Model Result 2 -->
+      <line x1="153" y1="567" x2="193.6" y2="567" stroke="var(--c3)" stroke-width="1.7" marker-end="url(#arr-c3)" />
+
+      <!-- Model Result 1 & 2 -> Comparison and Analysis -->
+      <line x1="323" y1="448" x2="362.6" y2="448" stroke="var(--c3)" stroke-width="1.7" marker-end="url(#arr-c3)" />
+      <path d="M 323 567 L 343 567 L 343 448"
+            fill="none" stroke="var(--c3)" stroke-width="1.7" stroke-linejoin="miter" />
+
+      <!-- Comparison & Sensitivity -> Strengths & Weaknesses -->
+      <line x1="561" y1="448" x2="592.6" y2="448" stroke="var(--c3)" stroke-width="1.7" marker-end="url(#arr-c3)" />
+      <path d="M 561 567 L 579 567 L 579 448"
+            fill="none" stroke="var(--c3)" stroke-width="1.7" stroke-linejoin="miter" />
+
+      <!-- Strengths & Weaknesses -> Memo -->
+      <line x1="679" y1="468" x2="679" y2="545.6" stroke="var(--c3)" stroke-width="1.7" marker-end="url(#arr-c3)" />
+    </svg>
+  </div>
+</body>
+</html>

@@ -1,0 +1,628 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>因果干预—分类回归—归因决策联动流程图</title>
+<style>
+  :root {
+    --canvas-bg: #ffffff;
+    --ink-primary: #1a2024;
+    --ink-secondary: #333b40;
+    --ink-muted: #5c666d;
+    --grid-line: #d4dce2;
+
+    /* C1: Deep Ocean Teal (Basic Factors, Advanced Factors) */
+    --c1: #165f80;
+    --c1-ink: #11516f;
+    --c1-tint: #a8d2e6;
+    --c1-soft: #e6f2f7;
+
+    /* C2: Vivid Cerulean & Sky Blue (DID, Quantitative Effect, XGBoost Cls, DID Zone) */
+    --c2: #52c2f2;
+    --c2-ink: #21609c;
+    --c2-tint: #c6eaf9;
+    --c2-soft: #e4f3f8;
+
+    /* C3: Fresh Lime & Mint Green (SHAP, Predictor Value, Evaluation Cards & Zone) */
+    --c3: #78d558;
+    --c3-ink: #54c42d;
+    --c3-tint: #c7f1cb;
+    --c3-soft: #f5fcf4;
+
+    /* C4: Academic Crimson Red & Soft Peach (Prediction Bar, Outcome Cards, Hero Card) */
+    --c4: #d40f19;
+    --c4-ink: #b80d16;
+    --c4-tint: #fbe1d4;
+    --c4-soft: #fbe5da;
+
+    /* C5: Cool Slate Blue-Gray (Right Regression Zone) */
+    --c5: #6c7f92;
+    --c5-ink: #3c4d5e;
+    --c5-tint: #c5cfd8;
+    --c5-soft: #dde4eb;
+
+    /* C6: Neutral Flow Gray (External & Internal Block Arrows) */
+    --c6: #7e7e7e;
+    --c6-ink: #5f5f5f;
+    --c6-tint: #afadae;
+    --c6-soft: #d4d3d3;
+  }
+
+  * {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+  }
+
+  html, body {
+    margin: 0;
+    padding: 0;
+    background: var(--canvas-bg);
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    min-height: 100vh;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+
+  .fig {
+    width: 800px;
+    height: 488px;
+    position: relative;
+    overflow: hidden;
+    background: var(--canvas-bg);
+    font-family: "Times New Roman", "Noto Serif SC", "Source Han Serif SC", "STSong", "SimSun", Georgia, serif;
+    color: var(--ink-primary);
+    -webkit-font-smoothing: antialiased;
+  }
+
+  /* ===== Crisp SVG Overlay: Dashed Outlines & Flat Block Arrows ===== */
+  .flow-svg {
+    position: absolute;
+    inset: 0;
+    width: 800px;
+    height: 488px;
+    pointer-events: none;
+    z-index: 4;
+  }
+
+  .dash-frame {
+    fill: none;
+    stroke: var(--ink-primary);
+    stroke-width: 1.55;
+    stroke-dasharray: 6.5 4.2;
+    stroke-linecap: butt;
+  }
+
+  .arrow-ext {
+    fill: var(--c6);
+    stroke: none;
+  }
+
+  .arrow-int {
+    fill: var(--c6-tint);
+    stroke: none;
+  }
+
+  /* ===== Shared Layout Nodes ===== */
+  .node, .zone {
+    position: absolute;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    z-index: 2;
+  }
+
+  /* ===== 1. Top Primary Hub ===== */
+  .top-hub {
+    left: 175px;
+    top: 6px;
+    width: 206px;
+    height: 27px;
+    border-radius: 5px;
+    background: linear-gradient(180deg, var(--c1) 0%, var(--c1-ink) 100%);
+    color: #ffffff;
+    font-size: 17px;
+    font-weight: 400;
+    letter-spacing: 0.4px;
+  }
+
+  /* ===== 2. Left Zone: Causal Estimation (DID + OLS) ===== */
+  .zone-did {
+    left: 28px;
+    top: 67px;
+    width: 238px;
+    height: 151px;
+    border-radius: 13px;
+    background: var(--c2-soft);
+    display: block;
+  }
+
+  .did-pill {
+    position: absolute;
+    left: 14px;
+    top: 12px;
+    width: 210px;
+    height: 26px;
+    border-radius: 4px;
+    background: linear-gradient(
+      180deg,
+      color-mix(in srgb, var(--c2) 48%, var(--c2-ink) 52%) 0%,
+      var(--c2-ink) 100%
+    );
+    color: var(--ink-primary);
+    font-size: 16.5px;
+    font-weight: 400;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  .did-effect {
+    position: absolute;
+    left: 14px;
+    top: 73px;
+    width: 210px;
+    height: 46px;
+    border-radius: 6px;
+    background: linear-gradient(
+      180deg,
+      var(--c2) 0%,
+      color-mix(in srgb, var(--c2) 52%, var(--c2-ink) 48%) 100%
+    );
+    color: var(--ink-primary);
+    font-size: 16.5px;
+    font-weight: 400;
+    line-height: 1.2;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    padding: 2px 6px;
+  }
+
+  .did-sub {
+    position: absolute;
+    left: 8px;
+    top: 123px;
+    width: 222px;
+    text-align: center;
+    font-size: 16.5px;
+    font-weight: 400;
+    color: var(--ink-primary);
+    line-height: 1.2;
+  }
+
+  /* ===== Inline Italic Edge Labels ===== */
+  .edge-label {
+    position: absolute;
+    font-size: 16px;
+    font-weight: 400;
+    font-style: italic;
+    color: var(--ink-primary);
+    z-index: 5;
+    line-height: 1.1;
+  }
+
+  /* ===== 3. Middle Top: XGBoost Classification & Zero Card ===== */
+  .bar-xgb-cls {
+    left: 286px;
+    top: 67px;
+    width: 238px;
+    height: 30px;
+    border-radius: 3px;
+    background: var(--c2-tint);
+    color: var(--ink-primary);
+    font-size: 16.5px;
+    font-weight: 400;
+  }
+
+  .card-zero {
+    left: 286px;
+    top: 130px;
+    width: 238px;
+    height: 29px;
+    border-radius: 4px;
+    background: var(--c4-tint);
+    color: var(--c4);
+    font-size: 17px;
+    font-weight: 700;
+    font-style: italic;
+  }
+
+  /* ===== 4. Right Zone: Advanced Regression (TPE + XGBoost) ===== */
+  .zone-reg {
+    left: 561px;
+    top: 67px;
+    width: 236px;
+    height: 120px;
+    border-radius: 11px;
+    background: var(--c5-tint);
+    display: block;
+  }
+
+  .adv-bar {
+    position: absolute;
+    left: 15px;
+    top: 14px;
+    width: 206px;
+    height: 26px;
+    border-radius: 4px;
+    background: linear-gradient(180deg, var(--c1) 0%, var(--c1-ink) 100%);
+    color: #ffffff;
+    font-size: 16.5px;
+    font-weight: 400;
+    letter-spacing: 0.4px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  .reg-white {
+    position: absolute;
+    left: 15px;
+    top: 82px;
+    width: 206px;
+    height: 26px;
+    border-radius: 4px;
+    background: var(--canvas-bg);
+    color: var(--ink-primary);
+    font-size: 16.5px;
+    font-weight: 400;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  /* ===== 5. Mid Dashed Bars: Prediction, SHAP, Predictor Value ===== */
+  .bar-pred {
+    left: 28px;
+    top: 251px;
+    width: 238px;
+    height: 33px;
+    border-radius: 3px;
+    background: var(--c4-soft);
+    color: var(--ink-primary);
+    font-size: 17px;
+    font-weight: 400;
+  }
+
+  .bar-shap {
+    left: 286px;
+    top: 189px;
+    width: 238px;
+    height: 30px;
+    border-radius: 3px;
+    background: var(--c3-tint);
+    color: var(--ink-primary);
+    font-size: 16.5px;
+    font-weight: 400;
+  }
+
+  .bar-pval {
+    left: 561px;
+    top: 221px;
+    width: 236px;
+    height: 33px;
+    border-radius: 3px;
+    background: color-mix(in srgb, var(--c3-tint) 80%, var(--c3) 20%);
+    color: var(--ink-primary);
+    font-size: 16.5px;
+    font-weight: 400;
+  }
+
+  /* ===== 6. Soft Peach Outcome Cards (Borderless, Crimson Bold-Italic) ===== */
+  .outcome-card {
+    background: var(--c4-tint);
+    color: var(--c4);
+    font-size: 16px;
+    font-weight: 700;
+    font-style: italic;
+    line-height: 1.28;
+    padding: 5px 6px;
+    flex-direction: column;
+  }
+
+  .out-shap-l {
+    left: 286px;
+    top: 248px;
+    width: 105px;
+    height: 87px;
+    border-radius: 15px;
+  }
+
+  .out-shap-r {
+    left: 419px;
+    top: 248px;
+    width: 105px;
+    height: 87px;
+    border-radius: 15px;
+  }
+
+  .out-pval-l {
+    left: 561px;
+    top: 285px;
+    width: 106px;
+    height: 51px;
+    border-radius: 8px;
+    line-height: 1.22;
+  }
+
+  .out-pval-r {
+    left: 681px;
+    top: 285px;
+    width: 116px;
+    height: 51px;
+    border-radius: 8px;
+    line-height: 1.22;
+  }
+
+  /* ===== 7. Bottom-Left Hero Final Prediction Card ===== */
+  .card-final {
+    left: 2px;
+    top: 358px;
+    width: 138px;
+    height: 120px;
+    border-radius: 18px;
+    background: var(--c4-tint);
+    color: var(--c4);
+    font-size: 17px;
+    font-weight: 700;
+    font-style: italic;
+    line-height: 1.36;
+    flex-direction: column;
+    padding: 8px 8px;
+  }
+
+  /* ===== 8. Bottom Wide Evaluation Dashed Zone ===== */
+  .zone-eval {
+    left: 151px;
+    top: 358px;
+    width: 646px;
+    height: 120px;
+    border-radius: 13px;
+    background: var(--c3-soft);
+    display: block;
+  }
+
+  .eval-card {
+    position: absolute;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    color: var(--ink-primary);
+    font-weight: 400;
+    padding: 4px 6px;
+  }
+
+  .eval-top3 {
+    left: 11px;
+    top: 12px;
+    width: 96px;
+    height: 96px;
+    border-radius: 7px;
+    background: linear-gradient(
+      180deg,
+      var(--c3-tint) 0%,
+      color-mix(in srgb, var(--c3-tint) 62%, var(--c3) 38%) 100%
+    );
+    font-size: 16px;
+    line-height: 1.32;
+  }
+
+  .eval-avg {
+    left: 144px;
+    top: 22px;
+    width: 130px;
+    height: 45px;
+    border-radius: 6px;
+    background: linear-gradient(
+      180deg,
+      color-mix(in srgb, var(--c3) 82%, var(--c3-tint) 18%) 0%,
+      var(--c3-ink) 100%
+    );
+    font-size: 16px;
+    line-height: 1.2;
+  }
+
+  .eval-hist {
+    left: 444px;
+    top: 12px;
+    width: 190px;
+    height: 96px;
+    border-radius: 7px;
+    background: linear-gradient(
+      180deg,
+      color-mix(in srgb, var(--c3-tint) 74%, var(--c3) 26%) 0%,
+      color-mix(in srgb, var(--c3-tint) 48%, var(--c3) 52%) 100%
+    );
+    font-size: 15.5px;
+    line-height: 1.28;
+  }
+
+  .eval-filter-lbl {
+    position: absolute;
+    left: 280px;
+    top: 9px;
+    width: 160px;
+    text-align: center;
+    font-size: 15.5px;
+    font-weight: 400;
+    font-style: italic;
+    color: var(--ink-primary);
+    line-height: 1.22;
+  }
+
+  .eval-zone-sub {
+    position: absolute;
+    left: 144px;
+    top: 75px;
+    width: 294px;
+    text-align: center;
+    font-size: 16px;
+    font-weight: 400;
+    color: var(--ink-primary);
+    line-height: 1.22;
+  }
+</style>
+</head>
+<body>
+<div class="fig">
+
+  <!-- ===== Crisp Dashed Outlines & Flat Block Arrows Overlay ===== -->
+  <svg class="flow-svg" viewBox="0 0 800 488" width="800" height="488" xmlns="http://www.w3.org/2000/svg">
+    <!-- 7 Black Dashed Zone & Bar Outlines (matching exact PowerPoint dash rhythm) -->
+    <rect class="dash-frame" x="28.8" y="67.8" width="236.4" height="149.4" rx="13" ry="13"/>
+    <rect class="dash-frame" x="286.8" y="67.8" width="236.4" height="28.4" rx="3" ry="3"/>
+    <rect class="dash-frame" x="561.8" y="67.8" width="234.4" height="118.4" rx="11" ry="11"/>
+    <rect class="dash-frame" x="286.8" y="189.8" width="236.4" height="28.4" rx="3" ry="3"/>
+    <rect class="dash-frame" x="561.8" y="221.8" width="234.4" height="31.4" rx="3" ry="3"/>
+    <rect class="dash-frame" x="28.8" y="251.8" width="236.4" height="31.4" rx="3" ry="3"/>
+    <rect class="dash-frame" x="151.8" y="358.8" width="644.4" height="118.4" rx="13" ry="13"/>
+
+    <!-- Top Hub -> Left DID Zone (cx=217, y=35->63) -->
+    <polygon class="arrow-ext" points="212.5,35 221.5,35 221.5,54 226.5,54 217,63 207.5,54 212.5,54"/>
+    <!-- Top Hub -> XGBoost Classification (cx=344, y=35->63) -->
+    <polygon class="arrow-ext" points="339.5,35 348.5,35 348.5,54 353.5,54 344,63 334.5,54 339.5,54"/>
+
+    <!-- Inside Left DID Zone: DID Pill -> Effect Box (cx=147, y=108->139) -->
+    <polygon class="arrow-int" points="143.5,108 150.5,108 150.5,131 155,131 147,139 139,131 143.5,131"/>
+
+    <!-- Left DID Zone -> Baseline Prediction Bar (cx=147, y=221->249) -->
+    <polygon class="arrow-ext" points="142.5,221 151.5,221 151.5,240 156.5,240 147,249 137.5,240 142.5,240"/>
+
+    <!-- XGBoost Classification -> Zero Card (cx=405, y=100->127) -->
+    <polygon class="arrow-ext" points="400.5,100 409.5,100 409.5,118 414.5,118 405,127 395.5,118 400.5,118"/>
+
+    <!-- XGBoost Classification -> Right Regression Zone (x=529->557, cy=83) -->
+    <polygon class="arrow-ext" points="529,78.5 548,78.5 548,73.5 557,83 548,92.5 548,87.5 529,87.5"/>
+
+    <!-- Inside Right Regression Zone: Advanced Factors -> XGBoost Regressor (cx=679, y=111->146) -->
+    <polygon class="arrow-int" points="675.5,111 682.5,111 682.5,138 687,138 679,146 671,138 675.5,138"/>
+
+    <!-- Right Regression Zone -> SHAP Bar (diagonal down-left) -->
+    <polygon class="arrow-ext" points="553.9,167.0 558.1,175.0 538.5,185.5 540.9,189.9 528.0,186.0 531.9,173.1 534.3,177.5"/>
+
+    <!-- Right Regression Zone -> Predictor Value Bar (cx=679, y=191->218) -->
+    <polygon class="arrow-ext" points="674.5,191 683.5,191 683.5,209 688.5,209 679,218 669.5,209 674.5,209"/>
+
+    <!-- SHAP Bar -> Core Effect Card (cx=339, y=220->246) -->
+    <polygon class="arrow-ext" points="334.5,220 343.5,220 343.5,237 348.5,237 339,246 329.5,237 334.5,237"/>
+    <!-- SHAP Bar -> Other Effect Card (cx=472, y=220->246) -->
+    <polygon class="arrow-ext" points="467.5,220 476.5,220 476.5,237 481.5,237 472,246 462.5,237 467.5,237"/>
+
+    <!-- Predictor Value Bar -> Scale Card (cx=614, y=256->282) -->
+    <polygon class="arrow-ext" points="609.5,256 618.5,256 618.5,273 623.5,273 614,282 604.5,273 609.5,273"/>
+    <!-- Predictor Value Bar -> Prob Card (cx=745, y=256->282) -->
+    <polygon class="arrow-ext" points="740.5,256 749.5,256 749.5,273 754.5,273 745,282 735.5,273 740.5,273"/>
+
+    <!-- Baseline Prediction -> Final Hero Card (down, cx=79, y=289->352) -->
+    <polygon class="arrow-ext" points="74.5,289 83.5,289 83.5,342 88.5,342 79,352 69.5,342 74.5,342"/>
+
+    <!-- Evaluation Zone -> Baseline Prediction (up, cx=204, y=352->289) -->
+    <polygon class="arrow-ext" points="199.5,352 208.5,352 208.5,299 213.5,299 204,289 194.5,299 199.5,299"/>
+
+    <!-- Inside Evaluation Zone: History -> Avg (long left, x=591->431, cy=416) -->
+    <polygon class="arrow-int" points="591,412.8 439,412.8 439,409 431,416 439,423 439,419.2 591,419.2"/>
+    <!-- Inside Evaluation Zone: Avg -> Top 3 (short left, x=291->261, cy=409) -->
+    <polygon class="arrow-int" points="291,405.8 269,405.8 269,402 261,409 269,416 269,412.2 291,412.2"/>
+  </svg>
+
+  <!-- ===== 1. Top Primary Hub ===== -->
+  <div class="node top-hub" data-edit="1">基础特征集</div>
+
+  <!-- ===== 2. Left Branch: Causal Estimation Zone ===== -->
+  <div class="zone zone-did">
+    <div class="did-pill" data-edit="1">双重差分 DID</div>
+    <div class="did-effect" data-edit="1">
+      <span>干预效应的</span>
+      <span>定量估计值</span>
+    </div>
+    <div class="did-sub" data-edit="1">“核心干预效应”</div>
+  </div>
+  <span class="edge-label" style="left:156px; top:113px;" data-edit="1">OLS</span>
+
+  <!-- ===== 3. Middle Top: Classification Branch ===== -->
+  <div class="node bar-xgb-cls" data-edit="1">XGBoost 分类模型</div>
+  <span class="edge-label" style="left:538px; top:56px;" data-edit="1">1</span>
+  <span class="edge-label" style="left:419px; top:102px;" data-edit="1">0</span>
+
+  <div class="node card-zero" data-edit="1">预测值 = 0</div>
+
+  <!-- ===== 4. Right Branch: Advanced Regression Zone ===== -->
+  <div class="zone zone-reg">
+    <div class="adv-bar" data-edit="1">高阶特征集</div>
+    <div class="reg-white" data-edit="1">XGBoost 回归器</div>
+  </div>
+  <span class="edge-label" style="left:690px; top:117px;" data-edit="1">TPE 模型</span>
+
+  <!-- ===== 5. Left Mid: Baseline Prediction ===== -->
+  <div class="node bar-pred" data-edit="1">基准预测值</div>
+
+  <!-- ===== 6. Middle Mid: SHAP Attribution ===== -->
+  <div class="node bar-shap" data-edit="1">SHAP 特征归因</div>
+  <div class="node outcome-card out-shap-l" data-edit="1">
+    <span>核心因素对</span>
+    <span>目标指标的</span>
+    <span>贡献效应</span>
+  </div>
+  <div class="node outcome-card out-shap-r" data-edit="1">
+    <span>其他因素对</span>
+    <span>目标指标的</span>
+    <span>影响效应</span>
+  </div>
+
+  <!-- ===== 7. Right Mid: Threshold Splitting ===== -->
+  <div class="node bar-pval" data-edit="1">回归预测值</div>
+  <span class="edge-label" style="left:626px; top:258px;" data-edit="1">&gt;1</span>
+  <span class="edge-label" style="left:758px; top:258px;" data-edit="1">&lt;1</span>
+
+  <div class="node outcome-card out-pval-l" data-edit="1">
+    <span>目标数量</span>
+    <span>定量预测</span>
+  </div>
+  <div class="node outcome-card out-pval-r" data-edit="1">
+    <span>目标达成</span>
+    <span>概率预测</span>
+  </div>
+
+  <!-- ===== 8. Bottom Left: Final Coupled Prediction ===== -->
+  <div class="node card-final" data-edit="1">
+    <span>“核心干预</span>
+    <span>效应”下的</span>
+    <span>耦合预测</span>
+  </div>
+
+  <!-- ===== 9. Bottom Right: Resource Investment Evaluation Zone ===== -->
+  <div class="zone zone-eval">
+    <div class="eval-card eval-top3" data-edit="1">
+      <span>综合绩效</span>
+      <span>排名前 3</span>
+      <span>重点对象</span>
+    </div>
+    <div class="eval-card eval-avg" data-edit="1">
+      <span>综合绩效</span>
+      <span>均值评分</span>
+    </div>
+    <div class="eval-card eval-hist" data-edit="1">
+      <span>历史全周期内</span>
+      <span>不同研究对象在</span>
+      <span>不同维度的</span>
+      <span>绩效表现数据</span>
+    </div>
+    <div class="eval-filter-lbl" data-edit="1">
+      近两期表现滞后的<br>潜力对象筛选
+    </div>
+    <div class="eval-zone-sub" data-edit="1">
+      核心资源投入的<br>“效益评估分析”
+    </div>
+  </div>
+
+</div>
+</body>
+</html>

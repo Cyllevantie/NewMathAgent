@@ -1,0 +1,992 @@
+<?xml version="1.0" encoding="utf-8" standalone="no"?>
+<svg preserveAspectRatio="xMidYMid meet" xmlns:xlink="http://www.w3.org/1999/xlink" width="100%" height="100%" viewBox="0 0 881.409144 392.319079" xmlns="http://www.w3.org/2000/svg" version="1.1">
+<defs>
+<style type="text/css">*{stroke-linejoin: round; stroke-linecap: butt}</style>
+</defs>
+<g id="figure_1">
+<g id="patch_1">
+<path d="M0 392.3L881.4 392.3L881.4 0L0 0z" style="fill:#ffffff"/>
+</g>
+<g id="axes_1">
+<g id="patch_2">
+<path d="M47.5 165.5L244.5 165.5L244.5 8.3L47.5 8.3z" style="fill:#ffffff"/>
+</g>
+<g id="matplotlib.axis_1">
+<g id="xtick_1">
+<g id="line2d_1">
+<defs>
+<path id="m13ad949e07" d="M0 0L0-4.5" style="stroke:#111111;stroke-width:0.95"/>
+</defs>
+<g>
+<use xlink:href="#m13ad949e07" x="47.5" y="165.5" style="fill:#111111;stroke:#111111;stroke-width:0.95"/>
+</g>
+</g>
+</g>
+<g id="xtick_2">
+<g id="line2d_2">
+<g>
+<use xlink:href="#m13ad949e07" x="113.2" y="165.5" style="fill:#111111;stroke:#111111;stroke-width:0.95"/>
+</g>
+</g>
+</g>
+<g id="xtick_3">
+<g id="line2d_3">
+<g>
+<use xlink:href="#m13ad949e07" x="178.8" y="165.5" style="fill:#111111;stroke:#111111;stroke-width:0.95"/>
+</g>
+</g>
+</g>
+<g id="xtick_4">
+<g id="line2d_4">
+<g>
+<use xlink:href="#m13ad949e07" x="244.5" y="165.5" style="fill:#111111;stroke:#111111;stroke-width:0.95"/>
+</g>
+</g>
+</g>
+</g>
+<g id="matplotlib.axis_2">
+<g id="ytick_1">
+<g id="line2d_5">
+<defs>
+<path id="m950d6a74ee" d="M0 0L4.5 0" style="stroke:#111111;stroke-width:0.95"/>
+</defs>
+<g>
+<use xlink:href="#m950d6a74ee" x="47.5" y="143" style="fill:#111111;stroke:#111111;stroke-width:0.95"/>
+</g>
+</g>
+<g id="text_1">
+<text style="font-size:11.5px;font-family:'Microsoft YaHei', 'SimHei', 'Noto Sans CJK SC', 'DejaVu Sans', sans-serif;text-anchor:end;fill:#111111" x="42.5" y="147.7" transform="rotate(-0 42.49858 147.670347)">−2</text>
+</g>
+</g>
+<g id="ytick_2">
+<g id="line2d_6">
+<g>
+<use xlink:href="#m950d6a74ee" x="47.5" y="98.1" style="fill:#111111;stroke:#111111;stroke-width:0.95"/>
+</g>
+</g>
+<g id="text_2">
+<text style="font-size:11.5px;font-family:'Microsoft YaHei', 'SimHei', 'Noto Sans CJK SC', 'DejaVu Sans', sans-serif;text-anchor:end;fill:#111111" x="42.5" y="102.8" transform="rotate(-0 42.49858 102.759609)">−1</text>
+</g>
+</g>
+<g id="ytick_3">
+<g id="line2d_7">
+<g>
+<use xlink:href="#m950d6a74ee" x="47.5" y="53.2" style="fill:#111111;stroke:#111111;stroke-width:0.95"/>
+</g>
+</g>
+<g id="text_3">
+<text style="font-size:11.5px;font-family:'Microsoft YaHei', 'SimHei', 'Noto Sans CJK SC', 'DejaVu Sans', sans-serif;text-anchor:end;fill:#111111" x="42.5" y="57.8" transform="rotate(-0 42.49858 57.848872)">0</text>
+</g>
+</g>
+<g id="ytick_4">
+<g id="line2d_8">
+<g>
+<use xlink:href="#m950d6a74ee" x="47.5" y="8.3" style="fill:#111111;stroke:#111111;stroke-width:0.95"/>
+</g>
+</g>
+<g id="text_4">
+<text style="font-size:11.5px;font-family:'Microsoft YaHei', 'SimHei', 'Noto Sans CJK SC', 'DejaVu Sans', sans-serif;text-anchor:end;fill:#111111" x="42.5" y="12.9" transform="rotate(-0 42.49858 12.938135)">1</text>
+</g>
+</g>
+</g>
+<g id="FillBetweenPolyCollection_1">
+<defs>
+<path id="m94f6099dfa" d="M47.5-471.6L47.5-372.8L52.3-365.6L57.1-356.1L61.9-344.9L66.7-332.3L71.5-314.7L76.3-295.3L81.1-281.2L85.9-272.1L90.7-264.7L95.5-258.1L100.3-250.9L105.2-244.5L110-241.3L114.8-241.6L119.6-242.9L124.4-244.4L129.2-245.8L134-246.9L138.8-248L143.6-249.2L148.4-250.6L153.2-252.4L158-254.9L162.8-257.7L167.6-260.6L172.4-263.1L177.2-265.5L182-268L186.8-269.7L191.6-270L196.4-269.9L201.2-269.7L206-269.4L210.8-269.1L215.6-268.7L220.5-268.1L225.3-267.2L230.1-266.1L234.9-264.8L239.7-263.4L244.5-261.9L244.5-354.9L244.5-354.9L239.7-354.7L234.9-354.4L230.1-353.9L225.3-353.3L220.5-352.5L215.6-351.6L210.8-350.6L206-349.3L201.2-347.3L196.4-345L191.6-342.3L186.8-339.3L182-335.5L177.2-331.1L172.4-326.3L167.6-320.4L162.8-313.7L158-307L153.2-301L148.4-296.5L143.6-292.3L138.8-288.4L134-285.5L129.2-284.4L124.4-285L119.6-287L114.8-289.7L110-292.8L105.2-297.2L100.3-303.3L95.5-310.9L90.7-320.3L85.9-332.8L81.1-348.7L76.3-374.1L71.5-409.6L66.7-437.5L61.9-450.6L57.1-461.4L52.3-468.8L47.5-471.6z"/>
+</defs>
+<g clip-path="url(#p2ed774f9a3)">
+<use xlink:href="#m94f6099dfa" x="0" y="392.3" style="fill:var(--c1, #1E4E79);fill-opacity:0.94"/>
+</g>
+</g>
+<g id="patch_3">
+<path d="M47.5 165.5L47.5 8.3" style="fill:none;stroke:#111111;stroke-width:0.95;stroke-linejoin:miter;stroke-linecap:square"/>
+</g>
+<g id="patch_4">
+<path d="M244.5 165.5L244.5 8.3" style="fill:none;stroke:#111111;stroke-width:0.95;stroke-linejoin:miter;stroke-linecap:square"/>
+</g>
+<g id="patch_5">
+<path d="M47.5 165.5L244.5 165.5" style="fill:none;stroke:#111111;stroke-width:0.95;stroke-linejoin:miter;stroke-linecap:square"/>
+</g>
+<g id="patch_6">
+<path d="M47.5 8.3L244.5 8.3" style="fill:none;stroke:#111111;stroke-width:0.95;stroke-linejoin:miter;stroke-linecap:square"/>
+</g>
+<g id="line2d_9">
+<path d="M47.5 98.1L244.5 98.1" clip-path="url(#p2ed774f9a3)" style="fill:none;stroke-dasharray:7.6,4.75;stroke-dashoffset:0;stroke:#222222;stroke-width:0.95"/>
+</g>
+<g id="FillBetweenPolyCollection_2">
+<defs>
+<path id="mdd4b0aa9f3" d="M47.5-350.7L47.5-315L52.3-312.4L57.1-309.8L61.9-307.5L66.7-305.3L71.5-303.2L76.3-301.2L81.1-299.3L85.9-297.5L90.7-295.8L95.5-294.1L100.3-292.4L105.2-290.7L110-289L114.8-287.2L119.6-285.4L124.4-283.6L129.2-281.7L134-279.8L138.8-277.8L143.6-275.9L148.4-274.1L153.2-272.3L158-270.5L162.8-268.8L167.6-267.2L172.4-265.6L177.2-264L182-262.5L186.8-261L191.6-259.6L196.4-258.3L201.2-256.9L206-255.7L210.8-254.4L215.6-253.2L220.5-252.1L225.3-250.9L230.1-249.8L234.9-248.8L239.7-247.7L244.5-246.7L244.5-271.3L244.5-271.3L239.7-271.8L234.9-272.2L230.1-272.7L225.3-273.2L220.5-273.8L215.6-274.3L210.8-274.9L206-275.4L201.2-276L196.4-276.7L191.6-277.3L186.8-278L182-278.7L177.2-279.4L172.4-280.2L167.6-281L162.8-281.8L158-282.7L153.2-283.7L148.4-284.7L143.6-285.8L138.8-286.9L134-288.2L129.2-289.7L124.4-291.3L119.6-293.1L114.8-295.1L110-297.4L105.2-299.9L100.3-302.7L95.5-305.7L90.7-309L85.9-312.5L81.1-316.2L76.3-320.2L71.5-324.4L66.7-329L61.9-333.9L57.1-339.1L52.3-344.7L47.5-350.7z"/>
+</defs>
+<g clip-path="url(#p2ed774f9a3)">
+<use xlink:href="#mdd4b0aa9f3" x="0" y="392.3" style="fill:var(--c2, #0F8B8D);fill-opacity:0.75"/>
+</g>
+</g>
+<g id="line2d_10">
+<path d="M64.8-1L66.7 4L71.5 27.1L76.3 55.5L81.1 75.8L85.9 88.9L90.7 99.4L95.5 107.3L100.3 113.9L105.2 119.3L110 123L114.8 125.1L119.6 127L124.4 128.2L129.2 128.6L134 127.9L138.8 126L143.6 123.4L148.4 120.6L153.2 117.3L158 112.9L162.8 107.7L167.6 102.6L172.4 98.1L177.2 94.5L182 91.1L186.8 88.4L191.6 86.5L196.4 84.8L201.2 83.4L206 82.4L210.8 81.9L215.6 81.9L220.5 82L225.3 82.2L230.1 82.6L234.9 83.2L239.7 84.2L244.5 85.5" clip-path="url(#p2ed774f9a3)" style="fill:none;stroke:#ffffff;stroke-width:1.2;stroke-linecap:square"/>
+</g>
+<g id="line2d_11">
+<path d="M47.5 59.5L52.3 63.8L57.1 67.9L61.9 71.6L66.7 75.2L71.5 78.5L76.3 81.6L81.1 84.6L85.9 87.3L90.7 89.9L95.5 92.4L100.3 94.8L105.2 97L110 99.1L114.8 101.1L119.6 103.1L124.4 104.9L129.2 106.7L134 108.3L138.8 109.9L143.6 111.5L148.4 112.9L153.2 114.3L158 115.7L162.8 117L167.6 118.3L172.4 119.5L177.2 120.6L182 121.7L186.8 122.8L191.6 123.9L196.4 124.9L201.2 125.8L206 126.8L210.8 127.7L215.6 128.6L220.5 129.4L225.3 130.2L230.1 131L234.9 131.8L239.7 132.6L244.5 133.3" clip-path="url(#p2ed774f9a3)" style="fill:none;stroke-dasharray:3.84,2.16;stroke-dashoffset:0;stroke:#ffffff;stroke-width:1.2"/>
+</g>
+<g id="text_5">
+<text style="font-weight:700;font-size:18.5px;font-family:'Microsoft YaHei', 'SimHei', 'Noto Sans CJK SC', 'DejaVu Sans', sans-serif;text-anchor:end;fill:#111111" x="231.7" y="33.5" transform="rotate(-0 231.672165 33.508477)">a</text>
+</g>
+<g id="text_6">
+<text style="font-size:10.2px;font-family:'Microsoft YaHei', 'SimHei', 'Noto Sans CJK SC', 'DejaVu Sans', sans-serif;text-anchor:start;fill:#111111" x="57" y="156.3" transform="rotate(-0 56.95348 156.269906)">基线 I</text>
+</g>
+</g>
+<g id="axes_2">
+<g id="patch_7">
+<path d="M255.9 165.5L452.9 165.5L452.9 8.3L255.9 8.3z" style="fill:#ffffff"/>
+</g>
+<g id="matplotlib.axis_3">
+<g id="xtick_5">
+<g id="line2d_12">
+<g>
+<use xlink:href="#m13ad949e07" x="255.9" y="165.5" style="fill:#111111;stroke:#111111;stroke-width:0.95"/>
+</g>
+</g>
+</g>
+<g id="xtick_6">
+<g id="line2d_13">
+<g>
+<use xlink:href="#m13ad949e07" x="321.6" y="165.5" style="fill:#111111;stroke:#111111;stroke-width:0.95"/>
+</g>
+</g>
+</g>
+<g id="xtick_7">
+<g id="line2d_14">
+<g>
+<use xlink:href="#m13ad949e07" x="387.2" y="165.5" style="fill:#111111;stroke:#111111;stroke-width:0.95"/>
+</g>
+</g>
+</g>
+<g id="xtick_8">
+<g id="line2d_15">
+<g>
+<use xlink:href="#m13ad949e07" x="452.9" y="165.5" style="fill:#111111;stroke:#111111;stroke-width:0.95"/>
+</g>
+</g>
+</g>
+</g>
+<g id="matplotlib.axis_4">
+<g id="ytick_5">
+<g id="line2d_16">
+<g>
+<use xlink:href="#m950d6a74ee" x="255.9" y="143" style="fill:#111111;stroke:#111111;stroke-width:0.95"/>
+</g>
+</g>
+</g>
+<g id="ytick_6">
+<g id="line2d_17">
+<g>
+<use xlink:href="#m950d6a74ee" x="255.9" y="98.1" style="fill:#111111;stroke:#111111;stroke-width:0.95"/>
+</g>
+</g>
+</g>
+<g id="ytick_7">
+<g id="line2d_18">
+<g>
+<use xlink:href="#m950d6a74ee" x="255.9" y="53.2" style="fill:#111111;stroke:#111111;stroke-width:0.95"/>
+</g>
+</g>
+</g>
+<g id="ytick_8">
+<g id="line2d_19">
+<g>
+<use xlink:href="#m950d6a74ee" x="255.9" y="8.3" style="fill:#111111;stroke:#111111;stroke-width:0.95"/>
+</g>
+</g>
+</g>
+</g>
+<g id="FillBetweenPolyCollection_3">
+<defs>
+<path id="m89cc5ce457" d="M255.9-328.4L255.9-299.6L260.7-289.2L265.5-281.1L270.3-274.7L275.1-270.9L279.9-273.2L284.7-279.6L289.5-287.2L294.3-296.9L299.1-307.3L303.9-308.7L308.7-302.2L313.6-293.2L318.4-284.1L323.2-272.8L328-262.3L332.8-255.9L337.6-251.8L342.4-248.6L347.2-246.8L352-246.9L356.8-248.4L361.6-250.6L366.4-253L371.2-256.2L376-260.3L380.8-264.1L385.6-266.8L390.4-269L395.2-270.9L400-272.4L404.8-273.4L409.6-273.8L414.4-274L419.2-274.3L424.1-274.4L428.9-274.5L433.7-274L438.5-272.4L443.3-270L448.1-267L452.9-263.7L452.9-360.7L452.9-360.7L448.1-360.5L443.3-359.9L438.5-359.1L433.7-358.1L428.9-357L424.1-355.5L419.2-353.5L414.4-351L409.6-348.1L404.8-344.8L400-340.2L395.2-334.5L390.4-328.2L385.6-321.7L380.8-314.4L376-305.8L371.2-297.3L366.4-290.8L361.6-285.9L356.8-281.5L352-278.6L347.2-278.3L342.4-280.5L337.6-284.3L332.8-289L328-295.7L323.2-305.7L318.4-316.1L313.6-324.3L308.7-332.1L303.9-337.6L299.1-336.4L294.3-327.3L289.5-317.6L284.7-307.8L279.9-298.7L275.1-295.2L270.3-302.8L265.5-312.8L260.7-320.7L255.9-328.4z"/>
+</defs>
+<g clip-path="url(#p77468b8fdd)">
+<use xlink:href="#m89cc5ce457" x="0" y="392.3" style="fill:var(--c1, #1E4E79);fill-opacity:0.94"/>
+</g>
+</g>
+<g id="patch_8">
+<path d="M255.9 165.5L255.9 8.3" style="fill:none;stroke:#111111;stroke-width:0.95;stroke-linejoin:miter;stroke-linecap:square"/>
+</g>
+<g id="patch_9">
+<path d="M452.9 165.5L452.9 8.3" style="fill:none;stroke:#111111;stroke-width:0.95;stroke-linejoin:miter;stroke-linecap:square"/>
+</g>
+<g id="patch_10">
+<path d="M255.9 165.5L452.9 165.5" style="fill:none;stroke:#111111;stroke-width:0.95;stroke-linejoin:miter;stroke-linecap:square"/>
+</g>
+<g id="patch_11">
+<path d="M255.9 8.3L452.9 8.3" style="fill:none;stroke:#111111;stroke-width:0.95;stroke-linejoin:miter;stroke-linecap:square"/>
+</g>
+<g id="line2d_20">
+<path d="M255.9 98.1L452.9 98.1" clip-path="url(#p77468b8fdd)" style="fill:none;stroke-dasharray:7.6,4.75;stroke-dashoffset:0;stroke:#222222;stroke-width:0.95"/>
+</g>
+<g id="FillBetweenPolyCollection_4">
+<defs>
+<path id="m591a03348a" d="M255.9-306.8L255.9-292.4L260.7-292.8L265.5-293.1L270.3-293.4L275.1-293.6L279.9-293.8L284.7-293.8L289.5-293.8L294.3-293.7L299.1-293.4L303.9-293L308.7-292.5L313.6-291.9L318.4-291.4L323.2-290.8L328-290.2L332.8-289.7L337.6-289.1L342.4-288.6L347.2-288.1L352-287.6L356.8-287.1L361.6-286.6L366.4-286.2L371.2-285.7L376-285.3L380.8-284.9L385.6-284.5L390.4-284.1L395.2-283.8L400-283.4L404.8-283.1L409.6-282.8L414.4-282.4L419.2-282.1L424.1-281.8L428.9-281.5L433.7-281.2L438.5-281L443.3-280.7L448.1-280.4L452.9-280.2L452.9-300.7L452.9-300.7L448.1-300.6L443.3-300.6L438.5-300.5L433.7-300.4L428.9-300.3L424.1-300.3L419.2-300.2L414.4-300.1L409.6-300L404.8-299.9L400-299.8L395.2-299.7L390.4-299.6L385.6-299.5L380.8-299.4L376-299.3L371.2-299.2L366.4-299.1L361.6-299L356.8-298.9L352-298.8L347.2-298.6L342.4-298.5L337.6-298.4L332.8-298.3L328-298.2L323.2-298.1L318.4-298L313.6-298L308.7-298L303.9-298.1L299.1-298.3L294.3-298.7L289.5-299.2L284.7-299.9L279.9-300.7L275.1-301.7L270.3-302.8L265.5-304L260.7-305.4L255.9-306.8z"/>
+</defs>
+<g clip-path="url(#p77468b8fdd)">
+<use xlink:href="#m591a03348a" x="0" y="392.3" style="fill:var(--c2, #0F8B8D);fill-opacity:0.75"/>
+</g>
+</g>
+<g id="line2d_21">
+<path d="M255.9 78.3L260.7 87.6L265.5 95.8L270.3 104.1L275.1 109.7L279.9 106.9L284.7 99.4L289.5 90.8L294.3 80.8L299.1 70.6L303.9 69.2L308.7 74.9L313.6 83.2L318.4 91.8L323.2 102.8L328 113.3L332.8 120.4L337.6 125.5L342.4 129.6L347.2 132L352 131.7L356.8 129.2L361.6 125.4L366.4 121.3L371.2 116.3L376 110.1L380.8 104L385.6 98.9L390.4 94.5L395.2 90.3L400 86.7L404.8 83.8L409.6 81.7L414.4 79.8L419.2 78.2L424.1 77L428.9 76.5L433.7 76.7L438.5 77.1L443.3 77.9L448.1 79.2L452.9 81" clip-path="url(#p77468b8fdd)" style="fill:none;stroke:#ffffff;stroke-width:1.2;stroke-linecap:square"/>
+</g>
+<g id="line2d_22">
+<path d="M255.9 92.7L260.7 93.2L265.5 93.7L270.3 94.2L275.1 94.7L279.9 95.1L284.7 95.4L289.5 95.8L294.3 96.2L299.1 96.5L303.9 96.8L308.7 97.1L313.6 97.4L318.4 97.6L323.2 97.9L328 98.1L332.8 98.3L337.6 98.6L342.4 98.8L347.2 99L352 99.2L356.8 99.3L361.6 99.5L366.4 99.7L371.2 99.8L376 100L380.8 100.1L385.6 100.3L390.4 100.4L395.2 100.6L400 100.7L404.8 100.8L409.6 100.9L414.4 101.1L419.2 101.2L424.1 101.3L428.9 101.4L433.7 101.5L438.5 101.6L443.3 101.7L448.1 101.8L452.9 101.9" clip-path="url(#p77468b8fdd)" style="fill:none;stroke-dasharray:3.84,2.16;stroke-dashoffset:0;stroke:#ffffff;stroke-width:1.2"/>
+</g>
+<g id="text_7">
+<text style="font-weight:700;font-size:18.5px;font-family:'Microsoft YaHei', 'SimHei', 'Noto Sans CJK SC', 'DejaVu Sans', sans-serif;text-anchor:end;fill:#111111" x="440.1" y="33.5" transform="rotate(-0 440.073933 33.508477)">b</text>
+</g>
+<g id="text_8">
+<text style="font-size:10.2px;font-family:'Microsoft YaHei', 'SimHei', 'Noto Sans CJK SC', 'DejaVu Sans', sans-serif;text-anchor:start;fill:#111111" x="265.4" y="156.3" transform="rotate(-0 265.355248 156.269906)">基线 I + 数据集 A</text>
+</g>
+</g>
+<g id="axes_3">
+<g id="patch_12">
+<path d="M464.3 165.5L661.3 165.5L661.3 8.3L464.3 8.3z" style="fill:#ffffff"/>
+</g>
+<g id="matplotlib.axis_5">
+<g id="xtick_9">
+<g id="line2d_23">
+<g>
+<use xlink:href="#m13ad949e07" x="464.3" y="165.5" style="fill:#111111;stroke:#111111;stroke-width:0.95"/>
+</g>
+</g>
+</g>
+<g id="xtick_10">
+<g id="line2d_24">
+<g>
+<use xlink:href="#m13ad949e07" x="530" y="165.5" style="fill:#111111;stroke:#111111;stroke-width:0.95"/>
+</g>
+</g>
+</g>
+<g id="xtick_11">
+<g id="line2d_25">
+<g>
+<use xlink:href="#m13ad949e07" x="595.6" y="165.5" style="fill:#111111;stroke:#111111;stroke-width:0.95"/>
+</g>
+</g>
+</g>
+<g id="xtick_12">
+<g id="line2d_26">
+<g>
+<use xlink:href="#m13ad949e07" x="661.3" y="165.5" style="fill:#111111;stroke:#111111;stroke-width:0.95"/>
+</g>
+</g>
+</g>
+</g>
+<g id="matplotlib.axis_6">
+<g id="ytick_9">
+<g id="line2d_27">
+<g>
+<use xlink:href="#m950d6a74ee" x="464.3" y="143" style="fill:#111111;stroke:#111111;stroke-width:0.95"/>
+</g>
+</g>
+</g>
+<g id="ytick_10">
+<g id="line2d_28">
+<g>
+<use xlink:href="#m950d6a74ee" x="464.3" y="98.1" style="fill:#111111;stroke:#111111;stroke-width:0.95"/>
+</g>
+</g>
+</g>
+<g id="ytick_11">
+<g id="line2d_29">
+<g>
+<use xlink:href="#m950d6a74ee" x="464.3" y="53.2" style="fill:#111111;stroke:#111111;stroke-width:0.95"/>
+</g>
+</g>
+</g>
+<g id="ytick_12">
+<g id="line2d_30">
+<g>
+<use xlink:href="#m950d6a74ee" x="464.3" y="8.3" style="fill:#111111;stroke:#111111;stroke-width:0.95"/>
+</g>
+</g>
+</g>
+</g>
+<g id="FillBetweenPolyCollection_5">
+<defs>
+<path id="m7655b20744" d="M464.3-318.5L464.3-266.4L469.1-285.7L473.9-295.8L478.7-294.8L483.5-284.6L488.3-274.9L493.1-265.7L497.9-265.1L502.7-275.4L507.5-286.9L512.3-296.6L517.1-304.7L522-305L526.8-299.6L531.6-291.7L536.4-283.5L541.2-272.6L546-262L550.8-255.4L555.6-250.8L560.4-247.5L565.2-246.7L570-248.1L574.8-250.8L579.6-253.8L584.4-256.7L589.2-260.3L594-264L598.8-267.1L603.6-269.1L608.4-270.2L613.2-271.2L618-272L622.8-272.5L627.6-272.7L632.5-272.4L637.3-271.8L642.1-270.9L646.9-269.6L651.7-267.9L656.5-266L661.3-263.7L661.3-358.9L661.3-358.9L656.5-358.8L651.7-358.6L646.9-358.2L642.1-357.7L637.3-357L632.5-356.3L627.6-355.4L622.8-353.8L618-350.7L613.2-346.6L608.4-341.8L603.6-336.6L598.8-330L594-321.3L589.2-311.9L584.4-303.4L579.6-296.7L574.8-290.3L570-284.7L565.2-281.8L560.4-282.7L555.6-286.3L550.8-291.3L546-297.6L541.2-306.9L536.4-316.3L531.6-323.8L526.8-331.2L522-336.5L517.1-336.1L512.3-327.7L507.5-317.4L502.7-305.1L497.9-294L493.1-294.9L488.3-305.9L483.5-316.5L478.7-327.1L473.9-329.1L469.1-326.4L464.3-318.5z"/>
+</defs>
+<g clip-path="url(#pcba92b75db)">
+<use xlink:href="#m7655b20744" x="0" y="392.3" style="fill:var(--c1, #1E4E79);fill-opacity:0.94"/>
+</g>
+</g>
+<g id="patch_13">
+<path d="M464.3 165.5L464.3 8.3" style="fill:none;stroke:#111111;stroke-width:0.95;stroke-linejoin:miter;stroke-linecap:square"/>
+</g>
+<g id="patch_14">
+<path d="M661.3 165.5L661.3 8.3" style="fill:none;stroke:#111111;stroke-width:0.95;stroke-linejoin:miter;stroke-linecap:square"/>
+</g>
+<g id="patch_15">
+<path d="M464.3 165.5L661.3 165.5" style="fill:none;stroke:#111111;stroke-width:0.95;stroke-linejoin:miter;stroke-linecap:square"/>
+</g>
+<g id="patch_16">
+<path d="M464.3 8.3L661.3 8.3" style="fill:none;stroke:#111111;stroke-width:0.95;stroke-linejoin:miter;stroke-linecap:square"/>
+</g>
+<g id="line2d_31">
+<path d="M464.3 98.1L661.3 98.1" clip-path="url(#pcba92b75db)" style="fill:none;stroke-dasharray:7.6,4.75;stroke-dashoffset:0;stroke:#222222;stroke-width:0.95"/>
+</g>
+<g id="FillBetweenPolyCollection_6">
+<defs>
+<path id="m0dd2015d00" d="M464.3-319.8L464.3-297.4L469.1-297L473.9-296.7L478.7-296.3L483.5-295.9L488.3-295.6L493.1-295.2L497.9-294.7L502.7-294.2L507.5-293.7L512.3-293L517.1-292.1L522-291.2L526.8-290.2L531.6-289.1L536.4-288L541.2-286.9L546-285.8L550.8-284.8L555.6-283.7L560.4-282.7L565.2-281.8L570-280.9L574.8-280L579.6-279.1L584.4-278.3L589.2-277.5L594-276.7L598.8-275.9L603.6-275.2L608.4-274.5L613.2-273.8L618-273.2L622.8-272.5L627.6-271.9L632.5-271.3L637.3-270.7L642.1-270.2L646.9-269.6L651.7-269.1L656.5-268.6L661.3-268.1L661.3-292.5L661.3-292.5L656.5-292.6L651.7-292.6L646.9-292.7L642.1-292.8L637.3-292.9L632.5-292.9L627.6-293L622.8-293.1L618-293.2L613.2-293.3L608.4-293.3L603.6-293.4L598.8-293.5L594-293.7L589.2-293.8L584.4-293.9L579.6-294L574.8-294.1L570-294.3L565.2-294.4L560.4-294.6L555.6-294.8L550.8-295L546-295.2L541.2-295.5L536.4-295.8L531.6-296.2L526.8-296.6L522-297.2L517.1-298L512.3-299L507.5-300.2L502.7-301.6L497.9-303.2L493.1-305.1L488.3-307L483.5-309.2L478.7-311.6L473.9-314.1L469.1-316.8L464.3-319.8z"/>
+</defs>
+<g clip-path="url(#pcba92b75db)">
+<use xlink:href="#m0dd2015d00" x="0" y="392.3" style="fill:var(--c2, #0F8B8D);fill-opacity:0.75"/>
+</g>
+</g>
+<g id="line2d_32">
+<path d="M464.3 99.9L469.1 86.2L473.9 79.9L478.7 81.4L483.5 92.1L488.3 102.3L493.1 112.1L497.9 112.8L502.7 102.7L507.5 91.1L512.3 80.9L517.1 72.5L522 72L526.8 77.2L531.6 84.6L536.4 92.3L541.2 102.2L546 112.1L550.8 119.2L555.6 124.9L560.4 129.2L565.2 130.3L570 128L574.8 123.5L579.6 118.5L584.4 113.6L589.2 107.5L594 101.1L598.8 95.3L603.6 90.8L608.4 87.2L613.2 83.8L618 80.9L622.8 79L627.6 78.3L632.5 78.3L637.3 78.4L642.1 78.6L646.9 79L651.7 79.7L656.5 80.6L661.3 81.9" clip-path="url(#pcba92b75db)" style="fill:none;stroke:#ffffff;stroke-width:1.2;stroke-linecap:square"/>
+</g>
+<g id="line2d_33">
+<path d="M464.3 83.7L469.1 85.4L473.9 86.9L478.7 88.4L483.5 89.7L488.3 91L493.1 92.2L497.9 93.3L502.7 94.4L507.5 95.4L512.3 96.4L517.1 97.3L522 98.1L526.8 98.9L531.6 99.7L536.4 100.4L541.2 101.1L546 101.8L550.8 102.4L555.6 103.1L560.4 103.6L565.2 104.2L570 104.7L574.8 105.3L579.6 105.8L584.4 106.2L589.2 106.7L594 107.2L598.8 107.6L603.6 108L608.4 108.4L613.2 108.8L618 109.2L622.8 109.5L627.6 109.9L632.5 110.2L637.3 110.5L642.1 110.8L646.9 111.1L651.7 111.4L656.5 111.7L661.3 112" clip-path="url(#pcba92b75db)" style="fill:none;stroke-dasharray:3.84,2.16;stroke-dashoffset:0;stroke:#ffffff;stroke-width:1.2"/>
+</g>
+<g id="text_9">
+<text style="font-weight:700;font-size:18.5px;font-family:'Microsoft YaHei', 'SimHei', 'Noto Sans CJK SC', 'DejaVu Sans', sans-serif;text-anchor:end;fill:#111111" x="648.5" y="33.5" transform="rotate(-0 648.475701 33.508477)">c</text>
+</g>
+<g id="text_10">
+<text style="font-size:10.2px;font-family:'Microsoft YaHei', 'SimHei', 'Noto Sans CJK SC', 'DejaVu Sans', sans-serif;text-anchor:start;fill:#111111" x="473.8" y="156.3" transform="rotate(-0 473.757016 156.269906)">基线 I + 数据集 B</text>
+</g>
+</g>
+<g id="axes_4">
+<g id="patch_17">
+<path d="M672.7 165.5L869.7 165.5L869.7 8.3L672.7 8.3z" style="fill:#ffffff"/>
+</g>
+<g id="matplotlib.axis_7">
+<g id="xtick_13">
+<g id="line2d_34">
+<g>
+<use xlink:href="#m13ad949e07" x="672.7" y="165.5" style="fill:#111111;stroke:#111111;stroke-width:0.95"/>
+</g>
+</g>
+</g>
+<g id="xtick_14">
+<g id="line2d_35">
+<g>
+<use xlink:href="#m13ad949e07" x="738.4" y="165.5" style="fill:#111111;stroke:#111111;stroke-width:0.95"/>
+</g>
+</g>
+</g>
+<g id="xtick_15">
+<g id="line2d_36">
+<g>
+<use xlink:href="#m13ad949e07" x="804" y="165.5" style="fill:#111111;stroke:#111111;stroke-width:0.95"/>
+</g>
+</g>
+</g>
+<g id="xtick_16">
+<g id="line2d_37">
+<g>
+<use xlink:href="#m13ad949e07" x="869.7" y="165.5" style="fill:#111111;stroke:#111111;stroke-width:0.95"/>
+</g>
+</g>
+</g>
+</g>
+<g id="matplotlib.axis_8">
+<g id="ytick_13">
+<g id="line2d_38">
+<g>
+<use xlink:href="#m950d6a74ee" x="672.7" y="143" style="fill:#111111;stroke:#111111;stroke-width:0.95"/>
+</g>
+</g>
+</g>
+<g id="ytick_14">
+<g id="line2d_39">
+<g>
+<use xlink:href="#m950d6a74ee" x="672.7" y="98.1" style="fill:#111111;stroke:#111111;stroke-width:0.95"/>
+</g>
+</g>
+</g>
+<g id="ytick_15">
+<g id="line2d_40">
+<g>
+<use xlink:href="#m950d6a74ee" x="672.7" y="53.2" style="fill:#111111;stroke:#111111;stroke-width:0.95"/>
+</g>
+</g>
+</g>
+<g id="ytick_16">
+<g id="line2d_41">
+<g>
+<use xlink:href="#m950d6a74ee" x="672.7" y="8.3" style="fill:#111111;stroke:#111111;stroke-width:0.95"/>
+</g>
+</g>
+</g>
+</g>
+<g id="FillBetweenPolyCollection_7">
+<defs>
+<path id="m5bf10659b3" d="M672.7-340L672.7-298.7L677.5-289.8L682.3-282.5L687.1-276.9L691.9-272.1L696.7-271.2L701.5-274.3L706.3-279L711.1-282.9L715.9-287.2L720.7-290.7L725.6-291.4L730.4-290.1L735.2-287.9L740-285.1L744.8-280.1L749.6-274.3L754.4-269.8L759.2-266.4L764-263.5L768.8-262L773.6-262L778.4-262.2L783.2-262.5L788-262.9L792.8-263.7L797.6-264.7L802.4-265.7L807.2-266.3L812-266.4L816.8-266.4L821.6-266.4L826.4-266.4L831.2-266.4L836.1-266.4L840.9-266L845.7-265.1L850.5-263.8L855.3-262.1L860.1-260.1L864.9-257.9L869.7-255.6L869.7-353.5L869.7-353.5L864.9-352.7L860.1-351.6L855.3-350.5L850.5-349.2L845.7-347.8L840.9-346.3L836.1-344.7L831.2-343.1L826.4-341.3L821.6-339.3L816.8-337.1L812-334.5L807.2-331.4L802.4-326.7L797.6-321L792.8-315.2L788-310.4L783.2-306.4L778.4-302.4L773.6-299.5L768.8-298.7L764-299.2L759.2-300.1L754.4-301.3L749.6-304.2L744.8-309L740-313.7L735.2-317L730.4-320.1L725.6-321.9L720.7-321.5L715.9-318.8L711.1-315.2L706.3-311L701.5-305.1L696.7-300.9L691.9-302.2L687.1-308.9L682.3-316.9L677.5-327.3L672.7-340z"/>
+</defs>
+<g clip-path="url(#p26943d0f1c)">
+<use xlink:href="#m5bf10659b3" x="0" y="392.3" style="fill:var(--c1, #1E4E79);fill-opacity:0.94"/>
+</g>
+</g>
+<g id="patch_18">
+<path d="M672.7 165.5L672.7 8.3" style="fill:none;stroke:#111111;stroke-width:0.95;stroke-linejoin:miter;stroke-linecap:square"/>
+</g>
+<g id="patch_19">
+<path d="M869.7 165.5L869.7 8.3" style="fill:none;stroke:#111111;stroke-width:0.95;stroke-linejoin:miter;stroke-linecap:square"/>
+</g>
+<g id="patch_20">
+<path d="M672.7 165.5L869.7 165.5" style="fill:none;stroke:#111111;stroke-width:0.95;stroke-linejoin:miter;stroke-linecap:square"/>
+</g>
+<g id="patch_21">
+<path d="M672.7 8.3L869.7 8.3" style="fill:none;stroke:#111111;stroke-width:0.95;stroke-linejoin:miter;stroke-linecap:square"/>
+</g>
+<g id="line2d_42">
+<path d="M672.7 98.1L869.7 98.1" clip-path="url(#p26943d0f1c)" style="fill:none;stroke-dasharray:7.6,4.75;stroke-dashoffset:0;stroke:#222222;stroke-width:0.95"/>
+</g>
+<g id="FillBetweenPolyCollection_8">
+<defs>
+<path id="me4a6212301" d="M672.7-314.9L672.7-295.1L677.5-294.9L682.3-294.7L687.1-294.5L691.9-294.3L696.7-294.1L701.5-293.8L706.3-293.5L711.1-293.1L715.9-292.7L720.7-292.1L725.6-291.5L730.4-290.7L735.2-289.9L740-289L744.8-288.1L749.6-287.2L754.4-286.3L759.2-285.5L764-284.6L768.8-283.8L773.6-283L778.4-282.2L783.2-281.5L788-280.8L792.8-280.1L797.6-279.4L802.4-278.7L807.2-278.1L812-277.5L816.8-276.9L821.6-276.4L826.4-275.8L831.2-275.3L836.1-274.8L840.9-274.3L845.7-273.8L850.5-273.3L855.3-272.9L860.1-272.4L864.9-272L869.7-271.6L869.7-293.2L869.7-293.2L864.9-293.2L860.1-293.2L855.3-293.3L850.5-293.3L845.7-293.3L840.9-293.4L836.1-293.4L831.2-293.5L826.4-293.5L821.6-293.6L816.8-293.6L812-293.7L807.2-293.7L802.4-293.8L797.6-293.8L792.8-293.9L788-294L783.2-294.1L778.4-294.2L773.6-294.2L768.8-294.4L764-294.5L759.2-294.6L754.4-294.8L749.6-294.9L744.8-295.2L740-295.4L735.2-295.8L730.4-296.3L725.6-296.9L720.7-297.7L715.9-298.6L711.1-299.8L706.3-301.1L701.5-302.6L696.7-304.3L691.9-306.1L687.1-308L682.3-310.2L677.5-312.4L672.7-314.9z"/>
+</defs>
+<g clip-path="url(#p26943d0f1c)">
+<use xlink:href="#me4a6212301" x="0" y="392.3" style="fill:var(--c2, #0F8B8D);fill-opacity:0.75"/>
+</g>
+</g>
+<g id="line2d_43">
+<path d="M672.7 73.8L677.5 84.4L682.3 93.1L687.1 99.9L691.9 105.7L696.7 106.7L701.5 102.9L706.3 97.4L711.1 93.2L715.9 89.3L720.7 86.2L725.6 85.6L730.4 87.2L735.2 89.9L740 92.9L744.8 97.5L749.6 102.5L754.4 106.3L759.2 109L764 111.2L768.8 112.4L773.6 112.1L778.4 110.7L783.2 108.7L788 106.6L792.8 103.7L797.6 100.1L802.4 96.5L807.2 93.6L812 91.7L816.8 90.1L821.6 88.6L826.4 87.4L831.2 86.7L836.1 86.4L840.9 86.4L845.7 86.4L850.5 86.5L855.3 86.6L860.1 86.7L864.9 87L869.7 87.3" clip-path="url(#p26943d0f1c)" style="fill:none;stroke:#ffffff;stroke-width:1.2;stroke-linecap:square"/>
+</g>
+<g id="line2d_44">
+<path d="M672.7 87.3L677.5 88.6L682.3 89.9L687.1 91L691.9 92.1L696.7 93.1L701.5 94.1L706.3 95L711.1 95.9L715.9 96.7L720.7 97.4L725.6 98.1L730.4 98.8L735.2 99.5L740 100.1L744.8 100.7L749.6 101.2L754.4 101.8L759.2 102.3L764 102.8L768.8 103.3L773.6 103.7L778.4 104.1L783.2 104.6L788 104.9L792.8 105.3L797.6 105.7L802.4 106.1L807.2 106.4L812 106.7L816.8 107.1L821.6 107.4L826.4 107.7L831.2 107.9L836.1 108.2L840.9 108.5L845.7 108.8L850.5 109L855.3 109.3L860.1 109.5L864.9 109.7L869.7 109.9" clip-path="url(#p26943d0f1c)" style="fill:none;stroke-dasharray:3.84,2.16;stroke-dashoffset:0;stroke:#ffffff;stroke-width:1.2"/>
+</g>
+<g id="text_11">
+<text style="font-weight:700;font-size:18.5px;font-family:'Microsoft YaHei', 'SimHei', 'Noto Sans CJK SC', 'DejaVu Sans', sans-serif;text-anchor:end;fill:#111111" x="856.9" y="33.5" transform="rotate(-0 856.877468 33.508477)">d</text>
+</g>
+<g id="text_12">
+<text style="font-size:10.2px;font-family:'Microsoft YaHei', 'SimHei', 'Noto Sans CJK SC', 'DejaVu Sans', sans-serif;text-anchor:start;fill:#111111" x="682.2" y="156.3" transform="rotate(-0 682.158784 156.269906)">基线 I + 数据集 C</text>
+</g>
+</g>
+<g id="axes_5">
+<g id="patch_22">
+<path d="M47.5 345.4L244.5 345.4L244.5 188.2L47.5 188.2z" style="fill:#ffffff"/>
+</g>
+<g id="matplotlib.axis_9">
+<g id="xtick_17">
+<g id="line2d_45">
+<g>
+<use xlink:href="#m13ad949e07" x="47.5" y="345.4" style="fill:#111111;stroke:#111111;stroke-width:0.95"/>
+</g>
+</g>
+<g id="text_13">
+<text style="font-size:11.5px;font-family:'Microsoft YaHei', 'SimHei', 'Noto Sans CJK SC', 'DejaVu Sans', sans-serif;text-anchor:middle;fill:#111111" x="47.5" y="359.8" transform="rotate(-0 47.49858 359.774562)">0</text>
+</g>
+</g>
+<g id="xtick_18">
+<g id="line2d_46">
+<g>
+<use xlink:href="#m13ad949e07" x="113.2" y="345.4" style="fill:#111111;stroke:#111111;stroke-width:0.95"/>
+</g>
+</g>
+<g id="text_14">
+<text style="font-size:11.5px;font-family:'Microsoft YaHei', 'SimHei', 'Noto Sans CJK SC', 'DejaVu Sans', sans-serif;text-anchor:middle;fill:#111111" x="113.2" y="359.8" transform="rotate(-0 113.157612 359.774562)">0.5</text>
+</g>
+</g>
+<g id="xtick_19">
+<g id="line2d_47">
+<g>
+<use xlink:href="#m13ad949e07" x="178.8" y="345.4" style="fill:#111111;stroke:#111111;stroke-width:0.95"/>
+</g>
+</g>
+<g id="text_15">
+<text style="font-size:11.5px;font-family:'Microsoft YaHei', 'SimHei', 'Noto Sans CJK SC', 'DejaVu Sans', sans-serif;text-anchor:middle;fill:#111111" x="178.8" y="359.8" transform="rotate(-0 178.816644 359.774562)">1.0</text>
+</g>
+</g>
+<g id="xtick_20">
+<g id="line2d_48">
+<g>
+<use xlink:href="#m13ad949e07" x="244.5" y="345.4" style="fill:#111111;stroke:#111111;stroke-width:0.95"/>
+</g>
+</g>
+</g>
+</g>
+<g id="matplotlib.axis_10">
+<g id="ytick_17">
+<g id="line2d_49">
+<g>
+<use xlink:href="#m950d6a74ee" x="47.5" y="323" style="fill:#111111;stroke:#111111;stroke-width:0.95"/>
+</g>
+</g>
+<g id="text_16">
+<text style="font-size:11.5px;font-family:'Microsoft YaHei', 'SimHei', 'Noto Sans CJK SC', 'DejaVu Sans', sans-serif;text-anchor:end;fill:#111111" x="42.5" y="327.7" transform="rotate(-0 42.49858 327.650126)">−2</text>
+</g>
+</g>
+<g id="ytick_18">
+<g id="line2d_50">
+<g>
+<use xlink:href="#m950d6a74ee" x="47.5" y="278.1" style="fill:#111111;stroke:#111111;stroke-width:0.95"/>
+</g>
+</g>
+<g id="text_17">
+<text style="font-size:11.5px;font-family:'Microsoft YaHei', 'SimHei', 'Noto Sans CJK SC', 'DejaVu Sans', sans-serif;text-anchor:end;fill:#111111" x="42.5" y="282.7" transform="rotate(-0 42.49858 282.739389)">−1</text>
+</g>
+</g>
+<g id="ytick_19">
+<g id="line2d_51">
+<g>
+<use xlink:href="#m950d6a74ee" x="47.5" y="233.2" style="fill:#111111;stroke:#111111;stroke-width:0.95"/>
+</g>
+</g>
+<g id="text_18">
+<text style="font-size:11.5px;font-family:'Microsoft YaHei', 'SimHei', 'Noto Sans CJK SC', 'DejaVu Sans', sans-serif;text-anchor:end;fill:#111111" x="42.5" y="237.8" transform="rotate(-0 42.49858 237.828652)">0</text>
+</g>
+</g>
+<g id="ytick_20">
+<g id="line2d_52">
+<g>
+<use xlink:href="#m950d6a74ee" x="47.5" y="188.2" style="fill:#111111;stroke:#111111;stroke-width:0.95"/>
+</g>
+</g>
+<g id="text_19">
+<text style="font-size:11.5px;font-family:'Microsoft YaHei', 'SimHei', 'Noto Sans CJK SC', 'DejaVu Sans', sans-serif;text-anchor:end;fill:#111111" x="42.5" y="192.9" transform="rotate(-0 42.49858 192.917914)">1</text>
+</g>
+</g>
+</g>
+<g id="FillBetweenPolyCollection_9">
+<defs>
+<path id="m0acf8f6ef6" d="M47.5-260.2L47.5-95.4L52.3-99L57.1-99.9L61.9-97.3L66.7-90.3L71.5-84.7L76.3-79.5L81.1-76L85.9-77.4L90.7-84.9L95.5-92.9L100.3-99L105.2-104.9L110-107.9L114.8-107L119.6-104.2L124.4-100.5L129.2-96.1L134-89.4L138.8-82.9L143.6-79.3L148.4-77L153.2-75.3L158-74.7L162.8-75.8L167.6-78.3L172.4-81.2L177.2-83.6L182-85.4L186.8-87.3L191.6-89L196.4-90.2L201.2-90.9L206-90.9L210.8-90.9L215.6-90.9L220.5-90.9L225.3-90.9L230.1-90.8L234.9-90.6L239.7-90.3L244.5-90L244.5-154.7L244.5-154.7L239.7-153L234.9-151.2L230.1-149.2L225.3-147.1L220.5-144.8L215.6-142.4L210.8-139.8L206-137.1L201.2-134.1L196.4-130.8L191.6-127L186.8-123.3L182-119.8L177.2-116.8L172.4-113.9L167.6-111.1L162.8-108.9L158-108L153.2-109.1L148.4-112.1L143.6-115.8L138.8-119.8L134-124.9L129.2-130.6L124.4-136.5L119.6-143.9L114.8-150.5L110-152.8L105.2-150.8L100.3-146.9L95.5-142.5L90.7-136.2L85.9-130.1L81.1-129.6L76.3-139.4L71.5-155.1L66.7-175.3L61.9-204.9L57.1-229.3L52.3-246.8L47.5-260.2z"/>
+</defs>
+<g clip-path="url(#pab9c88f10a)">
+<use xlink:href="#m0acf8f6ef6" x="0" y="392.3" style="fill:var(--c1, #1E4E79);fill-opacity:0.94"/>
+</g>
+</g>
+<g id="patch_23">
+<path d="M47.5 345.4L47.5 188.2" style="fill:none;stroke:#111111;stroke-width:0.95;stroke-linejoin:miter;stroke-linecap:square"/>
+</g>
+<g id="patch_24">
+<path d="M244.5 345.4L244.5 188.2" style="fill:none;stroke:#111111;stroke-width:0.95;stroke-linejoin:miter;stroke-linecap:square"/>
+</g>
+<g id="patch_25">
+<path d="M47.5 345.4L244.5 345.4" style="fill:none;stroke:#111111;stroke-width:0.95;stroke-linejoin:miter;stroke-linecap:square"/>
+</g>
+<g id="patch_26">
+<path d="M47.5 188.2L244.5 188.2" style="fill:none;stroke:#111111;stroke-width:0.95;stroke-linejoin:miter;stroke-linecap:square"/>
+</g>
+<g id="line2d_53">
+<path d="M47.5 278.1L244.5 278.1" clip-path="url(#pab9c88f10a)" style="fill:none;stroke-dasharray:7.6,4.75;stroke-dashoffset:0;stroke:#222222;stroke-width:0.95"/>
+</g>
+<g id="FillBetweenPolyCollection_10">
+<defs>
+<path id="meb6eb3fa32" d="M47.5-148.5L47.5-121.3L52.3-120.5L57.1-119.8L61.9-119.1L66.7-118.4L71.5-117.8L76.3-117.1L81.1-116.5L85.9-115.9L90.7-115.2L95.5-114.5L100.3-113.8L105.2-113L110-112.1L114.8-111.1L119.6-110.1L124.4-109L129.2-107.9L134-106.8L138.8-105.7L143.6-104.6L148.4-103.5L153.2-102.5L158-101.5L162.8-100.5L167.6-99.5L172.4-98.6L177.2-97.7L182-96.8L186.8-96L191.6-95.2L196.4-94.4L201.2-93.6L206-92.9L210.8-92.2L215.6-91.5L220.5-90.8L225.3-90.2L230.1-89.5L234.9-88.9L239.7-88.3L244.5-87.7L244.5-109.9L244.5-109.9L239.7-110L234.9-110.1L230.1-110.3L225.3-110.4L220.5-110.6L215.6-110.7L210.8-110.9L206-111.1L201.2-111.3L196.4-111.4L191.6-111.6L186.8-111.9L182-112.1L177.2-112.3L172.4-112.5L167.6-112.8L162.8-113.1L158-113.3L153.2-113.7L148.4-114L143.6-114.4L138.8-114.8L134-115.2L129.2-115.7L124.4-116.3L119.6-117.1L114.8-117.9L110-118.9L105.2-120.1L100.3-121.5L95.5-123L90.7-124.8L85.9-126.7L81.1-128.8L76.3-131L71.5-133.4L66.7-136L61.9-138.8L57.1-141.8L52.3-145L47.5-148.5z"/>
+</defs>
+<g clip-path="url(#pab9c88f10a)">
+<use xlink:href="#meb6eb3fa32" x="0" y="392.3" style="fill:var(--c2, #0F8B8D);fill-opacity:0.75"/>
+</g>
+</g>
+<g id="line2d_54">
+<path d="M47.5 197.2L52.3 202.7L57.1 212.3L61.9 227.9L66.7 249.8L71.5 265.7L76.3 278.8L81.1 287.1L85.9 286.7L90.7 281.1L95.5 275L100.3 270.1L105.2 265.3L110 262.8L114.8 264.3L119.6 268.4L124.4 273.5L129.2 278.5L134 284.6L138.8 290.4L143.6 294.4L148.4 297.8L153.2 300.4L158 301.4L162.8 300.7L167.6 298.9L172.4 296.7L177.2 294.4L182 291.9L186.8 289L191.6 285.8L196.4 282.9L201.2 280.4L206 278.5L210.8 276.8L215.6 275.3L220.5 273.9L225.3 272.8L230.1 271.9L234.9 271.1L239.7 270.5L244.5 270" clip-path="url(#pab9c88f10a)" style="fill:none;stroke:#ffffff;stroke-width:1.2;stroke-linecap:square"/>
+</g>
+<g id="line2d_55">
+<path d="M47.5 257.4L52.3 259.5L57.1 261.5L61.9 263.4L66.7 265.1L71.5 266.7L76.3 268.2L81.1 269.7L85.9 271L90.7 272.3L95.5 273.5L100.3 274.7L105.2 275.8L110 276.8L114.8 277.8L119.6 278.7L124.4 279.6L129.2 280.5L134 281.3L138.8 282.1L143.6 282.8L148.4 283.6L153.2 284.2L158 284.9L162.8 285.5L167.6 286.2L172.4 286.7L177.2 287.3L182 287.9L186.8 288.4L191.6 288.9L196.4 289.4L201.2 289.9L206 290.3L210.8 290.8L215.6 291.2L220.5 291.6L225.3 292L230.1 292.4L234.9 292.8L239.7 293.2L244.5 293.5" clip-path="url(#pab9c88f10a)" style="fill:none;stroke-dasharray:3.84,2.16;stroke-dashoffset:0;stroke:#ffffff;stroke-width:1.2"/>
+</g>
+<g id="text_20">
+<text style="font-weight:700;font-size:18.5px;font-family:'Microsoft YaHei', 'SimHei', 'Noto Sans CJK SC', 'DejaVu Sans', sans-serif;text-anchor:end;fill:#111111" x="231.7" y="213.5" transform="rotate(-0 231.672165 213.488256)">e</text>
+</g>
+<g id="text_21">
+<text style="font-size:10.2px;font-family:'Microsoft YaHei', 'SimHei', 'Noto Sans CJK SC', 'DejaVu Sans', sans-serif;text-anchor:start;fill:#111111" x="57" y="336.2" transform="rotate(-0 56.95348 336.249686)">基线 II</text>
+</g>
+</g>
+<g id="axes_6">
+<g id="patch_27">
+<path d="M255.9 345.4L452.9 345.4L452.9 188.2L255.9 188.2z" style="fill:#ffffff"/>
+</g>
+<g id="matplotlib.axis_11">
+<g id="xtick_21">
+<g id="line2d_56">
+<g>
+<use xlink:href="#m13ad949e07" x="255.9" y="345.4" style="fill:#111111;stroke:#111111;stroke-width:0.95"/>
+</g>
+</g>
+<g id="text_22">
+<text style="font-size:11.5px;font-family:'Microsoft YaHei', 'SimHei', 'Noto Sans CJK SC', 'DejaVu Sans', sans-serif;text-anchor:middle;fill:#111111" x="255.9" y="359.8" transform="rotate(-0 255.900348 359.774562)">0</text>
+</g>
+</g>
+<g id="xtick_22">
+<g id="line2d_57">
+<g>
+<use xlink:href="#m13ad949e07" x="321.6" y="345.4" style="fill:#111111;stroke:#111111;stroke-width:0.95"/>
+</g>
+</g>
+<g id="text_23">
+<text style="font-size:11.5px;font-family:'Microsoft YaHei', 'SimHei', 'Noto Sans CJK SC', 'DejaVu Sans', sans-serif;text-anchor:middle;fill:#111111" x="321.6" y="359.8" transform="rotate(-0 321.55938 359.774562)">0.5</text>
+</g>
+</g>
+<g id="xtick_23">
+<g id="line2d_58">
+<g>
+<use xlink:href="#m13ad949e07" x="387.2" y="345.4" style="fill:#111111;stroke:#111111;stroke-width:0.95"/>
+</g>
+</g>
+<g id="text_24">
+<text style="font-size:11.5px;font-family:'Microsoft YaHei', 'SimHei', 'Noto Sans CJK SC', 'DejaVu Sans', sans-serif;text-anchor:middle;fill:#111111" x="387.2" y="359.8" transform="rotate(-0 387.218412 359.774562)">1.0</text>
+</g>
+</g>
+<g id="xtick_24">
+<g id="line2d_59">
+<g>
+<use xlink:href="#m13ad949e07" x="452.9" y="345.4" style="fill:#111111;stroke:#111111;stroke-width:0.95"/>
+</g>
+</g>
+</g>
+</g>
+<g id="matplotlib.axis_12">
+<g id="ytick_21">
+<g id="line2d_60">
+<g>
+<use xlink:href="#m950d6a74ee" x="255.9" y="323" style="fill:#111111;stroke:#111111;stroke-width:0.95"/>
+</g>
+</g>
+</g>
+<g id="ytick_22">
+<g id="line2d_61">
+<g>
+<use xlink:href="#m950d6a74ee" x="255.9" y="278.1" style="fill:#111111;stroke:#111111;stroke-width:0.95"/>
+</g>
+</g>
+</g>
+<g id="ytick_23">
+<g id="line2d_62">
+<g>
+<use xlink:href="#m950d6a74ee" x="255.9" y="233.2" style="fill:#111111;stroke:#111111;stroke-width:0.95"/>
+</g>
+</g>
+</g>
+<g id="ytick_24">
+<g id="line2d_63">
+<g>
+<use xlink:href="#m950d6a74ee" x="255.9" y="188.2" style="fill:#111111;stroke:#111111;stroke-width:0.95"/>
+</g>
+</g>
+</g>
+</g>
+<g id="FillBetweenPolyCollection_11">
+<defs>
+<path id="m09708166da" d="M255.9-140.3L255.9-116.9L260.7-108.7L265.5-102.6L270.3-98L275.1-95.4L279.9-96.8L284.7-100.6L289.5-104.9L294.3-108.2L299.1-112L303.9-115.2L308.7-116.9L313.6-116.4L318.4-114.4L323.2-111.4L328-108.1L332.8-103.1L337.6-96.1L342.4-89.4L347.2-84.7L352-80.6L356.8-77.2L361.6-75.7L366.4-75.9L371.2-76.7L376-77.9L380.8-79.3L385.6-81.2L390.4-83.9L395.2-86.7L400-89.2L404.8-90.8L409.6-91.4L414.4-91.9L419.2-92.3L424.1-92.6L428.9-92.7L433.7-92.6L438.5-92.4L443.3-92.1L448.1-91.6L452.9-90.9L452.9-155.6L452.9-155.6L448.1-154L443.3-152.2L438.5-150.4L433.7-148.4L428.9-146.4L424.1-144.3L419.2-142.1L414.4-139.8L409.6-137.2L404.8-134.4L400-131.1L395.2-127.3L390.4-123.3L385.6-119.5L380.8-116.1L376-112.9L371.2-109.5L366.4-107L361.6-106.2L356.8-107.8L352-111.2L347.2-115.3L342.4-119.5L337.6-124.9L332.8-130.5L328-135L323.2-138.8L318.4-142.4L313.6-145L308.7-145.6L303.9-144.1L299.1-141.1L294.3-137.3L289.5-133.1L284.7-126.3L279.9-119.6L275.1-117L270.3-121L265.5-127L260.7-133.2L255.9-140.3z"/>
+</defs>
+<g clip-path="url(#pba1d0e0ebf)">
+<use xlink:href="#m09708166da" x="0" y="392.3" style="fill:var(--c1, #1E4E79);fill-opacity:0.94"/>
+</g>
+</g>
+<g id="patch_28">
+<path d="M255.9 345.4L255.9 188.2" style="fill:none;stroke:#111111;stroke-width:0.95;stroke-linejoin:miter;stroke-linecap:square"/>
+</g>
+<g id="patch_29">
+<path d="M452.9 345.4L452.9 188.2" style="fill:none;stroke:#111111;stroke-width:0.95;stroke-linejoin:miter;stroke-linecap:square"/>
+</g>
+<g id="patch_30">
+<path d="M255.9 345.4L452.9 345.4" style="fill:none;stroke:#111111;stroke-width:0.95;stroke-linejoin:miter;stroke-linecap:square"/>
+</g>
+<g id="patch_31">
+<path d="M255.9 188.2L452.9 188.2" style="fill:none;stroke:#111111;stroke-width:0.95;stroke-linejoin:miter;stroke-linecap:square"/>
+</g>
+<g id="line2d_64">
+<path d="M255.9 278.1L452.9 278.1" clip-path="url(#pba1d0e0ebf)" style="fill:none;stroke-dasharray:7.6,4.75;stroke-dashoffset:0;stroke:#222222;stroke-width:0.95"/>
+</g>
+<g id="FillBetweenPolyCollection_12">
+<defs>
+<path id="ma24a4cc303" d="M255.9-125.3L255.9-112.2L260.7-112.6L265.5-112.9L270.3-113.2L275.1-113.5L279.9-113.7L284.7-113.9L289.5-114L294.3-114L299.1-113.9L303.9-113.7L308.7-113.4L313.6-113.1L318.4-112.7L323.2-112.3L328-111.9L332.8-111.5L337.6-111.1L342.4-110.7L347.2-110.3L352-109.9L356.8-109.5L361.6-109.2L366.4-108.8L371.2-108.5L376-108.2L380.8-107.9L385.6-107.5L390.4-107.3L395.2-107L400-106.7L404.8-106.4L409.6-106.2L414.4-105.9L419.2-105.7L424.1-105.4L428.9-105.2L433.7-105L438.5-104.8L443.3-104.6L448.1-104.3L452.9-104.2L452.9-120.4L452.9-120.4L448.1-120.3L443.3-120.3L438.5-120.2L433.7-120.1L428.9-120L424.1-119.9L419.2-119.9L414.4-119.8L409.6-119.7L404.8-119.6L400-119.5L395.2-119.4L390.4-119.3L385.6-119.2L380.8-119.1L376-119L371.2-118.9L366.4-118.8L361.6-118.7L356.8-118.6L352-118.5L347.2-118.3L342.4-118.2L337.6-118.1L332.8-118L328-117.9L323.2-117.9L318.4-117.8L313.6-117.8L308.7-117.9L303.9-118L299.1-118.3L294.3-118.6L289.5-119.1L284.7-119.7L279.9-120.4L275.1-121.2L270.3-122.1L265.5-123.1L260.7-124.1L255.9-125.3z"/>
+</defs>
+<g clip-path="url(#pba1d0e0ebf)">
+<use xlink:href="#ma24a4cc303" x="0" y="392.3" style="fill:var(--c2, #0F8B8D);fill-opacity:0.75"/>
+</g>
+</g>
+<g id="line2d_65">
+<path d="M255.9 263.7L260.7 271.7L265.5 278L270.3 283.1L275.1 286.1L279.9 284.1L284.7 278.9L289.5 273.3L294.3 269.5L299.1 265.8L303.9 262.6L308.7 261.1L313.6 261.6L318.4 263.9L323.2 267.2L328 270.8L332.8 275.5L337.6 281.8L342.4 287.9L347.2 292.3L352 296.4L356.8 299.8L361.6 301.4L366.4 300.9L371.2 299.4L376 297.3L380.8 295.1L385.6 292.5L390.4 289.3L395.2 285.9L400 282.8L404.8 280.2L409.6 278.3L414.4 276.6L419.2 275.1L424.1 273.8L428.9 272.8L433.7 271.8L438.5 270.9L443.3 270.2L448.1 269.5L452.9 269.1" clip-path="url(#pba1d0e0ebf)" style="fill:none;stroke:#ffffff;stroke-width:1.2;stroke-linecap:square"/>
+</g>
+<g id="line2d_66">
+<path d="M255.9 273.6L260.7 274L265.5 274.3L270.3 274.6L275.1 275L279.9 275.2L284.7 275.5L289.5 275.8L294.3 276L299.1 276.2L303.9 276.5L308.7 276.7L313.6 276.9L318.4 277.1L323.2 277.2L328 277.4L332.8 277.6L337.6 277.7L342.4 277.9L347.2 278L352 278.1L356.8 278.3L361.6 278.4L366.4 278.5L371.2 278.6L376 278.7L380.8 278.8L385.6 278.9L390.4 279L395.2 279.1L400 279.2L404.8 279.3L409.6 279.4L414.4 279.5L419.2 279.6L424.1 279.6L428.9 279.7L433.7 279.8L438.5 279.8L443.3 279.9L448.1 280L452.9 280" clip-path="url(#pba1d0e0ebf)" style="fill:none;stroke-dasharray:3.84,2.16;stroke-dashoffset:0;stroke:#ffffff;stroke-width:1.2"/>
+</g>
+<g id="text_25">
+<text style="font-weight:700;font-size:18.5px;font-family:'Microsoft YaHei', 'SimHei', 'Noto Sans CJK SC', 'DejaVu Sans', sans-serif;text-anchor:end;fill:#111111" x="440.1" y="213.5" transform="rotate(-0 440.073933 213.488618)">f</text>
+</g>
+<g id="text_26">
+<text style="font-size:10.2px;font-family:'Microsoft YaHei', 'SimHei', 'Noto Sans CJK SC', 'DejaVu Sans', sans-serif;text-anchor:start;fill:#111111" x="265.4" y="336.2" transform="rotate(-0 265.355248 336.249686)">基线 II + 数据集 A</text>
+</g>
+</g>
+<g id="axes_7">
+<g id="patch_32">
+<path d="M464.3 345.4L661.3 345.4L661.3 188.2L464.3 188.2z" style="fill:#ffffff"/>
+</g>
+<g id="matplotlib.axis_13">
+<g id="xtick_25">
+<g id="line2d_67">
+<g>
+<use xlink:href="#m13ad949e07" x="464.3" y="345.4" style="fill:#111111;stroke:#111111;stroke-width:0.95"/>
+</g>
+</g>
+<g id="text_27">
+<text style="font-size:11.5px;font-family:'Microsoft YaHei', 'SimHei', 'Noto Sans CJK SC', 'DejaVu Sans', sans-serif;text-anchor:middle;fill:#111111" x="464.3" y="359.8" transform="rotate(-0 464.302115 359.774562)">0</text>
+</g>
+</g>
+<g id="xtick_26">
+<g id="line2d_68">
+<g>
+<use xlink:href="#m13ad949e07" x="530" y="345.4" style="fill:#111111;stroke:#111111;stroke-width:0.95"/>
+</g>
+</g>
+<g id="text_28">
+<text style="font-size:11.5px;font-family:'Microsoft YaHei', 'SimHei', 'Noto Sans CJK SC', 'DejaVu Sans', sans-serif;text-anchor:middle;fill:#111111" x="530" y="359.8" transform="rotate(-0 529.961148 359.774562)">0.5</text>
+</g>
+</g>
+<g id="xtick_27">
+<g id="line2d_69">
+<g>
+<use xlink:href="#m13ad949e07" x="595.6" y="345.4" style="fill:#111111;stroke:#111111;stroke-width:0.95"/>
+</g>
+</g>
+<g id="text_29">
+<text style="font-size:11.5px;font-family:'Microsoft YaHei', 'SimHei', 'Noto Sans CJK SC', 'DejaVu Sans', sans-serif;text-anchor:middle;fill:#111111" x="595.6" y="359.8" transform="rotate(-0 595.62018 359.774562)">1.0</text>
+</g>
+</g>
+<g id="xtick_28">
+<g id="line2d_70">
+<g>
+<use xlink:href="#m13ad949e07" x="661.3" y="345.4" style="fill:#111111;stroke:#111111;stroke-width:0.95"/>
+</g>
+</g>
+</g>
+</g>
+<g id="matplotlib.axis_14">
+<g id="ytick_25">
+<g id="line2d_71">
+<g>
+<use xlink:href="#m950d6a74ee" x="464.3" y="323" style="fill:#111111;stroke:#111111;stroke-width:0.95"/>
+</g>
+</g>
+</g>
+<g id="ytick_26">
+<g id="line2d_72">
+<g>
+<use xlink:href="#m950d6a74ee" x="464.3" y="278.1" style="fill:#111111;stroke:#111111;stroke-width:0.95"/>
+</g>
+</g>
+</g>
+<g id="ytick_27">
+<g id="line2d_73">
+<g>
+<use xlink:href="#m950d6a74ee" x="464.3" y="233.2" style="fill:#111111;stroke:#111111;stroke-width:0.95"/>
+</g>
+</g>
+</g>
+<g id="ytick_28">
+<g id="line2d_74">
+<g>
+<use xlink:href="#m950d6a74ee" x="464.3" y="188.2" style="fill:#111111;stroke:#111111;stroke-width:0.95"/>
+</g>
+</g>
+</g>
+</g>
+<g id="FillBetweenPolyCollection_13">
+<defs>
+<path id="m726c317626" d="M464.3-140.3L464.3-81.9L469.1-106.4L473.9-119.8L478.7-119.3L483.5-108.3L488.3-97.4L493.1-88.4L497.9-82.9L502.7-88.1L507.5-100.3L512.3-110L517.1-119.4L522-126.4L526.8-127.2L531.6-122.5L536.4-115.2L541.2-107.8L546-98.8L550.8-88.9L555.6-81.6L560.4-77.5L565.2-74.2L570-72.2L574.8-72.3L579.6-73.9L584.4-76.2L589.2-78.7L594-81.2L598.8-84.5L603.6-87.9L608.4-90.8L613.2-92.6L618-93.2L622.8-93.7L627.6-94.1L632.5-94.4L637.3-94.5L642.1-94.4L646.9-94.2L651.7-93.9L656.5-93.3L661.3-92.7L661.3-155.6L661.3-155.6L656.5-154.2L651.7-152.7L646.9-151L642.1-149.2L637.3-147.3L632.5-145.3L627.6-143.2L622.8-140.9L618-138.3L613.2-135.3L608.4-131.1L603.6-126L598.8-120.5L594-115.5L589.2-111.6L584.4-107.8L579.6-104.3L574.8-102.1L570-102L565.2-104.9L560.4-109.7L555.6-115L550.8-122L546-130.5L541.2-138.4L536.4-145.6L531.6-153L526.8-157.7L522-156.9L517.1-149.7L512.3-139.8L507.5-129.5L502.7-116.4L497.9-110.7L493.1-118.2L488.3-129.7L483.5-140.8L478.7-150.9L473.9-152.6L469.1-149.1L464.3-140.3z"/>
+</defs>
+<g clip-path="url(#p4376ea8bdd)">
+<use xlink:href="#m726c317626" x="0" y="392.3" style="fill:var(--c1, #1E4E79);fill-opacity:0.94"/>
+</g>
+</g>
+<g id="patch_33">
+<path d="M464.3 345.4L464.3 188.2" style="fill:none;stroke:#111111;stroke-width:0.95;stroke-linejoin:miter;stroke-linecap:square"/>
+</g>
+<g id="patch_34">
+<path d="M661.3 345.4L661.3 188.2" style="fill:none;stroke:#111111;stroke-width:0.95;stroke-linejoin:miter;stroke-linecap:square"/>
+</g>
+<g id="patch_35">
+<path d="M464.3 345.4L661.3 345.4" style="fill:none;stroke:#111111;stroke-width:0.95;stroke-linejoin:miter;stroke-linecap:square"/>
+</g>
+<g id="patch_36">
+<path d="M464.3 188.2L661.3 188.2" style="fill:none;stroke:#111111;stroke-width:0.95;stroke-linejoin:miter;stroke-linecap:square"/>
+</g>
+<g id="line2d_75">
+<path d="M464.3 278.1L661.3 278.1" clip-path="url(#p4376ea8bdd)" style="fill:none;stroke-dasharray:7.6,4.75;stroke-dashoffset:0;stroke:#222222;stroke-width:0.95"/>
+</g>
+<g id="FillBetweenPolyCollection_14">
+<defs>
+<path id="m269e20d239" d="M464.3-136.2L464.3-117.4L469.1-117.2L473.9-117L478.7-116.8L483.5-116.6L488.3-116.4L493.1-116.2L497.9-115.9L502.7-115.6L507.5-115.2L512.3-114.8L517.1-114.2L522-113.6L526.8-112.9L531.6-112.1L536.4-111.3L541.2-110.5L546-109.7L550.8-108.9L555.6-108.2L560.4-107.4L565.2-106.7L570-106L574.8-105.3L579.6-104.6L584.4-104L589.2-103.4L594-102.8L598.8-102.2L603.6-101.6L608.4-101.1L613.2-100.6L618-100.1L622.8-99.6L627.6-99.1L632.5-98.7L637.3-98.2L642.1-97.8L646.9-97.4L651.7-97L656.5-96.6L661.3-96.2L661.3-115.4L661.3-115.4L656.5-115.5L651.7-115.5L646.9-115.5L642.1-115.6L637.3-115.6L632.5-115.7L627.6-115.7L622.8-115.7L618-115.8L613.2-115.8L608.4-115.9L603.6-115.9L598.8-116L594-116.1L589.2-116.1L584.4-116.2L579.6-116.3L574.8-116.3L570-116.4L565.2-116.5L560.4-116.6L555.6-116.8L550.8-116.9L546-117.1L541.2-117.3L536.4-117.5L531.6-117.8L526.8-118.2L522-118.7L517.1-119.3L512.3-120.1L507.5-121.1L502.7-122.2L497.9-123.5L493.1-124.9L488.3-126.4L483.5-128.1L478.7-129.9L473.9-131.8L469.1-133.9L464.3-136.2z"/>
+</defs>
+<g clip-path="url(#p4376ea8bdd)">
+<use xlink:href="#m269e20d239" x="0" y="392.3" style="fill:var(--c2, #0F8B8D);fill-opacity:0.75"/>
+</g>
+</g>
+<g id="line2d_76">
+<path d="M464.3 280.8L469.1 264.1L473.9 255.7L478.7 256.8L483.5 267.5L488.3 278.8L493.1 289.3L497.9 296L502.7 290.5L507.5 277.9L512.3 267.8L517.1 258L522 250.7L526.8 249.9L531.6 254.6L536.4 261.9L541.2 269.2L546 277.8L550.8 287.2L555.6 294.5L560.4 299.2L565.2 303.3L570 305.7L574.8 305.6L579.6 303.7L584.4 300.8L589.2 297.6L594 294.3L598.8 290.1L603.6 285.6L608.4 281.4L613.2 278.4L618 276.6L622.8 275.1L627.6 273.9L632.5 272.8L637.3 271.9L642.1 271L646.9 270.1L651.7 269.4L656.5 268.7L661.3 268.2" clip-path="url(#p4376ea8bdd)" style="fill:none;stroke:#ffffff;stroke-width:1.2;stroke-linecap:square"/>
+</g>
+<g id="line2d_77">
+<path d="M464.3 265.5L469.1 266.7L473.9 267.9L478.7 269L483.5 270L488.3 270.9L493.1 271.8L497.9 272.6L502.7 273.4L507.5 274.2L512.3 274.9L517.1 275.5L522 276.2L526.8 276.8L531.6 277.4L536.4 277.9L541.2 278.4L546 278.9L550.8 279.4L555.6 279.9L560.4 280.3L565.2 280.7L570 281.1L574.8 281.5L579.6 281.9L584.4 282.2L589.2 282.6L594 282.9L598.8 283.2L603.6 283.5L608.4 283.8L613.2 284.1L618 284.4L622.8 284.7L627.6 284.9L632.5 285.2L637.3 285.4L642.1 285.6L646.9 285.9L651.7 286.1L656.5 286.3L661.3 286.5" clip-path="url(#p4376ea8bdd)" style="fill:none;stroke-dasharray:3.84,2.16;stroke-dashoffset:0;stroke:#ffffff;stroke-width:1.2"/>
+</g>
+<g id="text_30">
+<text style="font-weight:700;font-size:18.5px;font-family:'Microsoft YaHei', 'SimHei', 'Noto Sans CJK SC', 'DejaVu Sans', sans-serif;text-anchor:end;fill:#111111" x="648.5" y="213.5" transform="rotate(-0 648.475701 213.488256)">g</text>
+</g>
+<g id="text_31">
+<text style="font-size:10.2px;font-family:'Microsoft YaHei', 'SimHei', 'Noto Sans CJK SC', 'DejaVu Sans', sans-serif;text-anchor:start;fill:#111111" x="473.8" y="336.2" transform="rotate(-0 473.757016 336.249686)">基线 II + 数据集 B</text>
+</g>
+</g>
+<g id="axes_8">
+<g id="patch_37">
+<path d="M672.7 345.4L869.7 345.4L869.7 188.2L672.7 188.2z" style="fill:#ffffff"/>
+</g>
+<g id="matplotlib.axis_15">
+<g id="xtick_29">
+<g id="line2d_78">
+<g>
+<use xlink:href="#m13ad949e07" x="672.7" y="345.4" style="fill:#111111;stroke:#111111;stroke-width:0.95"/>
+</g>
+</g>
+<g id="text_32">
+<text style="font-size:11.5px;font-family:'Microsoft YaHei', 'SimHei', 'Noto Sans CJK SC', 'DejaVu Sans', sans-serif;text-anchor:middle;fill:#111111" x="672.7" y="359.8" transform="rotate(-0 672.703883 359.774562)">0</text>
+</g>
+</g>
+<g id="xtick_30">
+<g id="line2d_79">
+<g>
+<use xlink:href="#m13ad949e07" x="738.4" y="345.4" style="fill:#111111;stroke:#111111;stroke-width:0.95"/>
+</g>
+</g>
+<g id="text_33">
+<text style="font-size:11.5px;font-family:'Microsoft YaHei', 'SimHei', 'Noto Sans CJK SC', 'DejaVu Sans', sans-serif;text-anchor:middle;fill:#111111" x="738.4" y="359.8" transform="rotate(-0 738.362915 359.774562)">0.5</text>
+</g>
+</g>
+<g id="xtick_31">
+<g id="line2d_80">
+<g>
+<use xlink:href="#m13ad949e07" x="804" y="345.4" style="fill:#111111;stroke:#111111;stroke-width:0.95"/>
+</g>
+</g>
+<g id="text_34">
+<text style="font-size:11.5px;font-family:'Microsoft YaHei', 'SimHei', 'Noto Sans CJK SC', 'DejaVu Sans', sans-serif;text-anchor:middle;fill:#111111" x="804" y="359.8" transform="rotate(-0 804.021948 359.774562)">1.0</text>
+</g>
+</g>
+<g id="xtick_32">
+<g id="line2d_81">
+<g>
+<use xlink:href="#m13ad949e07" x="869.7" y="345.4" style="fill:#111111;stroke:#111111;stroke-width:0.95"/>
+</g>
+</g>
+<g id="text_35">
+<text style="font-size:11.5px;font-family:'Microsoft YaHei', 'SimHei', 'Noto Sans CJK SC', 'DejaVu Sans', sans-serif;text-anchor:middle;fill:#111111" x="869.7" y="359.8" transform="rotate(-0 869.68098 359.774562)">1.5</text>
+</g>
+</g>
+</g>
+<g id="matplotlib.axis_16">
+<g id="ytick_29">
+<g id="line2d_82">
+<g>
+<use xlink:href="#m950d6a74ee" x="672.7" y="323" style="fill:#111111;stroke:#111111;stroke-width:0.95"/>
+</g>
+</g>
+</g>
+<g id="ytick_30">
+<g id="line2d_83">
+<g>
+<use xlink:href="#m950d6a74ee" x="672.7" y="278.1" style="fill:#111111;stroke:#111111;stroke-width:0.95"/>
+</g>
+</g>
+</g>
+<g id="ytick_31">
+<g id="line2d_84">
+<g>
+<use xlink:href="#m950d6a74ee" x="672.7" y="233.2" style="fill:#111111;stroke:#111111;stroke-width:0.95"/>
+</g>
+</g>
+</g>
+<g id="ytick_32">
+<g id="line2d_85">
+<g>
+<use xlink:href="#m950d6a74ee" x="672.7" y="188.2" style="fill:#111111;stroke:#111111;stroke-width:0.95"/>
+</g>
+</g>
+</g>
+</g>
+<g id="FillBetweenPolyCollection_15">
+<defs>
+<path id="mcc600d6533" d="M672.7-162.8L672.7-119.6L677.5-111.4L682.3-104.6L687.1-99.6L691.9-95.2L696.7-92.8L701.5-93.6L706.3-96.4L711.1-100.1L715.9-103.4L720.7-107.1L725.6-111.2L730.4-114.5L735.2-116L740-114.9L744.8-111.4L749.6-106.8L754.4-102.3L759.2-97.4L764-91.9L768.8-87.2L773.6-83.8L778.4-80.6L783.2-78.6L788-78.4L792.8-79.3L797.6-80.5L802.4-81.9L807.2-82.9L812-83.8L816.8-84.7L821.6-85.5L826.4-86.1L831.2-86.4L836.1-86.4L840.9-86.4L845.7-86.3L850.5-86.2L855.3-86L860.1-85.7L864.9-85.2L869.7-84.6L869.7-155.6L869.7-155.6L864.9-154.1L860.1-152.4L855.3-150.5L850.5-148.4L845.7-146.1L840.9-143.7L836.1-141.1L831.2-138.4L826.4-135.2L821.6-131.6L816.8-127.8L812-124.1L807.2-120.9L802.4-117.8L797.6-114.5L792.8-111.7L788-110L783.2-110.1L778.4-112.2L773.6-115.3L768.8-118.6L764-122.5L759.2-126.9L754.4-131.1L749.6-135.4L744.8-140L740-143.6L735.2-144.8L730.4-143.3L725.6-140L720.7-136L715.9-132.2L711.1-128.5L706.3-124.2L701.5-120.7L696.7-119.8L691.9-123.9L687.1-131.1L682.3-139.2L677.5-149.9L672.7-162.8z"/>
+</defs>
+<g clip-path="url(#pb6436bd997)">
+<use xlink:href="#mcc600d6533" x="0" y="392.3" style="fill:var(--c1, #1E4E79);fill-opacity:0.94"/>
+</g>
+</g>
+<g id="patch_38">
+<path d="M672.7 345.4L672.7 188.2" style="fill:none;stroke:#111111;stroke-width:0.95;stroke-linejoin:miter;stroke-linecap:square"/>
+</g>
+<g id="patch_39">
+<path d="M869.7 345.4L869.7 188.2" style="fill:none;stroke:#111111;stroke-width:0.95;stroke-linejoin:miter;stroke-linecap:square"/>
+</g>
+<g id="patch_40">
+<path d="M672.7 345.4L869.7 345.4" style="fill:none;stroke:#111111;stroke-width:0.95;stroke-linejoin:miter;stroke-linecap:square"/>
+</g>
+<g id="patch_41">
+<path d="M672.7 188.2L869.7 188.2" style="fill:none;stroke:#111111;stroke-width:0.95;stroke-linejoin:miter;stroke-linecap:square"/>
+</g>
+<g id="line2d_86">
+<path d="M672.7 278.1L869.7 278.1" clip-path="url(#pb6436bd997)" style="fill:none;stroke-dasharray:7.6,4.75;stroke-dashoffset:0;stroke:#222222;stroke-width:0.95"/>
+</g>
+<g id="FillBetweenPolyCollection_16">
+<defs>
+<path id="mdbb3393bc9" d="M672.7-131.3L672.7-115.2L677.5-115.2L682.3-115.2L687.1-115.2L691.9-115.2L696.7-115.1L701.5-115L706.3-114.9L711.1-114.7L715.9-114.5L720.7-114.1L725.6-113.7L730.4-113.2L735.2-112.6L740-112L744.8-111.3L749.6-110.7L754.4-110.1L759.2-109.4L764-108.8L768.8-108.2L773.6-107.7L778.4-107.1L783.2-106.6L788-106L792.8-105.5L797.6-105.1L802.4-104.6L807.2-104.1L812-103.7L816.8-103.3L821.6-102.8L826.4-102.4L831.2-102.1L836.1-101.7L840.9-101.3L845.7-101L850.5-100.6L855.3-100.3L860.1-100L864.9-99.7L869.7-99.4L869.7-116.9L869.7-116.9L864.9-116.9L860.1-116.9L855.3-116.9L850.5-116.9L845.7-116.9L840.9-116.9L836.1-116.9L831.2-116.9L826.4-116.9L821.6-116.9L816.8-116.9L812-116.9L807.2-116.9L802.4-116.9L797.6-116.9L792.8-116.9L788-116.9L783.2-116.9L778.4-116.9L773.6-116.9L768.8-117L764-117L759.2-117L754.4-117.1L749.6-117.2L744.8-117.3L740-117.4L735.2-117.7L730.4-118L725.6-118.3L720.7-118.9L715.9-119.6L711.1-120.4L706.3-121.3L701.5-122.4L696.7-123.6L691.9-124.9L687.1-126.3L682.3-127.8L677.5-129.5L672.7-131.3z"/>
+</defs>
+<g clip-path="url(#pb6436bd997)">
+<use xlink:href="#mdbb3393bc9" x="0" y="392.3" style="fill:var(--c2, #0F8B8D);fill-opacity:0.75"/>
+</g>
+</g>
+<g id="line2d_87">
+<path d="M672.7 251.1L677.5 261.7L682.3 270.4L687.1 277L691.9 282.7L696.7 286L701.5 285.2L706.3 282L711.1 278L715.9 274.6L720.7 270.7L725.6 266.7L730.4 263.4L735.2 261.9L740 263.1L744.8 266.6L749.6 271.2L754.4 275.6L759.2 280.3L764 285.4L768.8 289.9L773.6 293.2L778.4 296.4L783.2 298.4L788 298.6L792.8 297.4L797.6 295.5L802.4 293.3L807.2 291.3L812 289.2L816.8 286.9L821.6 284.6L826.4 282.4L831.2 280.4L836.1 278.9L840.9 277.4L845.7 276L850.5 274.7L855.3 273.5L860.1 272.5L864.9 271.6L869.7 270.9" clip-path="url(#pb6436bd997)" style="fill:none;stroke:#ffffff;stroke-width:1.2;stroke-linecap:square"/>
+</g>
+<g id="line2d_88">
+<path d="M672.7 269.1L677.5 270L682.3 270.8L687.1 271.6L691.9 272.3L696.7 273L701.5 273.6L706.3 274.2L711.1 274.8L715.9 275.3L720.7 275.8L725.6 276.3L730.4 276.8L735.2 277.2L740 277.6L744.8 278L749.6 278.4L754.4 278.7L759.2 279.1L764 279.4L768.8 279.7L773.6 280L778.4 280.3L783.2 280.6L788 280.8L792.8 281.1L797.6 281.3L802.4 281.6L807.2 281.8L812 282L816.8 282.2L821.6 282.5L826.4 282.7L831.2 282.8L836.1 283L840.9 283.2L845.7 283.4L850.5 283.6L855.3 283.7L860.1 283.9L864.9 284L869.7 284.2" clip-path="url(#pb6436bd997)" style="fill:none;stroke-dasharray:3.84,2.16;stroke-dashoffset:0;stroke:#ffffff;stroke-width:1.2"/>
+</g>
+<g id="text_36">
+<text style="font-weight:700;font-size:18.5px;font-family:'Microsoft YaHei', 'SimHei', 'Noto Sans CJK SC', 'DejaVu Sans', sans-serif;text-anchor:end;fill:#111111" x="856.9" y="213.5" transform="rotate(-0 856.877468 213.488256)">h</text>
+</g>
+<g id="text_37">
+<text style="font-size:10.2px;font-family:'Microsoft YaHei', 'SimHei', 'Noto Sans CJK SC', 'DejaVu Sans', sans-serif;text-anchor:start;fill:#111111" x="682.2" y="336.2" transform="rotate(-0 682.158784 336.249686)">基线 II + 数据集 C</text>
+</g>
+</g>
+<g id="text_38">
+<g style="fill:#111111" transform="translate(426.9 385.3)">
+<text>
+<tspan x="0" y="-0.7" style="font-size:13.5px;font-family:'Microsoft YaHei';fill:#111111">演</tspan>
+<tspan x="13.5" y="-0.7" style="font-size:13.5px;font-family:'Microsoft YaHei';fill:#111111">化</tspan>
+<tspan x="27" y="-0.7" style="font-size:13.5px;font-family:'Microsoft YaHei';fill:#111111">参</tspan>
+<tspan x="40.5" y="-0.7" style="font-size:13.5px;font-family:'Microsoft YaHei';fill:#111111">数</tspan>
+<tspan x="54" y="-0.7" style="font-size:13.5px;font-family:'Microsoft YaHei';fill:#111111"> </tspan>
+<tspan x="58" y="-0.7" style="font-style:italic;font-size:13.5px;font-family:'STIXGeneral';fill:#111111">z</tspan>
+</text>
+</g>
+</g>
+<g id="text_39">
+<g style="fill:#111111" transform="translate(15.6 189.7) rotate(-90)">
+<text>
+<tspan x="0" y="-0" style="font-style:italic;font-size:14.8px;font-family:'STIXGeneral';fill:#111111">w</tspan>
+<tspan x="14.8" y="-0" style="font-style:italic;font-size:14.8px;font-family:'STIXGeneral';fill:#111111">z</tspan>
+<tspan x="9.9" y="-0" style="font-size:14.8px;font-family:'STIXGeneral';fill:#111111">(</tspan>
+<tspan x="20.6" y="-0" style="font-size:14.8px;font-family:'STIXGeneral';fill:#111111">)</tspan>
+</text>
+</g>
+</g>
+</g>
+<defs>
+<clipPath id="p2ed774f9a3">
+<rect x="47.5" y="8.3" width="197" height="157.2"/>
+</clipPath>
+<clipPath id="p77468b8fdd">
+<rect x="255.9" y="8.3" width="197" height="157.2"/>
+</clipPath>
+<clipPath id="pcba92b75db">
+<rect x="464.3" y="8.3" width="197" height="157.2"/>
+</clipPath>
+<clipPath id="p26943d0f1c">
+<rect x="672.7" y="8.3" width="197" height="157.2"/>
+</clipPath>
+<clipPath id="pab9c88f10a">
+<rect x="47.5" y="188.2" width="197" height="157.2"/>
+</clipPath>
+<clipPath id="pba1d0e0ebf">
+<rect x="255.9" y="188.2" width="197" height="157.2"/>
+</clipPath>
+<clipPath id="p4376ea8bdd">
+<rect x="464.3" y="188.2" width="197" height="157.2"/>
+</clipPath>
+<clipPath id="pb6436bd997">
+<rect x="672.7" y="188.2" width="197" height="157.2"/>
+</clipPath>
+</defs>
+</svg>

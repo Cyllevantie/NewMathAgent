@@ -1,0 +1,386 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>flow-m041 多任务预测、灰色关联与检验决策研究路线图</title>
+<style>
+  :root {
+    --canvas-bg: #ffffff;
+    --ink-primary: #145c8a;
+    --ink-secondary: #111827;
+    --ink-muted: #475569;
+    --grid-line: #2a8e9c;
+
+    --c1: #248f9e;
+    --c1-soft: #eefafc;
+    --c1-tint: #d8f3fa;
+    --c1-ink: #2a808f;
+
+    --c2: #9db844;
+    --c2-soft: #f5f9df;
+    --c2-tint: #cfe27d;
+    --c2-ink: #145c8a;
+
+    --c3: #28a6a8;
+    --c3-soft: #e6fbf9;
+    --c3-tint: #7ee6de;
+    --c3-ink: #145c8a;
+
+    --c4: #d480a6;
+    --c4-soft: #f2d2e0;
+    --c4-tint: #f2c4dc;
+    --c4-ink: #145c8a;
+
+    --c5: #29b6d8;
+    --c5-soft: #a9e6f6;
+    --c5-tint: #6ee2fa;
+    --c5-ink: #145c8a;
+
+    --c6: #327e43;
+    --c6-soft: #e6f4ea;
+    --c6-tint: #b7dfc0;
+    --c6-ink: #248f9e;
+  }
+
+  * {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+  }
+
+  body {
+    background: var(--canvas-bg);
+    font-family: "Calibri", "Arial", "Noto Sans SC", "Microsoft YaHei", "PingFang SC", sans-serif;
+    color: var(--ink-primary);
+    -webkit-font-smoothing: antialiased;
+  }
+
+  .fig {
+    position: relative;
+    width: 760px;
+    height: 736px;
+    background: var(--canvas-bg);
+    overflow: hidden;
+    box-sizing: border-box;
+  }
+
+  /* ---- Full-canvas SVG layers ---- */
+  .svg-layer {
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 760px;
+    height: 736px;
+    pointer-events: none;
+    z-index: 4;
+  }
+
+  .svg-front {
+    z-index: 22;
+  }
+
+  /* ---- Zone Badges (Question 1 / 2 / 3) ---- */
+  .zone-badge {
+    position: absolute;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 118px;
+    height: 41px;
+    border-radius: 6px;
+    background: var(--c1-ink);
+    border: 1.5px solid var(--c1);
+    color: var(--canvas-bg);
+    font-size: 16.8px;
+    font-weight: 700;
+    letter-spacing: 0.4px;
+    z-index: 20;
+  }
+
+  .badge-q1 { left: 22px; top: 2px; }
+  .badge-q2 { left: 3px; top: 470px; }
+  .badge-q3 { left: 516px; top: 468px; }
+
+  /* ---- Task Titles (plain bold black, no tags) ---- */
+  .task-title {
+    position: absolute;
+    top: 30px;
+    text-align: center;
+    font-size: 17.8px;
+    font-weight: 700;
+    color: var(--ink-secondary);
+    letter-spacing: 0.3px;
+    z-index: 12;
+  }
+
+  /* ---- Sharp Rectangle & Pill Nodes ---- */
+  .node {
+    position: absolute;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    padding: 2px 2px;
+    font-size: 13.5px;
+    font-weight: 700;
+    line-height: 1.15;
+    border-radius: 0px;
+    border: 1.8px solid var(--c1);
+    background: var(--c1-tint);
+    color: var(--ink-primary);
+    z-index: 12;
+  }
+
+  .node-soft {
+    border-radius: 5px;
+  }
+
+  .node-pill {
+    border-radius: 999px;
+  }
+
+  /* Fill variants (all share unified teal border & deep steel-blue text) */
+  .fill-t1   { background: var(--c1-tint); color: var(--ink-primary); }
+  .fill-hub  { background: var(--c5-soft); color: var(--ink-primary); }
+  .fill-t2   { background: var(--c2-tint); color: var(--c2-ink); }
+  .fill-t3   { background: var(--c3-tint); color: var(--c3-ink); }
+  .fill-q2   { background: var(--c4-tint); color: var(--c4-ink); }
+
+  /* Plain floating text labels (no border/box) */
+  .plain-label {
+    position: absolute;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 13.5px;
+    font-weight: 700;
+    line-height: 1.15;
+    color: var(--ink-secondary);
+    z-index: 14;
+    white-space: nowrap;
+  }
+
+  /* Q3 Pentagon text overlays */
+  .pent-text {
+    position: absolute;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    font-size: 13.5px;
+    font-weight: 700;
+    line-height: 1.16;
+    color: var(--c5-ink);
+    z-index: 16;
+  }
+</style>
+</head>
+<body>
+<div class="fig">
+
+  <!-- ============ BACKGROUND SVG: DASHED FRAME, HALO, CONNECTORS, PENTAGONS ============ -->
+  <svg class="svg-layer" viewBox="0 0 760 736" xmlns="http://www.w3.org/2000/svg">
+    <defs>
+      <marker id="arr-teal" viewBox="0 0 8 8" refX="6.6" refY="4" markerWidth="4.6" markerHeight="4.6" orient="auto">
+        <path d="M0.6,1.3 L7.2,4 L0.6,6.7 L2.1,4 Z" fill="var(--c1)"/>
+      </marker>
+    </defs>
+
+    <!-- Outer sharp-cornered thick teal dashed frame -->
+    <rect x="39" y="22" width="707" height="700" fill="none"
+          stroke="var(--grid-line)" stroke-width="2.8" stroke-dasharray="15 10"/>
+
+    <!-- Horizontal thick teal dashed divider: Q1 / (Q2 + Q3) -->
+    <line x1="39" y1="476" x2="746" y2="476"
+          stroke="var(--grid-line)" stroke-width="2.8" stroke-dasharray="15 10"/>
+
+    <!-- Vertical thick teal dashed divider: Q2 / Q3 -->
+    <line x1="527" y1="476" x2="527" y2="722"
+          stroke="var(--grid-line)" stroke-width="2.8" stroke-dasharray="15 10"/>
+
+    <!-- Thin short-dashed teal column dividers inside Q1 -->
+    <line x1="339" y1="24" x2="339" y2="474"
+          stroke="var(--grid-line)" stroke-width="1.7" stroke-dasharray="3 9"/>
+    <line x1="561" y1="24" x2="561" y2="474"
+          stroke="var(--grid-line)" stroke-width="1.7" stroke-dasharray="3 9"/>
+
+    <!-- Task 1 solid dusty-pink CV circle (no stroke) -->
+    <ellipse cx="166" cy="260" rx="60" ry="58" fill="var(--c4-soft)"/>
+
+    <!-- ====== TASK 1 CONNECTORS ====== -->
+    <!-- Top 4 boxes merge bus -> Input variable top-left (strict vertical arrow) -->
+    <line x1="79"  y1="104" x2="79"  y2="115" stroke="var(--c1)" stroke-width="1.7"/>
+    <line x1="151" y1="108" x2="151" y2="115" stroke="var(--c1)" stroke-width="1.7"/>
+    <line x1="223" y1="108" x2="223" y2="115" stroke="var(--c1)" stroke-width="1.7"/>
+    <line x1="295" y1="104" x2="295" y2="115" stroke="var(--c1)" stroke-width="1.7"/>
+    <line x1="79"  y1="115" x2="295" y2="115" stroke="var(--c1)" stroke-width="1.7"/>
+    <path d="M196,115 V129 H327" fill="none" stroke="var(--c1)" stroke-width="1.7" stroke-linejoin="miter"/>
+    <line x1="327" y1="129" x2="327" y2="145" stroke="var(--c1)" stroke-width="1.7" marker-end="url(#arr-teal)"/>
+
+    <!-- ====== TASK 2 CONNECTORS ====== -->
+    <!-- Top 3 boxes merge bus -> Input variable top-right (strict vertical arrow) -->
+    <line x1="377" y1="106" x2="377" y2="120" stroke="var(--c1)" stroke-width="1.7"/>
+    <line x1="449" y1="108" x2="449" y2="120" stroke="var(--c1)" stroke-width="1.7"/>
+    <line x1="521" y1="114" x2="521" y2="120" stroke="var(--c1)" stroke-width="1.7"/>
+    <line x1="377" y1="120" x2="521" y2="120" stroke="var(--c1)" stroke-width="1.7"/>
+    <path d="M449,120 V129 H351" fill="none" stroke="var(--c1)" stroke-width="1.7" stroke-linejoin="miter"/>
+    <line x1="351" y1="129" x2="351" y2="145" stroke="var(--c1)" stroke-width="1.7" marker-end="url(#arr-teal)"/>
+
+    <!-- ====== INPUT VARIABLE SPLIT -> TASK 1 & TASK 2 ====== -->
+    <line x1="339" y1="183" x2="339" y2="189" stroke="var(--c1)" stroke-width="1.7"/>
+    <line x1="166" y1="189" x2="422" y2="189" stroke="var(--c1)" stroke-width="1.7"/>
+    <line x1="166" y1="189" x2="166" y2="201" stroke="var(--c1)" stroke-width="1.7" marker-end="url(#arr-teal)"/>
+    <line x1="422" y1="189" x2="422" y2="209" stroke="var(--c1)" stroke-width="1.7" marker-end="url(#arr-teal)"/>
+
+    <!-- Task 1 CV bottom -> Random Forest pill -->
+    <line x1="166" y1="315" x2="166" y2="355" stroke="var(--c1)" stroke-width="1.7"
+          marker-end="url(#arr-teal)"/>
+
+    <!-- Task 1 Random Forest pill -> 3 output boxes -->
+    <line x1="166" y1="388" x2="87"  y2="424" stroke="var(--c1)" stroke-width="1.7"
+          marker-end="url(#arr-teal)"/>
+    <line x1="166" y1="388" x2="166" y2="424" stroke="var(--c1)" stroke-width="1.7"
+          marker-end="url(#arr-teal)"/>
+    <line x1="166" y1="388" x2="247" y2="424" stroke="var(--c1)" stroke-width="1.7"
+          marker-end="url(#arr-teal)"/>
+
+    <!-- Task 2 Trained logistic regression -> First medal probability -->
+    <line x1="422" y1="249" x2="422" y2="338" stroke="var(--c1)" stroke-width="1.7"
+          marker-end="url(#arr-teal)"/>
+
+    <!-- ====== TASK 3 CONNECTORS ====== -->
+    <path d="M615,116 V132 H700 V116" fill="none" stroke="var(--c1)" stroke-width="1.7"/>
+    <line x1="658" y1="132" x2="658" y2="235" stroke="var(--c1)" stroke-width="1.7"
+          marker-end="url(#arr-teal)"/>
+    <line x1="658" y1="274" x2="613" y2="410" stroke="var(--c1)" stroke-width="1.7"
+          marker-end="url(#arr-teal)"/>
+    <line x1="658" y1="274" x2="687" y2="350" stroke="var(--c1)" stroke-width="1.7"
+          marker-end="url(#arr-teal)"/>
+
+    <!-- ====== QUESTION 2 CONNECTORS ====== -->
+    <!-- Top 3 boxes merge bus -->
+    <line x1="181" y1="535" x2="181" y2="549" stroke="var(--c1)" stroke-width="1.7"/>
+    <line x1="286" y1="535" x2="286" y2="549" stroke="var(--c1)" stroke-width="1.7"/>
+    <line x1="409" y1="535" x2="409" y2="549" stroke="var(--c1)" stroke-width="1.7"/>
+    <line x1="181" y1="549" x2="409" y2="549" stroke="var(--c1)" stroke-width="1.7"/>
+
+    <!-- Angled tent fork from (286, 549) -> left T-bar & right logistic pill -->
+    <line x1="286" y1="549" x2="185" y2="563" stroke="var(--c1)" stroke-width="1.7"/>
+    <line x1="121" y1="563" x2="250" y2="563" stroke="var(--c1)" stroke-width="1.7"/>
+    <line x1="121" y1="563" x2="121" y2="576" stroke="var(--c1)" stroke-width="1.7" marker-end="url(#arr-teal)"/>
+    <line x1="250" y1="563" x2="250" y2="576" stroke="var(--c1)" stroke-width="1.7" marker-end="url(#arr-teal)"/>
+    <line x1="286" y1="549" x2="378" y2="563" stroke="var(--c1)" stroke-width="1.7" marker-end="url(#arr-teal)"/>
+
+    <!-- Left 2 test pills -> Significantly affected -->
+    <line x1="121" y1="616" x2="181" y2="652" stroke="var(--c1)" stroke-width="1.7" marker-end="url(#arr-teal)"/>
+    <line x1="250" y1="616" x2="183" y2="652" stroke="var(--c1)" stroke-width="1.7" marker-end="url(#arr-teal)"/>
+
+    <!-- Right logistic pill -> Coeff & Probability -> Bottom pills -->
+    <line x1="378" y1="603" x2="306" y2="625" stroke="var(--c1)" stroke-width="1.7" marker-end="url(#arr-teal)"/>
+    <line x1="378" y1="603" x2="451" y2="625" stroke="var(--c1)" stroke-width="1.7" marker-end="url(#arr-teal)"/>
+    <line x1="306" y1="661" x2="306" y2="677" stroke="var(--c1)" stroke-width="1.7" marker-end="url(#arr-teal)"/>
+    <line x1="451" y1="661" x2="451" y2="677" stroke="var(--c1)" stroke-width="1.7" marker-end="url(#arr-teal)"/>
+
+    <!-- ====== QUESTION 3: 3 DOWNWARD SKY-CYAN PENTAGONS ====== -->
+    <polygon points="558,530 634,530 634,568 596,605 558,568"
+             fill="var(--c5-tint)" stroke="var(--c1)" stroke-width="1.8" stroke-linejoin="miter"/>
+    <polygon points="664,530 736,530 736,568 700,605 664,568"
+             fill="var(--c5-tint)" stroke="var(--c1)" stroke-width="1.8" stroke-linejoin="miter"/>
+    <polygon points="606,612 692,612 692,662 649,710 606,662"
+             fill="var(--c5-tint)" stroke="var(--c1)" stroke-width="1.8" stroke-linejoin="miter"/>
+  </svg>
+
+  <!-- ============ FOREGROUND SVG: TWO NOTCHED FOREST-GREEN BLOCK ARROWS ============ -->
+  <svg class="svg-layer svg-front" viewBox="0 0 760 736" xmlns="http://www.w3.org/2000/svg">
+    <!-- Downward block arrow: Task 3 -> Q3 -->
+    <path d="M666,450 L679,458 L692,450 L685,502 L692,497 L679,516 L666,497 L673,502 Z"
+          fill="var(--c6)" stroke="var(--c6-ink)" stroke-width="1.8" stroke-linejoin="miter"/>
+    <!-- Rightward block arrow: Q2 -> Q3 -->
+    <path d="M491,574 L499,587 L491,600 L542,593 L537,600 L556,587 L537,574 L542,581 Z"
+          fill="var(--c6)" stroke="var(--c6-ink)" stroke-width="1.8" stroke-linejoin="miter"/>
+  </svg>
+
+  <!-- ============ ZONE BADGES ============ -->
+  <div class="zone-badge badge-q1" data-edit="1">问题 1</div>
+  <div class="zone-badge badge-q2" data-edit="1">问题 2</div>
+  <div class="zone-badge badge-q3" data-edit="1">问题 3</div>
+
+  <!-- ============ TASK TITLES ============ -->
+  <div class="task-title" style="left: 140px; width: 144px;" data-edit="1">任务 1</div>
+  <div class="task-title" style="left: 396px; width: 144px;" data-edit="1">任务 2</div>
+  <div class="task-title" style="left: 600px; width: 144px;" data-edit="1">任务 3</div>
+
+  <!-- ============ TASK 1 NODES ============ -->
+  <div class="node fill-t1" style="left: 46px;  top: 64px; width: 66px; height: 40px;" data-edit="1">主体能力<br>水平</div>
+  <div class="node fill-t1" style="left: 118px; top: 61px; width: 66px; height: 47px;" data-edit="1">项目类别<br>与数量</div>
+  <div class="node fill-t1" style="left: 190px; top: 61px; width: 66px; height: 47px;" data-edit="1">主场环境<br>综合优势</div>
+  <div class="node fill-t1" style="left: 262px; top: 64px; width: 66px; height: 40px;" data-edit="1">参与主体<br>数量</div>
+
+  <!-- Shared Input Variable Box (straddles Task 1 / Task 2 divider) -->
+  <div class="node fill-hub" style="left: 312px; top: 146px; width: 54px; height: 37px; z-index: 16;" data-edit="1">输入<br>变量</div>
+
+  <!-- Task 1 CV Model Cluster -->
+  <div class="node fill-t1" style="left: 133px; top: 202px; width: 66px; height: 30px;" data-edit="1">随机森林</div>
+  <div class="plain-label"  style="left: 116px; top: 235px; width: 100px; height: 18px;" data-edit="1">交叉验证</div>
+  <div class="node fill-t1" style="left: 87px;  top: 256px; width: 56px; height: 25px;" data-edit="1">Lasso</div>
+  <div class="node fill-t1" style="left: 185px; top: 256px; width: 68px; height: 25px;" data-edit="1">XGBoost</div>
+  <div class="node fill-t1" style="left: 133px; top: 285px; width: 66px; height: 30px;" data-edit="1">神经网络</div>
+
+  <!-- Plain connector annotation (no pill box) -->
+  <div class="plain-label" style="left: 175px; top: 326px; justify-content: flex-start;" data-edit="1">对比 R² 等指标</div>
+
+  <!-- Optimal RF Pill -->
+  <div class="node node-pill fill-t1" style="left: 126px; top: 356px; width: 80px; height: 32px;" data-edit="1">随机森林</div>
+
+  <!-- Task 1 Bottom 3 Output Rectangles -->
+  <div class="node fill-t1" style="left: 51px;  top: 426px; width: 72px; height: 40px;" data-edit="1">总榜规模<br>预测</div>
+  <div class="node fill-t1" style="left: 131px; top: 426px; width: 70px; height: 40px;" data-edit="1">预测区间<br>估计</div>
+  <div class="node fill-t1" style="left: 209px; top: 426px; width: 76px; height: 40px;" data-edit="1">模型性能<br>对比评估</div>
+
+  <!-- ============ TASK 2 NODES ============ -->
+  <div class="node fill-t2" style="left: 345px; top: 66px; width: 64px; height: 40px;" data-edit="1">参与主体<br>数量</div>
+  <div class="node fill-t2" style="left: 417px; top: 64px; width: 64px; height: 44px;" data-edit="1">参与项目<br>类别数</div>
+  <div class="node fill-t2" style="left: 489px; top: 58px; width: 64px; height: 56px;" data-edit="1">历史参与<br>届次与<br>总频次</div>
+
+  <div class="node node-pill fill-t2" style="left: 365px; top: 210px; width: 114px; height: 40px;" data-edit="1">已训练<br>逻辑回归</div>
+  <div class="node fill-t2" style="left: 365px; top: 340px; width: 114px; height: 44px;" data-edit="1">首次突破<br>发生概率预测</div>
+
+  <!-- ============ TASK 3 NODES ============ -->
+  <div class="node node-soft fill-t3" style="left: 577px; top: 60px; width: 76px; height: 56px;" data-edit="1">母序列：<br>总产出<br>指标</div>
+  <div class="node node-soft fill-t3" style="left: 661px; top: 60px; width: 78px; height: 56px;" data-edit="1">子序列：<br>分项产出<br>指标</div>
+
+  <div class="node node-pill fill-t3" style="left: 617px; top: 236px; width: 82px; height: 38px;" data-edit="1">灰色关联<br>分析</div>
+
+  <div class="node node-soft fill-t3" style="left: 636px; top: 352px; width: 102px; height: 44px;" data-edit="1">情境偏好—<br>指标关联关系</div>
+  <div class="node node-soft fill-t3" style="left: 565px; top: 412px; width: 96px; height: 42px;" data-edit="1">分项—总产出<br>关联关系</div>
+
+  <!-- ============ QUESTION 2 NODES ============ -->
+  <div class="node fill-q2" style="left: 142px; top: 489px; width: 78px; height: 46px;" data-edit="1">关键干预<br>持续时长</div>
+  <div class="node fill-q2" style="left: 249px; top: 491px; width: 74px; height: 44px;" data-edit="1">历史分项<br>累计产出</div>
+  <div class="node fill-q2" style="left: 372px; top: 491px; width: 74px; height: 44px;" data-edit="1">分项参与<br>主体规模</div>
+
+  <!-- Q2 Middle Row: 3 Pale-Cyan Pills -->
+  <div class="node node-pill fill-t1" style="left: 72px;  top: 578px; width: 98px; height: 38px;" data-edit="1">双样本<br>均值检验</div>
+  <div class="node node-pill fill-t1" style="left: 201px; top: 578px; width: 98px; height: 38px;" data-edit="1">卡方检验</div>
+  <div class="node node-pill fill-t1" style="left: 329px; top: 565px; width: 98px; height: 38px;" data-edit="1">已训练<br>逻辑回归</div>
+
+  <!-- Q2 Left Output -->
+  <div class="node fill-q2" style="left: 149px; top: 654px; width: 66px; height: 38px;" data-edit="1">显著<br>受影响</div>
+
+  <!-- Q2 Right Outputs -->
+  <div class="node fill-q2" style="left: 268px; top: 627px; width: 76px; height: 34px;" data-edit="1">回归系数</div>
+  <div class="node fill-q2" style="left: 410px; top: 627px; width: 82px; height: 34px;" data-edit="1">分项成功<br>概率</div>
+
+  <div class="node node-pill fill-q2" style="left: 262px; top: 679px; width: 88px; height: 36px;" data-edit="1">核心因子<br>贡献度</div>
+  <div class="node node-pill fill-q2" style="left: 407px; top: 679px; width: 88px; height: 36px;" data-edit="1">最优投入<br>项目</div>
+
+  <!-- ============ QUESTION 3 PENTAGON LABELS ============ -->
+  <div class="pent-text" style="left: 560px; top: 534px; width: 72px; height: 42px;" data-edit="1">投资新兴<br>潜力项目</div>
+  <div class="pent-text" style="left: 666px; top: 534px; width: 68px; height: 42px;" data-edit="1">集中核心<br>资源配置</div>
+  <div class="pent-text" style="left: 608px; top: 616px; width: 82px; height: 52px;" data-edit="1">依托主场<br>条件培育<br>优势项目</div>
+
+</div>
+</body>
+</html>

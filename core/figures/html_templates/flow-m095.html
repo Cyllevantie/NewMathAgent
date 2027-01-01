@@ -1,0 +1,666 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>flow-m095</title>
+<style>
+  :root {
+    --canvas-bg: #FFFFFF;
+    --ink-primary: #1A1A1A;
+    --ink-secondary: #333333;
+    --ink-muted: #555555;
+    --grid-line: #CBD5E1;
+
+    --c1: #578AD4;
+    --c1-soft: #EBF2FC;
+    --c1-tint: #9EBCE3;
+    --c1-ink: #3B5C8C;
+
+    --c2: #319C5B;
+    --c2-soft: #E4F2E8;
+    --c2-tint: #B6E0C3;
+    --c2-ink: #2B6E47;
+
+    --c3: #2C69C8;
+    --c3-soft: #DCE8FA;
+    --c3-tint: #8FB4E6;
+    --c3-ink: #1F4E99;
+
+    --c4: #59BE82;
+    --c4-soft: #C0E7CE;
+    --c4-tint: #9ED6B3;
+    --c4-ink: #3E8E63;
+
+    --c5: #598CC4;
+    --c5-soft: #E6F0FA;
+    --c5-tint: #63B4AE;
+    --c5-ink: #3A6799;
+
+    --c6: #2E7A72;
+    --c6-soft: #E5F4F1;
+    --c6-tint: #67C0B4;
+    --c6-ink: #1F5752;
+  }
+
+  * {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+  }
+
+  body {
+    margin: 0;
+    padding: 0;
+    background: var(--canvas-bg);
+    font-family: "Calibri", "Arial", "Noto Sans SC", "Microsoft YaHei", "PingFang SC", sans-serif;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  .fig {
+    position: relative;
+    width: 800px;
+    height: 612px;
+    background: var(--canvas-bg);
+    overflow: hidden;
+    color: var(--ink-primary);
+  }
+
+  /* SVG layers */
+  .svg-layer {
+    position: absolute;
+    inset: 0;
+    width: 800px;
+    height: 612px;
+    pointer-events: none;
+  }
+
+  .layer-base { z-index: 2; }
+  .layer-top  { z-index: 22; }
+
+  /* Wave ribbon text labels */
+  .ribbon-label {
+    position: absolute;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 14.5px;
+    font-weight: 500;
+    color: var(--ink-primary);
+    line-height: 1;
+    z-index: 25;
+    letter-spacing: 0.2px;
+  }
+
+  .rl-1 { left: 20px;  top: 38px;  width: 96px; height: 28px; }
+  .rl-2 { left: 698px; top: 46px;  width: 96px; height: 28px; }
+  .rl-3 { left: 356px; top: 560px; width: 96px; height: 28px; }
+  .rl-4 { left: 444px; top: 310px; width: 76px; height: 24px; }
+
+  /* Task 1: GDP / GGDP Nested Circles */
+  .gdp-title {
+    position: absolute;
+    left: 102px;
+    top: 56px;
+    width: 58px;
+    text-align: center;
+    font-size: 15px;
+    font-weight: 500;
+    color: var(--ink-primary);
+    z-index: 10;
+  }
+
+  .ggdp-tag {
+    position: absolute;
+    left: 63px;
+    top: 138px;
+    width: 44px;
+    height: 19px;
+    line-height: 19px;
+    text-align: left;
+    font-size: 14.5px;
+    font-weight: 500;
+    color: #FFFFFF;
+    z-index: 10;
+  }
+
+  .sub-circle {
+    position: absolute;
+    border-radius: 50%;
+    background: #FFFFFF;
+    color: var(--ink-primary);
+    font-size: 14.5px;
+    font-weight: 600;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    z-index: 10;
+  }
+
+  .sc-1 { left: 86px;  top: 86px;  width: 48px; height: 48px; }
+  .sc-2 { left: 142px; top: 102px; width: 52px; height: 52px; }
+  .sc-3 { left: 88px;  top: 160px; width: 44px; height: 44px; }
+  .sc-4 { left: 136px; top: 160px; width: 48px; height: 48px; }
+
+  /* Task 1: Lifecycle Curve Labels */
+  .ratio-frac {
+    position: absolute;
+    left: 76px;
+    top: 235px;
+    display: inline-flex;
+    flex-direction: column;
+    align-items: center;
+    font-family: "Times New Roman", "Noto Serif SC", Georgia, serif;
+    font-style: italic;
+    font-size: 14.5px;
+    line-height: 1.12;
+    color: var(--ink-primary);
+    z-index: 10;
+  }
+
+  .ratio-frac .num {
+    padding: 0 2px 1px;
+    border-bottom: 1.1px solid var(--ink-primary);
+  }
+
+  .ratio-frac .den {
+    padding-top: 1px;
+  }
+
+  .curve-time {
+    position: absolute;
+    left: 184px;
+    top: 340px;
+    font-size: 14.5px;
+    font-weight: 400;
+    color: var(--ink-primary);
+    z-index: 10;
+  }
+
+  .curve-cap {
+    position: absolute;
+    left: 52px;
+    top: 343px;
+    width: 124px;
+    text-align: center;
+    font-size: 14.5px;
+    font-weight: 500;
+    color: var(--ink-primary);
+    z-index: 10;
+  }
+
+  /* Task 1: Scenario Boxes & Prediction */
+  .box-sharp {
+    position: absolute;
+    border-radius: 0px;
+    background: var(--c1);
+    border: 1px solid var(--c1-ink);
+    color: #FFFFFF;
+    font-size: 14.5px;
+    font-weight: 500;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    z-index: 10;
+  }
+
+  .box-sc-top { left: 314px; top: 80px;  width: 136px; height: 40px; }
+  .box-sc-bot { left: 314px; top: 233px; width: 136px; height: 40px; }
+
+  .box-ts {
+    position: absolute;
+    left: 231px;
+    top: 150px;
+    width: 78px;
+    height: 50px;
+    border-radius: 9px;
+    background: var(--c3);
+    border: 1px solid var(--c3-ink);
+    color: #FFFFFF;
+    font-size: 14.5px;
+    font-weight: 500;
+    line-height: 1.24;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    z-index: 10;
+  }
+
+  .delta-label {
+    position: absolute;
+    left: 367px;
+    top: 159px;
+    width: 29px;
+    height: 34px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-family: "Times New Roman", "Cambria Math", Georgia, serif;
+    font-style: italic;
+    font-size: 15px;
+    color: var(--ink-primary);
+    z-index: 12;
+  }
+
+  .box-impact {
+    position: absolute;
+    left: 413px;
+    top: 159px;
+    width: 94px;
+    height: 34px;
+    border-radius: 6px;
+    background: var(--c1);
+    border: 1px solid var(--c1-ink);
+    color: #FFFFFF;
+    font-size: 14.5px;
+    font-weight: 500;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    z-index: 10;
+  }
+
+  /* Task 2: Pyramid & Weighting */
+  .pyr-lab {
+    position: absolute;
+    text-align: center;
+    color: var(--ink-primary);
+    font-weight: 500;
+    line-height: 1.18;
+    z-index: 10;
+  }
+
+  .pyr-1 { left: 610px; top: 47px;  width: 52px;  font-size: 14.5px; }
+  .pyr-2 { left: 588px; top: 94px;  width: 96px;  font-size: 14.5px; }
+  .pyr-3 { left: 552px; top: 157px; width: 168px; font-size: 14.5px; }
+
+  .t2-weights {
+    position: absolute;
+    left: 616px;
+    top: 211px;
+    width: 40px;
+    text-align: center;
+    font-size: 14.5px;
+    font-weight: 500;
+    color: var(--ink-primary);
+    background: rgba(255, 255, 255, 0.88);
+    line-height: 1.15;
+    z-index: 12;
+  }
+
+  .t2-opt {
+    position: absolute;
+    left: 560px;
+    top: 240px;
+    width: 66px;
+    text-align: right;
+    font-size: 14.5px;
+    font-weight: 500;
+    color: var(--ink-primary);
+    z-index: 10;
+  }
+
+  .method-box {
+    position: absolute;
+    top: 270px;
+    width: 64px;
+    height: 34px;
+    border-radius: 6px;
+    background: var(--c4);
+    color: #FFFFFF;
+    font-size: 14.5px;
+    font-weight: 500;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    z-index: 10;
+  }
+
+  .mb-ewm { left: 562px; }
+  .mb-gdm { left: 646px; }
+
+  .t2-impact {
+    position: absolute;
+    left: 566px;
+    top: 314px;
+    width: 98px;
+    text-align: left;
+    font-size: 14.5px;
+    font-weight: 500;
+    line-height: 1.25;
+    color: var(--ink-primary);
+    z-index: 10;
+  }
+
+  /* Task 4 Hub */
+  .hub-card {
+    position: absolute;
+    left: 408px;
+    top: 325px;
+    width: 148px;
+    height: 86px;
+    border-radius: 14px;
+    background: var(--c1);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding-top: 12px;
+    z-index: 18;
+  }
+
+  .hub-text {
+    color: #FFFFFF;
+    text-align: center;
+    font-size: 18px;
+    font-weight: 700;
+    line-height: 1.28;
+  }
+
+  /* Game Theory Label on Angled Green Arrow */
+  .game-label {
+    position: absolute;
+    left: 572px;
+    top: 386px;
+    width: 100px;
+    text-align: center;
+    color: #FFFFFF;
+    font-size: 14.5px;
+    font-weight: 500;
+    transform: rotate(19deg);
+    transform-origin: center;
+    z-index: 25;
+  }
+
+  /* Task 3: Bipartite Sector Nodes */
+  .sec-node {
+    position: absolute;
+    width: 70px;
+    height: 26px;
+    border-radius: 0px;
+    color: #FFFFFF;
+    font-size: 14.5px;
+    font-weight: 500;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    z-index: 10;
+  }
+
+  .sec-top { top: 406px; background: var(--c2); }
+  .sec-bot { top: 462px; background: var(--c5); }
+
+  .sx-1 { left: 102px; }
+  .sx-2 { left: 180px; }
+  .sx-3 { left: 258px; }
+
+  .flow-cap {
+    position: absolute;
+    left: 102px;
+    top: 494px;
+    width: 226px;
+    text-align: center;
+    font-size: 14.5px;
+    font-weight: 500;
+    color: var(--ink-primary);
+    z-index: 10;
+  }
+
+  /* Mottled Slate-Blue Textured Sharp Rectangles */
+  .textured-box {
+    position: absolute;
+    border-radius: 0px;
+    background-color: var(--c5);
+    background-image:
+      radial-gradient(ellipse 36px 22px at 18% 35%, rgba(255, 255, 255, 0.16), transparent 72%),
+      radial-gradient(ellipse 44px 26px at 56% 72%, color-mix(in srgb, var(--c3) 16%, transparent), transparent 70%),
+      radial-gradient(ellipse 38px 20px at 84% 28%, rgba(255, 255, 255, 0.14), transparent 70%),
+      linear-gradient(115deg, rgba(255, 255, 255, 0.08) 0%, color-mix(in srgb, var(--c3) 12%, transparent) 55%, rgba(255, 255, 255, 0.1) 100%);
+    color: #FFFFFF;
+    font-family: "Times New Roman", "Noto Serif SC", "Source Han Serif SC", "STSong", "SimSun", Georgia, serif;
+    font-style: italic;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    z-index: 10;
+  }
+
+  .formula-rect {
+    left: 140px;
+    top: 522px;
+    width: 150px;
+    height: 36px;
+    font-size: 20px;
+    font-weight: 500;
+  }
+
+  .formula-rect sup {
+    font-size: 14.5px;
+    vertical-align: super;
+    line-height: 0;
+  }
+
+  .opt-rect {
+    left: 350px;
+    top: 490px;
+    width: 214px;
+    height: 40px;
+    font-size: 19.5px;
+    font-weight: 500;
+    letter-spacing: 0.6px;
+  }
+
+  /* Sensitivity Callout Label (single crisp rotated line) */
+  .sens-label {
+    position: absolute;
+    left: 616px;
+    top: 484px;
+    width: 100px;
+    text-align: center;
+    color: #FFFFFF;
+    font-size: 15px;
+    font-weight: 500;
+    line-height: 1.2;
+    transform: rotate(15deg);
+    transform-origin: center;
+    z-index: 25;
+  }
+</style>
+</head>
+<body>
+<div class="fig">
+
+  <!-- Layer 1: Dotted Zone Borders, Task 1 Circle & Chart, Pyramid, Arrows, Map, Bipartite Wires -->
+  <svg class="svg-layer layer-base" viewBox="0 0 800 612" xmlns="http://www.w3.org/2000/svg">
+    <defs>
+      <linearGradient id="archGrad" x1="0" y1="0" x2="1" y2="0.4">
+        <stop offset="0%" style="stop-color: var(--c1);"/>
+        <stop offset="100%" style="stop-color: var(--c5-tint);"/>
+      </linearGradient>
+      <linearGradient id="rightCurvedGrad" x1="0.2" y1="0" x2="0.6" y2="1">
+        <stop offset="0%" style="stop-color: var(--c6);"/>
+        <stop offset="55%" style="stop-color: var(--c5-tint);"/>
+        <stop offset="100%" style="stop-color: var(--c6-tint);"/>
+      </linearGradient>
+      <marker id="arrBlack" markerWidth="7" markerHeight="7" refX="5.5" refY="3.5" orient="auto">
+        <path d="M0.8,0.8 L6.2,3.5 L0.8,6.2 Z" fill="var(--ink-primary)"/>
+      </marker>
+      <marker id="arrChevronTeal" markerWidth="7" markerHeight="7" refX="5.8" refY="3.5" orient="auto">
+        <path d="M1,1.2 L5.8,3.5 L1,5.8" fill="none" stroke="var(--c4-ink)" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"/>
+      </marker>
+      <marker id="arrChevronBlue" markerWidth="8" markerHeight="8" refX="6.5" refY="4" orient="auto">
+        <path d="M1,1.2 L6.5,4 L1,6.8" fill="none" stroke="var(--c1)" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+      </marker>
+    </defs>
+
+    <!-- Dotted Rounded Zone Borders (pure white interiors) -->
+    <rect x="16"  y="52"  width="504" height="318" rx="42" ry="42" fill="none" stroke="var(--c1-ink)" stroke-width="1.8" stroke-dasharray="1.8 2.8" stroke-linecap="round"/>
+    <rect x="526" y="14"  width="254" height="354" rx="38" ry="38" fill="none" stroke="var(--c4-ink)" stroke-width="1.8" stroke-dasharray="1.8 2.8" stroke-linecap="round"/>
+    <rect x="76"  y="386" width="516" height="188" rx="28" ry="28" fill="none" stroke="var(--c2-ink)" stroke-width="1.8" stroke-dasharray="1.8 2.8" stroke-linecap="round"/>
+
+    <!-- Task 1: Solid Flat Steel-Blue GGDP Circle -->
+    <circle cx="131" cy="148" r="71" fill="var(--c1)"/>
+
+    <!-- Task 1: Lifecycle Curve Axes & Smooth S-Curve -->
+    <line x1="64" y1="336" x2="64" y2="240" stroke="var(--ink-primary)" stroke-width="1.6" marker-end="url(#arrBlack)"/>
+    <line x1="64" y1="336" x2="202" y2="336" stroke="var(--ink-primary)" stroke-width="1.6" marker-end="url(#arrBlack)"/>
+    <path d="M 67,325 C 108,322 115,302 126,286 C 137,270 151,256 186,252" fill="none" stroke="var(--c1)" stroke-width="2" stroke-linecap="round"/>
+
+    <!-- Task 1: Right Curly Brace from Lifecycle Curve to Lower Block Arrow -->
+    <path d="M 208,184 L 212,184 Q 215,184 215,189 L 215,247 Q 215,253 220,253 Q 215,253 215,259 L 215,317 Q 215,322 212,322 L 208,322"
+          fill="none" stroke="var(--c1-tint)" stroke-width="1.25" stroke-linecap="round"/>
+
+    <!-- Task 1: Horizontal Wide Outlined Block Arrows -->
+    <polygon points="228,95 300,95 300,90 310,100 300,110 300,105 228,105" fill="var(--c1)" stroke="var(--c1-ink)" stroke-width="1"/>
+    <polygon points="228,248 300,248 300,243 310,253 300,263 300,258 228,258" fill="var(--c1)" stroke="var(--c1-ink)" stroke-width="1"/>
+
+    <!-- Task 1: Tall Thin Bracket between Scenarios -> ΔG -->
+    <path d="M 353,126 L 357,126 Q 360,126 360,130 L 360,171 Q 360,176 364,176 Q 360,176 360,181 L 360,222 Q 360,226 357,226 L 353,226"
+          fill="none" stroke="var(--c1-tint)" stroke-width="1.25" stroke-linecap="round"/>
+
+    <!-- Task 1: White Outlined Right-Arrow Callout Shape for ΔG -->
+    <polygon points="367,159 396,159 396,172 402,172 402,167 410,176 402,185 402,180 396,180 396,193 367,193"
+             fill="#FFFFFF" stroke="var(--c1)" stroke-width="1.15" stroke-linejoin="miter"/>
+
+    <!-- Cross-Zone Arch Arrow: Task 1 (转型效应) -> Task 2 (Pyramid Tier 3) -->
+    <path d="M 480,157 C 488,118 534,118 549,151 L 554,148 L 547,164 L 534,157 L 539,154 C 529,129 494,129 486,157 Z"
+          fill="url(#archGrad)"/>
+
+    <!-- Cross-Zone Long Dashed Curved Connector: Task 1 (转型效应) -> Task 3 (能源矿业) -->
+    <path d="M 468,193 C 464,262 436,316 370,328 C 318,338 295,368 293,404"
+          fill="none" stroke="var(--c1)" stroke-width="1.6" stroke-dasharray="6 5" marker-end="url(#arrChevronBlue)"/>
+
+    <!-- Task 2: Seamless 3-Tier Evaluation Pyramid (no borders, no gaps) -->
+    <polygon points="636,22 597.8,84 674.2,84" fill="var(--c2-soft)"/>
+    <polygon points="597.8,84 674.2,84 708.1,139 563.9,139" fill="var(--c2-tint)"/>
+    <polygon points="563.9,139 708.1,139 742,194 530,194" fill="var(--c2)"/>
+
+    <!-- Task 2: Dark-Green Upward Weighting Arrow -->
+    <polygon points="633,270 633,205 628,205 636,195 644,205 639,205 639,270" fill="var(--c2-ink)"/>
+
+    <!-- Task 2: Soft Mint Plus Symbol between EWM and GDM (no circle) -->
+    <path d="M 634,281 L 638,281 L 638,285 L 642,285 L 642,289 L 638,289 L 638,293 L 634,293 L 634,289 L 630,289 L 630,285 L 634,285 Z"
+          fill="var(--c4-tint)"/>
+
+    <!-- Task 2: Right-Side Curved Gradient Ribbon Arrow (GDM -> Region Map) -->
+    <path d="M 720,252 C 760,255 776,284 766,312 C 760,330 744,340 726,343 L 728,350 L 712,340 L 723,325 L 725,332 C 739,330 752,321 757,307 C 765,286 750,266 720,265 Z"
+          fill="url(#rightCurvedGrad)"/>
+
+    <!-- Task 2: Nested Regional Map Polygon Silhouette (flat outer mint + inner forest green) -->
+    <g transform="translate(668, 313)">
+      <polygon points="10,2 28,6 42,20 38,39 20,44 5,32 2,14" fill="var(--c4-soft)"/>
+      <polygon points="13,10 25,13 33,22 30,33 19,36 10,28 8,17" fill="var(--c2-ink)"/>
+    </g>
+
+    <!-- Task 3: Bipartite 3x3 Network Thin Connectors with Open Chevron Heads -->
+    <g stroke="var(--c4-ink)" stroke-width="1.15" marker-end="url(#arrChevronTeal)">
+      <!-- From Manufacturing (137,432) -->
+      <line x1="137" y1="432" x2="137" y2="461"/>
+      <line x1="137" y1="432" x2="213" y2="461"/>
+      <line x1="137" y1="432" x2="290" y2="461"/>
+      <!-- From Transportation (215,432) -->
+      <line x1="215" y1="432" x2="140" y2="461"/>
+      <line x1="215" y1="432" x2="215" y2="461"/>
+      <line x1="215" y1="432" x2="290" y2="461"/>
+      <!-- From Energy&Mining (293,432) -->
+      <line x1="293" y1="432" x2="140" y2="461"/>
+      <line x1="293" y1="432" x2="217" y2="461"/>
+      <line x1="293" y1="432" x2="293" y2="461"/>
+    </g>
+
+    <!-- Task 3: Thin Light-Blue Right Brace combining bottom sectors + formula into Nonlinear Opt -->
+    <path d="M 333,464 L 337,464 Q 340,464 340,469 L 340,505 Q 340,511 345,511 Q 340,511 340,517 L 340,553 Q 340,558 337,558 L 333,558"
+          fill="none" stroke="var(--c1-tint)" stroke-width="1.25" stroke-linecap="round"/>
+  </svg>
+
+  <!-- Layer 3 (Top): Wave Ribbons, Chunky Diagonal Game Theory Arrow, Tilted Sensitivity Callout -->
+  <svg class="svg-layer layer-top" viewBox="0 0 800 612" xmlns="http://www.w3.org/2000/svg">
+    <!-- Mint-Green PowerPoint Wave Ribbons (no borders, no shadows) -->
+    <g fill="var(--c4-soft)">
+      <!-- Task 1 Ribbon -->
+      <path transform="translate(20, 38)" d="M 0,4 Q 24,-0.5 48,4 T 96,4 L 96,24 Q 72,28.5 48,24 T 0,24 Z"/>
+      <!-- Task 2 Ribbon -->
+      <path transform="translate(698, 46)" d="M 0,4 Q 24,-0.5 48,4 T 96,4 L 96,24 Q 72,28.5 48,24 T 0,24 Z"/>
+      <!-- Task 3 Ribbon -->
+      <path transform="translate(356, 560)" d="M 0,4 Q 24,-0.5 48,4 T 96,4 L 96,24 Q 72,28.5 48,24 T 0,24 Z"/>
+      <!-- Task 4 Smaller Ribbon -->
+      <path transform="translate(444, 310)" d="M 0,3 Q 19,-0.5 38,3 T 76,3 L 76,21 Q 57,24.5 38,21 T 0,21 Z"/>
+    </g>
+
+    <!-- Super-game Theory Chunky Flat Green Diagonal Block Arrow overlapping Task 4 Hub -->
+    <polygon points="674,428 564,390 559,403 534,366 577,352 572,365 682,403" fill="var(--c4)"/>
+
+    <!-- Sensitivity Analysis Clockwise-Tilted Speech Oval with crisp dark-blue outline -->
+    <g>
+      <path d="M 608,483 L 584,487 L 612,498" fill="var(--c1)" stroke="var(--c3-ink)" stroke-width="1.2" stroke-linejoin="round"/>
+      <ellipse cx="666" cy="494" rx="70" ry="29" transform="rotate(15 666 494)" fill="var(--c1)" stroke="var(--c3-ink)" stroke-width="1.2"/>
+      <polygon points="604,484 616,483 619,497 607,496" fill="var(--c1)"/>
+    </g>
+  </svg>
+
+  <!-- Wave Ribbon Text -->
+  <div class="ribbon-label rl-1" data-edit="1">任务 1</div>
+  <div class="ribbon-label rl-2" data-edit="1">任务 2</div>
+  <div class="ribbon-label rl-3" data-edit="1">任务 3</div>
+  <div class="ribbon-label rl-4" data-edit="1">任务 4</div>
+
+  <!-- Task 1 Content -->
+  <div class="gdp-title" data-edit="1">GDP</div>
+  <div class="ggdp-tag" data-edit="1">GGDP</div>
+  <div class="sub-circle sc-1" data-edit="1">碳排</div>
+  <div class="sub-circle sc-2" data-edit="1">水耗</div>
+  <div class="sub-circle sc-3" data-edit="1">能耗</div>
+  <div class="sub-circle sc-4" data-edit="1">资源</div>
+
+  <div class="ratio-frac" data-edit="1">
+    <span class="num">GGDP</span>
+    <span class="den">GDP</span>
+  </div>
+  <div class="curve-time" data-edit="1">时间</div>
+  <div class="curve-cap" data-edit="1">占比生命周期曲线</div>
+
+  <div class="box-sharp box-sc-top" data-edit="1">GGDP (无转型)</div>
+  <div class="box-ts" data-edit="1">时间序列<br>预测</div>
+  <div class="box-sharp box-sc-bot" data-edit="1">GGDP (含转型)</div>
+
+  <div class="delta-label" data-edit="1">ΔG</div>
+  <div class="box-impact" data-edit="1">转型效应</div>
+
+  <!-- Task 2 Content -->
+  <div class="pyr-lab pyr-1" data-edit="1">气候<br>减缓</div>
+  <div class="pyr-lab pyr-2" data-edit="1">6项<br>主因素</div>
+  <div class="pyr-lab pyr-3" data-edit="1">15项二级指标</div>
+
+  <div class="t2-weights" data-edit="1">权重</div>
+  <div class="t2-opt" data-edit="1">优化</div>
+
+  <div class="method-box mb-ewm" data-edit="1">EWM</div>
+  <div class="method-box mb-gdm" data-edit="1">GDM</div>
+
+  <div class="t2-impact" data-edit="1">对气候减缓<br>的综合影响</div>
+
+  <!-- Task 4 Bridge Hub -->
+  <div class="hub-card">
+    <div class="hub-text" data-edit="1">案例分析：<br>典型区域</div>
+  </div>
+  <div class="game-label" data-edit="1">超博弈理论</div>
+
+  <!-- Task 3 Content -->
+  <div class="sec-node sec-top sx-1" data-edit="1">制造业</div>
+  <div class="sec-node sec-top sx-2" data-edit="1">交通运输</div>
+  <div class="sec-node sec-top sx-3" data-edit="1">能源矿业</div>
+
+  <div class="sec-node sec-bot sx-1" data-edit="1">服务业</div>
+  <div class="sec-node sec-bot sx-2" data-edit="1">科技业</div>
+  <div class="sec-node sec-bot sx-3" data-edit="1">新能源</div>
+
+  <div class="flow-cap" data-edit="1">生产要素流动</div>
+  <div class="textured-box formula-rect" data-edit="1"><span>Q = AK<sup>α</sup>L<sup>β</sup></span></div>
+  <div class="textured-box opt-rect" data-edit="1">非线性优化模型</div>
+
+  <div class="sens-label" data-edit="1">灵敏度分析</div>
+
+</div>
+</body>
+</html>

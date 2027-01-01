@@ -1,0 +1,308 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>三阶段分题联动建模总览流程图</title>
+<style>
+  :root {
+    --canvas-bg: #FFFFFF;
+    --ink-primary: #1F1F1F;
+    --ink-secondary: #333333;
+    --ink-muted: #595959;
+    --grid-line: #4A4A4A;
+
+    /* Exact eyedropped native palette from MCM 2023 C O-award (2307946) */
+    --c1: #4A9FD8;
+    --c1-soft: #EBF5FC;
+    --c1-tint: #AAD5F4;
+    --c1-ink: #1A1A1A;
+
+    --c2: #DF8A52;
+    --c2-soft: #FDF3EB;
+    --c2-tint: #F4C9AA;
+    --c2-ink: #1A1A1A;
+
+    --c3: #C9BA43;
+    --c3-soft: #FDFCEB;
+    --c3-tint: #F7F3C1;
+    --c3-ink: #1A1A1A;
+
+    --c4: #2EAA77;
+    --c4-soft: #EAF8F2;
+    --c4-tint: #C5E7D9;
+    --c4-ink: #146E4A;
+
+    --c5: #4B5563;
+    --c5-soft: #F3F4F6;
+    --c5-tint: #E5E7EB;
+    --c5-ink: #1F1F1F;
+
+    --c6: #262626;
+    --c6-soft: #F5F5F5;
+    --c6-tint: #D9D9D9;
+    --c6-ink: #111111;
+  }
+
+  * {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+  }
+
+  html, body {
+    background: var(--canvas-bg);
+    font-family: "Arial", "Helvetica Neue", "Noto Sans SC", "Microsoft YaHei", "PingFang SC", sans-serif;
+    -webkit-font-smoothing: antialiased;
+    color: var(--ink-primary);
+  }
+
+  .fig {
+    position: relative;
+    width: 840px;
+    height: 392px;
+    background: var(--canvas-bg);
+    overflow: hidden;
+  }
+
+  .layer-svg {
+    position: absolute;
+    inset: 0;
+    width: 840px;
+    height: 392px;
+    pointer-events: none;
+  }
+
+  /* Plain dark zone titles tucked in upper-right of each problem zone */
+  .zone-title {
+    position: absolute;
+    top: 162px;
+    font-size: 15.5px;
+    font-weight: 500;
+    color: var(--ink-primary);
+    line-height: 1.15;
+    white-space: nowrap;
+    text-align: right;
+  }
+
+  /* Peach / Apricot Processing Boxes (Outlier Clean, Data Enhancement, Features Engineering) */
+  .node-orange {
+    position: absolute;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    background: var(--c2-tint);
+    border: 1.25px solid var(--ink-primary);
+    border-radius: 3px;
+    color: var(--c2-ink);
+    font-size: 15px;
+    font-weight: 400;
+    text-align: center;
+    line-height: 1.2;
+    padding: 0 4px;
+  }
+
+  /* Sky-Blue Predefined-Process Boxes (uniform fill + crisp vertical inner bars) */
+  .node-proc {
+    position: absolute;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    background: var(--c1-tint);
+    border: 1.25px solid var(--ink-primary);
+    border-radius: 2px;
+    color: var(--c1-ink);
+    font-size: 15px;
+    font-weight: 400;
+    text-align: center;
+    line-height: 1.18;
+    padding: 0 10px;
+  }
+
+  .node-proc::before,
+  .node-proc::after {
+    content: "";
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    width: 1.15px;
+    background: var(--ink-primary);
+  }
+
+  .node-proc::before {
+    left: 7.5px;
+  }
+
+  .node-proc::after {
+    right: 7.5px;
+  }
+
+  /* Text inside yellow parallelograms */
+  .para-text {
+    position: absolute;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    color: var(--c3-ink);
+    font-size: 15px;
+    font-weight: 400;
+    text-align: center;
+    line-height: 1.18;
+  }
+
+  .nt {
+    position: relative;
+    z-index: 2;
+    white-space: nowrap;
+  }
+</style>
+</head>
+<body>
+<div class="fig">
+
+  <!-- Vector Layer: Dashed Frame, Dividers, Dotted Boxes, Parallelograms & All Arrows -->
+  <svg class="layer-svg" viewBox="0 0 840 392" xmlns="http://www.w3.org/2000/svg">
+    <defs>
+      <marker id="arr-black" viewBox="0 0 10 10" refX="8.4" refY="5" markerWidth="7.5" markerHeight="7.5" orient="auto">
+        <path d="M 0.6 1.2 L 9.2 5 L 0.6 8.8 L 2.5 5 Z" fill="var(--ink-primary)" />
+      </marker>
+      <marker id="arr-green" viewBox="0 0 10 10" refX="8.4" refY="5" markerWidth="7.5" markerHeight="7.5" orient="auto">
+        <path d="M 0.6 1.2 L 9.2 5 L 0.6 8.8 L 2.5 5 Z" fill="var(--c4)" />
+      </marker>
+    </defs>
+
+    <!-- Outer Dashed Rounded Rectangle (pure white interior) & Zone Vertical Dividers -->
+    <rect x="14" y="152" width="812" height="226" rx="16" ry="16"
+          fill="none" stroke="var(--ink-primary)" stroke-width="1.3" stroke-dasharray="5,3.5" />
+    <line x1="324" y1="152" x2="324" y2="378"
+          stroke="var(--ink-primary)" stroke-width="1.3" stroke-dasharray="5,3.5" />
+    <line x1="592" y1="152" x2="592" y2="378"
+          stroke="var(--ink-primary)" stroke-width="1.3" stroke-dasharray="5,3.5" />
+
+    <!-- Problem 2 Sharp-Cornered Dotted Sub-Containers -->
+    <rect x="352" y="212" width="212" height="51"
+          fill="none" stroke="var(--ink-secondary)" stroke-width="1.2" stroke-dasharray="1.5,3.2" />
+    <rect x="352" y="295" width="212" height="53"
+          fill="none" stroke="var(--ink-secondary)" stroke-width="1.2" stroke-dasharray="1.5,3.2" />
+
+    <!-- Yellow Parallelogram Nodes (subtle rounded vertices, crisp dark outline) -->
+    <!-- Top: Raw Data (TL 419,12 TR 513,12 BR 497,46 BL 403,46) -->
+    <path d="M 422 12 L 510 12 Q 513 12 511.7 14.7 L 498.3 43.3 Q 497 46 494 46 L 406 46 Q 403 46 404.3 43.3 L 417.7 14.7 Q 419 12 422 12 Z"
+          fill="var(--c3-tint)" stroke="var(--ink-primary)" stroke-width="1.25" stroke-linejoin="round" />
+
+    <!-- Problem 1: Core Attributes (TL 222,222 TR 306,222 BR 290,260 BL 206,260) -->
+    <path d="M 225 222 L 303 222 Q 306 222 304.8 224.8 L 291.2 257.2 Q 290 260 287 260 L 209 260 Q 206 260 207.2 257.2 L 220.8 224.8 Q 222 222 225 222 Z"
+          fill="var(--c3-tint)" stroke="var(--ink-primary)" stroke-width="1.25" stroke-linejoin="round" />
+
+    <!-- Problem 3: Difficulty Label (TL 672,250 TR 760,250 BR 744,284 BL 656,284) -->
+    <path d="M 675 250 L 757 250 Q 760 250 758.7 252.7 L 745.3 281.3 Q 744 284 741 284 L 659 284 Q 656 284 657.3 281.3 L 670.7 252.7 Q 672 250 675 250 Z"
+          fill="var(--c3-tint)" stroke="var(--ink-primary)" stroke-width="1.25" stroke-linejoin="round" />
+
+    <!-- Primary Black Flow Connectors (clean 90-degree corners, no junction dots) -->
+    <g fill="none" stroke="var(--ink-primary)" stroke-width="1.25" stroke-linecap="butt" stroke-linejoin="miter">
+      <!-- Raw Data -> Outlier Clean -->
+      <line x1="458" y1="46" x2="458" y2="66.5" marker-end="url(#arr-black)" />
+      <!-- Outlier Clean -> Horizontal Distribution Bus -->
+      <line x1="458" y1="112" x2="458" y2="132" />
+      <line x1="64" y1="132" x2="708" y2="132" />
+
+      <!-- Problem 1 Vertical Drops -->
+      <line x1="64" y1="132" x2="64" y2="220.5" marker-end="url(#arr-black)" />
+      <line x1="155" y1="132" x2="155" y2="220.5" marker-end="url(#arr-black)" />
+      <line x1="256" y1="132" x2="256" y2="220.5" marker-end="url(#arr-black)" />
+
+      <!-- Problem 1 Core Attributes -> Correlation Analysis & GBDT -->
+      <line x1="256" y1="260" x2="256" y2="288" />
+      <line x1="181" y1="288" x2="276" y2="288" />
+      <line x1="181" y1="288" x2="181" y2="304.5" marker-end="url(#arr-black)" />
+      <line x1="276" y1="288" x2="276" y2="304.5" marker-end="url(#arr-black)" />
+
+      <!-- Problem 2 Vertical Trunk & Split to GBDT / MMoE -->
+      <line x1="458" y1="132" x2="458" y2="198" />
+      <line x1="404" y1="198" x2="512" y2="198" />
+      <line x1="404" y1="198" x2="404" y2="220.5" marker-end="url(#arr-black)" />
+      <line x1="512" y1="198" x2="512" y2="220.5" marker-end="url(#arr-black)" />
+
+      <!-- Problem 2 Upper Dotted Container -> Lower Dotted Container -->
+      <line x1="458" y1="263" x2="458" y2="293.5" marker-end="url(#arr-black)" />
+
+      <!-- Problem 3 Drops: Bus -> K-Means -> Difficulty Label -->
+      <line x1="708" y1="132" x2="708" y2="188.5" marker-end="url(#arr-black)" />
+      <line x1="708" y1="221" x2="708" y2="248.5" marker-end="url(#arr-black)" />
+
+      <!-- Bottom Feedback Loop: Difficulty Label -> Problem 1 GBDT -->
+      <polyline points="708,284 708,362 276,362 276,338.5" marker-end="url(#arr-black)" />
+    </g>
+
+    <!-- Emerald Green Cross-Zone Attribute Transfer Wires (straight crossing, no bridge) -->
+    <g fill="none" stroke="var(--c4)" stroke-width="1.35" stroke-linecap="butt" stroke-linejoin="miter">
+      <!-- Upper green wire: P1 Core Attributes right edge -> just inside P2 -> up -> P2 trunk -->
+      <polyline points="298,241 337,241 337,180 456.5,180" marker-end="url(#arr-green)" />
+      <!-- Lower green wire: P1 attribute stem -> straight across P2 -> down in P3 -> Difficulty Label stem -->
+      <polyline points="256,273 640,273 640,312 706.5,312" marker-end="url(#arr-green)" />
+    </g>
+  </svg>
+
+  <!-- Top Center: Raw Data & Outlier Cleaning -->
+  <div class="para-text" style="left: 416px; top: 12px; width: 84px; height: 34px;">
+    <span class="nt" data-edit="1">原始数据</span>
+  </div>
+
+  <div class="node-orange" style="left: 400px; top: 68px; width: 116px; height: 44px;">
+    <span class="nt" data-edit="1">异常值检测</span>
+    <span class="nt" data-edit="1">与数据清洗</span>
+  </div>
+
+  <!-- Plain Dark Zone Headers (top-right inside each dashed zone) -->
+  <div class="zone-title" style="right: 526px;" data-edit="1">问题一</div>
+  <div class="zone-title" style="right: 258px;" data-edit="1">问题二</div>
+  <div class="zone-title" style="right: 26px;" data-edit="1">问题三</div>
+
+  <!-- Problem 1 Nodes -->
+  <div class="node-proc" style="left: 24px; top: 222px; width: 80px; height: 31px;">
+    <span class="nt" data-edit="1">ARIMA</span>
+  </div>
+  <div class="node-proc" style="left: 114px; top: 222px; width: 82px; height: 31px;">
+    <span class="nt" data-edit="1">DeepAR</span>
+  </div>
+  <div class="para-text" style="left: 218px; top: 222px; width: 76px; height: 38px;">
+    <span class="nt" data-edit="1">核心属性</span>
+  </div>
+
+  <div class="node-proc" style="left: 134px; top: 306px; width: 94px; height: 42px;">
+    <span class="nt" data-edit="1">相关性</span>
+    <span class="nt" data-edit="1">分析</span>
+  </div>
+  <div class="node-proc" style="left: 238px; top: 306px; width: 76px; height: 31px;">
+    <span class="nt" data-edit="1">GBDT</span>
+  </div>
+
+  <!-- Problem 2 Nodes -->
+  <div class="node-proc" style="left: 364px; top: 222px; width: 80px; height: 31px;">
+    <span class="nt" data-edit="1">GBDT</span>
+  </div>
+  <div class="node-proc" style="left: 472px; top: 222px; width: 80px; height: 31px;">
+    <span class="nt" data-edit="1">MMoE</span>
+  </div>
+
+  <div class="node-orange" style="left: 362px; top: 304px; width: 84px; height: 36px;">
+    <span class="nt" data-edit="1">数据增强</span>
+  </div>
+  <div class="node-orange" style="left: 470px; top: 304px; width: 84px; height: 36px;">
+    <span class="nt" data-edit="1">特征工程</span>
+  </div>
+
+  <!-- Problem 3 Nodes -->
+  <div class="node-proc" style="left: 661px; top: 190px; width: 94px; height: 31px;">
+    <span class="nt" data-edit="1">K-Means</span>
+  </div>
+  <div class="para-text" style="left: 668px; top: 250px; width: 80px; height: 34px;">
+    <span class="nt" data-edit="1">难度标签</span>
+  </div>
+
+</div>
+</body>
+</html>

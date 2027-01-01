@@ -1,0 +1,322 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>flow-m064 四域交叉嵌套政企协同决策耦合框架</title>
+<style>
+  :root {
+    --canvas-bg: #FFFFFF;
+    --ink-primary: #111111;
+    --ink-secondary: #222222;
+    --ink-muted: #555555;
+    --grid-line: #E5E7EB;
+
+    /* c1: 亮天蓝 — 四域虚线框、因素/方法胶囊、补贴框与总预算圆 */
+    --c1: #35A1F4;
+    --c1-soft: #EDF7FE;
+    --c1-tint: #CFEAFF;
+    --c1-ink: #0F5EA8;
+
+    /* c2: 亮青碧 — 微观与宏观核心决策模型卡 */
+    --c2: #5CE1E6;
+    --c2-soft: #ECFCFD;
+    --c2-tint: #C7F5F7;
+    --c2-ink: #0E747B;
+
+    /* c3: 亮琥珀黄 — 任务徽章、实证分析、预算环与暖黄主体/参数卡 */
+    --c3: #FFB001;
+    --c3-soft: #FFF8E6;
+    --c3-tint: #FFDC90;
+    --c3-ink: #8A5A00;
+
+    /* c4: 亮珊瑚红 — 中心治理目标核与基建虚线胶囊 */
+    --c4: #FF5757;
+    --c4-soft: #FFF0F0;
+    --c4-tint: #FFD1D1;
+    --c4-ink: #B91C1C;
+
+    /* c5: 浅天蓝 — 政策工具与经济增长六边形平卡 */
+    --c5: #64B8FA;
+    --c5-soft: #F0F8FF;
+    --c5-tint: #A9DAFF;
+    --c5-ink: #124E78;
+
+    /* c6: 中性灰 — 辅助色 */
+    --c6: #64748B;
+    --c6-soft: #F8FAFC;
+    --c6-tint: #E2E8F0;
+    --c6-ink: #1E293B;
+  }
+
+  * {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+  }
+
+  html, body {
+    background: var(--canvas-bg);
+    font-family: "Arial", "Noto Sans SC", "Microsoft YaHei", "PingFang SC", sans-serif;
+    color: var(--ink-primary);
+    -webkit-font-smoothing: antialiased;
+  }
+
+  .fig {
+    position: relative;
+    width: 800px;
+    height: 620px;
+    background: var(--canvas-bg);
+    overflow: hidden;
+  }
+
+  .svg-layer {
+    position: absolute;
+    inset: 0;
+    width: 800px;
+    height: 620px;
+    pointer-events: none;
+  }
+  .layer-frames { z-index: 1; }
+  .layer-hex    { z-index: 2; }
+  .layer-rings  { z-index: 4; }
+  .layer-core   { z-index: 6; }
+
+  .node {
+    position: absolute;
+    z-index: 3;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    line-height: 1.28;
+    font-weight: 700;
+  }
+
+  /* 琥珀黄任务徽章与实证分析 */
+  .amber-pill-h {
+    border-radius: 999px;
+    background: var(--c3);
+    color: #FFFFFF;
+    font-size: 33px;
+    letter-spacing: 1px;
+  }
+  .amber-card-v {
+    border-radius: 34px;
+    background: var(--c3);
+    color: #FFFFFF;
+    font-size: 35px;
+    line-height: 1.46;
+    letter-spacing: 1px;
+  }
+  .amber-card-sq {
+    border-radius: 30px;
+    background: var(--c3);
+    color: #FFFFFF;
+    font-size: 19.5px;
+    line-height: 1.32;
+  }
+
+  /* 天蓝胶囊与窄圆角柱 */
+  .blue-pill {
+    border-radius: 999px;
+    background: var(--c1);
+    color: #FFFFFF;
+    font-size: 15.5px;
+    padding: 0 8px;
+  }
+
+  /* 青碧色核心决策模型卡 */
+  .cyan-card-tall {
+    border-radius: 34px;
+    background: var(--c2);
+    color: #FFFFFF;
+    font-size: 18px;
+    line-height: 1.46;
+    padding: 8px;
+  }
+  .cyan-card-mid {
+    border-radius: 28px;
+    background: var(--c2);
+    color: #FFFFFF;
+    font-size: 18px;
+    line-height: 1.4;
+    padding: 6px;
+  }
+
+  /* 暖黄无边框直角矩形（主体 / 分配公平）与圆角方块（参数） */
+  .cream-rect {
+    border-radius: 0px;
+    background: var(--c3-tint);
+    color: var(--ink-primary);
+    font-size: 15.5px;
+    line-height: 1.35;
+    padding: 4px 6px;
+  }
+  .cream-rounded {
+    border-radius: 20px;
+    background: var(--c3-tint);
+    color: var(--ink-primary);
+    font-size: 16.5px;
+    flex-direction: row;
+    white-space: nowrap;
+  }
+
+  /* 浅蓝平六边形文字叠层 */
+  .hex-label {
+    z-index: 3;
+    color: var(--ink-primary);
+    font-weight: 700;
+  }
+
+  /* 虚线环内胶囊文字叠层 */
+  .ring-label-red {
+    z-index: 5;
+    color: var(--c4);
+    font-size: 17px;
+    font-weight: 700;
+  }
+  .ring-label-blue {
+    z-index: 5;
+    color: var(--c1);
+    font-size: 17px;
+    font-weight: 700;
+  }
+
+  /* 总预算圆（纯天蓝底 + 黑色粗体文字，压在黄环与双胶囊右侧） */
+  .budget-dot {
+    z-index: 5;
+    border-radius: 999px;
+    background: var(--c1);
+    color: var(--ink-primary);
+    font-size: 15.5px;
+    font-weight: 700;
+  }
+
+  /* 中心红色虚线目标核文字 */
+  .core-label {
+    z-index: 7;
+    color: var(--c4);
+    font-size: 19.5px;
+    font-weight: 700;
+    line-height: 1.34;
+  }
+
+  .math-var {
+    font-family: "Arial", "Helvetica", sans-serif;
+    font-weight: 700;
+  }
+</style>
+</head>
+<body>
+<div class="fig" id="figure-root">
+
+  <!-- Layer 1: 四大交叉重叠天蓝粗虚线圆角框（无背景填充、无箭头、无标签） -->
+  <svg class="svg-layer layer-frames" viewBox="0 0 800 620" xmlns="http://www.w3.org/2000/svg">
+    <!-- Frame 1: 左中 主体与政策域 -->
+    <rect x="24" y="161" width="385" height="228" rx="32" ry="32"
+          fill="none" stroke="var(--c1)" stroke-width="5.2" stroke-dasharray="16.5 6.8"/>
+    <!-- Frame 2: 中上 微观行为决策域 -->
+    <rect x="310" y="23" width="305" height="366" rx="32" ry="32"
+          fill="none" stroke="var(--c1)" stroke-width="5.2" stroke-dasharray="16.5 6.8"/>
+    <!-- Frame 3: 左下 预算与多维目标域 -->
+    <rect x="98" y="281" width="321" height="292" rx="32" ry="32"
+          fill="none" stroke="var(--c1)" stroke-width="5.2" stroke-dasharray="16.5 6.8"/>
+    <!-- Frame 4: 右下 宏观决策与实证域 -->
+    <rect x="305" y="281" width="470" height="314" rx="32" ry="32"
+          fill="none" stroke="var(--c1)" stroke-width="5.2" stroke-dasharray="16.5 6.8"/>
+  </svg>
+
+  <!-- Layer 2: 两枚浅蓝无边框平六边形（政策工具 / 经济增长目标） -->
+  <svg class="svg-layer layer-hex" viewBox="0 0 800 620" xmlns="http://www.w3.org/2000/svg">
+    <!-- 政策工具平六边形 -->
+    <polygon points="203.5,300 274,310 274,363 203.5,373 133,363 133,310"
+             fill="var(--c5-tint)"/>
+    <!-- 经济增长目标平六边形 -->
+    <polygon points="359,502 415,512 415,566 359,576 303,566 303,512"
+             fill="var(--c5-tint)"/>
+  </svg>
+
+  <!-- ==================== 外部任务主徽章 ==================== -->
+  <div class="node amber-pill-h" style="left: 35px; top: 87px; width: 147px; height: 61px;" data-edit="1">任务 1</div>
+  <div class="node amber-card-v" style="left: 645px; top: 21px; width: 113px; height: 237px;" data-edit="1">任务<br>2</div>
+
+  <!-- ==================== Frame 1: 左中 主体与政策域 ==================== -->
+  <div class="node blue-pill" style="left: 35px; top: 168px; width: 85px; height: 59px;" data-edit="1">权力属性</div>
+  <div class="node blue-pill" style="left: 36px; top: 241px; width: 85px; height: 60px;" data-edit="1">资源禀赋</div>
+  <div class="node blue-pill" style="left: 35px; top: 314px; width: 85px; height: 60px;" data-edit="1">利益诉求</div>
+
+  <!-- 核心政府决策主体（90°锐角无边框暖黄矩形） -->
+  <div class="node cream-rect" style="left: 144px; top: 178px; width: 137px; height: 74px;" data-edit="1">核心政府<br>决策主体</div>
+
+  <!-- 政策工具（六边形文字） -->
+  <div class="node hex-label" style="left: 133px; top: 300px; width: 141px; height: 73px; font-size: 17.5px;" data-edit="1">政策工具</div>
+
+  <!-- ==================== Frame 2: 中上 微观行为决策域 ==================== -->
+  <div class="node cyan-card-tall" style="left: 333px; top: 37px; width: 113px; height: 191px;" data-edit="1">微观主体<br>行为决策<br>机理模型</div>
+
+  <div class="node blue-pill" style="left: 464px; top: 38px; width: 136px; height: 60px; font-size: 15px;" data-edit="1">Max<br>(收益 − 成本)</div>
+  <div class="node blue-pill" style="left: 464px; top: 118px; width: 136px; height: 60px; font-size: 15.5px;" data-edit="1">数据处理</div>
+  <div class="node blue-pill" style="left: 464px; top: 198px; width: 136px; height: 60px; font-size: 15.5px;" data-edit="1">泊松过程</div>
+
+  <!-- Frame 2 ∩ Frame 4: 共享参数 -->
+  <div class="node cream-rounded" style="left: 464px; top: 300px; width: 73px; height: 66px;" data-edit="1">薪酬&nbsp;<span class="math-var">w</span></div>
+  <div class="node blue-pill" style="left: 556px; top: 300px; width: 34px; height: 66px; font-size: 17px;" data-edit="1"><span class="math-var">t</span></div>
+
+  <!-- ==================== Frame 3: 左下 预算环与多维目标 ==================== -->
+  <!-- Layer 3: 黄色粗虚线预算环 + 红蓝虚线双胶囊 -->
+  <svg class="svg-layer layer-rings" viewBox="0 0 800 620" xmlns="http://www.w3.org/2000/svg">
+    <!-- 琥珀黄虚线预算外环 -->
+    <circle cx="211" cy="487" r="89"
+            fill="none" stroke="var(--c3)" stroke-width="4.4" stroke-dasharray="23 6"/>
+    <!-- 红色虚线基础设施胶囊 -->
+    <rect x="144" y="427" width="137" height="60" rx="30" ry="30"
+          fill="var(--canvas-bg)" stroke="var(--c4)" stroke-width="4.2" stroke-dasharray="23 6"/>
+    <!-- 天蓝虚线财政补贴胶囊 -->
+    <rect x="144" y="493" width="140" height="61" rx="30.5" ry="30.5"
+          fill="var(--canvas-bg)" stroke="var(--c1)" stroke-width="4.2" stroke-dasharray="23 6"/>
+  </svg>
+
+  <div class="node ring-label-red" style="left: 144px; top: 427px; width: 137px; height: 60px;" data-edit="1">基础设施</div>
+  <div class="node ring-label-blue" style="left: 144px; top: 493px; width: 140px; height: 61px;" data-edit="1">财政补贴</div>
+
+  <!-- 总预算圆（压在黄环与双胶囊右侧边缘） -->
+  <div class="node budget-dot" style="left: 270px; top: 468px; width: 58px; height: 44px;"><span data-edit="1">总预算</span></div>
+
+  <!-- 分配公平目标（90°锐角无边框暖黄矩形） -->
+  <div class="node cream-rect" style="left: 311px; top: 420px; width: 102px; height: 74px; font-size: 15.5px;"><span data-edit="1">分配公平<br>均衡目标</span></div>
+
+  <!-- 经济增长目标（六边形文字） -->
+  <div class="node hex-label" style="left: 303px; top: 502px; width: 112px; height: 74px; font-size: 15.5px; line-height: 1.35;"><span data-edit="1">经济增长<br>发展目标</span></div>
+
+  <!-- ==================== Frame 4: 右下 宏观决策与实证域 ==================== -->
+  <div class="node amber-card-sq" style="left: 635px; top: 296px; width: 124px; height: 91px;" data-edit="1">实证<br>分析</div>
+
+  <div class="node cyan-card-mid" style="left: 442px; top: 397px; width: 113px; height: 104px;" data-edit="1">政府政策<br>决策模型</div>
+
+  <div class="node blue-pill" style="left: 442px; top: 507px; width: 118px; height: 71px; font-size: 15.5px;" data-edit="1">支出法<br>核算</div>
+
+  <div class="node blue-pill" style="left: 574px; top: 400px; width: 188px; height: 48px; font-size: 15.5px;" data-edit="1">短视决策情形分析</div>
+  <div class="node blue-pill" style="left: 574px; top: 461px; width: 188px; height: 48px; font-size: 15.5px;" data-edit="1">参数灵敏度分析</div>
+  <div class="node blue-pill" style="left: 574px; top: 524px; width: 188px; height: 51px; font-size: 15.5px;" data-edit="1">复杂系统耦合扩展</div>
+
+  <!-- ==================== Layer 5: 中心红色虚线目标核 + 笑脸徽章 ==================== -->
+  <svg class="svg-layer layer-core" viewBox="0 0 800 620" xmlns="http://www.w3.org/2000/svg">
+    <!-- 白色实心底遮挡交叉蓝框 + 粗珊瑚红虚线环 -->
+    <circle cx="361" cy="335" r="76"
+            fill="var(--canvas-bg)" stroke="var(--c4)" stroke-width="4.5" stroke-dasharray="22 6"/>
+    <!-- 右下缘笑脸徽章：天蓝外圆 + 暖黄黑边笑脸 -->
+    <g transform="translate(421, 380)">
+      <circle cx="0" cy="0" r="22" fill="var(--c1)"/>
+      <circle cx="0" cy="0" r="17.5" fill="var(--c3-tint)" stroke="var(--ink-primary)" stroke-width="1.8"/>
+      <ellipse cx="-4.8" cy="-3.8" rx="1.35" ry="2.6" fill="var(--ink-primary)"/>
+      <ellipse cx="4.8" cy="-3.8" rx="1.35" ry="2.6" fill="var(--ink-primary)"/>
+      <path d="M -8.8 2.2 Q 0 13.0 8.8 2.2" fill="none" stroke="var(--ink-primary)" stroke-width="1.9" stroke-linecap="round"/>
+    </g>
+  </svg>
+
+  <div class="node core-label" style="left: 291px; top: 265px; width: 140px; height: 140px;" data-edit="1">政府多维<br>协同治理<br>核心目标</div>
+
+</div>
+</body>
+</html>

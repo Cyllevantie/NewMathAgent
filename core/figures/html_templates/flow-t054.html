@@ -1,0 +1,720 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>多任务集成预测、外生干预分析与敏感性验证流程图</title>
+<style>
+  :root {
+    --canvas-bg: #ffffff;
+    --ink-primary: #111111;
+    --ink-secondary: #2b2b2b;
+    --ink-muted: #666666;
+    --grid-line: #d8dce3;
+
+    /* c1: Academic Sky & Cornflower Blue (Features, Task 1.3, Sensitivity) */
+    --c1: #4999de;
+    --c1-soft: #d9ebfa;
+    --c1-tint: #6388d2;
+    --c1-ink: #2e5496;
+
+    /* c2: Soft Mint Sage (Model Comparison, Random Forest, BP Neural Net) */
+    --c2: #bfdfd2;
+    --c2-soft: #e3f2ec;
+    --c2-tint: #8cc4ae;
+    --c2-ink: #1e4d3b;
+
+    /* c3: Warm Amber Orange & Academic Brown (GridSearchCV, Bootstrap, Headings) */
+    --c3: #eba55a;
+    --c3-soft: #fbe5ca;
+    --c3-tint: #f4b083;
+    --c3-ink: #833b0b;
+
+    /* c4: Royal Purple & Soft Lavender (Task 2 EPI & Factor Cards) */
+    --c4: #7a24a5;
+    --c4-soft: #e2c6f0;
+    --c4-tint: #b07ad1;
+    --c4-ink: #5a157d;
+
+    /* c5: Maroon Frame & Blush Pink (Outer Frames, Task 3 Cards, Up-Arrow) */
+    --c5: #a05252;
+    --c5-soft: #ffebeb;
+    --c5-tint: #e52020;
+    --c5-ink: #7a2e2e;
+
+    /* c6: Gold & Silver Accent Pills (Tier Badges & Chart Highlights) */
+    --c6: #ffd966;
+    --c6-soft: #bebfbe;
+    --c6-tint: #8bc34a;
+    --c6-ink: #6e5200;
+  }
+
+  * {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+  }
+
+  html, body {
+    margin: 0;
+    padding: 0;
+    background: var(--canvas-bg);
+    font-family: "Times New Roman", "Noto Serif SC", "Source Han Serif SC", "STSong", "SimSun", Georgia, serif;
+    color: var(--ink-primary);
+    -webkit-font-smoothing: antialiased;
+  }
+
+  .fig {
+    position: relative;
+    width: 800px;
+    height: 466px;
+    background: var(--canvas-bg);
+    overflow: hidden;
+  }
+
+  /* 4 sharp-cornered maroon outer section frames */
+  .sec-frame {
+    position: absolute;
+    background: var(--canvas-bg);
+    border: 2px solid var(--c5);
+    border-radius: 0;
+    z-index: 1;
+  }
+
+  /* Academic bold brown serif section titles */
+  .sec-title {
+    position: absolute;
+    text-align: center;
+    font-size: 16px;
+    font-weight: 700;
+    color: var(--c3-ink);
+    line-height: 1.15;
+    letter-spacing: 0.2px;
+    z-index: 4;
+  }
+
+  .sub-title {
+    position: absolute;
+    text-align: center;
+    font-size: 13.5px;
+    font-weight: 700;
+    color: var(--c3-ink);
+    line-height: 1.15;
+    z-index: 4;
+  }
+
+  .it {
+    font-style: italic;
+  }
+
+  .api-accent {
+    font-style: italic;
+    color: var(--c1-ink);
+  }
+
+  /* Sharp-cornered shadowed academic blocks matching PowerPoint/Visio print aesthetic */
+  .box {
+    position: absolute;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    border-radius: 0;
+    box-shadow: 0 1px 4px rgba(0, 0, 0, 0.22);
+    line-height: 1.18;
+    z-index: 3;
+  }
+
+  /* Left 3 tiny tier pills (only rounded items beside the 95% bracket) */
+  .tier-pill {
+    position: absolute;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 3px;
+    font-size: 12.5px;
+    font-weight: 600;
+    color: var(--ink-primary);
+    line-height: 1;
+    z-index: 3;
+  }
+
+  /* Dashed black Features box */
+  .feat-dashed {
+    position: absolute;
+    border: 1.8px dashed var(--ink-primary);
+    border-radius: 0;
+    background: var(--canvas-bg);
+    z-index: 2;
+  }
+
+  .feat-bar {
+    background: var(--c1);
+    color: #ffffff;
+    font-size: 12.5px;
+    font-weight: 700;
+    padding: 0 4px;
+    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.24);
+  }
+
+  .feat-caption {
+    position: absolute;
+    text-align: center;
+    font-size: 14px;
+    font-weight: 700;
+    color: var(--c1-ink);
+    line-height: 1.1;
+    z-index: 4;
+  }
+
+  .box-mint {
+    background: var(--c2);
+    color: var(--ink-primary);
+    font-weight: 700;
+  }
+
+  .box-orange {
+    background: var(--c3);
+    color: var(--ink-primary);
+    font-weight: 700;
+  }
+
+  .box-orange-dashed {
+    background: var(--c3);
+    color: var(--ink-primary);
+    font-weight: 700;
+    border: 1.5px dashed color-mix(in srgb, var(--c3) 56%, #ffffff);
+  }
+
+  .box-blue {
+    background: var(--c1);
+    color: #ffffff;
+    font-weight: 700;
+  }
+
+  .box-purple {
+    background: var(--c4);
+    color: #ffffff;
+    font-weight: 700;
+  }
+
+  .box-lavender {
+    background: var(--c4-soft);
+    color: var(--ink-primary);
+    font-weight: 500;
+  }
+
+  .box-pink {
+    background: var(--c5-soft);
+    color: var(--ink-primary);
+    font-weight: 700;
+    border: 1px solid color-mix(in srgb, var(--c5) 20%, #ffffff);
+    box-shadow: 0 1px 4px rgba(0, 0, 0, 0.16);
+  }
+
+  .box-sens {
+    background: var(--c1-tint);
+    color: #ffffff;
+    font-weight: 700;
+  }
+
+  /* Academic three-line table above GridSearchCV */
+  .three-line-tbl {
+    position: absolute;
+    border-collapse: collapse;
+    border-top: 1.4px solid var(--ink-primary);
+    border-bottom: 1.4px solid var(--ink-primary);
+    z-index: 4;
+    table-layout: fixed;
+  }
+  .three-line-tbl th {
+    font-size: 12.2px;
+    font-weight: 500;
+    color: var(--ink-primary);
+    border-bottom: 0.8px solid var(--ink-primary);
+    padding: 1px 1px 2px 1px;
+    text-align: center;
+    line-height: 1.05;
+    white-space: nowrap;
+  }
+  .three-line-tbl td {
+    font-size: 12.2px;
+    font-weight: 500;
+    color: var(--ink-primary);
+    padding: 2px 1px 1px 1px;
+    text-align: center;
+    line-height: 1.05;
+    white-space: nowrap;
+  }
+
+  /* Task 2 dashed sub-section dividers */
+  .t2-divider-lbl {
+    position: absolute;
+    text-align: center;
+    font-size: 14px;
+    font-weight: 500;
+    color: var(--ink-primary);
+    line-height: 1.1;
+    z-index: 4;
+  }
+
+  .formula-line {
+    position: absolute;
+    text-align: center;
+    font-size: 12.5px;
+    font-weight: 500;
+    color: var(--ink-primary);
+    line-height: 1.2;
+    z-index: 4;
+    white-space: nowrap;
+  }
+
+  .contrib-line {
+    position: absolute;
+    text-align: center;
+    font-size: 13px;
+    font-weight: 500;
+    color: var(--ink-primary);
+    line-height: 1.2;
+    z-index: 4;
+    white-space: nowrap;
+  }
+
+  .contrib-pct {
+    font-weight: 700;
+    color: var(--c4);
+  }
+
+  .bullet-line {
+    position: absolute;
+    text-align: left;
+    font-size: 12.5px;
+    font-weight: 500;
+    color: var(--ink-primary);
+    line-height: 1.25;
+    z-index: 4;
+    white-space: nowrap;
+  }
+
+  .stat-lbl {
+    position: absolute;
+    font-size: 12.5px;
+    font-weight: 500;
+    color: var(--ink-primary);
+    line-height: 1.1;
+    z-index: 5;
+    white-space: nowrap;
+  }
+
+  .vmt-lbl {
+    position: absolute;
+    text-align: center;
+    font-size: 13.5px;
+    font-weight: 700;
+    color: var(--ink-primary);
+    line-height: 1;
+    z-index: 4;
+  }
+
+  .group-lbl {
+    position: absolute;
+    font-size: 12.5px;
+    font-weight: 500;
+    color: var(--ink-primary);
+    line-height: 1.1;
+    z-index: 4;
+    white-space: nowrap;
+  }
+
+  /* Inline micro-charts */
+  .micro-chart {
+    position: absolute;
+    z-index: 3;
+    overflow: visible;
+  }
+
+  /* Master SVG connector overlay */
+  .overlay-svg {
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 800px;
+    height: 466px;
+    z-index: 5;
+    pointer-events: none;
+  }
+</style>
+</head>
+<body>
+<div class="fig">
+
+  <!-- ==================== FOUR MAROON OUTER FRAMES ==================== -->
+  <!-- Frame 1: Task 1 (Top-Left) -->
+  <div class="sec-frame" style="left:10px; top:8px; width:454px; height:350px;"></div>
+  <!-- Frame 2: Task 3 (Bottom-Left) -->
+  <div class="sec-frame" style="left:10px; top:364px; width:454px; height:94px;"></div>
+  <!-- Frame 3: Task 2 (Top-Right) -->
+  <div class="sec-frame" style="left:478px; top:8px; width:312px; height:302px;"></div>
+  <!-- Frame 4: Sensitivity Analyses (Bottom-Right) -->
+  <div class="sec-frame" style="left:478px; top:318px; width:312px; height:140px;"></div>
+
+  <!-- ==================== FRAME 1: TASK 1 ==================== -->
+  <div class="sec-title" style="left:10px; top:13px; width:454px;" data-edit="1">
+    任务 1：基于 <span class="api-accent">API</span> 的指标预测建模
+  </div>
+
+  <!-- Left 3 Tier Pills (Gold / Silver / Bronze) -->
+  <div class="tier-pill" style="left:16px; top:38px; width:38px; height:20px; background:var(--c6);" data-edit="1">一档</div>
+  <div class="tier-pill" style="left:16px; top:62px; width:38px; height:20px; background:var(--c6-soft);" data-edit="1">二档</div>
+  <div class="tier-pill" style="left:16px; top:86px; width:38px; height:20px; background:var(--c3-tint);" data-edit="1">三档</div>
+
+  <!-- Dashed Features Container -->
+  <div class="feat-dashed" style="left:65px; top:39px; width:128px; height:117px;"></div>
+
+  <div class="box feat-bar" style="left:70px; top:44px; width:118px; height:22px;" data-edit="1">
+    <span>个体绩效 (<span class="it">PWM</span>)</span>
+  </div>
+  <div class="box feat-bar" style="left:70px; top:76px; width:118px; height:22px;" data-edit="1">
+    <span>潜力指数 (<span class="it">API</span>)</span>
+  </div>
+  <div class="box feat-bar" style="left:70px; top:102px; width:118px; height:22px;" data-edit="1">
+    <span>参与规模 (<span class="it">PS</span>)</span>
+  </div>
+  <div class="feat-caption" style="left:65px; top:137px; width:128px;" data-edit="1">特征体系</div>
+
+  <!-- 3 Models Comparison -->
+  <div class="box box-mint" style="left:205px; top:68px; width:78px; height:42px; font-size:13px;" data-edit="1">
+    <span>三类模型</span>
+    <span>对比评估</span>
+  </div>
+
+  <!-- Academic 3-line Hyperparameter Table above GridSearchCV -->
+  <table class="three-line-tbl" style="left:297px; top:38px; width:158px;">
+    <thead>
+      <tr>
+        <th style="width:32%;" data-edit="1">树数量</th>
+        <th style="width:34%;" data-edit="1">最大深度</th>
+        <th style="width:34%;" data-edit="1">最小分裂</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td data-edit="1">180</td>
+        <td data-edit="1">10</td>
+        <td data-edit="1">4</td>
+      </tr>
+    </tbody>
+  </table>
+
+  <!-- GridSearchCV -->
+  <div class="box box-orange" style="left:301px; top:76px; width:144px; height:35px; font-size:13.5px;" data-edit="1">
+    GridSearchCV 调参
+  </div>
+
+  <!-- R^2 metric above Random Forest -->
+  <div class="stat-lbl" style="left:214px; top:127px;" data-edit="1">R&#x00B2; = 0.8792</div>
+
+  <!-- Random Forest Hub -->
+  <div class="box box-mint" style="left:239px; top:146px; width:106px; height:42px; font-size:13.5px;" data-edit="1">
+    <span>随机森林</span>
+    <span>Random Forest</span>
+  </div>
+
+  <!-- Sub-Task 1.3 (Left) -->
+  <div class="sub-title" style="left:16px; top:208px; width:142px;" data-edit="1">任务 1.3</div>
+  <div class="box box-blue" style="left:16px; top:226px; width:142px; height:34px; font-size:13.5px;" data-edit="1">
+    特征重要度排序
+  </div>
+
+  <!-- Stacked Horizontal Bar Micro-Chart (Task 1.3) -->
+  <svg class="micro-chart" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 116 88" width="116" height="88" style="left:29px; top:264px;">
+    <rect x="0" y="0" width="116" height="88" fill="var(--canvas-bg)" stroke="var(--grid-line)" stroke-width="0.7"/>
+    <!-- Vertical gridlines -->
+    <g stroke="var(--grid-line)" stroke-width="0.6">
+      <line x1="19" y1="0" x2="19" y2="88"/>
+      <line x1="38" y1="0" x2="38" y2="88"/>
+      <line x1="57" y1="0" x2="57" y2="88"/>
+      <line x1="76" y1="0" x2="76" y2="88"/>
+      <line x1="95" y1="0" x2="95" y2="88"/>
+      <!-- Horizontal gridlines -->
+      <line x1="0" y1="11" x2="116" y2="11"/>
+      <line x1="0" y1="22" x2="116" y2="22"/>
+      <line x1="0" y1="33" x2="116" y2="33"/>
+      <line x1="0" y1="44" x2="116" y2="44"/>
+      <line x1="0" y1="55" x2="116" y2="55"/>
+      <line x1="0" y1="66" x2="116" y2="66"/>
+      <line x1="0" y1="77" x2="116" y2="77"/>
+    </g>
+    <!-- 17 multi-color horizontal stacked bars expanding downward -->
+    <g>
+      <!-- Row 1 -->
+      <rect x="20" y="2.5" width="7" height="2.6" fill="#5bb8a9"/>
+      <rect x="27" y="2.5" width="4" height="2.6" fill="#8bc34a"/>
+      <!-- Row 2 -->
+      <rect x="17" y="7.5" width="8" height="2.6" fill="#8bc34a"/>
+      <rect x="25" y="7.5" width="6" height="2.6" fill="#e48bb5"/>
+      <rect x="31" y="7.5" width="5" height="2.6" fill="#7ea8e0"/>
+      <!-- Row 3 -->
+      <rect x="14" y="12.5" width="10" height="2.6" fill="#5bb8a9"/>
+      <rect x="24" y="12.5" width="14" height="2.6" fill="#f29c6b"/>
+      <!-- Row 4 -->
+      <rect x="5" y="17.5" width="11" height="2.6" fill="#9c89d9"/>
+      <rect x="16" y="17.5" width="14" height="2.6" fill="#e48bb5"/>
+      <rect x="30" y="17.5" width="22" height="2.6" fill="#f3d23c"/>
+      <!-- Row 5 -->
+      <rect x="22" y="22.5" width="16" height="2.6" fill="#f3d23c"/>
+      <!-- Row 6 -->
+      <rect x="4" y="27.5" width="12" height="2.6" fill="#8bc34a"/>
+      <rect x="16" y="27.5" width="13" height="2.6" fill="#f29c6b"/>
+      <rect x="29" y="27.5" width="17" height="2.6" fill="#7ea8e0"/>
+      <rect x="46" y="27.5" width="12" height="2.6" fill="#e48bb5"/>
+      <!-- Row 7 -->
+      <rect x="19" y="32.5" width="18" height="2.6" fill="#8bc34a"/>
+      <rect x="37" y="32.5" width="11" height="2.6" fill="#f3d23c"/>
+      <!-- Row 8 -->
+      <rect x="22" y="37.5" width="11" height="2.6" fill="#5bb8a9"/>
+      <rect x="33" y="37.5" width="9" height="2.6" fill="#e48bb5"/>
+      <!-- Row 9 -->
+      <rect x="22" y="42.5" width="13" height="2.6" fill="#f29c6b"/>
+      <rect x="35" y="42.5" width="10" height="2.6" fill="#f39c6b"/>
+      <!-- Row 10 -->
+      <rect x="7" y="47.5" width="14" height="2.6" fill="#f3d23c"/>
+      <rect x="21" y="47.5" width="16" height="2.6" fill="#7ea8e0"/>
+      <rect x="37" y="47.5" width="24" height="2.6" fill="#8bc34a"/>
+      <!-- Row 11 -->
+      <rect x="22" y="52.5" width="18" height="2.6" fill="#e48bb5"/>
+      <rect x="40" y="52.5" width="15" height="2.6" fill="#f29c6b"/>
+      <!-- Row 12 -->
+      <rect x="18" y="57.5" width="14" height="2.6" fill="#5bb8a9"/>
+      <rect x="32" y="57.5" width="16" height="2.6" fill="#8bc34a"/>
+      <rect x="48" y="57.5" width="12" height="2.6" fill="#f3d23c"/>
+      <!-- Row 13 -->
+      <rect x="22" y="62.5" width="19" height="2.6" fill="#e48bb5"/>
+      <rect x="41" y="62.5" width="15" height="2.6" fill="#f29c6b"/>
+      <rect x="56" y="62.5" width="11" height="2.6" fill="#f3d23c"/>
+      <!-- Row 14 -->
+      <rect x="18" y="67.5" width="16" height="2.6" fill="#5bb8a9"/>
+      <rect x="34" y="67.5" width="22" height="2.6" fill="#e48bb5"/>
+      <rect x="56" y="67.5" width="13" height="2.6" fill="#7ea8e0"/>
+      <!-- Row 15 -->
+      <rect x="18" y="72.5" width="21" height="2.6" fill="#5bb8a9"/>
+      <rect x="39" y="72.5" width="23" height="2.6" fill="#f29c6b"/>
+      <rect x="62" y="72.5" width="18" height="2.6" fill="#8bc34a"/>
+      <!-- Row 16 -->
+      <rect x="22" y="77.5" width="18" height="2.6" fill="#7ea8e0"/>
+      <rect x="40" y="77.5" width="24" height="2.6" fill="#e48bb5"/>
+      <rect x="64" y="77.5" width="14" height="2.6" fill="#8bc34a"/>
+      <!-- Row 17 -->
+      <rect x="19" y="82.5" width="22" height="2.6" fill="#e47272"/>
+      <rect x="41" y="82.5" width="22" height="2.6" fill="#7ea8e0"/>
+      <rect x="63" y="82.5" width="20" height="2.6" fill="#8bc34a"/>
+      <rect x="83" y="82.5" width="23" height="2.6" fill="#f3d23c"/>
+    </g>
+  </svg>
+
+  <!-- Sub-Task 1.2 (Middle) -->
+  <div class="sub-title" style="left:166px; top:208px; width:146px;" data-edit="1">任务 1.2</div>
+  <div class="box box-mint" style="left:166px; top:226px; width:146px; height:34px; font-size:12.5px;" data-edit="1">
+    <span>BP 神经网络</span>
+    <span>分类预测</span>
+  </div>
+
+  <!-- ROC Curve Micro-Chart (Task 1.2) -->
+  <svg class="micro-chart" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 116 88" width="116" height="88" style="left:181px; top:264px;">
+    <rect x="0" y="0" width="116" height="88" fill="var(--canvas-bg)"/>
+    <!-- Square gridlines -->
+    <g stroke="var(--grid-line)" stroke-width="0.65">
+      <line x1="23" y1="2" x2="23" y2="86"/>
+      <line x1="46" y1="2" x2="46" y2="86"/>
+      <line x1="69" y1="2" x2="69" y2="86"/>
+      <line x1="92" y1="2" x2="92" y2="86"/>
+      <line x1="2" y1="19" x2="114" y2="19"/>
+      <line x1="2" y1="36" x2="114" y2="36"/>
+      <line x1="2" y1="53" x2="114" y2="53"/>
+      <line x1="2" y1="70" x2="114" y2="70"/>
+    </g>
+    <!-- Crisp right & bottom frame lines matching original -->
+    <polyline points="2,86 114,86 114,2" fill="none" stroke="var(--ink-secondary)" stroke-width="0.9"/>
+    <!-- Dark navy dashed diagonal baseline -->
+    <line x1="4" y1="84" x2="112" y2="6" stroke="#1e3a8a" stroke-width="1.2" stroke-dasharray="3.5,2.2"/>
+    <!-- Orange staircase ROC curve -->
+    <polyline points="4,56 10,56 10,16 15,16 15,10 26,10 26,8 37,8 37,6 112,6" fill="none" stroke="#f5921d" stroke-width="1.35"/>
+    <!-- Compact bottom-right legend box (font-size 14.5px -> >=8.0pt printed) -->
+    <rect x="33" y="66" width="79" height="18" fill="#ffffff" stroke="var(--grid-line)" stroke-width="0.7"/>
+    <line x1="36" y1="75" x2="44" y2="75" stroke="#f5921d" stroke-width="1.4"/>
+    <text x="46" y="79.5" font-size="14.5" font-family="Times New Roman, serif" fill="var(--ink-primary)">AUC=0.94</text>
+  </svg>
+
+  <!-- Sub-Task 1.1 (Right) -->
+  <div class="sub-title" style="left:320px; top:208px; width:136px;" data-edit="1">任务 1.1</div>
+  <div class="box box-orange-dashed" style="left:321px; top:226px; width:134px; height:34px; font-size:13.5px;" data-edit="1">
+    Bootstrap 抽样
+  </div>
+
+  <div class="vmt-lbl" style="left:344px; top:277px; width:48px;" data-edit="1">VMT</div>
+
+  <div class="box box-orange" style="left:337px; top:298px; width:62px; height:44px; font-size:12.5px;" data-edit="1">
+    <span>95%</span>
+    <span>置信区间</span>
+  </div>
+
+  <div class="group-lbl" style="left:408px; top:303px;" data-edit="1">对象A</div>
+  <div class="group-lbl" style="left:408px; top:327px;" data-edit="1">对象B</div>
+
+  <!-- ==================== FRAME 2: TASK 3 ==================== -->
+  <div class="sec-title" style="left:10px; top:369px; width:454px;" data-edit="1">
+    任务 3：模型拓展与原始启示
+  </div>
+
+  <div class="box box-pink" style="left:22px; top:395px; width:132px; height:52px; font-size:13px;" data-edit="1">
+    <span>零突破样本</span>
+    <span>潜力识别</span>
+  </div>
+  <div class="box box-pink" style="left:171px; top:395px; width:132px; height:52px; font-size:13px;" data-edit="1">
+    <span>负向重要度</span>
+    <span>特征解析</span>
+  </div>
+  <div class="box box-pink" style="left:320px; top:395px; width:132px; height:52px; font-size:13px;" data-edit="1">
+    <span>核心干预效应</span>
+    <span>优化建议</span>
+  </div>
+
+  <!-- ==================== FRAME 3: TASK 2 ==================== -->
+  <div class="sec-title" style="left:478px; top:13px; width:312px;" data-edit="1">
+    任务 2：“关键干预”效应分析
+  </div>
+
+  <div class="t2-divider-lbl" style="left:586px; top:39px; width:96px;" data-edit="1">指标筛选</div>
+
+  <div class="box box-purple" style="left:520px; top:63px; width:228px; height:38px; font-size:14.5px;" data-edit="1">
+    <span>事件潜力指数 (<span class="it">EPI</span>)</span>
+  </div>
+
+  <div class="box box-lavender" style="left:496px; top:123px; width:62px; height:38px; font-size:13px;" data-edit="1">趋势项</div>
+  <div class="box box-lavender" style="left:567px; top:123px; width:62px; height:38px; font-size:13px;" data-edit="1">压力项</div>
+  <div class="box box-lavender" style="left:638px; top:123px; width:62px; height:38px; font-size:13px;" data-edit="1"><span class="it">AAPI</span></div>
+  <div class="box box-lavender" style="left:709px; top:123px; width:62px; height:38px; font-size:13px;" data-edit="1">空间项</div>
+
+  <div class="formula-line" style="left:482px; top:175px; width:304px;" data-edit="1">
+    <span class="it">EPI</span> = <span class="it">&omega;</span>1&#x00D7;总趋势 + <span class="it">&omega;</span>2&#x00D7;总空间 + <span class="it">&omega;</span>3&#x00D7;<span class="it">AAPI</span>
+  </div>
+
+  <div class="t2-divider-lbl" style="left:586px; top:206px; width:96px;" data-edit="1">模型预测</div>
+
+  <div class="contrib-line" style="left:508px; top:232px; width:274px;" data-edit="1">
+    关键干预效应贡献度：<span class="contrib-pct">28.8%</span>
+  </div>
+
+  <div class="bullet-line" style="left:490px; top:260px; width:296px; font-size:12.2px;" data-edit="1">
+    &#x2022; <span class="it">AAPI</span>&#x2248;65，三档 0.9，二档 0.2，一档 0.02，总计 1.2
+  </div>
+  <div class="bullet-line" style="left:490px; top:282px; width:296px; font-size:12.2px;" data-edit="1">
+    &#x2022; <span class="it">AAPI</span>&#x2248;70，三档 0.7，二档 0.9，一档 0.2，总计 1.8
+  </div>
+
+  <!-- ==================== FRAME 4: SENSITIVITY ANALYSES ==================== -->
+  <div class="sec-title" style="left:478px; top:323px; width:312px;" data-edit="1">
+    敏感性分析
+  </div>
+
+  <div class="box box-sens" style="left:486px; top:349px; width:144px; height:32px; font-size:13.5px;" data-edit="1">
+    50% 交叉验证
+  </div>
+  <div class="box box-sens" style="left:638px; top:349px; width:144px; height:32px; font-size:13.5px;" data-edit="1">
+    60/70/80% 训练集
+  </div>
+
+  <div class="stat-lbl" style="left:510px; top:392px;" data-edit="1">R&#x00B2; = 0.7642</div>
+  <div class="stat-lbl" style="left:688px; top:392px;" data-edit="1">结果波动较小</div>
+
+  <div class="box box-sens" style="left:538px; top:417px; width:192px; height:32px; font-size:14px;" data-edit="1">
+    模型具备高稳健性
+  </div>
+
+  <!-- ==================== MASTER SVG CONNECTORS, BRACKETS & ARROWS ==================== -->
+  <svg class="overlay-svg" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 466">
+    <defs>
+      <marker id="arr-blk" viewBox="0 0 10 10" refX="8.2" refY="5" markerWidth="5.2" markerHeight="5.2" orient="auto">
+        <path d="M 1 1.5 L 9 5 L 1 8.5 z" fill="var(--ink-primary)"/>
+      </marker>
+      <marker id="arr-red" viewBox="0 0 10 10" refX="7.5" refY="5" markerWidth="5" markerHeight="5" orient="auto">
+        <path d="M 1 1.5 L 9 5 L 1 8.5 z" fill="var(--c5-tint)"/>
+      </marker>
+      <marker id="arr-blue" viewBox="0 0 10 10" refX="7.5" refY="5" markerWidth="5" markerHeight="5" orient="auto">
+        <path d="M 1 1.5 L 9 5 L 1 8.5 z" fill="var(--c1-ink)"/>
+      </marker>
+    </defs>
+
+    <!-- 1. Left bracket grouping 3 tier pills into dashed Features box -->
+    <path d="M 56 38 L 59 38 L 59 71 L 62 72 L 59 73 L 59 106 L 56 106"
+          fill="none" stroke="var(--ink-primary)" stroke-width="1.2" stroke-linejoin="miter"/>
+
+    <!-- 2. Tiny downward arrow inside Features box (PWM -> API) -->
+    <line x1="129" y1="67" x2="129" y2="74" stroke="var(--ink-primary)" stroke-width="1.6" marker-end="url(#arr-blk)"/>
+
+    <!-- 3. Vertical ellipsis dots below PS inside Features box -->
+    <circle cx="129" cy="127.5" r="1.05" fill="var(--ink-primary)"/>
+    <circle cx="129" cy="131" r="1.05" fill="var(--ink-primary)"/>
+    <circle cx="129" cy="134.5" r="1.05" fill="var(--ink-primary)"/>
+
+    <!-- 4. Right bracket grouping Features bars into 3 Models Comparison -->
+    <path d="M 195 45 L 198.5 45 L 198.5 87.5 L 202.5 89 L 198.5 90.5 L 198.5 132 L 195 132"
+          fill="none" stroke="var(--ink-primary)" stroke-width="1.2" stroke-linejoin="miter"/>
+
+    <!-- 5. Bold geometric black '+' sign between 3 Models Comparison and GridSearchCV -->
+    <rect x="290.2" y="81.5" width="3.6" height="15" fill="var(--ink-primary)"/>
+    <rect x="284.5" y="87.2" width="15" height="3.6" fill="var(--ink-primary)"/>
+
+    <!-- 6. Stepped black arrow: GridSearchCV right edge -> Random Forest top -->
+    <polyline points="445,93.5 456,93.5 456,125 292,125 292,143.5"
+              fill="none" stroke="var(--ink-primary)" stroke-width="1.8" stroke-linejoin="miter" marker-end="url(#arr-blk)"/>
+
+    <!-- 7. Outgoing orthogonal arrows from Random Forest -->
+    <!-- Left branch -> Task 1.3 -->
+    <polyline points="239,167 87,167 87,204.5"
+              fill="none" stroke="var(--ink-primary)" stroke-width="1.8" stroke-linejoin="miter" marker-end="url(#arr-blk)"/>
+    <!-- Middle stepped branch -> Task 1.2 -->
+    <polyline points="292,188 292,196 239,196 239,204.5"
+              fill="none" stroke="var(--ink-primary)" stroke-width="1.8" stroke-linejoin="miter" marker-end="url(#arr-blk)"/>
+    <!-- Right trunk -> branches down to Task 1.1 AND continues across frames into Task 2 Model Prediction -->
+    <line x1="345" y1="167" x2="471" y2="167" stroke="var(--ink-primary)" stroke-width="1.8"/>
+    <line x1="388" y1="167" x2="388" y2="204.5" stroke="var(--ink-primary)" stroke-width="1.8" marker-end="url(#arr-blk)"/>
+    <polyline points="471,167 471,240 503,240"
+              fill="none" stroke="var(--ink-primary)" stroke-width="1.8" stroke-linejoin="miter" marker-end="url(#arr-blk)"/>
+
+    <!-- 8. Bootstrap -> VMT downward arrow -->
+    <line x1="368" y1="262" x2="368" y2="274.5" stroke="var(--ink-primary)" stroke-width="1.7" marker-end="url(#arr-blk)"/>
+
+    <!-- 9. Rounded black side-brackets around 95% Confidence orange box -->
+    <path d="M 339 297 C 334 297, 333 299, 333 304 L 333 336 C 333 341, 334 343, 339 343"
+          fill="none" stroke="var(--ink-primary)" stroke-width="1.2"/>
+    <path d="M 397 297 C 402 297, 403 299, 403 304 L 403 336 C 403 341, 402 343, 397 343"
+          fill="none" stroke="var(--ink-primary)" stroke-width="1.2"/>
+
+    <!-- 10. Red upward arrow (对象A) and Blue downward arrow (对象B) -->
+    <line x1="447" y1="319" x2="454" y2="296" stroke="var(--c5-tint)" stroke-width="2.1" marker-end="url(#arr-red)"/>
+    <line x1="447" y1="324" x2="454" y2="345" stroke="var(--c1-ink)" stroke-width="2.1" marker-end="url(#arr-blue)"/>
+
+    <!-- 11. Task 2 dashed horizontal divider lines -->
+    <line x1="486" y1="46" x2="582" y2="46" stroke="var(--ink-primary)" stroke-width="1.3" stroke-dasharray="5,4"/>
+    <line x1="686" y1="46" x2="782" y2="46" stroke="var(--ink-primary)" stroke-width="1.3" stroke-dasharray="5,4"/>
+
+    <line x1="486" y1="213" x2="582" y2="213" stroke="var(--ink-primary)" stroke-width="1.3" stroke-dasharray="5,4"/>
+    <line x1="686" y1="213" x2="782" y2="213" stroke="var(--ink-primary)" stroke-width="1.3" stroke-dasharray="5,4"/>
+
+    <!-- 12. Task 2 thick upward horizontal bracket between EPI and 4 lavender boxes -->
+    <path d="M 521 119 C 521 113, 522 112, 528 112 L 628 112 C 632 112, 634 110, 634 105 C 634 110, 636 112, 640 112 L 740 112 C 746 112, 747 113, 747 119"
+          fill="none" stroke="var(--ink-primary)" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+
+    <!-- 13. Sensitivity Analyses hollow white black-outlined slanted block arrows -->
+    <!-- Left slanted down-right hollow block arrow -->
+    <polygon points="586,382 593,377 613,401 617,398 618,412 604,408 608,405"
+             fill="var(--canvas-bg)" stroke="var(--ink-primary)" stroke-width="1.3" stroke-linejoin="miter"/>
+    <!-- Right slanted down-left hollow block arrow -->
+    <polygon points="682,382 675,377 655,401 651,398 650,412 664,408 660,405"
+             fill="var(--canvas-bg)" stroke="var(--ink-primary)" stroke-width="1.3" stroke-linejoin="miter"/>
+  </svg>
+
+</div>
+</body>
+</html>

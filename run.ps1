@@ -1,57 +1,67 @@
-param([Parameter(ValueFromRemainingArguments=$true)][string[]]$PythonArgs)
+param([Parameter(ValueFromRemainingArguments = $true)][string[]]$LaunchArgs)
 $ErrorActionPreference = 'Stop'
-# Missing config must fail with the *useful* message, not Get-Content's "Cannot find path":
-# on a fresh machine the file is absent, and this script's own hint below is written for
-# exactly that case -- but before the guard it was unreachable. Template ships next to it.
-# ASCII only: Windows PowerShell 5.1 reads .ps1 as ANSI/GBK, non-ASCII breaks parsing.
-$configPath = Join-Path $PSScriptRoot 'config/runtime.local.json'
-if (-not (Test-Path -LiteralPath $configPath -PathType Leaf)) {
-    throw ('Missing config/runtime.local.json. Copy config/runtime.local.json.example to ' +
-           'config/runtime.local.json and fill in "python" + "tool_directories" ' +
-           '(see docs/ENVIRONMENT.md).')
+$env:PYTHONUTF8 = '1'
+
+$root = $PSScriptRoot
+$launch = Join-Path $root 'runtime\launch.py'
+if (-not (Test-Path -LiteralPath $launch -PathType Leaf)) {
+    throw 'Missing runtime\launch.py.'
 }
-$runtimeConfig = Get-Content -LiteralPath $configPath -Raw | ConvertFrom-Json
-$projectPython = $runtimeConfig.python
-if (-not (Test-Path -LiteralPath $projectPython -PathType Leaf)) {
-    throw 'Project Python not found. See docs/ENVIRONMENT.md and config/runtime.local.json.'
-}
-if (-not $PythonArgs) { $PythonArgs = @('runtime/doctor.py') }
-$previousPath = $env:PATH
-$previousVenv = $env:VIRTUAL_ENV
-$projectPythonDir = Split-Path $projectPython -Parent
-# VIRTUAL_ENV is the environment root, not its Scripts/bin directory.  bootstrap.py
-# writes .venv\Scripts\python.exe on Windows; conda envs keep python.exe at the root.
-$projectVenv = $projectPythonDir
-if ((Split-Path $projectPythonDir -Leaf) -in @('Scripts', 'bin')) {
-    $projectVenv = Split-Path $projectPythonDir -Parent
-}
-$env:VIRTUAL_ENV = $projectVenv
-$toolDirectories = @($runtimeConfig.tool_directories | Where-Object { Test-Path -LiteralPath $_ -PathType Container })
-# Git for Windows puts only Git\cmd on PATH, while writing_check.sh needs bash.exe
-# from Git\bin (or Git\usr\bin).  If bash is already reachable, keep that one;
-# otherwise add the first standard install we find.
-$gitBashDirs = @()
-if (-not (Get-Command bash -ErrorAction SilentlyContinue)) {
-    foreach ($root in @($env:ProgramFiles, ${env:ProgramFiles(x86)}, $env:LOCALAPPDATA)) {
-        if (-not $root) { continue }
-        foreach ($rel in @('Git\bin', 'Git\usr\bin', 'Programs\Git\bin')) {
-            $candidate = Join-Path $root $rel
-            if ((Test-Path -LiteralPath (Join-Path $candidate 'bash.exe') -PathType Leaf) -and
-                ($gitBashDirs -notcontains $candidate)) {
-                $gitBashDirs += $candidate
-            }
+
+$candidates = @(
+    (Join-Path $root '.venv\Scripts\python.exe'),
+    $(if ($env:CONDA_PREFIX) { Join-Path $env:CONDA_PREFIX 'python.exe' })
+)
+
+$condaEnvTxt = Join-Path $env:USERPROFILE '.conda\environments.txt'
+if (Test-Path -LiteralPath $condaEnvTxt -PathType Leaf) {
+    foreach ($line in (Get-Content -LiteralPath $condaEnvTxt -ErrorAction SilentlyContinue)) {
+        $trimmed = $line.Trim()
+        if ($trimmed -and ((Split-Path -Leaf $trimmed) -ieq 'NewMathAgent')) {
+            $candidates += (Join-Path $trimmed 'python.exe')
         }
     }
 }
-if ($gitBashDirs.Count -gt 0) { $toolDirectories = @($gitBashDirs[0]) + $toolDirectories }
-$env:PATH = (@($projectPythonDir) + $toolDirectories + @($env:PATH)) -join [IO.Path]::PathSeparator
-Push-Location $PSScriptRoot
+
+$candidates += @(
+    (Join-Path $env:USERPROFILE 'miniconda3\envs\NewMathAgent\python.exe'),
+    (Join-Path $env:USERPROFILE 'anaconda3\envs\NewMathAgent\python.exe'),
+    (Join-Path $env:USERPROFILE 'miniforge3\envs\NewMathAgent\python.exe'),
+    (Join-Path $env:USERPROFILE 'mambaforge\envs\NewMathAgent\python.exe')
+)
+
+$py = $null
+$pyPrefixArgs = @()
+foreach ($c in $candidates) {
+    if ($c -and ($c -notlike '*\WindowsApps\python*.exe') -and (Test-Path -LiteralPath $c -PathType Leaf)) {
+        $py = $c
+        break
+    }
+}
+if (-not $py) {
+    $pyLauncher = Get-Command py -ErrorAction SilentlyContinue
+    if ($pyLauncher) {
+        $py = $pyLauncher.Source
+        $pyPrefixArgs = @('-3')
+    }
+}
+if (-not $py) {
+    $cmds = Get-Command python -All -ErrorAction SilentlyContinue
+    foreach ($cmd in $cmds) {
+        if ($cmd.Source -and ($cmd.Source -notlike '*\WindowsApps\python*.exe')) {
+            $py = $cmd.Source
+            break
+        }
+    }
+}
+if (-not $py) {
+    throw 'No Python interpreter found. Activate your Python 3.11+ environment or create .venv.'
+}
+
+Push-Location $root
 try {
-    & $projectPython @PythonArgs
-    $resultCode = $LASTEXITCODE
+    & $py @pyPrefixArgs $launch @LaunchArgs
+    exit $LASTEXITCODE
 } finally {
     Pop-Location
-    $env:PATH = $previousPath
-    $env:VIRTUAL_ENV = $previousVenv
 }
-exit $resultCode

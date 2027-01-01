@@ -1,0 +1,368 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>系统健康度评价与政策有效性对比流程图</title>
+<style>
+  :root {
+    --canvas-bg: #ffffff;
+    --ink-primary: #2f3540;
+    --ink-secondary: #435269;
+    --ink-muted: #5a677d;
+    --grid-line: #dce4f0;
+
+    /* 6-token live-recolorable palette (native colors eyedropped 1:1 from original) */
+    --c1: #2b4b87;      /* 核心模型粗框深海蓝 */
+    --c1-soft: #dfeaf7; /* 冰蓝主节点填充 */
+    --c1-tint: #cdddf2;
+    --c1-ink: #273752;
+
+    --c2: #b4c5e3;      /* 柔和矢车菊蓝直线箭头 */
+    --c2-soft: #eef3fb;
+    --c2-tint: #d6e2f5;
+    --c2-ink: #2c436b;
+
+    --c3: #3d5478;      /* 细框与块状箭头深钢蓝描边 */
+    --c3-soft: #e6eef9;
+    --c3-tint: #cfdcf0;
+    --c3-ink: #27364f;
+
+    --c4: #2b4b87;      /* 政策策略强调深海蓝 */
+    --c4-soft: #dfeaf7;
+    --c4-tint: #cdddf2;
+    --c4-ink: #273752;
+
+    --c5: #2d4c82;      /* 弧形缎带箭头描边深蓝 */
+    --c5-soft: #ffffff;
+    --c5-tint: #cbcdcf;
+    --c5-ink: #2f3540;
+
+    --c6: #4b596e;      /* 中性灰节点描边 */
+    --c6-soft: #ececed; /* 浅中性灰填充（CIPP/OECD/六边形） */
+    --c6-tint: #cbcdcf; /* 弧形箭头折面浅灰阴影 */
+    --c6-ink: #2f3540;
+  }
+
+  * {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+  }
+
+  body {
+    margin: 0;
+    background: #ffffff;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    min-height: 100vh;
+    font-family: "Calibri", "Arial", "Noto Sans SC", "Microsoft YaHei", "PingFang SC", sans-serif;
+    color: var(--ink-primary);
+    -webkit-font-smoothing: antialiased;
+  }
+
+  .fig {
+    position: relative;
+    width: 800px;
+    height: 476px;
+    background: var(--canvas-bg);
+    overflow: hidden;
+  }
+
+  .bg-svg {
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 800px;
+    height: 476px;
+    pointer-events: none;
+    z-index: 1;
+  }
+
+  /* Standard pale-blue thin-bordered rounded box */
+  .node {
+    position: absolute;
+    z-index: 3;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    align-items: center;
+    text-align: center;
+    background: var(--c1-soft);
+    border: 1.1px solid var(--c3);
+    color: var(--ink-primary);
+    padding: 4px 6px;
+    line-height: 1.26;
+  }
+
+  /* Thick-bordered hero model boxes (HA Model, Effectiveness Model, 5 Policies) */
+  .node.hero {
+    border: 3.2px solid var(--c1);
+    font-weight: 700;
+  }
+
+  .node.policy-hero {
+    border: 3.2px solid var(--c4);
+    background: var(--c4-soft);
+    font-weight: 700;
+  }
+
+  /* Text containers sitting cleanly over SVG polygons */
+  .svg-label {
+    position: absolute;
+    z-index: 4;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    align-items: center;
+    text-align: center;
+    color: var(--ink-primary);
+    line-height: 1.2;
+    padding: 1px 2px;
+  }
+
+  /* Typography hierarchy faithful to original PPT/Visio styling (all >= 14.2px -> >= 8.05pt at 160mm) */
+  .t-hero {
+    font-size: 15.2px;
+    font-weight: 700;
+    line-height: 1.26;
+    color: var(--ink-primary);
+  }
+  .t-hero-lg {
+    font-size: 15.8px;
+    font-weight: 700;
+    line-height: 1.28;
+    color: var(--ink-primary);
+  }
+  .t-main {
+    font-size: 15px;
+    font-weight: 600;
+    line-height: 1.28;
+    color: var(--ink-primary);
+  }
+  .t-sub {
+    font-size: 14.5px;
+    font-weight: 600;
+    line-height: 1.24;
+    color: var(--ink-primary);
+  }
+  .t-call-bold {
+    font-size: 14.5px;
+    font-weight: 700;
+    line-height: 1.18;
+    color: var(--ink-primary);
+  }
+  .t-call {
+    font-size: 14.2px;
+    font-weight: 600;
+    line-height: 1.18;
+    color: var(--ink-primary);
+  }
+  .t-arr {
+    font-size: 14.2px;
+    font-weight: 700;
+    line-height: 1.12;
+    color: var(--ink-primary);
+  }
+  .t-pred-top {
+    font-size: 14.3px;
+    font-weight: 500;
+    line-height: 1.22;
+    color: var(--ink-primary);
+  }
+  .t-pred-em {
+    font-size: 14.8px;
+    font-weight: 700;
+    line-height: 1.22;
+    color: var(--ink-primary);
+  }
+  .t-contrast {
+    font-size: 14.3px;
+    font-weight: 600;
+    line-height: 1.2;
+    color: var(--ink-primary);
+    white-space: nowrap;
+  }
+  .t-hex {
+    font-size: 14.2px;
+    font-weight: 600;
+    line-height: 1.2;
+    color: var(--ink-primary);
+  }
+  .t-sel-top {
+    font-size: 14.2px;
+    font-weight: 500;
+    line-height: 1.18;
+    color: var(--ink-primary);
+  }
+  .t-sel-em {
+    font-size: 14.3px;
+    font-weight: 700;
+    line-height: 1.18;
+    color: var(--ink-primary);
+    white-space: nowrap;
+  }
+</style>
+</head>
+<body>
+<div class="fig">
+  <!-- Vector layer: Callout polygons, white block arrows, curved 3D ribbon arrow, hexagon, straight directional arrows -->
+  <svg class="bg-svg" viewBox="0 0 800 476" xmlns="http://www.w3.org/2000/svg">
+    <defs>
+      <!-- Crisp triangular arrowhead for the 7 straight periwinkle-blue connectors -->
+      <marker id="arr-straight" viewBox="0 0 10 10" refX="7.6" refY="5" markerWidth="4.8" markerHeight="4.8" orient="auto">
+        <path d="M 0 1.2 L 9.2 5 L 0 8.8 z" fill="var(--c2)"/>
+      </marker>
+    </defs>
+
+    <!-- 1. Top-left sharp gray Right-Arrow Callout: CIPP -->
+    <polygon points="20,23 114,23 114,49 147,49 147,39 164,57 147,75 147,65 114,65 114,91 20,91"
+             fill="var(--c6-soft)" stroke="var(--c6)" stroke-width="1.1" stroke-linejoin="miter"/>
+
+    <!-- 2. Lower-left sharp gray Right-Arrow Callout: OECD -->
+    <polygon points="20,97 114,97 114,123 147,123 147,113 164,131 147,149 147,139 114,139 114,165 20,165"
+             fill="var(--c6-soft)" stroke="var(--c6)" stroke-width="1.1" stroke-linejoin="miter"/>
+
+    <!-- 3. White-filled wide block arrow: Indicator System -> EP (EWM & AHP) -->
+    <polygon points="288,37 362,37 362,24 391,55 362,86 362,73 288,73"
+             fill="var(--canvas-bg)" stroke="var(--c3)" stroke-width="1.1" stroke-linejoin="miter"/>
+
+    <!-- 4. White-filled wide block arrow: Indicator System -> SI (output-input ratio) -->
+    <polygon points="288,111 362,111 362,98 391,129 362,160 362,147 288,147"
+             fill="var(--canvas-bg)" stroke="var(--c3)" stroke-width="1.1" stroke-linejoin="miter"/>
+
+    <!-- 5. White-filled wide merge block arrow: EP+SI -> HA Model (McKinsey Matrix) -->
+    <polygon points="499,69 564,69 564,45 606,88 564,131 564,107 499,107"
+             fill="var(--canvas-bg)" stroke="var(--c3)" stroke-width="1.1" stroke-linejoin="miter"/>
+
+    <!-- 6. Right-side neutral-gray Hexagon: Multi-region Health Assessment -->
+    <polygon points="665,208 751,208 772,241 751,274 665,274 644,241"
+             fill="var(--c6-soft)" stroke="var(--c6)" stroke-width="1.1" stroke-linejoin="miter"/>
+
+    <!-- 7. Center White Left-Arrow Callout: Contrast -> Effectiveness Evaluation Model -->
+    <polygon points="378,242 452,242 452,297 378,297 378,274 222,274 222,283 205,269 222,255 222,264 378,264"
+             fill="var(--canvas-bg)" stroke="var(--c3)" stroke-width="1.1" stroke-linejoin="miter"/>
+
+    <!-- 8. Signature 3D Curved Ribbon Arrow: HA Model -> Contrast (C1-continuous tangent fold at T=(617,228)) -->
+    <!-- Upper shaded back fold -->
+    <path d="M 628,161
+             L 641,155
+             C 652,178 638,206 617,228
+             C 629,212 638,184 628,161
+             Z"
+          fill="var(--c6-tint)" stroke="var(--c5)" stroke-width="1.2" stroke-linejoin="round"/>
+    <!-- Lower front white curved sweep & open arrowhead -->
+    <path d="M 617,228
+             C 596,250 545,285 492,275
+             L 481,282
+             L 480,260
+             L 502,259
+             L 496,266
+             C 542,274 590,254 617,228
+             Z"
+          fill="var(--canvas-bg)" stroke="var(--c5)" stroke-width="1.2" stroke-linejoin="round"/>
+
+    <!-- 9. Seven Straight Soft Periwinkle-Blue Directional Arrows -->
+    <!-- HA Model -> Hexagon -->
+    <line x1="708" y1="149" x2="708" y2="204" stroke="var(--c2)" stroke-width="2.8" marker-end="url(#arr-straight)"/>
+    <!-- Hexagon -> Select Typical Object -->
+    <line x1="708" y1="274" x2="708" y2="391" stroke="var(--c2)" stroke-width="2.8" marker-end="url(#arr-straight)"/>
+    <!-- Select Typical Object -> Ideal Vision -->
+    <line x1="668" y1="421" x2="626" y2="421" stroke="var(--c2)" stroke-width="2.8" marker-end="url(#arr-straight)"/>
+    <!-- Ideal Vision -> 5 Policies -->
+    <line x1="545" y1="421" x2="465" y2="421" stroke="var(--c2)" stroke-width="2.8" marker-end="url(#arr-straight)"/>
+    <!-- 5 Policies -> Prediction with policy (upward) -->
+    <line x1="410" y1="380" x2="410" y2="355" stroke="var(--c2)" stroke-width="2.8" marker-end="url(#arr-straight)"/>
+    <!-- 5 Policies -> Impact and difficulties analysis -->
+    <line x1="358" y1="421" x2="266" y2="421" stroke="var(--c2)" stroke-width="2.8" marker-end="url(#arr-straight)"/>
+    <!-- Effectiveness Evaluation Model -> Impact and difficulties analysis -->
+    <line x1="131" y1="333" x2="131" y2="376" stroke="var(--c2)" stroke-width="2.8" marker-end="url(#arr-straight)"/>
+  </svg>
+
+  <!-- TOP ROW: Source Callouts -> Indicator System -> EP/SI -> HA Model -->
+  <div class="svg-label" style="left:21px; top:24px; width:92px; height:66px;">
+    <div class="t-call-bold" data-edit="1">CIPP</div>
+    <div class="t-call" data-edit="1">评价模型</div>
+  </div>
+
+  <div class="svg-label" style="left:21px; top:98px; width:92px; height:66px;">
+    <div class="t-call-bold" data-edit="1">OECD</div>
+    <div class="t-call" data-edit="1">国际基准<br>指标体系</div>
+  </div>
+
+  <div class="node" style="left:164px; top:30px; width:124px; height:129px; border-radius:20px;">
+    <div class="t-main" data-edit="1">健康度评估<br>指标体系</div>
+  </div>
+
+  <div class="svg-label" style="left:290px; top:38px; width:74px; height:34px;">
+    <div class="t-arr" data-edit="1">EWM &amp;<br>AHP</div>
+  </div>
+
+  <div class="svg-label" style="left:290px; top:112px; width:74px; height:34px;">
+    <div class="t-arr" data-edit="1">产出投入<br>比率</div>
+  </div>
+
+  <div class="node" style="left:391px; top:19px; width:107px; height:69px; border-radius:11px;">
+    <div class="t-sub" data-edit="1">绩效评估</div>
+    <div class="t-call-bold" data-edit="1">(EP)</div>
+  </div>
+
+  <div class="node" style="left:391px; top:95px; width:107px; height:69px; border-radius:11px;">
+    <div class="t-sub" data-edit="1">持续度评估</div>
+    <div class="t-call-bold" data-edit="1">(SI)</div>
+  </div>
+
+  <div class="svg-label" style="left:501px; top:70px; width:65px; height:36px;">
+    <div class="t-arr" data-edit="1">麦肯锡<br>矩阵</div>
+  </div>
+
+  <div class="node hero" style="left:607px; top:28px; width:172px; height:120px; border-radius:18px;">
+    <div class="t-hero-lg" data-edit="1">系统健康度<br>综合评估模型</div>
+    <div class="t-hero" style="margin-top:2px;" data-edit="1">（HA 模型）</div>
+  </div>
+
+  <!-- RIGHT HEXAGON -->
+  <div class="svg-label" style="left:661px; top:211px; width:94px; height:60px;">
+    <div class="t-hex" data-edit="1">多区域<br>健康度评估</div>
+  </div>
+
+  <!-- MIDDLE LEFT: Effectiveness Evaluation Model -->
+  <div class="node hero" style="left:58px; top:212px; width:146px; height:120px; border-radius:18px;">
+    <div class="t-hero-lg" data-edit="1">政策有效性<br>评价模型</div>
+  </div>
+
+  <!-- CENTER: Dual Scenario Predictions + Contrast -->
+  <div class="node" style="left:301px; top:194px; width:240px; height:48px; border-radius:8px;">
+    <div class="t-pred-top" data-edit="1">系统健康度动态预测</div>
+    <div class="t-pred-em" data-edit="1">无政策干预情景</div>
+  </div>
+
+  <div class="svg-label" style="left:380px; top:244px; width:70px; height:51px;">
+    <div class="t-contrast" data-edit="1">对比分析</div>
+  </div>
+
+  <div class="node" style="left:300px; top:297px; width:235px; height:54px; border-radius:8px;">
+    <div class="t-pred-top" data-edit="1">系统健康度动态预测</div>
+    <div class="t-pred-em" data-edit="1">实施政策干预情景</div>
+  </div>
+
+  <!-- BOTTOM ROW: Impact Analysis <- 5 Policies <- Ideal Vision <- Select Typical Object -->
+  <div class="node" style="left:25px; top:380px; width:237px; height:86px; border-radius:12px;">
+    <div class="t-main" data-edit="1">影响评估与实施难点<br>综合分析</div>
+  </div>
+
+  <div class="node policy-hero" style="left:359px; top:381px; width:102px; height:80px; border-radius:14px;">
+    <div class="t-hero" data-edit="1">5 项政策</div>
+  </div>
+
+  <div class="node" style="left:545px; top:387px; width:77px; height:68px; border-radius:11px;">
+    <div class="t-sub" data-edit="1">理想目标<br>愿景</div>
+  </div>
+
+  <div class="node" style="left:669px; top:394px; width:78px; height:54px; border-radius:8px;">
+    <div class="t-sel-top" data-edit="1">筛选</div>
+    <div class="t-sel-em" data-edit="1">典型对象</div>
+  </div>
+</div>
+</body>
+</html>

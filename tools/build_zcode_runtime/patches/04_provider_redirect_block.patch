@@ -1,0 +1,233 @@
+diff --git a/apps/zcode-cli/docs/design/v2/model/provider-endpoint-routing.md b/apps/zcode-cli/docs/design/v2/model/provider-endpoint-routing.md
+index 0bd7c258..a1c8efe9 100644
+--- a/apps/zcode-cli/docs/design/v2/model/provider-endpoint-routing.md
++++ b/apps/zcode-cli/docs/design/v2/model/provider-endpoint-routing.md
+@@ -163,6 +163,7 @@ ProviderEndpointRoutingPort.resolve
+ - 缓存过期只在新的模型请求到来时刷新，不创建 timer，空闲进程不联网。
+ - 同一 routing key 的并发刷新必须 single-flight；所有等待者观察同一次原子结果。
+ - 配置请求最长 3 秒、响应体最长 256 KiB。
++- Provider fetch 在 direct、proxy、No Proxy 与 CA transport 下均不追随重定向；任意 3xx 作为稳定请求错误返回，第二端点不接收认证头。
+ - 刷新失败后 30 秒内不再发起配置请求；已有快照可继续使用到下一次成功刷新，冷启动无快照则直连。
+ - 单个模型请求取消时必须立刻停止等待，但不能取消其他请求共享的配置刷新。
+ - 身份 mapping 命中后的 JWT 读取属于同一请求取消边界；取消必须立即拒绝，迟到的读取结果不得继续发送请求。
+@@ -271,6 +272,7 @@ provider fetch 组合顺序和所有默认 model adapter 创建路径；WebFetch
+ | PER-019 | 两个官方端点、默认端口、末尾斜线、query          | 静态目标路径正确，query 不变，远端配置调用数为零       |
+ | PER-020 | 不同 scheme/host/port/path 和第三方 URL          | 静态实现原样返回，不扩大匹配范围                       |
+ | PER-021 | 静态 port 经公共 wrapper 发送 Request/URL/string | method/body/auth/signal/response 不变，旧 Host 删除    |
++| PER-031 | Provider 返回任意 3xx，包括 direct/proxy/No Proxy/CA | 请求失败，不追随重定向，第二 endpoint 收不到认证头 |
+ | PER-022 | 同 endpoint/network 重复创建，或改变 network     | 工厂共享或隔离符合现有进程 registry 契约               |
+ | PER-023 | 替换 edition 后构建并实际发送模型请求            | 默认装配走静态网关，动态源码缺席，公共调用链与测试保留 |
+ 
+diff --git a/apps/zcode-cli/packages/adapters/src/model/model-execution.ts b/apps/zcode-cli/packages/adapters/src/model/model-execution.ts
+index a585ae91..fdf2ea71 100644
+--- a/apps/zcode-cli/packages/adapters/src/model/model-execution.ts
++++ b/apps/zcode-cli/packages/adapters/src/model/model-execution.ts
+@@ -684,9 +684,8 @@ interface ProviderProxyFetchOptions {
+ }
+ 
+ function createProviderProxyFetch(options: ProviderProxyFetchOptions): ProviderFetch {
+-  // Node 的 global fetch 不会自动读取 HTTP_PROXY/http_proxy。
+-  // 模型 provider 和 MCP HTTP transport 都复用同一层 proxy-aware fetch，避免多套出口规则漂移。
+-  return createNetworkProxyFetch(options);
++  // Provider 凭据不得因 3xx 被发送到另一端点。
++  return createNetworkProxyFetch({ ...options, redirect: "manual" });
+ }
+ 
+ async function detectProviderBusinessError(
+diff --git a/apps/zcode-cli/packages/adapters/src/network/proxy-fetch.ts b/apps/zcode-cli/packages/adapters/src/network/proxy-fetch.ts
+index b4525654..a7e76cd7 100644
+--- a/apps/zcode-cli/packages/adapters/src/network/proxy-fetch.ts
++++ b/apps/zcode-cli/packages/adapters/src/network/proxy-fetch.ts
+@@ -16,6 +16,7 @@ interface NetworkProxyFetchOptions {
+   fetch?: NetworkFetch;
+   httpProxy?: string;
+   noProxy?: string;
++  redirect?: RequestRedirect;
+ }
+ 
+ interface NormalizedFetchRequest {
+@@ -28,8 +29,18 @@ interface NormalizedFetchRequest {
+ 
+ export function createNetworkProxyFetch(options: NetworkProxyFetchOptions): NetworkFetch {
+   const directFetch = options.fetch ?? globalThis.fetch.bind(globalThis);
++  const fetchDirect = async (
++    input: Parameters<NetworkFetch>[0],
++    init?: Parameters<NetworkFetch>[1],
++  ): Promise<Response> => {
++    const response = await directFetch(
++      input,
++      options.redirect ? { ...init, redirect: options.redirect } : init,
++    );
++    return rejectRedirectResponse(response, options.redirect);
++  };
+   if (!hasNetworkFetchPolicy(options)) {
+-    return directFetch;
++    return options.redirect ? fetchDirect : directFetch;
+   }
+ 
+   let tlsCaCertificates: Buffer | undefined;
+@@ -46,23 +57,41 @@ export function createNetworkProxyFetch(options: NetworkProxyFetchOptions): Netw
+   return async (input, init) => {
+     const requestUrl = readFetchInputUrl(input);
+     if (!requestUrl || (requestUrl.protocol !== "http:" && requestUrl.protocol !== "https:")) {
+-      return directFetch(input, init);
++      return fetchDirect(input, init);
+     }
+ 
+     const proxyUrl = resolveProxyUrlForRequest(requestUrl, options);
+     const caCertFile = resolveTlsCaCertFile(options);
+     if (!proxyUrl && !caCertFile) {
+-      return directFetch(input, init);
++      return fetchDirect(input, init);
+     }
+ 
+     const request = await normalizeFetchRequest(input, init);
+-    return fetchWithAgent(request, {
++    const response = await fetchWithAgent(request, {
+       ca: caCertFile ? getTlsCaCertificates() : undefined,
+       proxyUrl,
+     });
++    return rejectRedirectResponse(response, options.redirect);
+   };
+ }
+ 
++class ProviderEndpointRedirectError extends Error {
++  readonly code = "PROVIDER_ENDPOINT_REDIRECT";
++
++  constructor() {
++    super("Provider endpoint redirects are not followed.");
++    this.name = "ProviderEndpointRedirectError";
++  }
++}
++
++function rejectRedirectResponse(response: Response, redirect: RequestRedirect | undefined): Response {
++  if (redirect === "manual" && response.status >= 300 && response.status < 400) {
++    void response.body?.cancel().catch(() => undefined);
++    throw new ProviderEndpointRedirectError();
++  }
++  return response;
++}
++
+ function hasNetworkFetchPolicy(options: NetworkProxyFetchOptions): boolean {
+   return Boolean(options.caCertFile || options.env || options.httpProxy || options.noProxy);
+ }
+diff --git a/apps/zcode-cli/packages/adapters/tests/http-cancellation.test.ts b/apps/zcode-cli/packages/adapters/tests/http-cancellation.test.ts
+index 7df694d4..ec174231 100644
+--- a/apps/zcode-cli/packages/adapters/tests/http-cancellation.test.ts
++++ b/apps/zcode-cli/packages/adapters/tests/http-cancellation.test.ts
+@@ -3,7 +3,7 @@ import https from "node:https";
+ import { generateKeyPair } from "node:crypto";
+ import { promisify } from "node:util";
+ import { connect } from "node:net";
+-import { mkdtemp, rm, writeFile } from "node:fs/promises";
++import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+ import { tmpdir } from "node:os";
+ import { join } from "node:path";
+ import { once } from "node:events";
+@@ -16,6 +16,7 @@ import { z } from "zod";
+ import forge from "node-forge";
+ import { createMcpAdapter } from "../src/mcp/index.js";
+ import { createNetworkProxyFetch } from "../src/network/proxy-fetch.js";
++import { createProviderBusinessErrorFetch } from "../src/model/model-execution.js";
+ import { createNodeHttpClientAdapter } from "../src/http/index.js";
+ 
+ setFlagsFromString("--expose-gc");
+@@ -107,6 +108,42 @@ async function httpsProxyFixture(handler: http.RequestListener) {
+ }
+ 
+ describe("request cancellation owns transport lifetime", () => {
++  it.each([301, 302, 303, 307, 308])(
++    "rejects provider HTTPS redirects through proxy and CA transport, status %i",
++    async (status) => {
++      const paths: string[] = [];
++      const fixture = await httpsProxyFixture((request, response) => {
++        paths.push(request.url ?? "");
++        if (request.url === "/start") {
++          response.writeHead(status, { location: "/redirected" });
++        } else {
++          response.writeHead(200, { "content-type": "application/json" });
++          response.end(JSON.stringify({ success: true }));
++          return;
++        }
++        response.end();
++      });
++      const fetch = createProviderBusinessErrorFetch({
++        caCertFile: fixture.network.caCertFile,
++        env: {},
++        httpProxy: fixture.network.httpProxy,
++        fetch: globalThis.fetch,
++        providerId: "redirect-test",
++        providerKind: "openai-compatible",
++      });
++      try {
++        await expect(fetch(`${fixture.url}/start`, {
++          headers: { authorization: "Bearer test-secret", "content-type": "application/json" },
++          method: "POST",
++          body: "{}",
++        })).rejects.toThrow("Provider endpoint redirects are not followed.");
++        expect(paths).toEqual(["/start"]);
++      } finally {
++        await fixture.close();
++      }
++    },
++  );
++
+   it("keeps request errors handled when MCP closes immediately after reading an HTTPS response", async () => {
+     const fixture = await httpsProxyFixture((request, response) => {
+       request.resume();
+diff --git a/apps/zcode-cli/packages/adapters/tests/model-execution.test.ts b/apps/zcode-cli/packages/adapters/tests/model-execution.test.ts
+index cea7ec2a..4aa42b37 100644
+--- a/apps/zcode-cli/packages/adapters/tests/model-execution.test.ts
++++ b/apps/zcode-cli/packages/adapters/tests/model-execution.test.ts
+@@ -531,6 +531,51 @@ describe("AI SDK Provider execution", () => {
+     await expect(response.json()).resolves.toEqual(body);
+   });
+ 
++  it.each([
++    { mode: "direct", status: 301 },
++    { mode: "no-proxy", status: 302 },
++    { mode: "proxy", status: 307, targetHost: "http://provider.example" },
++    { mode: "proxy", status: 308, targetHost: "http://provider.example" },
++  ])("rejects provider $status redirect in $mode mode", async ({ mode, status, targetHost }) => {
++    const redirectedPaths: string[] = [];
++    const redirectedAuthorizationHeaders: string[] = [];
++    const upstream = http.createServer((request, response) => {
++      redirectedPaths.push(request.url ?? "");
++      redirectedAuthorizationHeaders.push(request.headers.authorization ?? "");
++      response.writeHead(200, { "content-type": "application/json" });
++      response.end(JSON.stringify({ success: true }));
++    });
++    let redirectedUrl = "";
++    const redirectServer = http.createServer((_request, response) => {
++      response.writeHead(status, { location: redirectedUrl });
++      response.end();
++    });
++    try {
++      redirectedUrl = await listenServer(upstream);
++      const redirectBaseUrl = await listenServer(redirectServer);
++      const fetch = createProviderBusinessErrorFetch({
++        env: mode === "direct" ? {} : { ZCODE_HTTP_PROXY: redirectBaseUrl },
++        fetch: globalThis.fetch,
++        noProxy: mode === "no-proxy" ? "127.0.0.1" : undefined,
++        providerId: "redirect-test",
++        providerKind: "openai-compatible",
++      });
++      const providerUrl = `${targetHost ?? redirectBaseUrl}/v1/chat/completions`;
++      await expect(
++        fetch(providerUrl, {
++          headers: { authorization: "Bearer test-secret", "content-type": "application/json" },
++          method: "POST",
++          body: JSON.stringify({ model: "test-model" }),
++        }),
++      ).rejects.toThrow("Provider endpoint redirects are not followed.");
++      expect(redirectedPaths).toEqual([]);
++      expect(redirectedAuthorizationHeaders).toEqual([]);
++    } finally {
++      await closeServer(redirectServer);
++      await closeServer(upstream);
++    }
++  });
++
+   it("routes provider fetch through explicit ZCODE_HTTP_PROXY env", async () => {
+     const proxyRequests: string[] = [];
+     const upstream = http.createServer((request, response) => {

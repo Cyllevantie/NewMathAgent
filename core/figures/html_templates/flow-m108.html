@@ -1,0 +1,481 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>五步S型评估-向量优化-拓展研究路线图</title>
+<style>
+  :root {
+    --canvas-bg: #ffffff;
+    --ink-primary: #1a1a1a;
+    --ink-secondary: #4a4a4a;
+    --ink-muted: #5a5a5a;
+    --grid-line: #d8e2ec;
+
+    --c1: #2196f3;
+    --c1-soft: #edf7ff;
+    --c1-tint: #d2ebff;
+    --c1-ink: #1565c0;
+
+    --c2: #26c6da;
+    --c2-soft: #e5fcff;
+    --c2-tint: #99e6f0;
+    --c2-ink: #006978;
+
+    --c3: #80c783;
+    --c3-soft: #f5fff5;
+    --c3-tint: #d8f5d9;
+    --c3-ink: #2e7d32;
+
+    --c4: #ffb74d;
+    --c4-soft: #fcf1e0;
+    --c4-tint: #fff4e3;
+    --c4-ink: #b26a00;
+
+    --c5: #d87a87;
+    --c5-soft: #fce5e8;
+    --c5-tint: #f8d0d6;
+    --c5-ink: #8c3040;
+
+    --c6: #9575cd;
+    --c6-soft: #fbf4fc;
+    --c6-tint: #efe0f5;
+    --c6-ink: #4a3573;
+  }
+
+  * {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+  }
+
+  body {
+    margin: 0;
+    padding: 0;
+    background: var(--canvas-bg);
+    font-family: "Times New Roman", "Noto Serif SC", "Source Han Serif SC", "STSong", "SimSun", Georgia, serif;
+    color: var(--ink-primary);
+    -webkit-font-smoothing: antialiased;
+  }
+
+  .fig {
+    position: relative;
+    width: 840px;
+    height: 380px;
+    background: var(--canvas-bg);
+    overflow: hidden;
+  }
+
+  /* 5 sharp-cornered flat dashed-zone panels (dashed border rendered cleanly in SVG overlay) */
+  .zone {
+    position: absolute;
+    border-radius: 0;
+  }
+
+  .zone-s1 {
+    left: 6px;
+    top: 6px;
+    width: 554px;
+    height: 172px;
+    background: var(--c3-soft);
+  }
+
+  .zone-s2 {
+    left: 575px;
+    top: 6px;
+    width: 259px;
+    height: 369px;
+    background: var(--c1-soft);
+  }
+
+  .zone-s5 {
+    left: 6px;
+    top: 199px;
+    width: 175px;
+    height: 176px;
+    background: var(--c2-soft);
+  }
+
+  .zone-s4 {
+    left: 195px;
+    top: 199px;
+    width: 175px;
+    height: 176px;
+    background: var(--c1-soft);
+  }
+
+  .zone-s3 {
+    left: 384px;
+    top: 199px;
+    width: 176px;
+    height: 176px;
+    background: var(--c4-soft);
+  }
+
+  /* Zone headers: authentic bold serif academic print style, black ink, zero badges */
+  .z-head {
+    position: absolute;
+    left: 12px;
+    top: 7px;
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    line-height: 1.2;
+    color: var(--ink-primary);
+  }
+
+  .z-title {
+    font-size: 15px;
+    font-weight: 700;
+    color: var(--ink-primary);
+    letter-spacing: 0.1px;
+  }
+
+  .z-sub {
+    font-size: 15px;
+    font-weight: 700;
+    color: var(--ink-primary);
+    margin-top: 1px;
+    margin-left: -6px;
+  }
+
+  /* Base crisp academic box */
+  .box {
+    position: absolute;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    font-size: 15px;
+    font-weight: 700;
+    line-height: 1.15;
+    color: var(--ink-primary);
+    border: 1.4px solid var(--ink-primary);
+    border-radius: 0;
+  }
+
+  /* Step 1 nodes */
+  .ind-box {
+    left: 40px;
+    width: 98px;
+    height: 39px;
+    border-radius: 3px;
+    background: var(--c5-soft);
+    border-color: var(--ink-primary);
+    line-height: 1.1;
+    padding: 2px 4px;
+  }
+
+  .dim-pill {
+    left: 160px;
+    width: 78px;
+    height: 39px;
+    border-radius: 15px;
+    background: var(--c2-tint);
+    border-color: var(--ink-secondary);
+    padding: 1px 4px;
+  }
+
+  .method-box {
+    left: 269px;
+    width: 90px;
+    height: 38px;
+    border-radius: 3px;
+    background: var(--c6-soft);
+    border-color: var(--ink-secondary);
+    padding: 1px 4px;
+  }
+
+  .maturity-box {
+    left: 382px;
+    top: 90px;
+    width: 124px;
+    height: 31px;
+    border-radius: 0;
+    background: var(--canvas-bg);
+    border-color: var(--ink-secondary);
+    padding: 1px 6px;
+  }
+
+  /* Step 2 nodes */
+  .vom-pill {
+    left: 33px;
+    width: 193px;
+    height: 25px;
+    border-radius: 10px;
+    background: color-mix(in srgb, var(--c2-tint) 72%, #ffffff);
+    border-color: var(--ink-primary);
+    line-height: 1;
+    padding: 0 6px;
+  }
+
+  .axis-box {
+    position: absolute;
+    left: 30px;
+    top: 145px;
+    width: 199px;
+    height: 132px;
+    border-radius: 3px;
+    border: 1.4px solid var(--ink-primary);
+    background: var(--c1-soft);
+  }
+
+  .prop-box {
+    left: 57px;
+    top: 298px;
+    width: 145px;
+    height: 50px;
+    border-radius: 0;
+    background: var(--c6-soft);
+    border-color: var(--ink-primary);
+    padding: 2px 6px;
+  }
+
+  /* Step 3 nodes */
+  .s3-box {
+    left: 26px;
+    width: 124px;
+    height: 50px;
+    border-radius: 0;
+    background: var(--c3-soft);
+    border-color: var(--ink-primary);
+    padding: 2px 6px;
+  }
+
+  /* Step 4 nodes */
+  .s4-top {
+    left: 14px;
+    top: 40px;
+    width: 147px;
+    height: 50px;
+    border-radius: 0;
+    background: var(--c6-soft);
+    border-color: var(--ink-primary);
+    padding: 2px 4px;
+  }
+
+  .s4-sub {
+    top: 106px;
+    width: 71px;
+    height: 50px;
+    border-radius: 0;
+    background: var(--c6-soft);
+    border-color: var(--ink-primary);
+    padding: 2px 2px;
+  }
+
+  /* Step 5 nodes */
+  .s5-left {
+    left: 7px;
+    top: 73px;
+    width: 72px;
+    height: 50px;
+    border-radius: 0;
+    background: var(--c4-tint);
+    border-color: var(--ink-primary);
+    padding: 2px 2px;
+  }
+
+  .s5-right {
+    left: 89px;
+    width: 79px;
+    height: 45px;
+    border-radius: 0;
+    background: var(--c4-tint);
+    border-color: var(--ink-primary);
+    padding: 2px 2px;
+  }
+
+  /* Overlay SVG layers */
+  .wire-layer {
+    position: absolute;
+    left: 0;
+    top: 0;
+    pointer-events: none;
+  }
+</style>
+</head>
+<body>
+<div class="fig">
+
+  <!-- ================= STEP 1: ASSESSMENT ================= -->
+  <div class="zone zone-s1">
+    <div class="z-head" style="left:12px;top:6px;">
+      <span class="z-title" data-edit="1">步骤1：综合评估</span>
+      <span class="z-sub" data-edit="1">（成熟度评估模型 MAM）</span>
+    </div>
+
+    <!-- Internal Step 1 crisp thin dark-gray arrows -->
+    <svg class="wire-layer" style="width:554px;height:172px;" viewBox="0 0 554 172" xmlns="http://www.w3.org/2000/svg">
+      <defs>
+        <marker id="arr-dark" viewBox="0 0 10 10" refX="8.8" refY="5" markerWidth="6.2" markerHeight="6.2" orient="auto">
+          <path d="M1,1.6 L9,5 L1,8.4 z" fill="var(--ink-secondary)"/>
+        </marker>
+      </defs>
+
+      <!-- Indicator -> Dimension Pill horizontal arrows -->
+      <line x1="138" y1="63.5" x2="158.5" y2="63.5" stroke="var(--ink-secondary)" stroke-width="1.2" marker-end="url(#arr-dark)"/>
+      <line x1="138" y1="105.5" x2="158.5" y2="105.5" stroke="var(--ink-secondary)" stroke-width="1.2" marker-end="url(#arr-dark)"/>
+      <line x1="138" y1="147.5" x2="158.5" y2="147.5" stroke="var(--ink-secondary)" stroke-width="1.2" marker-end="url(#arr-dark)"/>
+
+      <!-- 3 Dimension Pills converging at (261, 105.5) and continuing straight between FESM & EWM-AHP to Maturity -->
+      <line x1="238" y1="63.5" x2="260.5" y2="104.5" stroke="var(--ink-secondary)" stroke-width="1.2" marker-end="url(#arr-dark)"/>
+      <line x1="238" y1="147.5" x2="260.5" y2="106.5" stroke="var(--ink-secondary)" stroke-width="1.2" marker-end="url(#arr-dark)"/>
+      <line x1="238" y1="105.5" x2="380.5" y2="105.5" stroke="var(--ink-secondary)" stroke-width="1.2" marker-end="url(#arr-dark)"/>
+    </svg>
+
+    <!-- Row 1: People -->
+    <div class="box ind-box" style="top:44px;" data-edit="1">投入与经验<br>工作质量</div>
+    <div class="box dim-pill" style="top:44px;" data-edit="1">人员维度</div>
+
+    <!-- Row 2: Tech -->
+    <div class="box ind-box" style="top:86px;" data-edit="1">协同与稳健<br>数据保护</div>
+    <div class="box dim-pill" style="top:86px;" data-edit="1">技术维度</div>
+
+    <!-- Row 3: Process -->
+    <div class="box ind-box" style="top:128px;" data-edit="1">安全与规范<br>流程效率</div>
+    <div class="box dim-pill" style="top:128px;" data-edit="1">流程维度</div>
+
+    <!-- Stacked Evaluation & Weighting Models -->
+    <div class="box method-box" style="top:63px;" data-edit="1">FESM</div>
+    <div class="box method-box" style="top:110px;" data-edit="1">EWM-AHP</div>
+
+    <!-- Output sharp white rectangle -->
+    <div class="box maturity-box" data-edit="1">综合成熟度等级</div>
+  </div>
+
+  <!-- ================= STEP 2: OPTIMIZE ================= -->
+  <div class="zone zone-s2">
+    <div class="z-head" style="left:16px;top:6px;">
+      <span class="z-title" data-edit="1">步骤2：多维优化</span>
+      <span class="z-sub" data-edit="1">（VOM 模型）</span>
+    </div>
+
+    <div class="box vom-pill" style="top:47px;" data-edit="1">x：人员效能水平</div>
+    <div class="box vom-pill" style="top:78px;" data-edit="1">y：技术效能水平</div>
+    <div class="box vom-pill" style="top:109px;" data-edit="1">z：流程效能水平</div>
+
+    <!-- Minimalist 3D Coordinate Axes Box (exact 1:1 to original) -->
+    <div class="axis-box">
+      <svg style="display:block;" width="196" height="129" viewBox="0 0 196 129" xmlns="http://www.w3.org/2000/svg">
+        <defs>
+          <marker id="ax-x" viewBox="0 0 10 10" refX="7.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto">
+            <path d="M0.8,1.5 L9,5 L0.8,8.5 z" fill="var(--c1)"/>
+          </marker>
+          <marker id="ax-y" viewBox="0 0 10 10" refX="7.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto">
+            <path d="M0.8,1.5 L9,5 L0.8,8.5 z" fill="var(--c3)"/>
+          </marker>
+          <marker id="ax-z" viewBox="0 0 10 10" refX="7.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto">
+            <path d="M0.8,1.5 L9,5 L0.8,8.5 z" fill="var(--c4)"/>
+          </marker>
+        </defs>
+
+        <!-- Clean 3D Cartesian axes radiating from origin (81, 69) -->
+        <line x1="81" y1="69" x2="81" y2="11" stroke="var(--c4)" stroke-width="1.8" marker-end="url(#ax-z)"/>
+        <line x1="81" y1="69" x2="171" y2="69" stroke="var(--c3)" stroke-width="1.8" marker-end="url(#ax-y)"/>
+        <line x1="81" y1="69" x2="50" y2="119" stroke="var(--c1)" stroke-width="1.8" marker-end="url(#ax-x)"/>
+
+        <!-- Upright bold serif axis labels -->
+        <text x="63" y="23" font-family="'Times New Roman', Georgia, serif" font-size="16" font-weight="700" fill="var(--c4)">z</text>
+        <text x="163" y="59" font-family="'Times New Roman', Georgia, serif" font-size="16" font-weight="700" fill="var(--c3)">y</text>
+        <text x="33" y="116" font-family="'Times New Roman', Georgia, serif" font-size="16" font-weight="700" fill="var(--c1)">x</text>
+      </svg>
+    </div>
+
+    <!-- Downward broad outlined cyan block arrow flush with bottom border of 3D box -->
+    <svg style="position:absolute;left:115px;top:276px;width:29px;height:21px;" viewBox="0 0 29 21" xmlns="http://www.w3.org/2000/svg">
+      <path d="M9.5,0.7 H19.5 V10.5 H26.5 L14.5,19.8 L2.5,10.5 H9.5 Z" fill="color-mix(in srgb, var(--c2-tint) 72%, #ffffff)" stroke="var(--ink-primary)" stroke-width="1.35" stroke-linejoin="miter"/>
+    </svg>
+
+    <div class="box prop-box" data-edit="1">协同优化方案</div>
+  </div>
+
+  <!-- ================= STEP 3: PROTOCOLS ================= -->
+  <div class="zone zone-s3">
+    <div class="z-head" style="left:14px;top:10px;">
+      <span class="z-title" data-edit="1">步骤3：实施规范</span>
+    </div>
+
+    <div class="box s3-box" style="top:40px;" data-edit="1">模型使用<br>文本指南</div>
+
+    <!-- Downward broad outlined block arrow flush with top box -->
+    <svg style="position:absolute;left:76px;top:89px;width:24px;height:16px;" viewBox="0 0 24 16" xmlns="http://www.w3.org/2000/svg">
+      <path d="M8.5,0.7 H15.5 V8 H21.5 L12,15 L2.5,8 H8.5 Z" fill="var(--c4-soft)" stroke="var(--ink-primary)" stroke-width="1.35" stroke-linejoin="miter"/>
+    </svg>
+
+    <div class="box s3-box" style="top:106px;" data-edit="1">核心流程<br>可视化图谱</div>
+  </div>
+
+  <!-- ================= STEP 4: MODEL EXTENSION ================= -->
+  <div class="zone zone-s4">
+    <div class="z-head" style="left:12px;top:10px;">
+      <span class="z-title" data-edit="1">步骤4：模型拓展</span>
+    </div>
+
+    <div class="box s4-top" data-edit="1">规模-需求耦合方法</div>
+
+    <svg class="wire-layer" style="width:175px;height:176px;" viewBox="0 0 175 176" xmlns="http://www.w3.org/2000/svg">
+      <defs>
+        <marker id="arr-s4" viewBox="0 0 10 10" refX="8.8" refY="5" markerWidth="6.2" markerHeight="6.2" orient="auto">
+          <path d="M1,1.6 L9,5 L1,8.4 z" fill="var(--ink-primary)"/>
+        </marker>
+      </defs>
+      <line x1="87.5" y1="90" x2="50.5" y2="105" stroke="var(--ink-primary)" stroke-width="1.2" marker-end="url(#arr-s4)"/>
+      <line x1="87.5" y1="90" x2="124.5" y2="105" stroke="var(--ink-primary)" stroke-width="1.2" marker-end="url(#arr-s4)"/>
+    </svg>
+
+    <div class="box s4-sub" style="left:14px;" data-edit="1">不同规模<br>场景分析</div>
+    <div class="box s4-sub" style="left:90px;" data-edit="1">不同行业<br>迁移分析</div>
+  </div>
+
+  <!-- ================= STEP 5: BRIEFING LETTER ================= -->
+  <div class="zone zone-s5">
+    <div class="z-head" style="left:12px;top:10px;">
+      <span class="z-title" data-edit="1">步骤5：决策简报</span>
+    </div>
+
+    <div class="box s5-left" data-edit="1">面向用户<br>建议简报</div>
+
+    <svg class="wire-layer" style="width:175px;height:176px;" viewBox="0 0 175 176" xmlns="http://www.w3.org/2000/svg">
+      <defs>
+        <marker id="arr-s5" viewBox="0 0 10 10" refX="8.8" refY="5" markerWidth="6.2" markerHeight="6.2" orient="auto">
+          <path d="M1,1.6 L9,5 L1,8.4 z" fill="var(--ink-primary)"/>
+        </marker>
+      </defs>
+      <line x1="79" y1="98" x2="88.5" y2="82" stroke="var(--ink-primary)" stroke-width="1.2" marker-end="url(#arr-s5)"/>
+      <line x1="79" y1="98" x2="88.5" y2="114" stroke="var(--ink-primary)" stroke-width="1.2" marker-end="url(#arr-s5)"/>
+    </svg>
+
+    <div class="box s5-right" style="top:45px;" data-edit="1">评估模型<br>使用指引</div>
+    <div class="box s5-right" style="top:106px;" data-edit="1">落地信心<br>价值论证</div>
+  </div>
+
+  <!-- ================= GLOBAL ZONE DASHED BORDERS & S-FLOW CONNECTORS ================= -->
+  <svg class="wire-layer" style="width:840px;height:380px;" viewBox="0 0 840 380" xmlns="http://www.w3.org/2000/svg">
+    <defs>
+      <marker id="arr-g" viewBox="0 0 10 10" refX="8.8" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto">
+        <path d="M1,1.5 L9,5 L1,8.5 z" fill="var(--ink-primary)"/>
+      </marker>
+    </defs>
+
+    <!-- 5 sharp 90-degree fine dotted/short-dashed zone borders (exact 1:1 rhythm) -->
+    <rect x="6" y="6" width="554" height="172" fill="none" stroke="var(--ink-secondary)" stroke-width="1.4" stroke-dasharray="2.5 2.5"/>
+    <rect x="575" y="6" width="259" height="369" fill="none" stroke="var(--ink-secondary)" stroke-width="1.4" stroke-dasharray="2.5 2.5"/>
+    <rect x="6" y="199" width="175" height="176" fill="none" stroke="var(--ink-secondary)" stroke-width="1.4" stroke-dasharray="2.5 2.5"/>
+    <rect x="195" y="199" width="175" height="176" fill="none" stroke="var(--ink-secondary)" stroke-width="1.4" stroke-dasharray="2.5 2.5"/>
+    <rect x="384" y="199" width="176" height="176" fill="none" stroke="var(--ink-secondary)" stroke-width="1.4" stroke-dasharray="2.5 2.5"/>
+
+    <!-- Inter-zone S-flow arrows -->
+    <!-- Step 1 -> Step 2 -->
+    <line x1="560.5" y1="91" x2="573.5" y2="91" stroke="var(--ink-primary)" stroke-width="1.25" marker-end="url(#arr-g)"/>
+    <!-- Step 2 -> Step 3 -->
+    <line x1="574.5" y1="286" x2="561.5" y2="286" stroke="var(--ink-primary)" stroke-width="1.25" marker-end="url(#arr-g)"/>
+    <!-- Step 3 -> Step 4 -->
+    <line x1="383.5" y1="286" x2="371.5" y2="286" stroke="var(--ink-primary)" stroke-width="1.25" marker-end="url(#arr-g)"/>
+    <!-- Step 4 -> Step 5 -->
+    <line x1="194.5" y1="286" x2="182.5" y2="286" stroke="var(--ink-primary)" stroke-width="1.25" marker-end="url(#arr-g)"/>
+  </svg>
+
+</div>
+</body>
+</html>

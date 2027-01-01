@@ -1,0 +1,351 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>双翼辐射式多层级系统建模框架</title>
+<style>
+  :root {
+    --canvas-bg: #ffffff;
+    --ink-primary: #444c54;
+    --ink-secondary: #5a626b;
+    --ink-muted: #838d9c;
+    --grid-line: #d4dae3;
+
+    --c1: #528bd7;
+    --c1-soft: #eef4fc;
+    --c1-tint: #dce9f9;
+    --c1-ink: #3567ab;
+
+    --c2: #6cc354;
+    --c2-soft: #f0f9ed;
+    --c2-tint: #dff2da;
+    --c2-ink: #469132;
+
+    --c3: #ffb312;
+    --c3-soft: #fff8e8;
+    --c3-tint: #ffefc9;
+    --c3-ink: #b87c00;
+
+    --c4: #fd6c5a;
+    --c4-soft: #fff1ef;
+    --c4-tint: #ffe0dc;
+    --c4-ink: #c94536;
+
+    --c5: #838d9c;
+    --c5-soft: #f4f6f9;
+    --c5-tint: #e6eaf0;
+    --c5-ink: #444c54;
+
+    --c6: #7c8696;
+    --c6-soft: #f5f7fa;
+    --c6-tint: #e8ecf2;
+    --c6-ink: #444c54;
+  }
+
+  * {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+  }
+
+  body {
+    background: var(--canvas-bg);
+    font-family: "Calibri", "Arial", "Noto Sans SC", "Microsoft YaHei", "PingFang SC", sans-serif;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  .fig {
+    position: relative;
+    width: 840px;
+    height: 244px;
+    background: var(--canvas-bg);
+    overflow: hidden;
+    box-sizing: border-box;
+  }
+
+  .wires {
+    position: absolute;
+    inset: 0;
+    width: 840px;
+    height: 244px;
+    z-index: 1;
+    pointer-events: none;
+  }
+
+  .node {
+    position: absolute;
+    z-index: 2;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 5px;
+    background: var(--canvas-bg);
+    color: var(--ink-primary);
+    font-weight: 400;
+    line-height: 1.2;
+    text-align: center;
+    white-space: nowrap;
+  }
+
+  /* Central System Hub */
+  .hub {
+    left: 296px;
+    top: 110px;
+    width: 144px;
+    height: 67px;
+    border-radius: 6px;
+    border: 1.7px solid var(--c6);
+    background: var(--canvas-bg);
+    flex-direction: column;
+    justify-content: center;
+    align-items: center;
+    gap: 2px;
+    padding: 4px 6px;
+  }
+
+  .hub-line {
+    font-size: 18.5px;
+    font-weight: 400;
+    line-height: 1.28;
+    color: var(--ink-primary);
+    letter-spacing: 0.3px;
+  }
+
+  /* Left Wing Boxes */
+  .node-root-left {
+    left: 6px;
+    top: 155.5px;
+    width: 106px;
+    height: 27px;
+    border: 1.5px solid var(--c6);
+    font-size: 13px;
+    color: var(--ink-secondary);
+  }
+
+  .node-left {
+    height: 28px;
+    font-size: 13.5px;
+    font-weight: 400;
+    color: var(--ink-primary);
+  }
+
+  .node-c1 {
+    left: 176px;
+    top: 53px;
+    width: 98px;
+    border: 1.6px solid var(--c1);
+  }
+
+  .node-c2 {
+    left: 180px;
+    top: 107px;
+    width: 94px;
+    border: 1.6px solid var(--c2);
+  }
+
+  .node-c3 {
+    left: 180px;
+    top: 155px;
+    width: 94px;
+    border: 1.6px solid var(--c3);
+  }
+
+  .node-c4 {
+    left: 132px;
+    top: 203px;
+    width: 142px;
+    border: 1.6px solid var(--c4);
+  }
+
+  /* Right Wing Boxes */
+  .node-tier {
+    height: 28px;
+    border: 1.45px solid var(--c5);
+    font-size: 13px;
+    color: var(--ink-secondary);
+  }
+
+  .tier-micro {
+    left: 508px;
+    top: 42px;
+    width: 68px;
+  }
+
+  .tier-meso {
+    left: 514px;
+    top: 133px;
+    width: 56px;
+  }
+
+  .tier-macro {
+    left: 502px;
+    top: 200px;
+    width: 80px;
+  }
+
+  .node-eval {
+    left: 745px;
+    top: 20.5px;
+    width: 79px;
+    height: 27px;
+    border: 1.45px solid var(--c5);
+    font-size: 13px;
+    color: var(--ink-secondary);
+  }
+
+  /* Underlined Leaf Text Labels */
+  .leaf {
+    position: absolute;
+    z-index: 2;
+    font-size: 13px;
+    font-weight: 400;
+    line-height: 15px;
+    color: var(--ink-secondary);
+    white-space: nowrap;
+  }
+
+  .leaf-center {
+    text-align: center;
+  }
+
+  .leaf-left-align {
+    text-align: left;
+  }
+</style>
+</head>
+<body>
+<div class="fig">
+
+  <svg class="wires" viewBox="0 0 840 244" xmlns="http://www.w3.org/2000/svg">
+    <defs>
+      <marker id="arr-slate" viewBox="0 0 10 10" refX="7.5" refY="5" markerWidth="5.8" markerHeight="5.8" orient="auto">
+        <path d="M 1 1.6 L 8.5 5 L 1 8.4 L 2.2 5 Z" style="fill: var(--c5);" />
+      </marker>
+    </defs>
+
+    <!-- LEFT WING: 4 smoothly tapered colored branches from Hub to Left Boxes -->
+    <!-- c1 blue top branch -->
+    <path d="M 274 66.2 C 296 66.5, 315 81, 326 110 L 319.5 110 C 310 84, 294 68.2, 274 67.8 Z"
+          style="fill: var(--c1);" />
+    <!-- c2 green upper-mid branch -->
+    <path d="M 274 120.2 C 283 120.3, 290 121.4, 296 123.2 L 296 126.6 C 290 124.0, 283 122.0, 274 121.8 Z"
+          style="fill: var(--c2);" />
+    <!-- c3 amber lower-mid branch -->
+    <path d="M 274 168.2 C 283 167.8, 290 165.6, 296 162.4 L 296 165.8 C 290 167.8, 283 169.4, 274 169.8 Z"
+          style="fill: var(--c3);" />
+    <!-- c4 coral bottom branch -->
+    <path d="M 274 216.2 C 294 215.8, 310 200, 319.5 177 L 326 177 C 315 203, 296 217.5, 274 217.8 Z"
+          style="fill: var(--c4);" />
+
+    <!-- LEFT WING: Top Blue 3-way Stepped Leaf Fork -->
+    <path d="M 176 67 L 16 67"
+          style="fill: none; stroke: var(--c1); stroke-width: 1.3; stroke-linecap: round;" />
+    <path d="M 170 67 C 168 55, 162 45, 152 45 L 82 45"
+          style="fill: none; stroke: var(--c1); stroke-width: 1.3; stroke-linecap: round;" />
+    <path d="M 170 67 C 168 79, 162 89, 152 89 L 52 89"
+          style="fill: none; stroke: var(--c1); stroke-width: 1.3; stroke-linecap: round;" />
+
+    <!-- LEFT WING: Smooth Parenthesis Summary Bracket -( -->
+    <path d="M 126.5 107 C 120.5 111, 119.5 135, 119.5 169 C 119.5 203, 120.5 227, 126.5 231"
+          style="fill: none; stroke: var(--c6); stroke-width: 1.45; stroke-linecap: round;" />
+    <line x1="116" y1="169" x2="119.5" y2="169"
+          style="stroke: var(--c6); stroke-width: 1.45; stroke-linecap: round;" />
+
+    <!-- RIGHT WING: 3 Uniform Slate-Gray Dotted Curved Arrows from Hub -->
+    <!-- Hub right -> Micro -->
+    <path d="M 442 120 C 464 114, 476 64, 504 56"
+          style="fill: none; stroke: var(--c5); stroke-width: 1.6; stroke-dasharray: 1.1 3.1; stroke-linecap: round;"
+          marker-end="url(#arr-slate)" />
+    <!-- Hub right -> Meso -->
+    <path d="M 442 155 C 470 153, 486 130, 510 139"
+          style="fill: none; stroke: var(--c5); stroke-width: 1.6; stroke-dasharray: 1.1 3.1; stroke-linecap: round;"
+          marker-end="url(#arr-slate)" />
+    <!-- Hub bottom -> Macro -->
+    <path d="M 408 179 C 432 200, 464 189, 486 188 C 497 187, 504 192, 509 197"
+          style="fill: none; stroke: var(--c5); stroke-width: 1.6; stroke-dasharray: 1.1 3.1; stroke-linecap: round;"
+          marker-end="url(#arr-slate)" />
+
+    <!-- RIGHT WING: Micro Dotted Bounding Box (transparent fill, round-dot stroke) -->
+    <rect x="591" y="8" width="136" height="52" rx="6.5"
+          style="fill: none; stroke: var(--c5); stroke-width: 1.8; stroke-dasharray: 1.2 3.2; stroke-linecap: round;" />
+
+    <!-- RIGHT WING: Micro 3-way Fork & Underlines -->
+    <path d="M 576 56 L 580 56 C 583 41, 587 32, 596 32 L 686 32"
+          style="fill: none; stroke: var(--c5); stroke-width: 1.25; stroke-linecap: round;" />
+    <path d="M 580 56 C 585 55, 589 54, 596 54 L 721 54"
+          style="fill: none; stroke: var(--c5); stroke-width: 1.25; stroke-linecap: round;" />
+    <path d="M 580 56 C 583 71, 587 82, 596 82 L 816 82"
+          style="fill: none; stroke: var(--c5); stroke-width: 1.25; stroke-linecap: round;" />
+
+    <!-- RIGHT WING: Smooth Parenthesis Summary Bracket )- -->
+    <path d="M 732 9 C 738 13, 739 24, 739 34 C 739 44, 738 55, 732 59"
+          style="fill: none; stroke: var(--c5); stroke-width: 1.4; stroke-linecap: round;" />
+    <line x1="739" y1="34" x2="742.5" y2="34"
+          style="stroke: var(--c5); stroke-width: 1.4; stroke-linecap: round;" />
+
+    <!-- RIGHT WING: Meso Dotted Bounding Box -->
+    <rect x="584" y="99" width="133" height="52" rx="6.5"
+          style="fill: none; stroke: var(--c5); stroke-width: 1.8; stroke-dasharray: 1.2 3.2; stroke-linecap: round;" />
+
+    <!-- RIGHT WING: Meso 3-way Fork & Underlines -->
+    <path d="M 570 147 L 574 147 C 577 132, 581 123, 590 123 L 682 123"
+          style="fill: none; stroke: var(--c5); stroke-width: 1.25; stroke-linecap: round;" />
+    <path d="M 574 147 C 579 146, 583 145, 590 145 L 711 145"
+          style="fill: none; stroke: var(--c5); stroke-width: 1.25; stroke-linecap: round;" />
+    <path d="M 574 147 C 577 162, 581 173, 590 173 L 688 173"
+          style="fill: none; stroke: var(--c5); stroke-width: 1.25; stroke-linecap: round;" />
+
+    <!-- RIGHT WING: Macro Horizontal Underline -->
+    <path d="M 582 214 L 832 214"
+          style="fill: none; stroke: var(--c5); stroke-width: 1.25; stroke-linecap: round;" />
+
+    <!-- RIGHT WING: Sweeping Cross-Layer Dotted Feedback Arrow -->
+    <path d="M 794 49 C 836 67, 838 96, 815 121 C 788 148, 764 164, 763 189"
+          style="fill: none; stroke: var(--c5); stroke-width: 1.6; stroke-dasharray: 1.1 3.1; stroke-linecap: round;"
+          marker-end="url(#arr-slate)" />
+  </svg>
+
+  <!-- Central Hub -->
+  <div class="node hub">
+    <div class="hub-line" data-edit="1">核心系统建模</div>
+    <div class="hub-line" data-edit="1">演化框架</div>
+  </div>
+
+  <!-- Left Wing: Root Box -->
+  <div class="node node-root-left" data-edit="1">通用体系问题</div>
+
+  <!-- Left Wing: Top Primary Node & 3 Stepped Leaves -->
+  <div class="node node-left node-c1" data-edit="1">市场主体机构</div>
+  <div class="leaf leaf-center" style="left: 84px; top: 26px; width: 70px;" data-edit="1">资本集中化</div>
+  <div class="leaf leaf-center" style="left: 18px; top: 48px; width: 138px;" data-edit="1">交易媒介功能弱化消解</div>
+  <div class="leaf leaf-center" style="left: 54px; top: 70px; width: 102px;" data-edit="1">融资成本持续下降</div>
+
+  <!-- Left Wing: Lower 3 Colored Nodes -->
+  <div class="node node-left node-c2" data-edit="1">风险管控机制</div>
+  <div class="node node-left node-c3" data-edit="1">政策调控传导</div>
+  <div class="node node-left node-c4" data-edit="1">区域经济发展差异</div>
+
+  <!-- Right Wing: Top Micro Tier -->
+  <div class="node node-tier tier-micro" data-edit="1">微观个体</div>
+  <div class="leaf leaf-left-align" style="left: 599px; top: 14px; width: 84px;" data-edit="1">宏观均衡方程</div>
+  <div class="leaf leaf-left-align" style="left: 599px; top: 36px; width: 120px;" data-edit="1">需求函数与弹性模型</div>
+  <div class="leaf leaf-left-align" style="left: 598px; top: 64px; width: 34px;" data-edit="1">DMP</div>
+  <div class="leaf leaf-left-align" style="left: 650px; top: 64px; width: 82px;" data-edit="1">搜索匹配模型</div>
+  <div class="leaf leaf-left-align" style="left: 750px; top: 64px; width: 58px;" data-edit="1">均衡分析</div>
+  <div class="node node-eval" data-edit="1">稳定性评估</div>
+
+  <!-- Right Wing: Middle Meso Tier -->
+  <div class="node node-tier tier-meso" data-edit="1">中观层</div>
+  <div class="leaf leaf-left-align" style="left: 592px; top: 105px; width: 92px;" data-edit="1">调控机制：参数</div>
+  <div class="leaf leaf-left-align" style="left: 592px; top: 127px; width: 118px;" data-edit="1">监管成本与隐性制约</div>
+  <div class="leaf leaf-left-align" style="left: 592px; top: 155px; width: 88px;" data-edit="1">长期收益优化</div>
+
+  <!-- Right Wing: Bottom Macro Tier -->
+  <div class="node node-tier tier-macro" data-edit="1">宏观协同层</div>
+  <div class="leaf leaf-center" style="left: 594px; top: 196px; width: 84px;" data-edit="1">最优区域界定</div>
+  <div class="leaf leaf-center" style="left: 696px; top: 196px; width: 134px;" data-edit="1">协同收益边际分析模型</div>
+
+</div>
+</body>
+</html>

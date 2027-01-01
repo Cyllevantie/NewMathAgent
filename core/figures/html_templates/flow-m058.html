@@ -1,0 +1,545 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>flow-m058 四象限顺时针多问题耦合研究路线图</title>
+<style>
+  :root {
+    --canvas-bg: #ffffff;
+    --ink-primary: #000000;
+    --ink-secondary: #1f1f1f;
+    --ink-muted: #595959;
+    --grid-line: #d3d4d5;
+
+    /* Problem 1 Panel Cornflower Blue & Pale Blue Nodes/Arrows */
+    --c1: #90aadb;
+    --c1-soft: #dae2f3;
+    --c1-tint: #bdd7ee;
+    --c1-ink: #31528f;
+
+    /* Problem 2 Soft Sage Green Nodes */
+    --c2: #70ad47;
+    --c2-soft: #e2efd9;
+    --c2-tint: #edf5e7;
+    --c2-ink: #385723;
+
+    /* Problem 3 Lavender-Periwinkle Nodes & Universal Steel-Blue Strokes */
+    --c3: #4672c4;
+    --c3-soft: #c4cbed;
+    --c3-tint: #ededed;
+    --c3-ink: #2f5597;
+
+    /* Problem 4 Warm Pale Cream Panel & Pale Yellow Arrows */
+    --c4: #d9d1cb;
+    --c4-soft: #f6f1ee;
+    --c4-tint: #fff2cc;
+    --c4-ink: #7f6000;
+
+    /* Problem 3 Pale Sky-Blue Panel & Problem 4 Sky-Blue Nodes */
+    --c5: #5b9bd5;
+    --c5-soft: #d3e5ef;
+    --c5-tint: #c5daf0;
+    --c5-ink: #2e5c8a;
+
+    /* Problem 2 Neutral Gray Panel, P1 Chips & Inter-Quadrant Bridge Arrows */
+    --c6: #a5a5a5;
+    --c6-soft: #dbdbdb;
+    --c6-tint: #d8d8d8;
+    --c6-ink: #595959;
+  }
+
+  * {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+  }
+
+  html, body {
+    background: var(--canvas-bg);
+    font-family: "Times New Roman", "Noto Serif SC", "Source Han Serif SC", "STSong", "SimSun", Georgia, serif;
+    color: var(--ink-primary);
+    -webkit-font-smoothing: antialiased;
+  }
+
+  .fig {
+    position: relative;
+    width: 840px;
+    height: 464px;
+    background: var(--canvas-bg);
+    overflow: hidden;
+  }
+
+  /* ==================== OUTER QUADRANT LABELS ==================== */
+  .q-label {
+    position: absolute;
+    font-size: 22.5px;
+    font-weight: 400;
+    line-height: 1.12;
+    color: var(--ink-primary);
+    letter-spacing: 0.2px;
+    z-index: 3;
+    white-space: nowrap;
+  }
+  .q-label.p1 { left: 10px; top: 4px; }
+  .q-label.p2 { left: 446px; top: 4px; }
+  .q-label.p4 { left: 11px; top: 435px; }
+  .q-label.p3 { left: 446px; top: 435px; }
+
+  /* ==================== SHARP-CORNER QUADRANT PANELS ==================== */
+  .panel {
+    position: absolute;
+    width: 400px;
+    height: 193px;
+    border-radius: 0px;
+    z-index: 1;
+  }
+  .panel.p1 {
+    left: 4px;
+    top: 34px;
+    background: var(--c1);
+  }
+  .panel.p2 {
+    left: 436px;
+    top: 34px;
+    background: var(--c6-soft);
+  }
+  .panel.p4 {
+    left: 4px;
+    top: 240px;
+    background: var(--c4-soft);
+    border: 1px solid var(--c4);
+  }
+  .panel.p3 {
+    left: 436px;
+    top: 240px;
+    background: var(--c5-soft);
+    border: 1px solid var(--grid-line);
+  }
+
+  /* ==================== ROUNDED NODE BOXES (FLAT FILL + THIN BLUE STROKE) ==================== */
+  .node {
+    position: absolute;
+    width: 170px;
+    height: 56px;
+    border-radius: 18px;
+    border: 0.85px solid var(--c3);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    padding: 4px 10px;
+    z-index: 2;
+  }
+
+  .node-text {
+    font-size: 16.5px;
+    font-weight: 700;
+    line-height: 1.24;
+    color: var(--ink-primary);
+    letter-spacing: 0.2px;
+  }
+
+  .panel.p1 .node { background: var(--c1-soft); }
+  .panel.p2 .node { background: var(--c2-soft); }
+  .panel.p4 .node { background: var(--c5-tint); }
+  .panel.p3 .node {
+    width: 172px;
+    height: 57px;
+    background: var(--c3-soft);
+  }
+
+  /* ==================== DATA PROCESSING LABEL & 2x2 SHARP GRAY BOXES ==================== */
+  .data-label {
+    position: absolute;
+    text-align: center;
+    font-size: 15.5px;
+    font-weight: 400;
+    line-height: 1.18;
+    color: var(--ink-primary);
+    z-index: 2;
+  }
+  .panel.p1 .data-label { left: 13px; top: 94px; width: 141px; }
+  .panel.p4 .data-label { left: 10px; top: 80px; width: 132px; }
+
+  .chip-grid {
+    position: absolute;
+    left: 13px;
+    top: 119px;
+    width: 141px;
+    height: 64px;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    grid-template-rows: 1fr 1fr;
+    column-gap: 7px;
+    row-gap: 6px;
+    z-index: 2;
+  }
+  .chip {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    border-radius: 0px;
+    background: var(--c6-tint);
+    border: none;
+    font-size: 15.5px;
+    font-weight: 400;
+    line-height: 1.15;
+    color: var(--ink-primary);
+    padding: 0 2px;
+  }
+
+  /* ==================== INLINE SVG LAYERS ==================== */
+  .stack-svg {
+    position: absolute;
+    z-index: 2;
+    overflow: visible;
+  }
+  .p1-stack { left: 21px; top: 10px; width: 122px; height: 80px; }
+  .p4-stack { left: 14px; top: 103px; width: 122px; height: 84px; }
+
+  .inner-arrow-svg {
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 400px;
+    height: 193px;
+    pointer-events: none;
+    z-index: 2;
+  }
+
+  .overlay-svg {
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 840px;
+    height: 464px;
+    pointer-events: none;
+    z-index: 4;
+  }
+</style>
+</head>
+<body>
+<div class="fig">
+
+  <!-- ==================== OUTER QUADRANT LABELS ==================== -->
+  <div class="q-label p1" data-edit="1">问题 1</div>
+  <div class="q-label p2" data-edit="1">问题 2</div>
+  <div class="q-label p4" data-edit="1">问题 4</div>
+  <div class="q-label p3" data-edit="1">问题 3</div>
+
+  <!-- ==================== PANEL 1: PROBLEM 1 (TOP-LEFT) ==================== -->
+  <section class="panel p1">
+    <!-- 5-Layer Isometric Oceanography / GIS Raster Stack -->
+    <svg class="stack-svg p1-stack" viewBox="0 0 124 82" xmlns="http://www.w3.org/2000/svg" aria-label="多源海洋空间栅格叠层">
+      <defs>
+        <clipPath id="p1-c5"><polygon points="42,54 122,54 82,81 2,81" /></clipPath>
+        <clipPath id="p1-c4"><polygon points="42,41 122,41 82,68 2,68" /></clipPath>
+        <clipPath id="p1-c3"><polygon points="42,28 122,28 82,55 2,55" /></clipPath>
+        <clipPath id="p1-c2"><polygon points="42,15 122,15 82,42 2,42" /></clipPath>
+        <clipPath id="p1-c1"><polygon points="42,2 122,2 82,29 2,29" /></clipPath>
+
+        <linearGradient id="p1-dem-g" x1="0%" y1="0%" x2="100%" y2="100%">
+          <stop offset="0%" stop-color="#223149" />
+          <stop offset="55%" stop-color="#31445e" />
+          <stop offset="100%" stop-color="#26374f" />
+        </linearGradient>
+        <linearGradient id="p1-spec-g" x1="8%" y1="50%" x2="94%" y2="50%">
+          <stop offset="0%" stop-color="#172da8" />
+          <stop offset="28%" stop-color="#1860cf" />
+          <stop offset="52%" stop-color="#1ca79e" />
+          <stop offset="72%" stop-color="#38c448" />
+          <stop offset="88%" stop-color="#f6e522" />
+          <stop offset="100%" stop-color="#f0aa18" />
+        </linearGradient>
+        <linearGradient id="p1-cur-g" x1="0%" y1="0%" x2="100%" y2="100%">
+          <stop offset="0%" stop-color="#163b82" />
+          <stop offset="55%" stop-color="#2b64b6" />
+          <stop offset="100%" stop-color="#1e4d94" />
+        </linearGradient>
+        <linearGradient id="p1-wind-g" x1="0%" y1="50%" x2="100%" y2="30%">
+          <stop offset="0%" stop-color="#1a4e99" />
+          <stop offset="48%" stop-color="#3a8ad9" />
+          <stop offset="78%" stop-color="#7ec4f4" />
+          <stop offset="100%" stop-color="#d8eefc" />
+        </linearGradient>
+      </defs>
+
+      <!-- Layer 5 (Bottom): Dark Bathymetry Baseline -->
+      <g clip-path="url(#p1-c5)">
+        <polygon points="42,54 122,54 82,81 2,81" fill="url(#p1-dem-g)" />
+        <path d="M12,77 Q44,67 74,73 T112,59" fill="none" stroke="#4a6380" stroke-width="1.2" opacity="0.7" />
+        <path d="M22,80 Q56,70 86,74" fill="none" stroke="#637b96" stroke-width="0.9" opacity="0.55" />
+        <path d="M90,54 L122,54 L106,65 Q96,62 90,54 Z" fill="#5b5c54" />
+      </g>
+
+      <!-- Layer 4: Rainbow / Viridis Gradient Band -->
+      <g clip-path="url(#p1-c4)">
+        <polygon points="42,41 122,41 82,68 2,68" fill="url(#p1-spec-g)" />
+        <path d="M32,68 L72,41 M56,68 L96,41 M74,68 L114,41" stroke="#ffffff" stroke-width="0.5" opacity="0.28" />
+        <path d="M12,62 Q48,55 88,58" fill="none" stroke="#ffffff" stroke-width="0.9" opacity="0.32" />
+      </g>
+
+      <!-- Layer 3: Ocean Current Streamlines -->
+      <g clip-path="url(#p1-c3)">
+        <polygon points="42,28 122,28 82,55 2,55" fill="url(#p1-cur-g)" />
+        <path d="M14,49 C34,39 54,48 76,37 C90,31 104,34 114,31" fill="none" stroke="#89c4f2" stroke-width="1.4" opacity="0.82" />
+        <path d="M22,53 C46,43 68,51 94,40" fill="none" stroke="#c5e4fc" stroke-width="1" opacity="0.65" />
+        <path d="M30,40 C48,33 66,40 86,31" fill="none" stroke="#6faee8" stroke-width="1.1" opacity="0.68" />
+        <ellipse cx="64" cy="43" rx="14" ry="4" fill="#6fb8f0" opacity="0.25" />
+      </g>
+
+      <!-- Layer 2: Wind & Cloud Velocity Field -->
+      <g clip-path="url(#p1-c2)">
+        <polygon points="42,15 122,15 82,42 2,42" fill="url(#p1-wind-g)" />
+        <ellipse cx="86" cy="24" rx="22" ry="6" fill="#eef7ff" opacity="0.58" />
+        <ellipse cx="52" cy="33" rx="18" ry="5" fill="#70b9f0" opacity="0.42" />
+        <path d="M16,36 C38,26 62,33 96,21 C106,18 114,19 118,18" fill="none" stroke="#ffffff" stroke-width="1.3" opacity="0.72" />
+        <path d="M28,40 C52,32 76,36 100,27" fill="none" stroke="#d4ecff" stroke-width="0.9" opacity="0.68" />
+      </g>
+
+      <!-- Layer 1 (Top): Dark Seafloor DEM with Coastline -->
+      <g clip-path="url(#p1-c1)">
+        <polygon points="42,2 122,2 82,29 2,29" fill="url(#p1-dem-g)" />
+        <path d="M14,24 C32,16 48,22 68,13 C80,8 92,10 100,6" fill="none" stroke="#4f6785" stroke-width="1.1" opacity="0.72" />
+        <path d="M24,27 C42,19 60,24 84,15" fill="none" stroke="#3f5570" stroke-width="1.5" opacity="0.65" />
+        <path d="M36,12 C52,8 68,12 86,5" fill="none" stroke="#5d7796" stroke-width="0.8" opacity="0.58" />
+        <ellipse cx="48" cy="18" rx="11" ry="3.2" fill="#1a2638" opacity="0.45" />
+        <!-- Realistic coastal landmass along upper-right corner -->
+        <path d="M88,2 L122,2 L106,14 C98,13 94,9 88,6 Z" fill="#5e5d52" stroke="#9aa09a" stroke-width="0.55" />
+        <path d="M92,2 L122,2 L110,10 C102,9 97,6 92,2 Z" fill="#73705f" opacity="0.78" />
+      </g>
+    </svg>
+
+    <div class="data-label" data-edit="1">数据预处理</div>
+
+    <div class="chip-grid">
+      <div class="chip" data-edit="1">DEM</div>
+      <div class="chip" data-edit="1">风场</div>
+      <div class="chip" data-edit="1">波浪</div>
+      <div class="chip" data-edit="1">洋流</div>
+    </div>
+
+    <!-- Right Nodes -->
+    <div class="node" style="left: 218px; top: 24px;">
+      <div class="node-text" data-edit="1">目标空间位置<br />预测模型</div>
+    </div>
+
+    <div class="node" style="left: 218px; top: 127px;">
+      <div class="node-text" data-edit="1">空间位置演化<br />微分方程</div>
+    </div>
+
+    <!-- Internal Block Arrows -->
+    <svg class="inner-arrow-svg" viewBox="0 0 400 193" xmlns="http://www.w3.org/2000/svg">
+      <!-- GIS Stack → Top-right node -->
+      <polygon points="160,48.2 191,48.2 191,44.5 198.5,52 191,59.5 191,55.8 160,55.8"
+               fill="var(--c1-tint)" stroke="var(--c1-ink)" stroke-width="0.9" stroke-linejoin="miter" />
+      <!-- Top-right node → Bottom-right node -->
+      <polygon points="299.2,88 306.8,88 306.8,108.5 310.5,108.5 303,116 295.5,108.5 299.2,108.5"
+               fill="var(--c1-tint)" stroke="var(--c1-ink)" stroke-width="0.9" stroke-linejoin="miter" />
+    </svg>
+  </section>
+
+  <!-- ==================== PANEL 2: PROBLEM 2 (TOP-RIGHT) ==================== -->
+  <section class="panel p2">
+    <div class="node" style="left: 7px; top: 24px;">
+      <div class="node-text" data-edit="1">EWM-TOPSIS</div>
+    </div>
+
+    <div class="node" style="left: 219px; top: 24px;">
+      <div class="node-text" data-edit="1">候选搜索装备</div>
+    </div>
+
+    <div class="node" style="left: 7px; top: 127px;">
+      <div class="node-text" data-edit="1">综合评价指标</div>
+    </div>
+
+    <div class="node" style="left: 219px; top: 127px;">
+      <div class="node-text" data-edit="1">优选搜索<br />装备方案</div>
+    </div>
+
+    <!-- Internal Block Arrows -->
+    <svg class="inner-arrow-svg" viewBox="0 0 400 193" xmlns="http://www.w3.org/2000/svg">
+      <!-- Top-right → Top-left -->
+      <polygon points="215,48.2 188,48.2 188,44.5 181,52 188,59.5 188,55.8 215,55.8"
+               fill="var(--c1-tint)" stroke="var(--c1-ink)" stroke-width="0.9" stroke-linejoin="miter" />
+      <!-- Bottom-left → Top-left -->
+      <polygon points="88.2,117.5 95.8,117.5 95.8,96 99.5,96 92,88.5 84.5,96 88.2,96"
+               fill="var(--c1-tint)" stroke="var(--c1-ink)" stroke-width="0.9" stroke-linejoin="miter" />
+      <!-- Top-left → Bottom-right (shallow diagonal matching original) -->
+      <polygon points="166.5,90.5 211.0,113.8 213.6,108.9 217.5,122.6 204.1,127.6 206.7,122.7 162.2,99.5"
+               fill="var(--c1-tint)" stroke="var(--c1-ink)" stroke-width="0.85" stroke-linejoin="miter" />
+    </svg>
+  </section>
+
+  <!-- ==================== PANEL 4: PROBLEM 4 (BOTTOM-LEFT) ==================== -->
+  <section class="panel p4">
+    <div class="node" style="left: 9px; top: 15px;">
+      <div class="node-text" data-edit="1">多主体间<br />交互作用</div>
+    </div>
+
+    <div class="node" style="left: 218px; top: 15px;">
+      <div class="node-text" data-edit="1">修正 SPPM 模型</div>
+    </div>
+
+    <div class="node" style="left: 218px; top: 123px;">
+      <div class="node-text" data-edit="1">环境特征差异<br />对比分析</div>
+    </div>
+
+    <div class="data-label" data-edit="1">数据预处理</div>
+
+    <!-- 5-Layer Isometric Environmental Characteristic Stack -->
+    <svg class="stack-svg p4-stack" viewBox="0 0 124 86" xmlns="http://www.w3.org/2000/svg" aria-label="环境特征差异空间叠层">
+      <defs>
+        <clipPath id="p4-c5"><polygon points="42,58 122,58 82,84 2,84" /></clipPath>
+        <clipPath id="p4-c4"><polygon points="42,44 122,44 82,70 2,70" /></clipPath>
+        <clipPath id="p4-c3"><polygon points="42,30 122,30 82,56 2,56" /></clipPath>
+        <clipPath id="p4-c2"><polygon points="42,16 122,16 82,42 2,42" /></clipPath>
+        <clipPath id="p4-c1"><polygon points="42,2 122,2 82,28 2,28" /></clipPath>
+
+        <linearGradient id="p4-base-g" x1="0%" y1="0%" x2="100%" y2="100%">
+          <stop offset="0%" stop-color="#224a3f" />
+          <stop offset="45%" stop-color="#2c445c" />
+          <stop offset="100%" stop-color="#2a3748" />
+        </linearGradient>
+        <linearGradient id="p4-spec-g" x1="8%" y1="50%" x2="94%" y2="50%">
+          <stop offset="0%" stop-color="#193ab5" />
+          <stop offset="30%" stop-color="#1c78c8" />
+          <stop offset="56%" stop-color="#24b37a" />
+          <stop offset="78%" stop-color="#7fd43b" />
+          <stop offset="100%" stop-color="#f6e624" />
+        </linearGradient>
+        <linearGradient id="p4-mid-g" x1="0%" y1="50%" x2="100%" y2="30%">
+          <stop offset="0%" stop-color="#2b3d57" />
+          <stop offset="64%" stop-color="#4e5d70" />
+          <stop offset="100%" stop-color="#b4bcc2" />
+        </linearGradient>
+        <linearGradient id="p4-sst-g" x1="5%" y1="60%" x2="95%" y2="25%">
+          <stop offset="0%" stop-color="#f27a54" />
+          <stop offset="45%" stop-color="#f8a880" />
+          <stop offset="76%" stop-color="#fae2d0" />
+          <stop offset="100%" stop-color="#d8d9d6" />
+        </linearGradient>
+        <linearGradient id="p4-vort-g" x1="0%" y1="0%" x2="100%" y2="100%">
+          <stop offset="0%" stop-color="#1b3c68" />
+          <stop offset="55%" stop-color="#1c5684" />
+          <stop offset="100%" stop-color="#223e5c" />
+        </linearGradient>
+      </defs>
+
+      <!-- Layer 5 (Bottom): Coastal Bathymetry -->
+      <g clip-path="url(#p4-c5)">
+        <polygon points="42,58 122,58 82,84 2,84" fill="url(#p4-base-g)" />
+        <ellipse cx="42" cy="76" rx="22" ry="6" fill="#2e8e5c" opacity="0.55" />
+        <path d="M14,80 Q48,70 86,74 T114,62" fill="none" stroke="#6aa888" stroke-width="1" opacity="0.58" />
+      </g>
+
+      <!-- Layer 4: Spectrum Band Differences -->
+      <g clip-path="url(#p4-c4)">
+        <polygon points="42,44 122,44 82,70 2,70" fill="url(#p4-spec-g)" />
+        <path d="M36,70 L74,44 M62,70 L100,44" stroke="#ffffff" stroke-width="0.5" opacity="0.28" />
+      </g>
+
+      <!-- Layer 3: Gray-Navy Ocean & Shelf Baseline -->
+      <g clip-path="url(#p4-c3)">
+        <polygon points="42,30 122,30 82,56 2,56" fill="url(#p4-mid-g)" />
+        <path d="M18,50 Q52,40 88,43" fill="none" stroke="#7c8fa3" stroke-width="1.1" opacity="0.6" />
+        <path d="M78,30 L122,30 L102,44 C90,42 84,36 78,30 Z" fill="#c5cacd" opacity="0.72" />
+      </g>
+
+      <!-- Layer 2: Warm Coral-Salmon Thermal Field (SST) -->
+      <g clip-path="url(#p4-c2)">
+        <polygon points="42,16 122,16 82,42 2,42" fill="url(#p4-sst-g)" />
+        <ellipse cx="46" cy="31" rx="20" ry="6.5" fill="#ee6c47" opacity="0.68" />
+        <ellipse cx="74" cy="24" rx="18" ry="5" fill="#fbe3cf" opacity="0.65" />
+        <path d="M12,37 C34,27 58,34 86,23" fill="none" stroke="#ffd8b8" stroke-width="1.2" opacity="0.72" />
+        <path d="M90,16 L122,16 L106,27 C98,25 94,20 90,16 Z" fill="#a8a9a6" opacity="0.82" />
+      </g>
+
+      <!-- Layer 1 (Top): Mesoscale Vorticity / Chlorophyll Swirl Field -->
+      <g clip-path="url(#p4-c1)">
+        <polygon points="42,2 122,2 82,28 2,28" fill="url(#p4-vort-g)" />
+        <!-- Swirling cyan / emerald / lime eddies -->
+        <ellipse cx="38" cy="19" rx="16" ry="5.5" fill="#2ec262" opacity="0.76" />
+        <ellipse cx="64" cy="12" rx="15" ry="4.5" fill="#28b8c4" opacity="0.74" />
+        <ellipse cx="52" cy="15" rx="9" ry="2.8" fill="#c6eb38" opacity="0.78" />
+        <ellipse cx="82" cy="10" rx="10" ry="3.2" fill="#4ad45c" opacity="0.65" />
+        <path d="M14,23 C30,11 46,24 64,12 C76,5 88,12 96,6" fill="none" stroke="#d8f658" stroke-width="1.3" opacity="0.85" />
+        <path d="M24,25 C42,16 58,22 76,14" fill="none" stroke="#68e2d8" stroke-width="1.1" opacity="0.78" />
+        <!-- Dark coastline on upper-right -->
+        <path d="M92,2 L122,2 L106,13 C99,11 95,7 92,2 Z" fill="#4d555e" />
+      </g>
+    </svg>
+
+    <!-- Internal Block Arrows (Pale Yellow + Dark Blue Stroke) -->
+    <svg class="inner-arrow-svg" viewBox="0 0 400 193" xmlns="http://www.w3.org/2000/svg">
+      <!-- Top-left → Top-right -->
+      <polygon points="185,39.2 203.5,39.2 203.5,35.5 210.5,43 203.5,50.5 203.5,46.8 185,46.8"
+               fill="var(--c4-tint)" stroke="var(--c1-ink)" stroke-width="0.9" stroke-linejoin="miter" />
+      <!-- Bottom-right → Top-right -->
+      <polygon points="299.2,107.5 306.8,107.5 306.8,86 310.5,86 303,78.5 295.5,86 299.2,86"
+               fill="var(--c4-tint)" stroke="var(--c1-ink)" stroke-width="0.9" stroke-linejoin="miter" />
+      <!-- Bottom-left stack → Bottom-right -->
+      <polygon points="145,148.2 188,148.2 188,144.5 195.5,152 188,159.5 188,155.8 145,155.8"
+               fill="var(--c4-tint)" stroke="var(--c1-ink)" stroke-width="0.9" stroke-linejoin="miter" />
+    </svg>
+  </section>
+
+  <!-- ==================== PANEL 3: PROBLEM 3 (BOTTOM-RIGHT) ==================== -->
+  <section class="panel p3">
+    <div class="node" style="left: 9px; top: 15px;">
+      <div class="node-text" data-edit="1">Monte Carlo 仿真</div>
+    </div>
+
+    <div class="node" style="left: 217px; top: 15px;">
+      <div class="node-text" data-edit="1">环形搜索策略</div>
+    </div>
+
+    <div class="node" style="left: 9px; top: 102px;">
+      <div class="node-text" data-edit="1">目标搜寻发现<br />概率函数</div>
+    </div>
+
+    <div class="node" style="left: 217px; top: 102px;">
+      <div class="node-text" data-edit="1">装备初始<br />布设点位</div>
+    </div>
+
+    <!-- Internal Block Arrows (Light Gray Fill + Crisp Steel-Blue Stroke) -->
+    <svg class="inner-arrow-svg" viewBox="0 0 400 193" xmlns="http://www.w3.org/2000/svg">
+      <!-- Top-left → Top-right -->
+      <polygon points="184,39.7 207,39.7 207,36 214,43.5 207,51 207,47.3 184,47.3"
+               fill="var(--c3-tint)" stroke="var(--c3)" stroke-width="0.9" stroke-linejoin="miter" />
+      <!-- Top-right → Bottom-right -->
+      <polygon points="299.2,76.5 306.8,76.5 306.8,91.5 310.5,91.5 303,97.8 295.5,91.5 299.2,91.5"
+               fill="var(--c3-tint)" stroke="var(--c3)" stroke-width="0.9" stroke-linejoin="miter" />
+      <!-- Bottom-right → Bottom-left -->
+      <polygon points="213.5,126.7 192,126.7 192,123 185,130.5 192,138 192,134.3 213.5,134.3"
+               fill="var(--c3-tint)" stroke="var(--c3)" stroke-width="0.9" stroke-linejoin="miter" />
+      <!-- Top-left → Bottom-left -->
+      <polygon points="91.2,76.5 98.8,76.5 98.8,91.5 102.5,91.5 95,97.8 87.5,91.5 91.2,91.5"
+               fill="var(--c3-tint)" stroke="var(--c3)" stroke-width="0.9" stroke-linejoin="miter" />
+    </svg>
+  </section>
+
+  <!-- ==================== INTER-QUADRANT BRIDGE ARROWS (FLAT SOLID GRAY) ==================== -->
+  <svg class="overlay-svg" viewBox="0 0 840 464" xmlns="http://www.w3.org/2000/svg" aria-label="跨象限耦合传递箭头">
+    <!-- 1. P1 → P2 (Horizontal Right) -->
+    <polygon points="399,188 433,188 433,184.5 440,193 433,201.5 433,198 399,198"
+             fill="var(--c6)" />
+
+    <!-- 2. P1 → P4 (Vertical Down, aligned with P1/P4 right-column axis x=307) -->
+    <polygon points="302,220.5 312,220.5 312,241.5 315.5,241.5 307,248.5 298.5,241.5 302,241.5"
+             fill="var(--c6)" />
+
+    <!-- 3. P2 → P3 (Vertical Down, aligned with P2/P3 right-column axis x=740) -->
+    <polygon points="735,221 745,221 745,242 748.5,242 740,249 731.5,242 735,242"
+             fill="var(--c6)" />
+
+    <!-- 4. P1 → P3 (Shallow Diagonal Down-Right) -->
+    <polygon points="398.2,219.6 426.3,234.6 428.1,231.2 431.2,242.5 420.1,246.2 421.9,242.8 393.8,227.8"
+             fill="var(--c6)" />
+  </svg>
+
+</div>
+</body>
+</html>

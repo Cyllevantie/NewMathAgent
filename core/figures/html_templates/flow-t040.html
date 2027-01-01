@@ -1,0 +1,400 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>四任务耦合预测与因果推断研究框架图</title>
+<style>
+  :root {
+    --canvas-bg: #ffffff;
+    --ink-primary: #0d0d0d;
+    --ink-secondary: #2b2b2b;
+    --ink-muted: #7d7c77;
+    --grid-line: #8aa3b7;
+
+    /* Exact eyedropped native palette — fully live-recolorable */
+    --c1: #2e75b5;
+    --c1-soft: #edf4fa;
+    --c1-tint: #bdd7ee;
+    --c1-ink: #1f4e78;
+
+    --c2: #c35a11;
+    --c2-soft: #fff9e5;
+    --c2-tint: #f4d8b8;
+    --c2-ink: #8a3d08;
+
+    --c3: #538234;
+    --c3-soft: #eff6eb;
+    --c3-tint: #c5e0b3;
+    --c3-mid: #a8d18d;
+    --c3-ink: #385a22;
+
+    --c4: #fda1a5;
+    --c4-soft: #fdecec;
+    --c4-tint: #fecfd1;
+    --c4-ink: #e86b5e;
+
+    --c5: #7d7c77;
+    --c5-soft: #f2f1ef;
+    --c5-tint: #d6d5d1;
+    --c5-ink: #4a4945;
+
+    --c6: #223089;
+    --c6-soft: #eef2fb;
+    --c6-tint: #c1d3f1;
+    --c6-ink: #1a2468;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body {
+    margin: 0;
+    padding: 0;
+    background: var(--canvas-bg);
+    font-family: "Times New Roman", "Noto Serif SC", "Source Han Serif SC", "STSong", "SimSun", Georgia, serif;
+    -webkit-font-smoothing: antialiased;
+  }
+  body {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    min-height: 100vh;
+  }
+
+  .fig {
+    width: 800px;
+    height: 463px;
+    background: var(--canvas-bg);
+    color: var(--ink-primary);
+    position: relative;
+    overflow: hidden;
+  }
+
+  /* Full-canvas background frames & overlay connectors */
+  .bg-svg, .fg-svg {
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 800px;
+    height: 463px;
+    pointer-events: none;
+  }
+  .bg-svg { z-index: 1; }
+  .nodes-layer {
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 800px;
+    height: 463px;
+    z-index: 2;
+  }
+  .fg-svg { z-index: 3; }
+
+  /* Common typography: authentic bold italic academic serif */
+  .t-base {
+    position: absolute;
+    font-family: "Times New Roman", "Noto Serif SC", "Source Han Serif SC", "STSong", "SimSun", Georgia, serif;
+    font-weight: 700;
+    font-style: italic;
+    color: var(--ink-primary);
+    line-height: 1.18;
+  }
+
+  /* Outer task titles */
+  .task-title {
+    font-size: 14.2px;
+    line-height: 1.24;
+    letter-spacing: 0.1px;
+    color: var(--ink-primary);
+  }
+
+  /* Sharp 90-degree flat solid boxes (zero border-radius, zero border, zero shadow) */
+  .box {
+    position: absolute;
+    border-radius: 0px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    font-family: "Times New Roman", "Noto Serif SC", "Source Han Serif SC", "STSong", "SimSun", Georgia, serif;
+    font-weight: 700;
+    font-style: italic;
+    font-size: 12.2px;
+    line-height: 1.15;
+    padding: 0 2px;
+    white-space: nowrap;
+  }
+  .box.multiline {
+    white-space: normal;
+    line-height: 1.14;
+    padding: 1px 3px;
+  }
+
+  /* Color classes mapped directly to native palette tokens */
+  .b-navy { background: var(--c1-ink); color: #ffffff; }
+  .b-grey { background: var(--c5); color: #ffffff; }
+  .b-green-mid { background: var(--c3-mid); color: var(--ink-primary); }
+  .b-green-mid-w { background: var(--c3-mid); color: #ffffff; }
+  .b-orange { background: var(--c2); color: #ffffff; font-size: 12.5px; }
+
+  .b-sky { background: var(--c1-tint); color: var(--ink-primary); }
+  .b-peri { background: var(--c6-tint); color: var(--ink-primary); }
+  .b-cerulean { background: var(--c1); color: #ffffff; font-size: 12.4px; }
+
+  .b-forest { background: var(--c3); color: #ffffff; }
+  .b-sage { background: var(--c3-tint); color: var(--ink-primary); }
+
+  .b-pink { background: var(--c4-tint); color: var(--ink-primary); }
+  .b-pink-w { background: var(--c4-tint); color: #ffffff; }
+  .b-coral { background: var(--c4); color: var(--ink-primary); font-size: 12.4px; }
+
+  /* Plain text labels inside panels */
+  .lbl {
+    font-size: 12.2px;
+    text-align: center;
+    line-height: 1.2;
+  }
+  .lbl-left {
+    font-size: 12.2px;
+    text-align: left;
+    line-height: 1.18;
+    white-space: nowrap;
+  }
+  .lbl-green {
+    color: var(--c3);
+  }
+  .lbl-coral {
+    font-size: 12.2px;
+    color: var(--c4-ink);
+    text-align: left;
+    line-height: 1.15;
+    white-space: nowrap;
+  }
+  .lbl-indigo {
+    color: var(--c6);
+    font-size: 13.6px;
+    text-align: center;
+    white-space: nowrap;
+  }
+  .lbl-subhead {
+    font-size: 12.5px;
+    text-align: center;
+    white-space: nowrap;
+  }
+  .lbl-right-out {
+    font-size: 12.2px;
+    text-align: left;
+    line-height: 1.32;
+  }
+</style>
+</head>
+<body>
+<div class="fig">
+
+  <!-- ==================== LAYER 1: PANEL BACKGROUNDS & DASHED FRAMES ==================== -->
+  <svg class="bg-svg" viewBox="0 0 800 463" xmlns="http://www.w3.org/2000/svg">
+    <!-- Task 1 Top-Left Panel (Warm Cream) -->
+    <rect x="14" y="44" width="362" height="161" fill="var(--c2-soft)" stroke="var(--ink-primary)" stroke-width="2.4" stroke-dasharray="9 7.5"/>
+    <!-- Task 1 Inner Dashed Green Box (Basic Models) -->
+    <rect x="36" y="135" width="148" height="64" fill="var(--c3-soft)" stroke="var(--c3)" stroke-width="1.2" stroke-dasharray="5 3"/>
+
+    <!-- Task 2 Bottom-Left Panel (Ice Blue) -->
+    <rect x="14" y="224" width="362" height="183" fill="var(--c1-soft)" stroke="var(--ink-primary)" stroke-width="2.4" stroke-dasharray="9 7.5"/>
+
+    <!-- Task 3 Top-Right Panel (Pale Mint Green) -->
+    <rect x="432" y="44" width="354" height="161" fill="var(--c3-soft)" stroke="var(--ink-primary)" stroke-width="2.4" stroke-dasharray="9 7.5"/>
+
+    <!-- Task 4 Bottom-Right Panel (Blush Pink) -->
+    <rect x="432" y="224" width="354" height="183" fill="var(--c4-soft)" stroke="var(--ink-primary)" stroke-width="2.4" stroke-dasharray="9 7.5"/>
+    <!-- Task 4 Inner Rounded Dashed Box (Causal Inference Model) -->
+    <rect x="568" y="246" width="122" height="148" rx="22" ry="22" fill="none" stroke="var(--ink-primary)" stroke-width="1" stroke-dasharray="2.5 1.8"/>
+  </svg>
+
+  <!-- ==================== LAYER 2: HTML TEXT & BOX NODES ==================== -->
+  <div class="nodes-layer">
+
+    <!-- ===== OUTER TASK TITLES ===== -->
+    <div class="t-base task-title" style="left:16px; top:16px; width:358px; text-align:left;" data-edit="1">任务 1：目标期综合指标集成预测模型</div>
+    <div class="t-base task-title" style="left:432px; top:4px; width:354px; text-align:center;" data-edit="1">任务 3：细分项目结构与核心绩效<br>产出关系的探索性分析</div>
+    <div class="t-base task-title" style="left:14px; top:414px; width:362px; text-align:center;" data-edit="1">任务 2：面向“零突破”潜在对象的<br>多维特征分析与预测模型</div>
+    <div class="t-base task-title" style="left:432px; top:414px; width:354px; text-align:center;" data-edit="1">任务 4：“核心干预因子”效应及其对<br>综合绩效影响的因果推断分析</div>
+
+    <!-- ===== TASK 1 NODES ===== -->
+    <!-- Left 3 navy boxes -->
+    <div class="box b-navy" style="left:25px; top:54px; width:66px; height:18px;" data-edit="1">对象组 A</div>
+    <div class="box b-navy" style="left:25px; top:76px; width:66px; height:18px;" data-edit="1">对象组 B</div>
+    <div class="box b-navy" style="left:25px; top:98px; width:66px; height:18px;" data-edit="1">对象组 C</div>
+
+    <!-- Right 3 navy boxes -->
+    <div class="box b-navy" style="left:298px; top:54px; width:66px; height:18px;" data-edit="1">对象组 D</div>
+    <div class="box b-navy" style="left:298px; top:76px; width:66px; height:18px;" data-edit="1">对象组 E</div>
+    <div class="box b-navy" style="left:298px; top:98px; width:66px; height:18px;" data-edit="1">对象组 F</div>
+
+    <!-- Center Prediction Interval -->
+    <div class="t-base lbl-subhead" style="left:124px; top:48px; width:140px;" data-edit="1">预测置信区间</div>
+    <div class="box b-grey" style="left:124px; top:66px; width:140px; height:19px;" data-edit="1">潜在上升趋势群体</div>
+    <div class="box b-grey" style="left:124px; top:91px; width:140px; height:19px;" data-edit="1">潜在回落趋势群体</div>
+
+    <!-- Bottom-left Basic Models -->
+    <div class="t-base lbl-subhead" style="left:36px; top:119px; width:148px;" data-edit="1">基学习器集合</div>
+    <div class="box b-green-mid" style="left:43px; top:140px; width:76px; height:16px;" data-edit="1">LightGBM</div>
+    <div class="box b-green-mid" style="left:126px; top:140px; width:48px; height:16px;" data-edit="1">SVM</div>
+    <div class="box b-green-mid" style="left:74px; top:160px; width:72px; height:16px;" data-edit="1">XGBoost</div>
+    <div class="box b-green-mid" style="left:64px; top:180px; width:92px; height:16px;" data-edit="1">RandomForest</div>
+
+    <!-- Stacking label above horizontal arrow -->
+    <div class="t-base lbl" style="left:159px; top:169px; width:54px;" data-edit="1">Stacking</div>
+
+    <!-- Right 2 burnt-orange boxes -->
+    <div class="box b-orange" style="left:214px; top:135px; width:150px; height:23px;" data-edit="1">Bootstrap 抽样法</div>
+    <div class="box b-orange" style="left:214px; top:173px; width:150px; height:23px;" data-edit="1">目标期指标预测</div>
+
+    <!-- ===== TASK 2 NODES ===== -->
+    <!-- Left 4 stacked boxes -->
+    <div class="box b-sky multiline" style="left:35px; top:245px; width:99px; height:32px;" data-edit="1">参与规模<br>动态变化特征</div>
+    <div class="box b-sky" style="left:35px; top:290px; width:99px; height:25px;" data-edit="1">易突破细分维度</div>
+    <div class="box b-peri" style="left:35px; top:329px; width:99px; height:25px;" data-edit="1">衍生构造特征</div>
+    <div class="box b-peri" style="left:35px; top:364px; width:99px; height:25px;" data-edit="1">加权融合特征</div>
+
+    <!-- Middle-top sky box -->
+    <div class="box b-sky multiline" style="left:169px; top:264px; width:99px; height:34px;" data-edit="1">有望实现首次<br>突破的目标群体</div>
+
+    <!-- Right numbered list (5 items) -->
+    <div class="t-base lbl-left" style="left:301px; top:242px; width:71px;" data-edit="1">1 潜力对象A</div>
+    <div class="t-base lbl-left" style="left:301px; top:259px; width:71px;" data-edit="1">2 潜力对象B</div>
+    <div class="t-base lbl-left" style="left:301px; top:276px; width:71px;" data-edit="1">3 潜力对象C</div>
+    <div class="t-base lbl-left" style="left:301px; top:293px; width:71px;" data-edit="1">4 潜力对象D</div>
+    <div class="t-base lbl-left" style="left:301px; top:310px; width:71px;" data-edit="1">5 潜力对象E</div>
+
+    <!-- Bottom-center Stacking model text -->
+    <div class="t-base lbl-indigo" style="left:161px; top:351px; width:114px;" data-edit="1">Stacking 集成模型</div>
+
+    <!-- Bottom-right Prediction box -->
+    <div class="box b-cerulean" style="left:271px; top:374px; width:98px; height:22px;" data-edit="1">预测结果输出</div>
+
+    <!-- ===== TASK 3 NODES ===== -->
+    <!-- Top half -->
+    <div class="t-base lbl" style="left:438px; top:53px; width:93px;" data-edit="1">细分维度配置与<br>核心绩效产出的<br>关联机制分析</div>
+    <div class="box b-forest multiline" style="left:547px; top:61px; width:66px; height:32px;" data-edit="1">相关性<br>定量分析</div>
+    <div class="t-base lbl-left" style="left:624px; top:56px; width:38px;" data-edit="1">r &gt; 0.6</div>
+    <div class="t-base lbl-left" style="left:624px; top:80px; width:38px;" data-edit="1">r &lt; 0.2</div>
+    <div class="box b-sage" style="left:664px; top:55px; width:56px; height:19px;" data-edit="1">主导维度</div>
+    <div class="box b-sage" style="left:724px; top:55px; width:56px; height:19px;" data-edit="1">协同维度</div>
+    <div class="box b-sage" style="left:664px; top:79px; width:116px; height:19px;" data-edit="1">低敏边缘维度</div>
+
+    <!-- Middle-right important label -->
+    <div class="t-base lbl" style="left:633px; top:101px; width:54px;" data-edit="1">关键因子</div>
+
+    <!-- Bottom half -->
+    <div class="t-base lbl lbl-green" style="left:438px; top:133px; width:93px;" data-edit="1">不同类别主体的<br>最核心驱动<br>特征识别</div>
+    <div class="box b-green-mid-w" style="left:556px; top:118px; width:82px; height:18px;" data-edit="1">SHAP (类别A)</div>
+    <div class="box b-green-mid-w" style="left:556px; top:146px; width:82px; height:18px;" data-edit="1">SHAP (类别B)</div>
+    <div class="box b-green-mid-w" style="left:556px; top:174px; width:82px; height:18px;" data-edit="1">SHAP (类别C)</div>
+
+    <div class="box b-sage" style="left:673px; top:118px; width:103px; height:18px;" data-edit="1">主导维度 A</div>
+    <div class="box b-sage" style="left:673px; top:146px; width:103px; height:18px;" data-edit="1">主导维度 B</div>
+    <div class="box b-sage" style="left:673px; top:174px; width:50px; height:18px;" data-edit="1">维度 C</div>
+    <div class="box b-sage" style="left:728px; top:174px; width:48px; height:18px;" data-edit="1">维度 D</div>
+
+    <!-- ===== TASK 4 NODES ===== -->
+    <!-- Left 3 variable groups -->
+    <div class="t-base lbl-coral" style="left:444px; top:240px; width:99px;" data-edit="1">因变量 (Y)</div>
+    <div class="box b-pink" style="left:444px; top:257px; width:99px; height:24px;" data-edit="1">综合绩效指标</div>
+
+    <div class="t-base lbl-coral" style="left:444px; top:290px; width:99px;" data-edit="1">核心自变量 (X)</div>
+    <div class="box b-pink multiline" style="left:444px; top:307px; width:99px; height:31px;" data-edit="1">核心干预因子<br>作用强度</div>
+
+    <div class="t-base lbl-coral" style="left:444px; top:346px; width:99px;" data-edit="1">控制变量 (Z)</div>
+    <div class="box b-pink multiline" style="left:444px; top:363px; width:99px; height:31px;" data-edit="1">基础规模与<br>情景协变量</div>
+
+    <!-- Center Causal Inference Model contents -->
+    <div class="t-base lbl-subhead" style="left:572px; top:255px; width:114px;" data-edit="1">因果推断模型</div>
+    <div class="box b-coral" style="left:592px; top:276px; width:74px; height:22px;" data-edit="1">PSM-DID</div>
+    <div class="box b-pink-w" style="left:574px; top:324px; width:110px; height:21px;" data-edit="1">倾向得分匹配</div>
+    <div class="box b-pink-w" style="left:574px; top:354px; width:110px; height:21px;" data-edit="1">双重差分估计</div>
+
+    <!-- Far-right output text -->
+    <div class="t-base lbl-right-out" style="left:714px; top:276px; width:68px;" data-edit="1">定量评估<br>“核心干预”<br>效应对综合<br>绩效指标的<br>净影响幅度</div>
+
+  </div>
+
+  <!-- ==================== LAYER 3: ARROWS, BRACKETS & CONNECTORS ==================== -->
+  <svg class="fg-svg" viewBox="0 0 800 463" xmlns="http://www.w3.org/2000/svg">
+    <defs>
+      <marker id="arr-k" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="6.5" markerHeight="6.5" orient="auto">
+        <path d="M0.5,1 L7.2,4 L0.5,7 L2,4 Z" fill="var(--ink-primary)"/>
+      </marker>
+      <marker id="arr-g" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="6.5" markerHeight="6.5" orient="auto">
+        <path d="M0.5,1 L7.2,4 L0.5,7 L2,4 Z" fill="var(--c3)"/>
+      </marker>
+    </defs>
+
+    <!-- ===== CENTRAL CROSS-PANEL DIVERGING ARROWS ===== -->
+    <line x1="378" y1="189" x2="425" y2="152" stroke="var(--ink-primary)" stroke-width="1.3" marker-end="url(#arr-k)"/>
+    <line x1="378" y1="189" x2="422" y2="240" stroke="var(--ink-primary)" stroke-width="1.3" marker-end="url(#arr-k)"/>
+
+    <!-- ===== TASK 1 CONNECTORS ===== -->
+    <!-- Left dashed bracket ] & upward-right arrow to Possible Improve -->
+    <path d="M93,63 L99,63 L99,107 L93,107" fill="none" stroke="var(--ink-primary)" stroke-width="1.15" stroke-dasharray="4 2.5"/>
+    <line x1="99" y1="85" x2="122" y2="75" stroke="var(--ink-primary)" stroke-width="1.15" marker-end="url(#arr-k)"/>
+
+    <!-- Right dashed bracket [ & downward-left arrow to Possible Decline -->
+    <path d="M296,63 L290,63 L290,107 L296,107" fill="none" stroke="var(--ink-primary)" stroke-width="1.15" stroke-dasharray="4 2.5"/>
+    <line x1="290" y1="85" x2="266" y2="100" stroke="var(--ink-primary)" stroke-width="1.15" marker-end="url(#arr-k)"/>
+
+    <!-- Horizontal Stacking arrow from Basic Models to 2028 Prediction -->
+    <line x1="160" y1="188" x2="212" y2="188" stroke="var(--ink-primary)" stroke-width="1.15" marker-end="url(#arr-k)"/>
+
+    <!-- Hollow white upward block arrow #1 (Prediction -> Bootstrap) -->
+    <polygon points="289,161 280,167 285.5,167 285.5,171.5 292.5,171.5 292.5,167 298,167" fill="#ffffff" stroke="var(--ink-primary)" stroke-width="1.2" stroke-linejoin="miter"/>
+
+    <!-- Hollow white upward block arrow #2 (Bootstrap -> Prediction Interval) -->
+    <polygon points="289,117 280,124 285.5,124 285.5,131 292.5,131 292.5,124 298,124" fill="#ffffff" stroke="var(--ink-primary)" stroke-width="1.2" stroke-linejoin="miter"/>
+
+    <!-- ===== TASK 2 CONNECTORS ===== -->
+    <!-- Converging solid lines from top 2 left boxes to middle box -->
+    <line x1="134" y1="261" x2="169" y2="281" stroke="var(--ink-primary)" stroke-width="1.2"/>
+    <line x1="134" y1="302.5" x2="169" y2="281" stroke="var(--ink-primary)" stroke-width="1.2"/>
+
+    <!-- Soft grey-blue stem + concave-right arc to 5-item list -->
+    <line x1="268" y1="281" x2="290" y2="281" stroke="var(--grid-line)" stroke-width="1.4"/>
+    <path d="M298,244 Q279,281 298,321" fill="none" stroke="var(--grid-line)" stroke-width="1.5" stroke-linecap="round"/>
+
+    <!-- Bottom-left dashed bracket ] & horizontal arrow to Stacking model -->
+    <path d="M137,341 L144,341 L144,376 L137,376" fill="none" stroke="var(--ink-primary)" stroke-width="1.15" stroke-dasharray="4 2.5"/>
+    <line x1="147" y1="359" x2="160" y2="359" stroke="var(--ink-primary)" stroke-width="1.15" marker-end="url(#arr-k)"/>
+
+    <!-- Upward solid arrow from Stacking model to middle box -->
+    <line x1="218" y1="346" x2="218" y2="302" stroke="var(--ink-primary)" stroke-width="1.15" marker-end="url(#arr-k)"/>
+
+    <!-- ===== TASK 3 CONNECTORS ===== -->
+    <!-- Short horizontal arrow to Correlation Analysis -->
+    <line x1="533" y1="77" x2="545" y2="77" stroke="var(--ink-primary)" stroke-width="1.15" marker-end="url(#arr-k)"/>
+
+    <!-- Green dashed left-facing bracket [ for r>0.6 / r<0.2 -->
+    <path d="M621,63 L617,63 L617,90 L621,90" fill="none" stroke="var(--c3)" stroke-width="1.1" stroke-dasharray="3.5 2.5"/>
+
+    <!-- 3 diverging green dashed arrows to SHAP boxes -->
+    <line x1="533" y1="155" x2="553" y2="127" stroke="var(--c3)" stroke-width="1.2" stroke-dasharray="4 2.5" marker-end="url(#arr-g)"/>
+    <line x1="533" y1="155" x2="553" y2="155" stroke="var(--c3)" stroke-width="1.2" stroke-dasharray="4 2.5" marker-end="url(#arr-g)"/>
+    <line x1="533" y1="155" x2="553" y2="183" stroke="var(--c3)" stroke-width="1.2" stroke-dasharray="4 2.5" marker-end="url(#arr-g)"/>
+
+    <!-- 3 hollow white right-pointing block arrows (SHAP -> outputs) -->
+    <polygon points="647,124.5 656.5,124.5 656.5,121.5 664,127 656.5,132.5 656.5,129.5 647,129.5" fill="#ffffff" stroke="var(--ink-primary)" stroke-width="1.2" stroke-linejoin="miter"/>
+    <polygon points="647,152.5 656.5,152.5 656.5,149.5 664,155 656.5,160.5 656.5,157.5 647,157.5" fill="#ffffff" stroke="var(--ink-primary)" stroke-width="1.2" stroke-linejoin="miter"/>
+    <polygon points="647,180.5 656.5,180.5 656.5,177.5 664,183 656.5,188.5 656.5,185.5 647,185.5" fill="#ffffff" stroke="var(--ink-primary)" stroke-width="1.2" stroke-linejoin="miter"/>
+
+    <!-- ===== TASK 4 CONNECTORS ===== -->
+    <!-- 3 converging coral-pink lines from variable boxes to rounded dashed container -->
+    <line x1="543" y1="269" x2="568" y2="322" stroke="var(--c4)" stroke-width="1.4"/>
+    <line x1="543" y1="322.5" x2="568" y2="322" stroke="var(--c4)" stroke-width="1.4"/>
+    <line x1="543" y1="378.5" x2="568" y2="322" stroke="var(--c4)" stroke-width="1.4"/>
+
+    <!-- Hollow white downward block arrow (PSM-DID -> PSM / DID) -->
+    <polygon points="626,303 632,303 632,311 636,311 629,318.5 622,311 626,311" fill="#ffffff" stroke="var(--ink-primary)" stroke-width="1.2" stroke-linejoin="miter"/>
+
+    <!-- Solid coral-pink right-pointing block arrow (Causal container -> output text) -->
+    <polygon points="695,319.5 704,319.5 704,315 711.5,323 704,331 704,326.5 695,326.5" fill="var(--c4)"/>
+  </svg>
+
+</div>
+</body>
+</html>

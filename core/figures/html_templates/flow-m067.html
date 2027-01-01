@@ -1,0 +1,1022 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>flow-m067 多阶段动态势能演化、统计检验与泛化验证路线图</title>
+<style>
+:root {
+  --canvas-bg: #ffffff;
+  --ink-primary: #1a1a1a;
+  --ink-secondary: #333333;
+  --ink-muted: #595959;
+  --grid-line: #d4dbe6;
+
+  /* c1: Task 1 azure blue & Run-Test X blue */
+  --c1: #429be0;
+  --c1-soft: #eaeef5;
+  --c1-tint: #b8d3ee;
+  --c1-ink: #275e96;
+
+  /* c2: Task 4 vivid orange, Task 1 warm peach (-tint), Task 5 cream memo (-soft) */
+  --c2: #ec8b44;
+  --c2-soft: #fdfce8;
+  --c2-tint: #f5ba83;
+  --c2-ink: #8f4a16;
+
+  /* c3: Tennis orb lime-green accent */
+  --c3: #7bc142;
+  --c3-soft: #f2f9eb;
+  --c3-tint: #a9de67;
+  --c3-ink: #4f8c22;
+
+  /* c4: Task 1 coral-salmon & Run-Test Y crimson */
+  --c4: #ea7455;
+  --c4-soft: #fdeeed;
+  --c4-tint: #f4b2a2;
+  --c4-ink: #c1322c;
+
+  /* c5: Task 3 & Sensitivity royal-cornflower blue & hollow arrow stroke */
+  --c5: #6485cf;
+  --c5-soft: #eef3fb;
+  --c5-tint: #c5d6f2;
+  --c5-ink: #1e4b94;
+
+  /* c6: Panel maroon borders & deep crimson titles */
+  --c6: #985151;
+  --c6-soft: #f9efef;
+  --c6-tint: #e3c8c8;
+  --c6-ink: #6e1414;
+}
+
+* {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+html, body {
+  background: var(--canvas-bg);
+  font-family: "Times New Roman", "Noto Serif SC", "Source Han Serif SC", "STSong", "SimSun", Georgia, serif;
+  color: var(--ink-primary);
+  -webkit-font-smoothing: antialiased;
+}
+
+.fig {
+  position: relative;
+  width: 800px;
+  height: 734px;
+  background: var(--canvas-bg);
+  overflow: hidden;
+}
+
+/* Global hollow block-arrow overlay */
+.overlay-arrows {
+  position: absolute;
+  inset: 0;
+  width: 800px;
+  height: 734px;
+  pointer-events: none;
+  z-index: 15;
+}
+
+/* Sharp 90-degree maroon-bordered academic panels */
+.panel {
+  position: absolute;
+  background: var(--canvas-bg);
+  border: 2px solid var(--c6);
+  border-radius: 0px;
+}
+
+.panel-title {
+  font-size: 17.5px;
+  font-weight: 700;
+  color: var(--c6-ink);
+  text-align: center;
+  line-height: 1.2;
+  letter-spacing: 0.3px;
+}
+
+/* ==================== TASK 1 ==================== */
+.p-t1 {
+  left: 6px;
+  top: 6px;
+  width: 326px;
+  height: 446px;
+  padding: 5px 8px 8px;
+}
+
+.t1-flow {
+  position: relative;
+  width: 306px;
+  height: 308px;
+  margin-top: 3px;
+}
+
+.t1-svg {
+  position: absolute;
+  inset: 0;
+  width: 306px;
+  height: 308px;
+  pointer-events: none;
+}
+
+.t1-orb {
+  position: absolute;
+  right: 4px;
+  top: 1px;
+  width: 44px;
+  height: 46px;
+}
+
+/* Sharp solid PowerPoint blocks with white bold serif text */
+.t1-box {
+  position: absolute;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  border-radius: 0px;
+  color: #ffffff;
+  font-size: 15.2px;
+  font-weight: 700;
+  line-height: 1.22;
+  padding: 3px 6px;
+}
+
+.t1-blue { background: var(--c1); }
+.t1-peach { background: var(--c2-tint); }
+.t1-coral { background: var(--c4); }
+
+.t1-label {
+  position: absolute;
+  font-size: 14.2px;
+  font-weight: 700;
+  color: var(--ink-primary);
+  line-height: 1.18;
+}
+
+.t1-levels {
+  position: absolute;
+  left: 266px;
+  top: 161px;
+  width: 40px;
+  height: 60px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  font-size: 14.2px;
+  font-weight: 700;
+  color: var(--ink-primary);
+  line-height: 1.15;
+}
+
+.t1-plot {
+  position: relative;
+  width: 306px;
+  height: 94px;
+  margin-top: 4px;
+  background: var(--c1-soft);
+  overflow: hidden;
+}
+
+/* ==================== TASK 2 ==================== */
+.p-t2 {
+  left: 344px;
+  top: 6px;
+  width: 450px;
+  height: 134px;
+  padding: 5px 8px 4px;
+}
+
+.t2-body {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  height: 96px;
+  margin-top: 2px;
+}
+
+.t2-rows {
+  width: 340px;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.t2-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.t2-lbl {
+  width: 68px;
+  font-size: 14.8px;
+  font-weight: 700;
+  color: var(--ink-primary);
+  text-align: center;
+  line-height: 1.18;
+  flex-shrink: 0;
+}
+
+.t2-run-svg {
+  width: 266px;
+  height: 28px;
+  display: block;
+}
+
+/* Pure academic booktabs three-line table */
+.t2-table {
+  width: 266px;
+  border-collapse: collapse;
+  font-size: 14.2px;
+  line-height: 1.18;
+  border-top: 1.4px solid var(--ink-primary);
+  border-bottom: 1.4px solid var(--ink-primary);
+  background: var(--canvas-bg);
+}
+
+.t2-table th {
+  font-weight: 700;
+  color: var(--ink-primary);
+  background: transparent;
+  padding: 2px 4px;
+  border-bottom: 0.9px solid var(--ink-primary);
+  text-align: center;
+}
+
+.t2-table td {
+  padding: 2px 4px;
+  text-align: center;
+  color: var(--ink-primary);
+}
+
+.t2-table sup,
+.t2-table sub {
+  font-size: 13px;
+  font-style: normal;
+  line-height: 0;
+}
+
+.t2-table sup { vertical-align: 0.24em; }
+.t2-table sub { vertical-align: -0.2em; }
+
+.t2-brace {
+  width: 16px;
+  height: 86px;
+  flex-shrink: 0;
+}
+
+.t2-result {
+  width: 68px;
+  font-size: 15.2px;
+  font-weight: 700;
+  color: var(--ink-primary);
+  text-align: left;
+  line-height: 1.2;
+  padding-left: 2px;
+}
+
+/* ==================== TASK 3 ==================== */
+.p-t3 {
+  left: 370px;
+  top: 156px;
+  width: 424px;
+  height: 296px;
+  padding: 5px 10px 6px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+}
+
+.t3-divider {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 14.4px;
+  font-weight: 700;
+  color: var(--ink-primary);
+  line-height: 1.18;
+}
+
+.t3-divider::before,
+.t3-divider::after {
+  content: "";
+  flex: 1;
+  border-top: 1.3px dashed var(--ink-primary);
+}
+
+.t3-pred-row {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  height: 102px;
+  padding: 2px 0 0;
+}
+
+.t3-step {
+  width: 72px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 5px;
+  flex-shrink: 0;
+}
+
+.t3-ring {
+  width: 50px;
+  height: 50px;
+  border-radius: 50%;
+  border: 1.4px solid var(--c5);
+  background: var(--canvas-bg);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.t3-ring-core {
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  background: var(--c5);
+  color: #ffffff;
+  font-size: 14.5px;
+  font-weight: 700;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  line-height: 1.1;
+}
+
+.t3-step-lbl {
+  font-size: 14.2px;
+  font-weight: 700;
+  color: var(--c5-ink);
+  text-align: center;
+  line-height: 1.18;
+}
+
+/* Precision inline horizontal connectors touching outer rings */
+.t3-link {
+  width: 54px;
+  height: 14px;
+  margin-top: 18px;
+  margin-left: -23px;
+  margin-right: -23px;
+  flex-shrink: 0;
+  position: relative;
+  z-index: 3;
+}
+
+.t3-block-arr {
+  width: 24px;
+  height: 20px;
+  margin-top: 15px;
+  flex-shrink: 0;
+}
+
+.t3-matrix-col {
+  width: 86px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 3px;
+  flex-shrink: 0;
+}
+
+.t3-matrix-lbl {
+  font-size: 14.2px;
+  font-weight: 700;
+  color: var(--c6-ink);
+  text-align: center;
+  line-height: 1.16;
+}
+
+/* PowerPoint-style sharp solid royal-blue boxes with white border + soft drop shadow */
+.ppt-blue {
+  background: var(--c5);
+  border: 1.5px solid #ffffff;
+  border-radius: 0px;
+  color: #ffffff;
+  box-shadow: 0 3px 6px rgba(28, 52, 98, 0.28);
+  font-weight: 700;
+}
+
+.t3-factor-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  height: 98px;
+  padding: 0 1px;
+}
+
+.t3-left-col {
+  width: 118px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 9px;
+}
+
+.t3-top15 {
+  width: 118px;
+  padding: 4.5px 4px;
+  font-size: 14.2px;
+  text-align: center;
+  line-height: 1.18;
+}
+
+.t3-fa {
+  width: 74px;
+  padding: 6px 4px;
+  font-size: 14.2px;
+  text-align: center;
+  line-height: 1.2;
+}
+
+.t3-bullets {
+  width: 184px;
+  padding: 6px 10px;
+  font-size: 14.2px;
+  line-height: 1.34;
+}
+
+.t3-bullets ul {
+  list-style: none;
+}
+
+.t3-bullets li::before {
+  content: "· ";
+  font-weight: 900;
+}
+
+.t3-advice {
+  width: 74px;
+  padding: 7px 4px;
+  font-size: 14.2px;
+  text-align: center;
+  line-height: 1.2;
+}
+
+/* ==================== TASK 4 ==================== */
+.p-t4 {
+  left: 6px;
+  top: 472px;
+  width: 788px;
+  height: 104px;
+  display: flex;
+  align-items: center;
+  padding: 4px 14px 4px 8px;
+}
+
+.t4-silhouettes {
+  width: 214px;
+  height: 94px;
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.t4-right {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  height: 92px;
+  padding-left: 6px;
+}
+
+.t4-cards-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: 4px;
+}
+
+.ppt-orange {
+  flex: 1;
+  height: 58px;
+  background: var(--c2);
+  border: 1.5px solid #ffffff;
+  border-radius: 0px;
+  color: #ffffff;
+  box-shadow: 0 3px 6px rgba(135, 68, 18, 0.28);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  font-size: 15.5px;
+  font-weight: 700;
+  line-height: 1.26;
+  padding: 4px 10px;
+}
+
+.t4-plus-svg {
+  width: 26px;
+  height: 26px;
+  flex-shrink: 0;
+  filter: drop-shadow(0 2px 3px rgba(135, 68, 18, 0.26));
+}
+
+/* ==================== SENSITIVITY ANALYSES ==================== */
+.p-sens {
+  left: 6px;
+  top: 586px;
+  width: 584px;
+  height: 142px;
+  padding: 4px 14px 6px;
+}
+
+.sens-body {
+  position: relative;
+  height: 110px;
+  margin-top: 3px;
+}
+
+.sens-top-row {
+  display: flex;
+  justify-content: space-between;
+  gap: 32px;
+}
+
+.sens-box {
+  flex: 1;
+  height: 39px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  font-size: 14.2px;
+  line-height: 1.18;
+  padding: 2px 6px;
+}
+
+.sens-arrows-svg {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 552px;
+  height: 110px;
+  pointer-events: none;
+  z-index: 4;
+}
+
+.sens-mid {
+  position: absolute;
+  left: 110px;
+  right: 110px;
+  top: 59px;
+  text-align: center;
+  font-size: 14.4px;
+  font-weight: 700;
+  color: var(--c5-ink);
+  line-height: 1.18;
+}
+
+.sens-bottom {
+  position: absolute;
+  left: 176px;
+  right: 176px;
+  bottom: 0px;
+  height: 26px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 14.4px;
+  line-height: 1.18;
+}
+
+/* ==================== TASK 5 MEMO ==================== */
+.p-t5-wrap {
+  position: absolute;
+  left: 622px;
+  top: 604px;
+  width: 158px;
+  height: 108px;
+}
+
+.memo-card {
+  position: relative;
+  width: 158px;
+  height: 108px;
+  background: var(--c2-soft);
+  border: 1.1px solid color-mix(in srgb, var(--c6) 56%, #ffffff);
+  border-radius: 0px;
+  box-shadow: 2px 3px 6px rgba(0, 0, 0, 0.13);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 8px 8px 6px;
+}
+
+.memo-clip {
+  position: absolute;
+  left: 4px;
+  top: -8px;
+  width: 24px;
+  height: 36px;
+  z-index: 5;
+}
+
+.memo-title {
+  font-size: 19px;
+  font-weight: 700;
+  color: var(--c6-ink);
+  line-height: 1.15;
+}
+
+.memo-hand {
+  font-family: "KaiTi", "STKaiti", "Segoe Print", "Bradley Hand", cursive, serif;
+  font-size: 29px;
+  font-weight: 700;
+  color: #2c2c2c;
+  letter-spacing: 3px;
+  line-height: 1.1;
+}
+</style>
+</head>
+<body>
+<div class="fig">
+
+  <!-- ==================== TASK 1 ==================== -->
+  <section class="panel p-t1">
+    <div class="panel-title" data-edit="1">任务一：刻画动态态势演化过程</div>
+    <div class="t1-flow">
+      <!-- Glossy chartreuse-green tennis ball with subtle ground shadow -->
+      <svg class="t1-orb" viewBox="0 0 46 48" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+        <defs>
+          <radialGradient id="tennisGrad" cx="35%" cy="28%" r="68%">
+            <stop offset="0%" style="stop-color:var(--c3-tint)"/>
+            <stop offset="55%" style="stop-color:var(--c3)"/>
+            <stop offset="100%" style="stop-color:var(--c3-ink)"/>
+          </radialGradient>
+        </defs>
+        <ellipse cx="23" cy="43.5" rx="13" ry="3" fill="#000000" opacity="0.14"/>
+        <circle cx="23" cy="21" r="19" fill="url(#tennisGrad)"/>
+        <path d="M9.5,8.5 C17.5,14.5 17.5,27.5 9.5,33.5" fill="none" stroke="#ffffff" stroke-width="1.9" stroke-linecap="round" opacity="0.88"/>
+        <path d="M36.5,8.5 C28.5,14.5 28.5,27.5 36.5,33.5" fill="none" stroke="#ffffff" stroke-width="1.9" stroke-linecap="round" opacity="0.88"/>
+        <ellipse cx="16.5" cy="12" rx="6" ry="3.2" transform="rotate(-25 16.5 12)" fill="#ffffff" opacity="0.28"/>
+      </svg>
+
+      <!-- Crisp black braces & orthogonal arrows -->
+      <svg class="t1-svg" viewBox="0 0 306 308" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+        <defs>
+          <marker id="arrBlk" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto">
+            <path d="M1,1.6 L9,5 L1,8.4 Z" fill="var(--ink-primary)"/>
+          </marker>
+        </defs>
+        <!-- Right curly brace merging two blue boxes -->
+        <path d="M122,29 C129,29 128,48 128.5,60 C129,70 132,75 137,77 C132,79 129,84 128.5,94 C128,106 129,125 122,125" fill="none" stroke="var(--ink-primary)" stroke-width="1.5" stroke-linecap="round"/>
+        <!-- Down arrow: 成功率 -> 多层级胜率 -->
+        <line x1="200" y1="108" x2="200" y2="158" stroke="var(--ink-primary)" stroke-width="1.6" marker-end="url(#arrBlk)"/>
+        <!-- Left-pointing curly brace on right of 多层级胜率 -->
+        <path d="M262,162 C256,162 257,174 256.5,181 C256,187 253,190 250,191 C253,192 256,195 256.5,201 C257,208 256,220 262,220" fill="none" stroke="var(--ink-primary)" stroke-width="1.5" stroke-linecap="round"/>
+        <!-- Left arrow: 多层级胜率 -> 杠杆权重 -->
+        <line x1="149" y1="190" x2="112" y2="190" stroke="var(--ink-primary)" stroke-width="1.6" marker-end="url(#arrBlk)"/>
+        <!-- Down arrow: 杠杆权重 -> 动态势能 -->
+        <line x1="65" y1="209" x2="65" y2="258" stroke="var(--ink-primary)" stroke-width="1.6" marker-end="url(#arrBlk)"/>
+        <!-- Right arrow: 动态势能 -> 系统态势流 -->
+        <line x1="124" y1="280" x2="188" y2="280" stroke="var(--ink-primary)" stroke-width="1.6" marker-end="url(#arrBlk)"/>
+      </svg>
+
+      <div class="t1-box t1-blue" style="left:12px; top:4px; width:106px; height:54px;" data-edit="1">短期激励<br>效应</div>
+      <div class="t1-box t1-blue" style="left:12px; top:96px; width:106px; height:54px;" data-edit="1">信心增益<br>机制</div>
+
+      <div class="t1-box t1-peach" style="left:143px; top:48px; width:112px; height:58px;" data-edit="1">核心<br>成功率估计</div>
+
+      <div class="t1-label" style="left:206px; top:114px; width:98px;" data-edit="1">Monte Carlo<br>随机仿真</div>
+
+      <div class="t1-box t1-peach" style="left:150px; top:161px; width:98px; height:58px;" data-edit="1">多层级<br>胜率估计</div>
+      <div class="t1-levels" data-edit="1">
+        <span>全局</span>
+        <span>阶段</span>
+        <span>回合</span>
+      </div>
+
+      <div class="t1-box t1-peach" style="left:24px; top:172px; width:84px; height:36px;" data-edit="1">杠杆权重</div>
+
+      <div class="t1-box t1-coral" style="left:8px; top:261px; width:114px; height:38px;" data-edit="1">动态势能</div>
+      <div class="t1-label" style="left:122px; top:237px; width:68px; text-align:center;" data-edit="1">指数平滑<br>滤波</div>
+      <div class="t1-box t1-coral" style="left:192px; top:261px; width:112px; height:38px;" data-edit="1">系统态势流</div>
+    </div>
+
+    <!-- High-resolution seaborn-style diverging momentum waveform -->
+    <div class="t1-plot">
+      <svg viewBox="0 0 306 94" width="306" height="94" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+        <!-- Fine white seaborn gridlines -->
+        <g stroke="#ffffff" stroke-width="0.9">
+          <line x1="0" y1="14" x2="306" y2="14"/>
+          <line x1="0" y1="29" x2="306" y2="29"/>
+          <line x1="0" y1="45" x2="306" y2="45"/>
+          <line x1="0" y1="60" x2="306" y2="60"/>
+          <line x1="0" y1="76" x2="306" y2="76"/>
+          <line x1="22" y1="0" x2="22" y2="94"/>
+          <line x1="51" y1="0" x2="51" y2="94"/>
+          <line x1="80" y1="0" x2="80" y2="94"/>
+          <line x1="109" y1="0" x2="109" y2="94"/>
+          <line x1="138" y1="0" x2="138" y2="94"/>
+          <line x1="167" y1="0" x2="167" y2="94"/>
+          <line x1="196" y1="0" x2="196" y2="94"/>
+          <line x1="225" y1="0" x2="225" y2="94"/>
+          <line x1="254" y1="0" x2="254" y2="94"/>
+          <line x1="283" y1="0" x2="283" y2="94"/>
+        </g>
+        <!-- Dashed vertical stage dividers -->
+        <g stroke="#5b6575" stroke-width="0.85" stroke-dasharray="3,2">
+          <line x1="41" y1="0" x2="41" y2="94"/>
+          <line x1="126" y1="0" x2="126" y2="94"/>
+          <line x1="191" y1="0" x2="191" y2="94"/>
+          <line x1="251" y1="0" x2="251" y2="94"/>
+        </g>
+        <!-- Dense jagged positive crimson peaks -->
+        <path d="M0,46 L39,46 L42,27 L44,18 L47,6 L49,13 L51,21 L54,28 L56,35 L59,41 L62,46 L74,46 L77,35 L79,23 L82,27 L84,32 L87,37 L89,33 L92,26 L94,29 L97,35 L99,40 L102,31 L104,22 L107,26 L109,32 L112,38 L114,34 L117,27 L119,32 L122,22 L125,11 L127,4 L129,15 L132,26 L134,33 L137,29 L139,20 L142,24 L144,31 L147,36 L150,24 L152,14 L155,7 L157,2 L160,12 L162,24 L165,33 L168,39 L171,43 L174,46 L186,46 L189,38 L191,29 L194,21 L197,25 L200,19 L203,24 L206,33 L209,38 L212,41 L215,32 L218,24 L221,28 L224,35 L227,42 L230,46 L267,46 L270,35 L273,24 L276,15 L279,7 L282,17 L285,27 L288,32 L291,21 L294,25 L297,32 L300,37 L303,39 L306,41 L306,46 Z" fill="var(--c4)" fill-opacity="0.38" stroke="var(--c4-ink)" stroke-width="0.95" stroke-linejoin="round"/>
+        <!-- Dense jagged negative cornflower-blue valleys -->
+        <path d="M0,46 L0,69 L3,67 L6,72 L9,76 L12,73 L15,67 L18,62 L21,57 L24,60 L27,54 L30,49 L34,47 L39,46 L62,46 L65,57 L68,69 L71,61 L74,46 L174,46 L177,53 L180,58 L183,52 L186,46 L230,46 L233,53 L236,59 L239,52 L242,58 L245,67 L248,62 L251,55 L254,64 L257,74 L260,68 L263,59 L267,46 L306,46 Z" fill="var(--c5)" fill-opacity="0.38" stroke="var(--c5-ink)" stroke-width="0.95" stroke-linejoin="round"/>
+        <!-- Zero baseline -->
+        <line x1="0" y1="46" x2="306" y2="46" stroke="#526075" stroke-width="0.9"/>
+      </svg>
+    </div>
+  </section>
+
+  <!-- ==================== TASK 2 ==================== -->
+  <section class="panel p-t2">
+    <div class="panel-title" data-edit="1">任务二：势能波动与态势转折相关性检验</div>
+    <div class="t2-body">
+      <div class="t2-rows">
+        <div class="t2-row">
+          <div class="t2-lbl" data-edit="1">游程检验</div>
+          <svg class="t2-run-svg" viewBox="0 0 266 28" width="266" height="28" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+            <g font-family="Times New Roman, Georgia, serif" font-size="15" font-weight="700" text-anchor="middle">
+              <text x="10" y="15" fill="var(--c1-ink)">X</text>
+              <text x="24" y="15" fill="var(--c4-ink)">Y</text>
+              <text x="38" y="15" fill="var(--c4-ink)">Y</text>
+              <text x="52" y="15" fill="var(--c4-ink)">Y</text>
+              <text x="66" y="15" fill="var(--c4-ink)">Y</text>
+              <text x="80" y="15" fill="var(--c1-ink)">X</text>
+              <text x="94" y="15" fill="var(--c1-ink)">X</text>
+              <text x="108" y="15" fill="var(--c1-ink)">X</text>
+              <text x="122" y="15" fill="var(--c4-ink)">Y</text>
+              <text x="136" y="15" fill="var(--c1-ink)">X</text>
+              <text x="150" y="15" fill="var(--c1-ink)">X</text>
+              <text x="164" y="15" fill="var(--c4-ink)">Y</text>
+              <text x="178" y="15" fill="var(--c4-ink)">Y</text>
+              <text x="192" y="15" fill="var(--c4-ink)">Y</text>
+              <text x="206" y="15" fill="var(--c4-ink)">Y</text>
+              <text x="220" y="15" fill="var(--c1-ink)">X</text>
+              <text x="234" y="15" fill="var(--c1-ink)">X</text>
+              <text x="248" y="15" fill="var(--c1-ink)">X</text>
+              <text x="260" y="15" fill="var(--c4-ink)">Y</text>
+            </g>
+            <!-- Double underlines beneath each run -->
+            <g stroke-width="1.4" stroke-linecap="butt">
+              <line x1="4" y1="20" x2="16" y2="20" stroke="var(--c1-ink)"/><line x1="4" y1="23.5" x2="16" y2="23.5" stroke="var(--c1-ink)"/>
+              <line x1="18" y1="20" x2="72" y2="20" stroke="var(--c4-ink)"/><line x1="18" y1="23.5" x2="72" y2="23.5" stroke="var(--c4-ink)"/>
+              <line x1="74" y1="20" x2="114" y2="20" stroke="var(--c1-ink)"/><line x1="74" y1="23.5" x2="114" y2="23.5" stroke="var(--c1-ink)"/>
+              <line x1="116" y1="20" x2="128" y2="20" stroke="var(--c4-ink)"/><line x1="116" y1="23.5" x2="128" y2="23.5" stroke="var(--c4-ink)"/>
+              <line x1="130" y1="20" x2="156" y2="20" stroke="var(--c1-ink)"/><line x1="130" y1="23.5" x2="156" y2="23.5" stroke="var(--c1-ink)"/>
+              <line x1="158" y1="20" x2="212" y2="20" stroke="var(--c4-ink)"/><line x1="158" y1="23.5" x2="212" y2="23.5" stroke="var(--c4-ink)"/>
+              <line x1="214" y1="20" x2="254" y2="20" stroke="var(--c1-ink)"/><line x1="214" y1="23.5" x2="254" y2="23.5" stroke="var(--c1-ink)"/>
+              <line x1="256" y1="20" x2="265" y2="20" stroke="var(--c4-ink)"/><line x1="256" y1="23.5" x2="265" y2="23.5" stroke="var(--c4-ink)"/>
+            </g>
+          </svg>
+        </div>
+
+        <div class="t2-row">
+          <div class="t2-lbl" data-edit="1">列联<br>分析</div>
+          <table class="t2-table">
+            <thead>
+              <tr>
+                <th style="width:78px;"></th>
+                <th style="width:94px;" data-edit="1">主体A胜出</th>
+                <th style="width:94px;" data-edit="1">主体B胜出</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td>M<sup>A</sup> ≥ M<sup>B</sup></td>
+                <td><i>n</i><sub>11</sub></td>
+                <td><i>n</i><sub>12</sub></td>
+              </tr>
+              <tr>
+                <td>M<sup>A</sup> &lt; M<sup>B</sup></td>
+                <td><i>n</i><sub>21</sub></td>
+                <td><i>n</i><sub>22</sub></td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- Crisp black right-facing curly brace -->
+      <svg class="t2-brace" viewBox="0 0 16 86" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+        <path d="M2,4 C9,4 8,24 8.5,33 C9,40 11.5,42 14.5,43 C11.5,44 9,46 8.5,53 C8,62 9,82 2,82" fill="none" stroke="var(--ink-primary)" stroke-width="1.5" stroke-linecap="round"/>
+      </svg>
+
+      <!-- Plain bold serif conclusion text (no invented box) -->
+      <div class="t2-result" data-edit="1">显著相关</div>
+    </div>
+  </section>
+
+  <!-- ==================== TASK 3 ==================== -->
+  <section class="panel p-t3">
+    <div class="panel-title" data-edit="1">任务三：关键影响因子挖掘与决策建议</div>
+
+    <div class="t3-divider" data-edit="1">GSRF 态势转折预测模型</div>
+
+    <div class="t3-pred-row">
+      <div class="t3-step">
+        <div class="t3-ring"><div class="t3-ring-core" data-edit="1">输入</div></div>
+        <div class="t3-step-lbl" data-edit="1">筛选特征<br>指标集合</div>
+      </div>
+
+      <!-- Precision inline link connecting ring 1 -> ring 2 -->
+      <svg class="t3-link" viewBox="0 0 54 14" width="54" height="14" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+        <line x1="0" y1="7" x2="51.5" y2="7" stroke="var(--c5)" stroke-width="1.3"/>
+        <circle cx="51.5" cy="7" r="2.2" fill="var(--c5-ink)"/>
+      </svg>
+
+      <div class="t3-step">
+        <div class="t3-ring"><div class="t3-ring-core" data-edit="1">算法</div></div>
+        <div class="t3-step-lbl" data-edit="1">GSRF 集成<br>预测算法</div>
+      </div>
+
+      <!-- Precision inline link connecting ring 2 -> ring 3 -->
+      <svg class="t3-link" viewBox="0 0 54 14" width="54" height="14" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+        <line x1="0" y1="7" x2="51.5" y2="7" stroke="var(--c5)" stroke-width="1.3"/>
+        <circle cx="51.5" cy="7" r="2.2" fill="var(--c5-ink)"/>
+      </svg>
+
+      <div class="t3-step">
+        <div class="t3-ring"><div class="t3-ring-core" data-edit="1">输出</div></div>
+        <div class="t3-step-lbl" data-edit="1">态势转折<br>关键节点</div>
+      </div>
+
+      <!-- Solid royal-blue block arrow pointing to confusion matrix -->
+      <svg class="t3-block-arr" viewBox="0 0 24 20" width="24" height="20" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+        <polygon points="1,6 13,6 13,2 23,10 13,18 13,14 1,14" fill="var(--c5)" stroke="var(--c5-ink)" stroke-width="1.1" stroke-linejoin="miter"/>
+      </svg>
+
+      <!-- Sharp 3x3 confusion matrix heatmap (1:1 viewBox scale, 14.5px font >= 8.0pt) -->
+      <div class="t3-matrix-col">
+        <svg viewBox="0 0 84 54" width="84" height="54" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+          <rect x="0" y="0" width="28" height="18" fill="var(--c5-ink)"/>
+          <rect x="28" y="0" width="28" height="18" fill="#f5f9fe"/>
+          <rect x="56" y="0" width="28" height="18" fill="#f5f9fe"/>
+
+          <rect x="0" y="18" width="28" height="18" fill="#f5f9fe"/>
+          <rect x="28" y="18" width="28" height="18" fill="#103d7e"/>
+          <rect x="56" y="18" width="28" height="18" fill="var(--c5-ink)"/>
+
+          <rect x="0" y="36" width="28" height="18" fill="#f5f9fe"/>
+          <rect x="28" y="36" width="28" height="18" fill="var(--c5-tint)"/>
+          <rect x="56" y="36" width="28" height="18" fill="var(--c5-ink)"/>
+
+          <g font-family="Times New Roman, serif" font-size="14.5" font-weight="700" text-anchor="middle" dominant-baseline="central">
+            <text x="14" y="9" fill="#ffffff">7</text>
+            <text x="42" y="9" fill="#475569">0</text>
+            <text x="70" y="9" fill="#475569">0</text>
+            <text x="14" y="27" fill="#475569">0</text>
+            <text x="42" y="27" fill="#ffffff">56</text>
+            <text x="70" y="27" fill="#ffffff">2</text>
+            <text x="14" y="45" fill="#475569">0</text>
+            <text x="42" y="45" fill="#1e3a5f">1</text>
+            <text x="70" y="45" fill="#ffffff">7</text>
+          </g>
+        </svg>
+        <div class="t3-matrix-lbl" data-edit="1">态势转折<br>预测结果</div>
+      </div>
+    </div>
+
+    <div class="t3-divider" data-edit="1">表现影响因子分析模型</div>
+
+    <!-- Exact 4 sharp solid royal-blue PowerPoint blocks (no arrows) -->
+    <div class="t3-factor-row">
+      <div class="t3-left-col">
+        <div class="ppt-blue t3-top15" data-edit="1">Top 15 关键因子</div>
+        <div class="ppt-blue t3-fa" data-edit="1">因子<br>分析</div>
+      </div>
+
+      <div class="ppt-blue t3-bullets">
+        <ul>
+          <li data-edit="1">能耗负荷因子</li>
+          <li data-edit="1">技术执行因子</li>
+          <li data-edit="1">空间移动因子</li>
+          <li data-edit="1">情境态势因子</li>
+        </ul>
+      </div>
+
+      <div class="ppt-blue t3-advice" data-edit="1">策略建议</div>
+    </div>
+  </section>
+
+  <!-- ==================== TASK 4 ==================== -->
+  <section class="panel p-t4">
+    <!-- 5 organic continuous athletic serve-sequence silhouettes with soft mirrored reflections -->
+    <div class="t4-silhouettes">
+      <svg viewBox="0 0 214 94" width="214" height="94" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+        <defs>
+          <g id="athletes">
+            <!-- Floating tennis balls above serve arc -->
+            <circle cx="80" cy="14" r="1.4"/>
+            <circle cx="107" cy="6" r="1.4"/>
+
+            <!-- Pose 1: Ready crouch leaning forward, racket drawn back -->
+            <path d="M29,39.5 C31.3,39.5 32.8,41.3 32.3,43.5 C32,44.7 31,45.4 30.8,46.2 C33.2,47.5 35.5,51.2 35.7,55.5 L36.8,63.2 C36.9,64.2 35.2,64.4 35,63.2 L33.6,55.6 C33.1,53.2 31.8,51.2 30.4,50.5 L31.2,57.5 L33.2,66.2 L29.2,75.5 L30.8,76.3 L26.2,76.3 L29.5,66.2 L27.6,59.5 L24.5,60.5 L23.5,67.5 L21.8,74.8 L23.2,75.6 L18.6,75.6 L20.4,66.8 L20.2,57.2 C20.3,52.8 22.4,48.6 25.4,46.6 L16.2,48.4 L11.5,52.2 L10.3,50.8 L15.5,46.4 L26.2,44.5 C26.1,42 27,39.5 29,39.5 Z"/>
+            <ellipse cx="7.4" cy="54.2" rx="4.2" ry="2.4" transform="rotate(-38 7.4 54.2)" fill="none" stroke="#1a1a1a" stroke-width="1.35"/>
+
+            <!-- Pose 2: Ball toss stretch, front arm reaching skyward -->
+            <path d="M67.5,33.5 C69.7,33.5 71,35.2 70.6,37.4 C70.3,38.7 69.5,39.5 69.6,40.4 L74.2,29.5 L77.4,20.8 C77.9,19.7 79.4,20.3 79,21.5 L75.5,31.2 L71.2,43.5 L71.5,54.2 L71.2,65.5 L70.2,75.2 L72.4,76.2 L67.2,76.2 L68.1,65.8 L66.5,57.8 L64.5,65.5 L60.6,75.2 L62.6,76.2 L57.4,76.2 L61.2,65.2 L61.8,53.5 L63.2,44.2 L57.5,51.2 L53.4,56.2 L52.1,55 L56.4,49.4 L63.5,40.2 C64.2,39.2 64.9,38.4 64.9,37.2 C64.9,35.1 65.8,33.5 67.5,33.5 Z"/>
+            <ellipse cx="49.5" cy="59.4" rx="4.1" ry="2.3" transform="rotate(-50 49.5 59.4)" fill="none" stroke="#1a1a1a" stroke-width="1.35"/>
+
+            <!-- Pose 3: Trophy stance with racket coiled behind shoulder -->
+            <path d="M107.2,35.2 C109.4,35.2 110.7,37 110.3,39.1 C110,40.3 109.3,41 109.5,41.8 L114.6,31.8 L118.2,24.2 C118.8,23.2 120.2,24 119.6,25.1 L115.6,34 L110.8,44.8 L111.2,55.2 L110.6,65.8 L106.5,75.3 L108.5,76.2 L103.5,76.2 L107.2,65.8 L106.2,58.2 L104.2,65.6 L99.4,75.3 L101.2,76.2 L96.2,76.2 L100.6,64.8 L100.8,54.2 L102.6,44.5 L97.8,40.5 L98.5,31.8 L100.2,32 L99.8,39.4 L104.2,41.8 C104.8,40.6 104.6,39.5 104.6,38.5 C104.6,36.6 105.5,35.2 107.2,35.2 Z"/>
+            <ellipse cx="99.6" cy="27.2" rx="2.4" ry="4.5" transform="rotate(8 99.6 27.2)" fill="none" stroke="#1a1a1a" stroke-width="1.35"/>
+
+            <!-- Pose 4: Airborne leap overhead smash at full height -->
+            <path d="M145.2,26.8 C147.3,26.8 148.6,28.5 148.2,30.5 L148.6,31.4 L149.2,18.6 L147.5,11.2 C147.2,10.1 148.8,9.7 149.1,10.8 L151.1,18.8 L150.6,33.5 L150.2,45.2 L148.5,57.5 L142.8,70.2 L144.4,71.4 L139.8,70.8 L144.8,58.2 L143.2,52.8 L137.4,60.2 L138.2,67.8 L135.2,68.6 L133.5,59.5 L139.8,48.5 L141.5,38.8 L142.2,35.8 L152.5,41.5 L158.6,43.5 C159.6,43.9 159.1,45.4 158,45 L151.4,43 L143.4,38.2 L143,32.5 C142.8,31.2 142.8,30.2 142.8,29.5 C142.8,27.9 143.7,26.8 145.2,26.8 Z"/>
+            <ellipse cx="146.6" cy="6.2" rx="2.3" ry="4.2" transform="rotate(-16 146.6 6.2)" fill="none" stroke="#1a1a1a" stroke-width="1.35"/>
+
+            <!-- Pose 5: Forward landing follow-through with back leg kicked up -->
+            <path d="M189.2,39.5 C191.4,39.5 192.6,41.2 192.2,43.3 C191.9,44.4 191.2,45 191.3,45.8 L196.2,52.5 L194.2,60.8 C193.9,61.9 192.3,61.5 192.6,60.4 L194.2,53.2 L190.2,48.5 L188.6,56.5 L188.2,65.2 L190.8,75.2 L193,76.2 L187.8,76.2 L185.2,65.8 L182.8,61.2 L170.5,57.8 L161.2,52.5 L162.5,50.2 L171.6,55.2 L181.2,56.8 L183.4,49.2 L185.2,46.2 L176.2,44.8 L170.2,41.8 C169.2,41.3 169.9,39.8 171,40.3 L176.8,43.1 L186.6,44.2 C186.8,43.2 186.8,42.3 186.8,41.8 C186.8,40.4 187.7,39.5 189.2,39.5 Z"/>
+            <ellipse cx="192.4" cy="65.2" rx="2.4" ry="4.1" transform="rotate(14 192.4 65.2)" fill="none" stroke="#1a1a1a" stroke-width="1.35"/>
+          </g>
+        </defs>
+
+        <!-- Main crisp silhouettes -->
+        <use href="#athletes" fill="#1a1a1a"/>
+        <!-- Soft vertically flipped floor reflection -->
+        <g transform="translate(0,153) scale(1,-0.3)" opacity="0.18">
+          <use href="#athletes" fill="#1a1a1a"/>
+        </g>
+      </svg>
+    </div>
+
+    <div class="t4-right">
+      <div class="panel-title" data-edit="1">任务四：评估模型的泛化能力与适用边界</div>
+      <div class="t4-cards-row">
+        <div class="ppt-orange" data-edit="1">跨群体异质样本的<br>模型泛化能力检验</div>
+        <svg class="t4-plus-svg" viewBox="0 0 26 26" width="26" height="26" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+          <path d="M10,2 L16,2 L16,10 L24,10 L24,16 L16,16 L16,24 L10,24 L10,16 L2,16 L2,10 L10,10 Z" fill="var(--c2)" stroke="#ffffff" stroke-width="1.5" stroke-linejoin="miter"/>
+        </svg>
+        <div class="ppt-orange" data-edit="1">外部环境变量对模型<br>表现的影响机制探讨</div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ==================== SENSITIVITY ANALYSES ==================== -->
+  <section class="panel p-sens">
+    <div class="panel-title" data-edit="1">敏感性分析</div>
+    <div class="sens-body">
+      <div class="sens-top-row">
+        <div class="ppt-blue sens-box" data-edit="1">短期激励效应相关的<br>关键参数扰动分析</div>
+        <div class="ppt-blue sens-box" data-edit="1">GSRF 转折预测模型的<br>时间窗口长度 s 分析</div>
+      </div>
+
+      <!-- White-filled royal-blue-outlined block arrows cleanly between boxes and mid text -->
+      <svg class="sens-arrows-svg" viewBox="0 0 552 110" width="552" height="110" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+        <!-- Left diagonal downward-right hollow block arrow (starts at bottom border y=40, never touches box text) -->
+        <polygon points="196,42 202,38 214,49 218,45.5 219,56.5 207,55 211,51.5" fill="#ffffff" stroke="var(--c5-ink)" stroke-width="1.35" stroke-linejoin="miter"/>
+        <!-- Right diagonal downward-left hollow block arrow (starts at bottom border y=40, never touches box text) -->
+        <polygon points="356,42 350,38 338,49 334,45.5 333,56.5 345,55 341,51.5" fill="#ffffff" stroke="var(--c5-ink)" stroke-width="1.35" stroke-linejoin="miter"/>
+        <!-- Short downward hollow block arrow above bottom box -->
+        <polygon points="271.5,77 280.5,77 280.5,81 284.5,81 276,87.5 267.5,81 271.5,81" fill="#ffffff" stroke="var(--c5-ink)" stroke-width="1.35" stroke-linejoin="miter"/>
+      </svg>
+
+      <div class="sens-mid" data-edit="1">两个模型对参数扰动的敏感度均较低</div>
+      <div class="ppt-blue sens-bottom" data-edit="1">模型具备高水平稳健性</div>
+    </div>
+  </section>
+
+  <!-- ==================== TASK 5 MEMO ==================== -->
+  <div class="p-t5-wrap">
+    <svg class="memo-clip" viewBox="0 0 26 38" width="26" height="38" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+      <g transform="rotate(-14 13 18)">
+        <path d="M8,31 L8,10 C8,4.2 18,4.2 18,10 L18,31 C18,35.2 11,35.2 11,31 L11,12.5 C11,9.5 15,9.5 15,12.5 L15,27" fill="none" stroke="#4f749c" stroke-width="2.5" stroke-linecap="round"/>
+        <path d="M8,31 L8,10 C8,4.2 18,4.2 18,10 L18,31 C18,35.2 11,35.2 11,31 L11,12.5 C11,9.5 15,9.5 15,12.5 L15,27" fill="none" stroke="#d5e5f5" stroke-width="0.9" stroke-linecap="round"/>
+      </g>
+    </svg>
+    <div class="memo-card">
+      <div class="memo-title" data-edit="1">任务五：</div>
+      <div class="memo-hand" data-edit="1">备忘录</div>
+    </div>
+  </div>
+
+  <!-- ==================== GLOBAL HOLLOW BLOCK ARROWS ==================== -->
+  <svg class="overlay-arrows" viewBox="0 0 800 734" width="800" height="734" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+    <!-- Task 2 -> Task 3 (down) -->
+    <polygon points="569,134 585,134 585,147 593,147 577,160 561,147 569,147" fill="#ffffff" stroke="var(--c5)" stroke-width="1.5" stroke-linejoin="miter"/>
+    <!-- Task 1 -> Task 3 (right) -->
+    <polygon points="337,292 351,292 351,284 365,300 351,316 351,308 337,308" fill="#ffffff" stroke="var(--c5)" stroke-width="1.5" stroke-linejoin="miter"/>
+    <!-- Task 1 -> Task 4 (down) -->
+    <polygon points="161,445 177,445 177,461 185,461 169,476 153,461 161,461" fill="#ffffff" stroke="var(--c5)" stroke-width="1.5" stroke-linejoin="miter"/>
+    <!-- Task 3 -> Task 4 (down) -->
+    <polygon points="574,445 590,445 590,461 598,461 582,476 566,461 574,461" fill="#ffffff" stroke="var(--c5)" stroke-width="1.5" stroke-linejoin="miter"/>
+  </svg>
+
+</div>
+</body>
+</html>

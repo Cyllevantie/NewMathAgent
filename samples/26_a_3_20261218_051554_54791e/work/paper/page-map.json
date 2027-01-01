@@ -1,0 +1,25 @@
+{
+  "schema_version": 1,
+  "spans": [
+    {
+      "first": 1,
+      "last": 1,
+      "kind": "abstract",
+      "title": "abstract"
+    },
+    {
+      "first": 2,
+      "last": 19,
+      "kind": "body",
+      "title": "body"
+    },
+    {
+      "first": 20,
+      "last": 33,
+      "kind": "appendix",
+      "title": "appendix"
+    }
+  ],
+  "pdf_sha256": "59eb0b3ad25e26999ddb0c73600e889afe424dc21fd52d51779d91f72de54ef7",
+  "structure_sha256": "9fe7d203294646e5bfb79d196f781f233b6bd82aae2bbab9ebdfbf3ce88e7440"
+}

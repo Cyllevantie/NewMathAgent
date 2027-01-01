@@ -1,0 +1,207 @@
+{
+  "schema_version": 1,
+  "template": "mcm",
+  "language": "en",
+  "label": "美赛（MCM/ICM，英文）",
+  "description": "MCM/ICM English paper: Summary Sheet (page 1), Contents (project policy, enabled by default; official template marks it optional), 25 counted pages including references and appendices, canonical order (Evaluation before deliverable documents and References), structure driven by paper/outline.json, and Report on Use of AI after counted pages.",
+  "content_checks": [
+    "table_pairing",
+    "nested_cell",
+    "figure_pairing",
+    "figure_plan",
+    "citation_closure",
+    "math_exposition"
+  ],
+  "roles": {
+    "title": {
+      "label": "Summary Sheet header and paper title",
+      "placement": "block",
+      "block": "blocks/title.tex",
+      "required": true,
+      "disablable": false,
+      "numbering": "unnumbered",
+      "pinned": "first",
+      "page_kind": null,
+      "shares_page_with": "summary",
+      "source_headings": [],
+      "emitted_headings": [],
+      "deliverables": [],
+      "marker": "\\papertitle"
+    },
+    "summary": {
+      "label": "Summary Sheet",
+      "placement": "block",
+      "block": "blocks/summary.tex",
+      "required": true,
+      "disablable": false,
+      "numbering": "unnumbered",
+      "pinned": "after:title",
+      "page_kind": "summary",
+      "shares_page_with": "title",
+      "source_headings": [],
+      "emitted_headings": [
+        "Summary"
+      ],
+      "deliverables": [],
+      "marker": "\\ThePaperTitle"
+    },
+    "contents": {
+      "label": "Contents",
+      "placement": "block",
+      "block": "blocks/contents.tex",
+      "required": true,
+      "disablable": false,
+      "numbering": "unnumbered",
+      "page_kind": "contents",
+      "source_headings": [],
+      "emitted_headings": [
+        "Contents"
+      ],
+      "deliverables": []
+    },
+    "introduction": {
+      "label": "Introduction",
+      "placement": "file",
+      "file": "sections/1_introduction.tex",
+      "required": true,
+      "disablable": false,
+      "mode": "section",
+      "numbering": "section",
+      "page_kind": "body",
+      "source_headings": [
+        "Introduction"
+      ],
+      "heading_policy": "outline_or_default"
+    },
+    "assumptions": {
+      "label": "Assumptions and Justifications",
+      "placement": "file",
+      "file": "sections/2_assumptions.tex",
+      "required": true,
+      "disablable": false,
+      "mode": "section",
+      "numbering": "section",
+      "page_kind": "body",
+      "source_headings": [
+        "Assumptions and Justifications"
+      ],
+      "heading_policy": "outline_or_default"
+    },
+    "notations": {
+      "label": "Notations",
+      "placement": "file",
+      "file": "sections/3_notations.tex",
+      "required": true,
+      "disablable": false,
+      "mode": "section",
+      "numbering": "section",
+      "page_kind": "body",
+      "source_headings": [
+        "Notations"
+      ],
+      "heading_policy": "outline_or_default"
+    },
+    "model": {
+      "label": "Task model sections (one section per top-level task)",
+      "placement": "file",
+      "file": "sections/4_model.tex",
+      "required": true,
+      "disablable": false,
+      "mode": "section",
+      "numbering": "section",
+      "page_kind": "body",
+      "source_headings": [],
+      "heading_policy": "outline_tasks",
+      "outline_driven": true,
+      "barrier_before": true
+    },
+    "sensitivity": {
+      "label": "Sensitivity, Robustness, and Error Analysis",
+      "placement": "file",
+      "file": "sections/5_sensitivity.tex",
+      "required": true,
+      "disablable": true,
+      "mode": "section",
+      "numbering": "section",
+      "page_kind": "body",
+      "heading_policy": "outline_sensitivity",
+      "source_headings": [],
+      "emitted_headings": [],
+      "barrier_before": true
+    },
+    "evaluation": {
+      "label": "Model Evaluation and Further Discussion",
+      "placement": "file",
+      "file": "sections/5_evaluation.tex",
+      "required": true,
+      "disablable": false,
+      "mode": "section",
+      "numbering": "section",
+      "page_kind": "body",
+      "source_headings": [],
+      "heading_policy": "outline_evaluation",
+      "source_headings_choices": [
+        "Model Evaluation and Further Discussion",
+        "Model Evaluation and Further Discussion",
+        "Strengths and Limitations"
+      ],
+      "barrier_before": true
+    },
+    "letter": {
+      "label": "Deliverable document (memo/letter/article/brief/flyer/guidance)",
+      "placement": "file",
+      "file": "sections/6_letter.tex",
+      "required": false,
+      "disablable": true,
+      "mode": "section",
+      "numbering": "unnumbered",
+      "page_kind": "body",
+      "source_headings": [],
+      "heading_policy": "deliverable",
+      "outline_driven": true
+    },
+    "references": {
+      "label": "References",
+      "placement": "block",
+      "block": "blocks/references.tex",
+      "file": "references.tex",
+      "required": true,
+      "disablable": false,
+      "numbering": "unnumbered",
+      "page_kind": "references",
+      "source_headings": [],
+      "emitted_headings": [
+        "References"
+      ],
+      "marker": "\\referencesen",
+      "barrier_before": true
+    },
+    "appendix": {
+      "label": "Appendix",
+      "placement": "file",
+      "file": "sections/A1_appendix.tex",
+      "required": false,
+      "disablable": true,
+      "mode": "section",
+      "numbering": "appendix",
+      "page_kind": "appendix",
+      "source_headings": []
+    },
+    "ai_statement": {
+      "label": "Report on Use of AI",
+      "placement": "block",
+      "block": "blocks/ai_report.tex",
+      "required": false,
+      "disablable": true,
+      "numbering": "unnumbered",
+      "pinned": "last",
+      "page_kind": "ai_statement",
+      "source_headings": [],
+      "emitted_headings": [
+        "Report on Use of AI"
+      ],
+      "deliverables": [],
+      "marker": "\\aireport"
+    }
+  }
+}

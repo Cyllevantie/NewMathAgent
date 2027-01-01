@@ -1,0 +1,867 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>双模型耦合生态系统稳定性与韧性评估研究框架</title>
+<style>
+  :root {
+    --canvas-bg: #ffffff;
+    --ink-primary: #1a1a1a;
+    --ink-secondary: #4b4453;
+    --ink-muted: #8d878a;
+    --grid-line: #afa5aa;
+
+    /* c1: Model I Plum / Mauve */
+    --c1: #a27d9e;
+    --c1-soft: #f7f2f7;
+    --c1-tint: #d9b2d5;
+    --c1-ink: #965679;
+
+    /* c2: Problem I Cornflower Blue */
+    --c2: #6f91d6;
+    --c2-soft: #f1f5fc;
+    --c2-tint: #6a88be;
+    --c2-ink: #2e54a1;
+
+    /* c3: Problem II & Deep Slate Navy */
+    --c3: #2f4858;
+    --c3-soft: #edf2f5;
+    --c3-tint: #98afba;
+    --c3-ink: #2f4858;
+
+    /* c4: Model II Sage & Teal */
+    --c4: #598c88;
+    --c4-soft: #f2f7f1;
+    --c4-tint: #82ae97;
+    --c4-ink: #588e31;
+
+    /* c5: Problem III & Model Expansion Periwinkle / Lavender */
+    --c5: #777ba8;
+    --c5-soft: #f3f2f8;
+    --c5-tint: #958ab0;
+    --c5-ink: #696084;
+
+    /* c6: Outer Frames, Sensitivity & Strengths/Weaknesses Neutral Taupe */
+    --c6: #6e696c;
+    --c6-soft: #f5f4f5;
+    --c6-tint: #c3bcbf;
+    --c6-ink: #4b4453;
+
+    /* Exact native 1:1 tonal ramp */
+    --m1-outer: var(--ink-muted);
+    --m1-pill-1: color-mix(in srgb, var(--c1) 68%, white);
+    --m1-pill-2: color-mix(in srgb, var(--c1) 82%, var(--c1-ink));
+    --m1-oval-bg: color-mix(in srgb, var(--c1) 74%, var(--ink-muted));
+    --m1-oval-dash: var(--c1-ink);
+    --m1-solve-title: var(--c5-ink);
+    --m1-fvm-bg: color-mix(in srgb, var(--c1) 46%, var(--c5));
+
+    --p1-right: color-mix(in srgb, var(--c2) 86%, var(--c2-ink));
+    --p2-inner-dash: color-mix(in srgb, var(--c3) 76%, white);
+    --p2-crisis-bg: color-mix(in srgb, var(--c3) 62%, white);
+
+    --m2-outer: var(--ink-muted);
+    --m2-pill-1: color-mix(in srgb, var(--c4) 64%, white);
+    --m2-pill-2: color-mix(in srgb, var(--c4) 82%, white);
+    --m2-3r-bg: color-mix(in srgb, var(--c4) 72%, var(--c2));
+    --m2-chain-mid: color-mix(in srgb, var(--c4) 48%, var(--c3));
+    --exp-inner-dash: var(--c5);
+    --exp-oval-l: color-mix(in srgb, var(--c5) 68%, white);
+    --exp-oval-r: color-mix(in srgb, var(--c1) 64%, white);
+    --exp-foodweb: color-mix(in srgb, var(--c5) 86%, white);
+    --sens-pill: color-mix(in srgb, var(--c6) 58%, white);
+    --sw-pill: var(--c6);
+  }
+
+  * {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+  }
+
+  html, body {
+    background: var(--canvas-bg);
+    font-family: "Times New Roman", "Noto Serif SC", "Source Han Serif SC", "STSong", "SimSun", Georgia, serif;
+    color: var(--ink-primary);
+    -webkit-font-smoothing: antialiased;
+  }
+
+  .fig {
+    position: relative;
+    width: 800px;
+    height: 553px;
+    background: var(--canvas-bg);
+    overflow: hidden;
+    padding: 3px 4px;
+    display: flex;
+    justify-content: space-between;
+  }
+
+  /* Outer sharp 90-degree dashed module frames */
+  .outer-box {
+    border: 2.5px dashed var(--m1-outer);
+    border-radius: 0;
+    background: var(--canvas-bg);
+    display: flex;
+    flex-direction: column;
+  }
+
+  .col-left {
+    width: 386px;
+    height: 547px;
+    border-color: var(--m1-outer);
+    padding: 4px 19px 9px 19px;
+  }
+
+  .col-right {
+    width: 386px;
+    height: 547px;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+  }
+
+  .right-top {
+    width: 386px;
+    height: 353px;
+    border-color: var(--m2-outer);
+    padding: 4px 19px 8px 19px;
+  }
+
+  .right-bottom {
+    width: 386px;
+    height: 186px;
+    display: flex;
+    justify-content: space-between;
+  }
+
+  .bottom-left {
+    width: 198px;
+    height: 186px;
+    border-color: var(--c6);
+    padding: 3px 16px 7px 16px;
+  }
+
+  .bottom-right {
+    width: 180px;
+    height: 186px;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+  }
+
+  .br-sens {
+    width: 180px;
+    height: 87px;
+    border-color: var(--c6-ink);
+    padding: 4px 6px 6px 3px;
+  }
+
+  .br-sw {
+    width: 180px;
+    height: 90px;
+    border-color: var(--c6-ink);
+    padding: 4px 8px 6px 8px;
+  }
+
+  /* Main module titles */
+  .module-title {
+    font-size: 16px;
+    font-weight: 700;
+    text-align: center;
+    line-height: 25px;
+    height: 25px;
+    margin-bottom: 5px;
+    letter-spacing: 0.2px;
+    flex-shrink: 0;
+  }
+
+  .module-title-sm {
+    font-size: 15.5px;
+    font-weight: 700;
+    text-align: center;
+    line-height: 22px;
+    height: 22px;
+    margin-bottom: 3px;
+    letter-spacing: 0.2px;
+    flex-shrink: 0;
+  }
+
+  .mt-m1   { color: var(--m1-outer); }
+  .mt-m2   { color: var(--m2-outer); }
+  .mt-exp  { color: var(--c6); }
+  .mt-dark { color: var(--c6-ink); }
+
+  /* Inner sharp 90-degree dashed panels — pure white background */
+  .sub-panel {
+    border-radius: 0;
+    border: 2px dashed var(--c1);
+    background: var(--canvas-bg);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+  }
+
+  .panel-c1 { border-color: var(--c1); }
+  .panel-c2 { border-color: var(--p1-right); }
+  .panel-c3 { border-color: var(--c3); }
+  .panel-c4 { border-color: var(--c4); }
+  .panel-c5 { border-color: var(--c5); }
+  .panel-exp { border-color: var(--exp-inner-dash); }
+
+  /* Section headings inside panels */
+  .sec-title {
+    font-size: 14.8px;
+    font-weight: 700;
+    line-height: 20px;
+    text-align: center;
+    letter-spacing: 0.2px;
+    flex-shrink: 0;
+  }
+
+  .t-m1-prep  { color: var(--c1-ink); }
+  .t-m1-solve { color: var(--m1-solve-title); }
+  .t-p1       { color: var(--c2-ink); }
+  .t-p2       { color: var(--c3); }
+  .t-m2-prep  { color: var(--c4-ink); }
+  .t-m2-build { color: var(--c3); }
+  .t-p3       { color: var(--c5); }
+  .t-p4       { color: var(--c5-ink); }
+
+  /* Flat borderless solid nodes with crisp white serif text (1:1 original) */
+  .pill {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 4px;
+    border: none;
+    box-shadow: none;
+    font-size: 14.2px;
+    font-weight: 400;
+    line-height: 1.15;
+    text-align: center;
+    color: #ffffff;
+    white-space: nowrap;
+  }
+
+  /* Node fills */
+  .bg-m1-p1    { background: var(--m1-pill-1); }
+  .bg-m1-p2    { background: var(--m1-pill-2); }
+  .bg-m1-model { background: var(--c1); }
+  .bg-m1-fvm   { background: var(--m1-fvm-bg); }
+
+  .bg-p1-l     { background: var(--c2); }
+  .bg-p1-r     { background: var(--p1-right); }
+
+  .bg-p2-c     { background: var(--p2-crisis-bg); }
+  .bg-p2-t     { background: var(--c3); }
+
+  .bg-m2-p1    { background: var(--m2-pill-1); }
+  .bg-m2-p2    { background: var(--m2-pill-2); }
+  .bg-m2-3r    { background: var(--m2-3r-bg); }
+  .bg-m2-ch1   { background: var(--c4); }
+  .bg-m2-ch2   { background: var(--m2-chain-mid); }
+  .bg-m2-ch3   { background: var(--c3); }
+
+  .bg-p3       { background: var(--c5); }
+
+  .bg-exp-fw   { background: var(--exp-foodweb); }
+  .bg-exp-pop  { background: var(--c5-ink); }
+
+  .bg-sens     { background: var(--sens-pill); }
+  .bg-sw       { background: var(--sw-pill); }
+
+  /* ==================== MODEL I ==================== */
+  .m1-main {
+    height: 291px;
+    padding: 5px 8px 6px 8px;
+    justify-content: flex-start;
+  }
+
+  .m1-prep-stack {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 5px;
+    width: 100%;
+    margin-top: 4px;
+    margin-bottom: 7px;
+  }
+
+  .m1-prep-stack .pill {
+    width: 142px;
+    height: 22px;
+  }
+
+  .m1-build-row {
+    width: 100%;
+    height: 118px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 0 1px;
+    margin-top: 5px;
+    margin-bottom: 4px;
+  }
+
+  .oval-cluster {
+    position: relative;
+    width: 148px;
+    height: 118px;
+    border: 2px dashed var(--m1-oval-dash);
+    border-radius: 22px;
+    background: var(--canvas-bg);
+    flex-shrink: 0;
+  }
+
+  .oval-node {
+    position: absolute;
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 14.2px;
+    font-weight: 400;
+    text-align: center;
+    line-height: 1.1;
+    border: none;
+    box-shadow: none;
+    background: var(--m1-oval-bg);
+    color: #ffffff;
+    z-index: 2;
+  }
+
+  .oval-top {
+    width: 92px;
+    height: 32px;
+    top: 5px;
+    left: 46px;
+  }
+
+  .oval-mid {
+    width: 88px;
+    height: 32px;
+    top: 43px;
+    left: 6px;
+  }
+
+  .oval-bot {
+    width: 92px;
+    height: 32px;
+    bottom: 5px;
+    left: 46px;
+  }
+
+  .cluster-svg {
+    position: absolute;
+    inset: 0;
+    width: 148px;
+    height: 118px;
+    z-index: 3;
+    pointer-events: none;
+  }
+
+  .block-arrow-wrap {
+    width: 22px;
+    height: 20px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+  }
+
+  .m1-model-pill {
+    width: 148px;
+    height: 28px;
+    flex-shrink: 0;
+  }
+
+  .m1-solve-pill {
+    width: 184px;
+    height: 27px;
+    margin-top: 4px;
+  }
+
+  /* ==================== PROBLEM I ==================== */
+  .p1-panel {
+    height: 65px;
+    margin-top: 7px;
+    padding: 4px 10px 7px 10px;
+    justify-content: space-between;
+  }
+
+  .p1-row {
+    width: 100%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 2px;
+  }
+
+  .p1-pill {
+    width: 96px;
+    height: 22px;
+  }
+
+  .p1-bridge {
+    position: relative;
+    width: 60px;
+    height: 22px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+  }
+
+  .p1-bridge-tag {
+    position: absolute;
+    top: -6px;
+    font-size: 14.2px;
+    font-weight: 700;
+    color: var(--ink-primary);
+    line-height: 14px;
+  }
+
+  /* ==================== PROBLEM II ==================== */
+  .p2-panel {
+    height: 130px;
+    margin-top: 6px;
+    padding: 4px 10px 7px 10px;
+    justify-content: space-between;
+  }
+
+  .p2-row {
+    width: 100%;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 0 3px;
+  }
+
+  .p2-stack-box {
+    width: 122px;
+    height: 95px;
+    border: 2px dashed var(--p2-inner-dash);
+    border-radius: 18px;
+    background: var(--canvas-bg);
+    padding: 6px 8px;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    flex-shrink: 0;
+  }
+
+  .p2-stack-box .pill {
+    width: 100%;
+    height: 23px;
+  }
+
+  .p2-target {
+    width: 162px;
+    height: 28px;
+    flex-shrink: 0;
+  }
+
+  /* ==================== MODEL II ==================== */
+  .m2-main {
+    height: 236px;
+    padding: 5px 7px 6px 7px;
+    justify-content: flex-start;
+  }
+
+  .m2-prep-stack {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 5px;
+    width: 100%;
+    margin-top: 4px;
+    margin-bottom: 7px;
+  }
+
+  .m2-prep-stack .pill {
+    width: 142px;
+    height: 22px;
+  }
+
+  .m2-build-row {
+    width: 100%;
+    height: 118px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-top: 5px;
+  }
+
+  .m2-brace-group {
+    display: flex;
+    align-items: center;
+    gap: 2px;
+    flex-shrink: 0;
+  }
+
+  .m2-brace-label {
+    width: 32px;
+    font-size: 14.2px;
+    font-weight: 400;
+    color: var(--ink-primary);
+    text-align: center;
+    line-height: 1.15;
+  }
+
+  .m2-3r-stack {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    width: 106px;
+  }
+
+  .m2-3r-stack .pill {
+    width: 106px;
+    height: 23px;
+  }
+
+  .m2-chain-box {
+    width: 142px;
+    height: 116px;
+    border: 2px dashed var(--c3);
+    border-radius: 20px;
+    background: var(--canvas-bg);
+    padding: 6px 7px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: space-between;
+    flex-shrink: 0;
+  }
+
+  .m2-chain-box .pill {
+    width: 124px;
+    height: 22px;
+  }
+
+  /* ==================== PROBLEM III ==================== */
+  .p3-panel {
+    height: 63px;
+    margin-top: 7px;
+    padding: 4px 10px 7px 10px;
+    justify-content: space-between;
+  }
+
+  .p3-pill {
+    width: 174px;
+    height: 27px;
+  }
+
+  /* ==================== MODEL EXPANSION ==================== */
+  .exp-panel {
+    width: 100%;
+    height: 146px;
+    padding: 3px 4px 5px 4px;
+    justify-content: space-between;
+  }
+
+  .exp-ovals-wrap {
+    position: relative;
+    width: 152px;
+    height: 47px;
+    flex-shrink: 0;
+  }
+
+  .exp-svg {
+    position: absolute;
+    inset: 0;
+    width: 152px;
+    height: 47px;
+    pointer-events: none;
+  }
+
+  .exp-oval-label {
+    position: absolute;
+    top: 3px;
+    height: 24px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 14.2px;
+    font-weight: 400;
+    color: #ffffff;
+    line-height: 1.1;
+    white-space: nowrap;
+    z-index: 2;
+  }
+
+  .exp-lbl-l {
+    left: 4px;
+    width: 74px;
+  }
+
+  .exp-lbl-r {
+    left: 84px;
+    width: 64px;
+  }
+
+  .exp-fw-pill {
+    width: 120px;
+    height: 23px;
+  }
+
+  .exp-pop-pill {
+    width: 136px;
+    height: 22px;
+  }
+
+  /* ==================== SENSITIVITY & STRENGTHS/WEAKNESSES ==================== */
+  .sens-row {
+    width: 100%;
+    display: flex;
+    align-items: center;
+    gap: 2px;
+    flex: 1;
+  }
+
+  .sens-stack {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+  }
+
+  .sens-stack .pill {
+    height: 22px;
+    font-weight: 600;
+  }
+
+  .sens-stack i {
+    margin-left: 3px;
+    font-style: italic;
+    font-size: 15px;
+  }
+
+  .sens-stack sub {
+    font-size: 14.2px;
+    position: relative;
+    top: 2.5px;
+    line-height: 0;
+    margin-left: 1px;
+    font-style: italic;
+  }
+
+  .sw-stack {
+    width: 100%;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 6px;
+    flex: 1;
+    justify-content: center;
+  }
+
+  .sw-stack .pill {
+    width: 114px;
+    height: 22px;
+  }
+</style>
+</head>
+<body>
+<div class="fig">
+
+  <!-- ==================== LEFT COLUMN: MODEL I ==================== -->
+  <div class="outer-box col-left">
+    <div class="module-title mt-m1" data-edit="1">模型一：结构比例驱动的种群增长模型</div>
+
+    <!-- Model I Main Panel -->
+    <div class="sub-panel panel-c1 m1-main">
+      <div class="sec-title t-m1-prep" data-edit="1">I：模型准备</div>
+      <div class="m1-prep-stack">
+        <div class="pill bg-m1-p1" data-edit="1">迁移子模型</div>
+        <div class="pill bg-m1-p2" data-edit="1">结构比例子模型</div>
+      </div>
+
+      <div class="sec-title t-m1-prep" data-edit="1">II：模型构建</div>
+      <div class="m1-build-row">
+        <div class="oval-cluster">
+          <div class="oval-node oval-top" data-edit="1">基础群落</div>
+          <div class="oval-node oval-mid" data-edit="1">核心种群</div>
+          <div class="oval-node oval-bot" data-edit="1">宿主种群</div>
+          <svg class="cluster-svg" viewBox="0 0 148 118" xmlns="http://www.w3.org/2000/svg">
+            <!-- Top-left curved arrow: Plankton -> Sea lamprey -->
+            <path d="M 57 19 Q 38 24 34 42" fill="none" stroke="var(--ink-primary)" stroke-width="2" stroke-linecap="round"/>
+            <path d="M 29.5 36.5 L 33.8 43.2 L 39.2 37.8" fill="none" stroke="var(--ink-primary)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+            <!-- Bottom-left curved arrow: Host-fish -> Sea lamprey -->
+            <path d="M 57 99 Q 38 94 34 76" fill="none" stroke="var(--ink-primary)" stroke-width="2" stroke-linecap="round"/>
+            <path d="M 29.5 81.5 L 33.8 74.8 L 39.2 80.2" fill="none" stroke="var(--ink-primary)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>
+        </div>
+
+        <div class="block-arrow-wrap">
+          <svg width="21" height="17" viewBox="0 0 21 17" xmlns="http://www.w3.org/2000/svg">
+            <path d="M 1 5.2 L 11.5 5.2 L 11.5 1.2 L 20 8.5 L 11.5 15.8 L 11.5 11.8 L 1 11.8 Z" fill="var(--ink-primary)"/>
+          </svg>
+        </div>
+
+        <div class="pill bg-m1-model m1-model-pill" data-edit="1">种群增长模型</div>
+      </div>
+
+      <div class="sec-title t-m1-solve" data-edit="1">III：模型求解</div>
+      <div class="pill bg-m1-fvm m1-solve-pill" data-edit="1">有限体积法 (FVM)</div>
+    </div>
+
+    <!-- Problem I -->
+    <div class="sub-panel panel-c2 p1-panel">
+      <div class="sec-title t-p1" data-edit="1">问题一</div>
+      <div class="p1-row">
+        <div class="pill bg-p1-l p1-pill" data-edit="1">结构比例</div>
+        <div class="p1-bridge">
+          <span class="p1-bridge-tag" data-edit="1">影响</span>
+          <svg width="58" height="14" viewBox="0 0 58 14" xmlns="http://www.w3.org/2000/svg">
+            <line x1="2" y1="8" x2="54" y2="8" stroke="var(--ink-primary)" stroke-width="1.8" stroke-linecap="round"/>
+            <path d="M 48 4 L 55 8 L 48 12" fill="none" stroke="var(--ink-primary)" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>
+        </div>
+        <div class="pill bg-p1-r p1-pill" data-edit="1">生态系统</div>
+      </div>
+    </div>
+
+    <!-- Problem II -->
+    <div class="sub-panel panel-c3 p2-panel">
+      <div class="sec-title t-p2" data-edit="1">问题二</div>
+      <div class="p2-row">
+        <div class="p2-stack-box">
+          <div class="pill bg-p2-c" data-edit="1">资源危机</div>
+          <div class="pill bg-p2-c" data-edit="1">捕杀危机</div>
+          <div class="pill bg-p2-c" data-edit="1">繁衍危机</div>
+        </div>
+
+        <div class="block-arrow-wrap">
+          <svg width="21" height="17" viewBox="0 0 21 17" xmlns="http://www.w3.org/2000/svg">
+            <path d="M 1 5.2 L 11.5 5.2 L 11.5 1.2 L 20 8.5 L 11.5 15.8 L 11.5 11.8 L 1 11.8 Z" fill="var(--ink-primary)"/>
+          </svg>
+        </div>
+
+        <div class="pill bg-p2-t p2-target" data-edit="1">抗干扰能力</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== RIGHT COLUMN ==================== -->
+  <div class="col-right">
+
+    <!-- Top Block: Model II -->
+    <div class="outer-box right-top">
+      <div class="module-title mt-m2" data-edit="1">模型二：生态系统稳定性 3-R 指标模型</div>
+
+      <!-- Model II Main Panel -->
+      <div class="sub-panel panel-c4 m2-main">
+        <div class="sec-title t-m2-prep" data-edit="1">I：模型准备</div>
+        <div class="m2-prep-stack">
+          <div class="pill bg-m2-p1" data-edit="1">指标体系遴选</div>
+          <div class="pill bg-m2-p2" data-edit="1">香农指数</div>
+        </div>
+
+        <div class="sec-title t-m2-build" data-edit="1">II：模型构建</div>
+        <div class="m2-build-row">
+          <div class="m2-brace-group">
+            <div class="m2-brace-label" data-edit="1">3-R<br>指标</div>
+            <svg width="10" height="68" viewBox="0 0 10 68" xmlns="http://www.w3.org/2000/svg" style="flex-shrink:0;">
+              <path d="M 9.5 1.5 C 5.5 1.5 5.5 4 5.5 9 L 5.5 28.5 C 5.5 32.5 2.5 34 1 34 C 2.5 34 5.5 35.5 5.5 39.5 L 5.5 59 C 5.5 64 5.5 66.5 9.5 66.5" fill="none" stroke="var(--ink-primary)" stroke-width="1.5" stroke-linecap="round"/>
+            </svg>
+            <div class="m2-3r-stack">
+              <div class="pill bg-m2-3r" data-edit="1">抵抗力 (Rst)</div>
+              <div class="pill bg-m2-3r" data-edit="1">恢复力 (Rsl)</div>
+              <div class="pill bg-m2-3r" data-edit="1">自愈力 (Rc)</div>
+            </div>
+          </div>
+
+          <div class="block-arrow-wrap">
+            <svg width="20" height="17" viewBox="0 0 20 17" xmlns="http://www.w3.org/2000/svg">
+              <path d="M 1 5.2 L 10.8 5.2 L 10.8 1.2 L 19 8.5 L 10.8 15.8 L 10.8 11.8 L 1 11.8 Z" fill="var(--ink-primary)"/>
+            </svg>
+          </div>
+
+          <div class="m2-chain-box">
+            <div class="pill bg-m2-ch1" data-edit="1">结构比例</div>
+            <svg width="12" height="14" viewBox="0 0 12 14" xmlns="http://www.w3.org/2000/svg">
+              <path d="M 4.5 0.5 L 7.5 0.5 L 7.5 8 L 10.2 8 L 6 13.5 L 1.8 8 L 4.5 8 Z" fill="var(--ink-primary)"/>
+            </svg>
+            <div class="pill bg-m2-ch2" data-edit="1">香农指数</div>
+            <svg width="12" height="14" viewBox="0 0 12 14" xmlns="http://www.w3.org/2000/svg">
+              <path d="M 4.5 0.5 L 7.5 0.5 L 7.5 8 L 10.2 8 L 6 13.5 L 1.8 8 L 4.5 8 Z" fill="var(--ink-primary)"/>
+            </svg>
+            <div class="pill bg-m2-ch3" data-edit="1">生态系统稳定性</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Problem III -->
+      <div class="sub-panel panel-c5 p3-panel">
+        <div class="sec-title t-p3" data-edit="1">问题三</div>
+        <div class="pill bg-p3 p3-pill" data-edit="1">3-R 指标 — Δp 曲线</div>
+      </div>
+    </div>
+
+    <!-- Bottom Row -->
+    <div class="right-bottom">
+
+      <!-- Bottom Left: Model Expansion -->
+      <div class="outer-box bottom-left">
+        <div class="module-title-sm mt-exp" data-edit="1">模型拓展</div>
+        <div class="sub-panel panel-exp exp-panel">
+          <div class="sec-title t-p4" data-edit="1">问题四</div>
+
+          <div class="exp-ovals-wrap">
+            <svg class="exp-svg" viewBox="0 0 152 47" xmlns="http://www.w3.org/2000/svg">
+              <!-- Overlapping ovals: right behind, left on top (exact 1:1 original, text never overlapped) -->
+              <ellipse cx="110" cy="15" rx="40" ry="14" fill="var(--exp-oval-r)"/>
+              <ellipse cx="42" cy="15" rx="40" ry="14" fill="var(--exp-oval-l)"/>
+              <!-- Two curved black arrows into Food Web Model -->
+              <path d="M 43 29 Q 46 38 56 44.5" fill="none" stroke="var(--ink-primary)" stroke-width="1.8" stroke-linecap="round"/>
+              <path d="M 50 44.5 L 57 45.2 L 55.5 39" fill="none" stroke="var(--ink-primary)" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+              <path d="M 109 29 Q 106 38 96 44.5" fill="none" stroke="var(--ink-primary)" stroke-width="1.8" stroke-linecap="round"/>
+              <path d="M 102 44.5 L 95 45.2 L 96.5 39" fill="none" stroke="var(--ink-primary)" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+            </svg>
+            <div class="exp-oval-label exp-lbl-l" data-edit="1">寄生物种</div>
+            <div class="exp-oval-label exp-lbl-r" data-edit="1">外源鱼群</div>
+          </div>
+
+          <div class="pill bg-exp-fw exp-fw-pill" data-edit="1">食物网模型</div>
+
+          <svg width="12" height="17" viewBox="0 0 12 17" xmlns="http://www.w3.org/2000/svg">
+            <path d="M 4.6 0.5 L 7.4 0.5 L 7.4 10.5 L 10.2 10.5 L 6 16.2 L 1.8 10.5 L 4.6 10.5 Z" fill="var(--ink-primary)"/>
+          </svg>
+
+          <div class="pill bg-exp-pop exp-pop-pill" data-edit="1">种群增长演化</div>
+        </div>
+      </div>
+
+      <!-- Bottom Right: Sensitivity + Strengths/Weaknesses -->
+      <div class="bottom-right">
+        <div class="outer-box br-sens">
+          <div class="module-title-sm mt-dark" data-edit="1">灵敏度分析</div>
+          <div class="sens-row">
+            <svg width="9" height="28" viewBox="0 0 9 28" xmlns="http://www.w3.org/2000/svg" style="flex-shrink:0;">
+              <path d="M 8.5 1.5 C 5 1.5 5 3.5 5 6.5 L 5 10.5 C 5 13 2.5 14 1 14 C 2.5 14 5 15 5 17.5 L 5 21.5 C 5 24.5 5 26.5 8.5 26.5" fill="none" stroke="var(--ink-primary)" stroke-width="1.4" stroke-linecap="round"/>
+            </svg>
+            <div class="sens-stack">
+              <div class="pill bg-sens" data-edit="1"><span>结构比例 <i>p</i></span></div>
+              <div class="pill bg-sens" data-edit="1"><span>宿主增长率 <i>r</i><sub>H</sub></span></div>
+            </div>
+          </div>
+        </div>
+
+        <div class="outer-box br-sw">
+          <div class="module-title-sm mt-dark" data-edit="1">优势与不足</div>
+          <div class="sw-stack">
+            <div class="pill bg-sw" data-edit="1">模型优势</div>
+            <div class="pill bg-sw" data-edit="1">模型不足</div>
+          </div>
+        </div>
+      </div>
+
+    </div>
+  </div>
+
+</div>
+</body>
+</html>

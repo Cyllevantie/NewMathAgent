@@ -1,0 +1,446 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>三层虚线泳道耦合建模与优先保护决策流程图</title>
+<style>
+  :root {
+    --canvas-bg: #ffffff;
+    --card-bg: #ffffff;
+    --ink-primary: #111111;
+    --ink-secondary: #333333;
+    --ink-muted: #595959;
+    --grid-line: #d4d8df;
+
+    --c1: #b00b14;
+    --c1-soft: #fdf4f4;
+    --c1-tint: #f6d5d6;
+    --c1-ink: #7d080f;
+
+    --c2: #1c6296;
+    --c2-soft: #f2f6fb;
+    --c2-tint: #b8c9de;
+    --c2-ink: #124066;
+
+    --c3: #577145;
+    --c3-soft: #f3f6f0;
+    --c3-tint: #d8e2d0;
+    --c3-ink: #44542f;
+
+    --c4: #8c8c8c;
+    --c4-soft: #ededed;
+    --c4-tint: #c6c6c6;
+    --c4-ink: #262b31;
+
+    --c5: #9e6b2b;
+    --c5-soft: #faf5ee;
+    --c5-tint: #ead9be;
+    --c5-ink: #6b4618;
+
+    --c6: #5c6f7e;
+    --c6-soft: #f3f6f8;
+    --c6-tint: #d5dfe7;
+    --c6-ink: #344450;
+  }
+
+  * {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+  }
+
+  html, body {
+    background: var(--canvas-bg);
+    font-family: "Times New Roman", "Noto Serif SC", "Source Han Serif SC", "STSong", "SimSun", Georgia, serif;
+    -webkit-font-smoothing: antialiased;
+    color: var(--ink-primary);
+  }
+
+  .fig {
+    position: relative;
+    width: 840px;
+    height: 486px;
+    background: var(--canvas-bg);
+    overflow: hidden;
+  }
+
+  /* Full-canvas SVG layers with strict z-order matching original figure */
+  .svg-layer {
+    position: absolute;
+    inset: 0;
+    width: 840px;
+    height: 486px;
+    pointer-events: none;
+  }
+  .layer-lanes-bg { z-index: 1; }
+  .layer-cross-bg { z-index: 2; }
+  .layer-lane2-mid { z-index: 4; }
+  .layer-arrows-fg { z-index: 6; }
+
+  /* Gray sharp-cornered vertical Combined container overlapping Lane 1 */
+  .combined-panel {
+    position: absolute;
+    left: 429px;
+    top: 7px;
+    width: 194px;
+    height: 276px;
+    background: var(--c4-soft);
+    border: 1.3px solid var(--c4-ink);
+    border-radius: 0;
+    z-index: 3;
+  }
+
+  .combined-label {
+    position: absolute;
+    right: 7px;
+    bottom: 11px;
+    font-family: "Times New Roman", "Noto Serif SC", "Source Han Serif SC", "STSong", "SimSun", Georgia, serif;
+    font-size: 15px;
+    font-weight: 700;
+    line-height: 1.05;
+    color: var(--ink-primary);
+    letter-spacing: 0.1px;
+    white-space: nowrap;
+  }
+
+  /* Classic PowerPoint sharp-cornered beveled white boxes */
+  .box {
+    position: absolute;
+    background: var(--card-bg);
+    border-radius: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    padding: 3px 6px;
+    z-index: 5;
+    box-shadow:
+      inset 2px 2px 2.5px rgba(180, 180, 180, 0.24),
+      inset -3.5px -3.5px 4px rgba(95, 95, 95, 0.38),
+      inset 0 -1.5px 1.5px rgba(65, 65, 65, 0.17),
+      inset -1.5px 0 1.5px rgba(65, 65, 65, 0.14);
+  }
+
+  .box-red {
+    border: 2px solid var(--c1);
+  }
+
+  .box-blue {
+    border: 2px solid var(--c2);
+  }
+
+  .box-green {
+    border: 2px solid var(--c3);
+  }
+
+  .tline {
+    display: block;
+    font-family: "Times New Roman", "Noto Serif SC", "Source Han Serif SC", "STSong", "SimSun", Georgia, serif;
+    font-weight: 400;
+    color: var(--ink-primary);
+    white-space: nowrap;
+  }
+
+  .box-2l .tline {
+    font-size: 16px;
+    line-height: 1.28;
+  }
+
+  .box-1l .tline {
+    font-size: 16.5px;
+    line-height: 1.25;
+  }
+
+  .box-3l .tline {
+    font-size: 15px;
+    line-height: 1.18;
+  }
+
+  .box-ewm .tline {
+    font-size: 15px;
+    line-height: 1.26;
+  }
+
+  .box-l3-3l .tline {
+    font-size: 15.5px;
+    line-height: 1.22;
+  }
+
+  /* Bold italic floating Input label above the left 3D wedge */
+  .input-label {
+    position: absolute;
+    left: 244px;
+    top: 301px;
+    width: 78px;
+    text-align: center;
+    font-family: "Times New Roman", "Noto Serif SC", "Source Han Serif SC", "STSong", "SimSun", Georgia, serif;
+    font-size: 15.5px;
+    font-weight: 700;
+    font-style: italic;
+    line-height: 1.15;
+    color: var(--ink-primary);
+    z-index: 7;
+    white-space: nowrap;
+  }
+</style>
+</head>
+<body>
+<div class="fig">
+
+  <!-- LAYER 1: Lane 1 (crimson dashed) & Lane 3 (dark olive dashed) transparent rounded outlines -->
+  <svg class="svg-layer layer-lanes-bg" viewBox="0 0 840 486" xmlns="http://www.w3.org/2000/svg">
+    <!-- Lane 1 outer dashed border -->
+    <rect x="20" y="57" width="800" height="182" rx="28" ry="28"
+          fill="none" stroke="var(--c1)" stroke-width="2.7" stroke-dasharray="11.5 7.5"/>
+    <!-- Lane 3 outer dashed border -->
+    <rect x="20" y="390" width="800" height="86" rx="13" ry="13"
+          fill="none" stroke="var(--c3-ink)" stroke-width="2.7" stroke-dasharray="11.5 7.5"/>
+  </svg>
+
+  <!-- LAYER 2: Background cross-lane curved ribbon arrow & diagonal 3D beveled gray wedge -->
+  <svg class="svg-layer layer-cross-bg" viewBox="0 0 840 486" xmlns="http://www.w3.org/2000/svg">
+    <defs>
+      <!-- Soft realistic drop shadow for 3D gray beveled wedges -->
+      <filter id="wedge-shadow-bg" x="-25%" y="-25%" width="160%" height="160%">
+        <feDropShadow dx="1.5" dy="3.5" stdDeviation="3" flood-color="#000000" flood-opacity="0.25"/>
+      </filter>
+
+      <!-- Clip out opaque boxes & Combined panel so hidden vector strokes never intersect box text in PDF -->
+      <clipPath id="clip-curve-visible">
+        <path clip-rule="evenodd" d="
+          M 0 0 H 840 V 486 H 0 Z
+          M 218.5 114 H 386.5 V 177 H 218.5 Z
+          M 429 7 H 623 V 283 H 429 Z
+          M 50.5 303 H 242.5 V 358.5 H 50.5 Z
+        "/>
+      </clipPath>
+
+      <clipPath id="clip-diag-visible">
+        <path clip-rule="evenodd" d="
+          M 0 0 H 840 V 486 H 0 Z
+          M 429 7 H 623 V 283 H 429 Z
+          M 341 305 H 562.5 V 359.5 H 341 Z
+        "/>
+      </clipPath>
+
+      <!-- Gradients for the diagonal 3D beveled gray wedge -->
+      <linearGradient id="diag-base-g" x1="0%" y1="0%" x2="100%" y2="100%">
+        <stop offset="0%" stop-color="#dedede"/>
+        <stop offset="100%" stop-color="#a8a8a8"/>
+      </linearGradient>
+      <linearGradient id="diag-top-g" x1="100%" y1="0%" x2="0%" y2="100%">
+        <stop offset="0%" stop-color="#9e9e9e"/>
+        <stop offset="55%" stop-color="#808080"/>
+        <stop offset="100%" stop-color="#a6a6a6"/>
+      </linearGradient>
+      <linearGradient id="diag-bot-g" x1="100%" y1="0%" x2="0%" y2="100%">
+        <stop offset="0%" stop-color="#bdbdbd"/>
+        <stop offset="55%" stop-color="#969696"/>
+        <stop offset="100%" stop-color="#6e6e6e"/>
+      </linearGradient>
+    </defs>
+
+    <!-- Long sweeping PowerPoint Curved-Down Ribbon Arrow (from Combined/PCA arc down through EWM to Lane 3) -->
+    <g clip-path="url(#clip-curve-visible)">
+      <!-- Upper folded darker-gray curved band (tucked behind Combined & PCA, pinching gracefully along middle arc) -->
+      <path d="M 432 162
+               C 392 142, 336 164, 272 206
+               C 218 242, 174 282, 145 312
+               L 150 315
+               C 178 283, 222 243, 275 208
+               C 340 166, 394 155, 432 178 Z"
+            fill="#a5a5a5" stroke="var(--c3-ink)" stroke-width="1.5" stroke-linejoin="round"/>
+      <!-- Lower front lighter-gray curved tail + downward-left block arrowhead emerging beneath EWM -->
+      <path d="M 121 356
+               C 117 364, 114 371, 111 378
+               L 104 381
+               L 120 390
+               L 137 369
+               L 129 372
+               C 132 366, 134 361, 136 356 Z"
+            fill="var(--c4-tint)" stroke="var(--c3-ink)" stroke-width="1.5" stroke-linejoin="round"/>
+    </g>
+
+    <!-- Long Diagonal 3D Beveled Gray Tapered Wedge: Risk-based (top-right) -> Community conservation (down-left) -->
+    <g clip-path="url(#clip-diag-visible)" filter="url(#wedge-shadow-bg)">
+      <!-- Crisp 3-facet beveled isosceles triangle: base A(683,173)-B(703,194), tip C(549,306), inner ridge M(682,191) -->
+      <polygon points="683,173 703,194 682,191" fill="url(#diag-base-g)" stroke="#888888" stroke-width="0.5"/>
+      <polygon points="683,173 549,306 682,191" fill="url(#diag-top-g)" stroke="#767676" stroke-width="0.5"/>
+      <polygon points="703,194 549,306 682,191" fill="url(#diag-bot-g)" stroke="#7c7c7c" stroke-width="0.5"/>
+      <!-- Crisp inner bevel ridge highlight -->
+      <line x1="682" y1="191" x2="554" y2="302" stroke="#cccccc" stroke-width="0.7" stroke-opacity="0.55"/>
+    </g>
+  </svg>
+
+  <!-- LAYER 3: Gray Sharp-Cornered Combined Panel -->
+  <div class="combined-panel">
+    <div class="combined-label" data-edit="1">集成 Combined</div>
+  </div>
+
+  <!-- LAYER 4: Lane 2 pale blue-gray dashed outline (crosses cleanly over bottom 7px of Combined panel, below label) -->
+  <svg class="svg-layer layer-lane2-mid" viewBox="0 0 840 486" xmlns="http://www.w3.org/2000/svg">
+    <rect x="20" y="276" width="800" height="110" rx="21" ry="21"
+          fill="none" stroke="var(--c2-tint)" stroke-width="2.7" stroke-dasharray="11.5 7.5"/>
+  </svg>
+
+  <!-- LAYER 5: All 12 Sharp-Cornered Beveled White Boxes -->
+  <!-- Lane 1 Outer & Combined Inner Red-Bordered Boxes -->
+  <div class="box box-red box-2l" style="left: 37px; top: 114px; width: 157px; height: 63px;">
+    <span class="tline" data-edit="1">多源数据采集</span>
+    <span class="tline" data-edit="1">与标准化处理</span>
+  </div>
+
+  <div class="box box-red box-3l" style="left: 219px; top: 114px; width: 168px; height: 63px;">
+    <span class="tline" data-edit="1">基于 PCA 的</span>
+    <span class="tline" data-edit="1">气候特征降维</span>
+    <span class="tline" data-edit="1">与尺度缩放</span>
+  </div>
+
+  <div class="box box-red box-1l" style="left: 442px; top: 35px; width: 168px; height: 61px;">
+    <span class="tline" data-edit="1">资产定价模型</span>
+  </div>
+
+  <div class="box box-red box-1l" style="left: 442px; top: 114px; width: 168px; height: 63px;">
+    <span class="tline" data-edit="1">MGWR 回归建模</span>
+  </div>
+
+  <div class="box box-red box-2l" style="left: 442px; top: 192px; width: 168px; height: 62px;">
+    <span class="tline" data-edit="1">长期健康发展</span>
+    <span class="tline" data-edit="1">综合评价模型</span>
+  </div>
+
+  <div class="box box-red box-3l" style="left: 662px; top: 110px; width: 150px; height: 64px;">
+    <span class="tline" data-edit="1">基于风险的</span>
+    <span class="tline" data-edit="1">保险费率定价</span>
+    <span class="tline" data-edit="1">动态策略</span>
+  </div>
+
+  <!-- Lane 2 Steel-Blue-Bordered Boxes -->
+  <div class="box box-blue box-ewm" style="left: 51px; top: 303px; width: 192px; height: 56px;">
+    <span class="tline" data-edit="1">基于改进熵权法 (EWM)</span>
+    <span class="tline" data-edit="1">确定综合指数 (HIC)</span>
+  </div>
+
+  <div class="box box-blue box-2l" style="left: 341px; top: 305px; width: 222px; height: 55px;">
+    <span class="tline" data-edit="1">构建社区协同保护</span>
+    <span class="tline" data-edit="1">与综合治理模型</span>
+  </div>
+
+  <div class="box box-blue box-2l" style="left: 619px; top: 305px; width: 194px; height: 55px;">
+    <span class="tline" data-edit="1">引入保护措施</span>
+    <span class="tline" data-edit="1">与成本约束条件</span>
+  </div>
+
+  <!-- Lane 3 Olive-Green-Bordered Boxes -->
+  <div class="box box-green box-l3-3l" style="left: 132px; top: 397px; width: 184px; height: 71px;">
+    <span class="tline" data-edit="1">优先保护指数</span>
+    <span class="tline" data-edit="1">动态演化趋势</span>
+    <span class="tline" data-edit="1">预测分析</span>
+  </div>
+
+  <div class="box box-green box-l3-3l" style="left: 373px; top: 397px; width: 184px; height: 71px;">
+    <span class="tline" data-edit="1">优先保护等级</span>
+    <span class="tline" data-edit="1">分级阈值划定</span>
+    <span class="tline" data-edit="1">与综合确认</span>
+  </div>
+
+  <div class="box box-green box-2l" style="left: 627px; top: 397px; width: 186px; height: 71px;">
+    <span class="tline" data-edit="1">差异化保护措施</span>
+    <span class="tline" data-edit="1">与实施方案确定</span>
+  </div>
+
+  <!-- LAYER 6: Foreground Hollow Block Arrows (Lane 1 Red, Lane 3 Green) & Horizontal 3D Gray Wedges (Lane 2) -->
+  <svg class="svg-layer layer-arrows-fg" viewBox="0 0 840 486" xmlns="http://www.w3.org/2000/svg">
+    <defs>
+      <filter id="wedge-shadow-fg" x="-25%" y="-35%" width="160%" height="190%">
+        <feDropShadow dx="1.5" dy="3.5" stdDeviation="3" flood-color="#000000" flood-opacity="0.28"/>
+      </filter>
+
+      <!-- 3D Beveled Left-to-Right Wedge Gradients (Input arrow) -->
+      <linearGradient id="w-lr-base" x1="0%" y1="0%" x2="100%" y2="0%">
+        <stop offset="0%" stop-color="#c6c6c6"/>
+        <stop offset="100%" stop-color="#a6a6a6"/>
+      </linearGradient>
+      <linearGradient id="w-lr-top" x1="0%" y1="0%" x2="100%" y2="100%">
+        <stop offset="0%" stop-color="#a8a8a8"/>
+        <stop offset="100%" stop-color="#7c7c7c"/>
+      </linearGradient>
+      <linearGradient id="w-lr-bot" x1="0%" y1="0%" x2="100%" y2="0%">
+        <stop offset="0%" stop-color="#787878"/>
+        <stop offset="100%" stop-color="#9e9e9e"/>
+      </linearGradient>
+
+      <!-- 3D Beveled Right-to-Left Wedge Gradients -->
+      <linearGradient id="w-rl-base" x1="100%" y1="0%" x2="0%" y2="0%">
+        <stop offset="0%" stop-color="#a0a0a0"/>
+        <stop offset="100%" stop-color="#c4c4c4"/>
+      </linearGradient>
+      <linearGradient id="w-rl-top" x1="100%" y1="0%" x2="0%" y2="100%">
+        <stop offset="0%" stop-color="#909090"/>
+        <stop offset="100%" stop-color="#767676"/>
+      </linearGradient>
+      <linearGradient id="w-rl-bot" x1="100%" y1="0%" x2="0%" y2="0%">
+        <stop offset="0%" stop-color="#b4b4b4"/>
+        <stop offset="100%" stop-color="#848484"/>
+      </linearGradient>
+    </defs>
+
+    <!-- Lane 1: Box 1 -> Box 2 hollow red block arrow -->
+    <path d="M 197 138.5 L 206.5 138.5 L 206.5 131.5 L 216 145.5 L 206.5 159.5 L 206.5 152.5 L 197 152.5 Z"
+          fill="var(--card-bg)" stroke="var(--c1)" stroke-width="2.1" stroke-linejoin="miter"/>
+
+    <!-- Lane 1: 3 Radiating Hollow Red Block Arrows from PCA -> Combined -->
+    <!-- Upper radiating arrow (-42 deg) -->
+    <g transform="translate(410, 114) rotate(-42)">
+      <path d="M -14 -6.5 L -1 -6.5 L -1 -13.5 L 13 0 L -1 13.5 L -1 6.5 L -14 6.5 Z"
+            fill="var(--card-bg)" stroke="var(--c1)" stroke-width="2.1" stroke-linejoin="miter"/>
+    </g>
+    <!-- Middle radiating arrow (0 deg) -->
+    <g transform="translate(412, 145)">
+      <path d="M -13 -6.5 L 0 -6.5 L 0 -13.5 L 14 0 L 0 13.5 L 0 6.5 L -13 6.5 Z"
+            fill="var(--card-bg)" stroke="var(--c1)" stroke-width="2.1" stroke-linejoin="miter"/>
+    </g>
+    <!-- Lower radiating arrow (+42 deg) -->
+    <g transform="translate(410, 176) rotate(42)">
+      <path d="M -14 -6.5 L -1 -6.5 L -1 -13.5 L 13 0 L -1 13.5 L -1 6.5 L -14 6.5 Z"
+            fill="var(--card-bg)" stroke="var(--c1)" stroke-width="2.1" stroke-linejoin="miter"/>
+    </g>
+
+    <!-- Lane 1: Combined -> Box 4 hollow red block arrow -->
+    <path d="M 632 135.5 L 643 135.5 L 643 128.5 L 654.5 142.5 L 643 156.5 L 643 149.5 L 632 149.5 Z"
+          fill="var(--card-bg)" stroke="var(--c1)" stroke-width="2.1" stroke-linejoin="miter"/>
+
+    <!-- Lane 2: Left 3D Beveled Gray Wedge pointing RIGHT (under Input label) -->
+    <g filter="url(#wedge-shadow-fg)">
+      <!-- Base x=246, y=324..348; Tip (310, 336); Inner ridge M(258, 336) -->
+      <polygon points="246,324 246,348 258,336" fill="url(#w-lr-base)" stroke="#888888" stroke-width="0.6"/>
+      <polygon points="246,324 310,336 258,336" fill="url(#w-lr-top)" stroke="#7c7c7c" stroke-width="0.6"/>
+      <polygon points="246,348 310,336 258,336" fill="url(#w-lr-bot)" stroke="#707070" stroke-width="0.6"/>
+      <line x1="258" y1="336" x2="306" y2="336" stroke="#d0d0d0" stroke-width="0.7" stroke-opacity="0.5"/>
+    </g>
+
+    <!-- Lane 2: Right 3D Beveled Gray Wedge pointing LEFT (Protection measures -> Community) -->
+    <g filter="url(#wedge-shadow-fg)">
+      <!-- Base x=615, y=320.5..344.5; Tip (564, 332.5); Inner ridge M(605, 332.5) -->
+      <polygon points="615,320.5 615,344.5 605,332.5" fill="url(#w-rl-base)" stroke="#868686" stroke-width="0.6"/>
+      <polygon points="615,320.5 564,332.5 605,332.5" fill="url(#w-rl-top)" stroke="#767676" stroke-width="0.6"/>
+      <polygon points="615,344.5 564,332.5 605,332.5" fill="url(#w-rl-bot)" stroke="#7c7c7c" stroke-width="0.6"/>
+      <line x1="605" y1="332.5" x2="568" y2="332.5" stroke="#cfcfcf" stroke-width="0.7" stroke-opacity="0.45"/>
+    </g>
+
+    <!-- Lane 3: Box 1 -> Box 2 hollow olive-green block arrow -->
+    <path d="M 330 424.5 L 345 424.5 L 345 416 L 359 432 L 345 448 L 345 439.5 L 330 439.5 Z"
+          fill="var(--card-bg)" stroke="var(--c3)" stroke-width="2.2" stroke-linejoin="miter"/>
+
+    <!-- Lane 3: Box 2 -> Box 3 hollow olive-green block arrow -->
+    <path d="M 578 424.5 L 593 424.5 L 593 416 L 607 432 L 593 448 L 593 439.5 L 578 439.5 Z"
+          fill="var(--card-bg)" stroke="var(--c3)" stroke-width="2.2" stroke-linejoin="miter"/>
+  </svg>
+
+  <!-- LAYER 7: Floating bold italic Input label -->
+  <div class="input-label" data-edit="1">输入 Input</div>
+
+</div>
+</body>
+</html>

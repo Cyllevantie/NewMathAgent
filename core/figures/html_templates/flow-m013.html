@@ -1,0 +1,2022 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>常规做法与耦合决策框架对比图</title>
+<style>
+  :root {
+    --canvas-bg: #ffffff;
+    --ink-primary: #33251c;
+    --ink-secondary: #564234;
+    --ink-muted: #70655a;
+    --grid-line: #b4cad8;
+
+    /* c1: Royal Cerulean Blue — right banner, Task 1 tab, dashed border, helmets */
+    --c1: #2669b6;
+    --c1-soft: #e2f0f8;
+    --c1-tint: #c8e2f2;
+    --c1-ink: #1d3e61;
+
+    /* c2: Storybook Sage-Olive Green — Micro layer, gauge green, robot mint glow */
+    --c2: #62a75c;
+    --c2-soft: #edf4e3;
+    --c2-tint: #cfe2ae;
+    --c2-ink: #305835;
+
+    /* c3: Glossy Ocean Teal-Cyan — sweeping verification ribbon, beads, deliverables shelf */
+    --c3: #2f89b5;
+    --c3-soft: #eaf5f9;
+    --c3-tint: #c3e2ef;
+    --c3-ink: #1e5573;
+
+    /* c4: Warm Goldenrod Honey — VS burst, Macro pill, Grow? plaque, warm cream cards */
+    --c4: #eba941;
+    --c4-soft: #fbf0d8;
+    --c4-tint: #fde38e;
+    --c4-ink: #82501a;
+
+    /* c5: Warm Terracotta Apricot — left banner, header, block arrows, Shrink? plaque, left wash */
+    --c5: #d96b3d;
+    --c5-soft: #fde9d8;
+    --c5-tint: #f9cfa2;
+    --c5-ink: #854124;
+
+    /* c6: Warm Parchment & Slate-Sage — Limits card, Deliverables frame */
+    --c6: #768b86;
+    --c6-soft: #f1ead8;
+    --c6-tint: #d5e5e2;
+    --c6-ink: #3f4f4b;
+  }
+
+  * {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+  }
+
+  html, body {
+    margin: 0;
+    padding: 0;
+    background: var(--canvas-bg);
+    font-family: "Trebuchet MS", "Noto Sans SC", "PingFang SC", "Microsoft YaHei", sans-serif;
+    color: var(--ink-primary);
+    -webkit-font-smoothing: antialiased;
+  }
+
+  .fig {
+    position: relative;
+    width: 800px;
+    height: 568px;
+    background: var(--canvas-bg);
+    overflow: hidden;
+  }
+
+  sub {
+    font-size: 12.2px;
+    line-height: 0;
+    position: relative;
+    bottom: -0.14em;
+    vertical-align: baseline;
+  }
+
+  /* ==================== LEFT PANEL: COMMON PRACTICE ==================== */
+  .left-panel {
+    position: absolute;
+    left: 7px;
+    top: 24px;
+    width: 296px;
+    height: 536px;
+    background: linear-gradient(180deg, var(--c5-soft) 0%, color-mix(in srgb, var(--c5) 16%, #ffffff) 54%, color-mix(in srgb, var(--c5) 20%, #ffffff) 100%);
+    border: 2.6px dotted var(--c5-ink);
+    border-radius: 16px;
+    box-shadow: inset 0 0 18px rgba(217, 107, 61, 0.08);
+    padding: 25px 10px 9px;
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .banner-left {
+    position: absolute;
+    top: -17px;
+    left: 50%;
+    transform: translateX(-50%);
+    height: 32px;
+    padding: 0 34px;
+    border-radius: 9px;
+    background: linear-gradient(180deg, color-mix(in srgb, var(--c5) 84%, #ffffff) 0%, var(--c5) 56%, color-mix(in srgb, var(--c5) 84%, #0f172a) 100%);
+    border: 1.4px solid var(--c5-ink);
+    box-shadow: inset 0 1.5px 2px rgba(255, 244, 232, 0.45), 0 2.5px 5px rgba(105, 48, 22, 0.22);
+    color: #ffffff;
+    font-size: 16.5px;
+    font-weight: 500;
+    letter-spacing: 1.2px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    white-space: nowrap;
+    z-index: 8;
+  }
+
+  /* Block 1: Unified Occupation tasks & labor baseline card */
+  .l-top-card {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+  }
+
+  .l-top-head {
+    position: relative;
+    height: 44px;
+    background: linear-gradient(180deg, color-mix(in srgb, var(--c5) 80%, #ffffff) 0%, var(--c5) 60%, color-mix(in srgb, var(--c5) 88%, #0f172a) 100%);
+    border: 1.3px solid color-mix(in srgb, var(--c5) 68%, #0f172a);
+    border-radius: 9px;
+    padding: 3px 8px 3px 68px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    color: #ffffff;
+    font-size: 13.4px;
+    font-weight: 500;
+    line-height: 1.22;
+    box-shadow: inset 0 1.5px 1.5px rgba(255, 244, 230, 0.38), 0 2px 4px rgba(110, 50, 22, 0.16);
+    z-index: 3;
+  }
+
+  .l-news-svg {
+    position: absolute;
+    left: -5px;
+    top: -8px;
+    z-index: 5;
+    pointer-events: none;
+  }
+
+  .l-top-tray {
+    margin: -5px 5px 0;
+    padding: 9px 10px 7px;
+    background: linear-gradient(180deg, color-mix(in srgb, var(--c4) 20%, #ffffff) 0%, var(--c4-soft) 100%);
+    border: 1.2px solid color-mix(in srgb, var(--c4) 76%, #0f172a);
+    border-top: none;
+    border-radius: 0 0 10px 10px;
+    box-shadow: 0 2px 4px rgba(120, 72, 34, 0.1);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px;
+  }
+
+  .l-tray-left {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    font-size: 12.6px;
+    font-weight: 500;
+    color: var(--ink-primary);
+    white-space: nowrap;
+  }
+
+  .l-tray-right {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 2px;
+    font-size: 12.6px;
+    font-weight: 500;
+    color: var(--ink-primary);
+    line-height: 1.15;
+  }
+
+  /* Warm shaded terracotta block down arrows */
+  .l-down-arrow {
+    height: 21px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+  }
+
+  .l-step-pill {
+    padding: 6.5px 10px;
+    border-radius: 9px;
+    border: 1.3px solid color-mix(in srgb, var(--c4) 76%, #0f172a);
+    background: linear-gradient(180deg, color-mix(in srgb, var(--c5) 24%, #ffffff) 0%, var(--c5-tint) 100%);
+    text-align: center;
+    font-size: 13.0px;
+    font-weight: 500;
+    color: var(--ink-primary);
+    line-height: 1.22;
+    box-shadow: inset 0 1px 1.5px rgba(255, 252, 245, 0.65), 0 1.5px 3px rgba(120, 62, 28, 0.12);
+  }
+
+  .l-step-light {
+    background: linear-gradient(180deg, #fdf4ea 0%, color-mix(in srgb, var(--c4) 24%, #ffffff) 100%);
+    border-color: color-mix(in srgb, var(--c5) 76%, #ffffff);
+  }
+
+  /* Middle Critique Section */
+  .l-crit-head {
+    padding: 6.5px 8px;
+    border-radius: 9px;
+    border: 1.3px solid color-mix(in srgb, var(--c4) 76%, #0f172a);
+    background: linear-gradient(180deg, color-mix(in srgb, var(--c5) 24%, #ffffff) 0%, var(--c5-tint) 100%);
+    text-align: center;
+    font-size: 12.9px;
+    font-weight: 500;
+    color: var(--ink-primary);
+    line-height: 1.22;
+    box-shadow: inset 0 1px 1.5px rgba(255, 252, 245, 0.6), 0 1.5px 3px rgba(115, 58, 25, 0.12);
+  }
+
+  .l-crit-open {
+    position: relative;
+    padding: 7px 1px 8px 2px;
+    display: flex;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 5px;
+    flex: 1;
+  }
+
+  .l-crit-left {
+    width: 112px;
+    flex-shrink: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 6px;
+  }
+
+  .l-folder-stack {
+    position: relative;
+    width: 112px;
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+  }
+
+  .l-choice-row {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    width: 100%;
+  }
+
+  .l-btn-grow {
+    width: 82px;
+    padding: 5px 4px;
+    background: linear-gradient(180deg, color-mix(in srgb, var(--c4) 56%, #ffffff) 0%, color-mix(in srgb, var(--c4) 84%, #ffffff) 100%);
+    border: 1.4px solid color-mix(in srgb, var(--c5) 72%, #0f172a);
+    border-radius: 5px;
+    text-align: center;
+    font-size: 13.8px;
+    font-weight: 600;
+    color: var(--ink-primary);
+    line-height: 1.15;
+    box-shadow: inset 0 1.2px 1.5px rgba(255, 250, 232, 0.65), 0 2px 3px rgba(105, 52, 20, 0.16);
+  }
+
+  .l-btn-shrink {
+    width: 82px;
+    padding: 5px 4px;
+    background: linear-gradient(180deg, color-mix(in srgb, var(--c5) 56%, #ffffff) 0%, color-mix(in srgb, var(--c5) 80%, #ffffff) 100%);
+    border: 1.4px solid color-mix(in srgb, var(--c5) 68%, #0f172a);
+    border-radius: 5px;
+    text-align: center;
+    font-size: 13.8px;
+    font-weight: 600;
+    color: var(--ink-primary);
+    line-height: 1.15;
+    box-shadow: inset 0 1.2px 1.5px rgba(255, 245, 235, 0.55), 0 2px 3px rgba(105, 48, 20, 0.16);
+  }
+
+  .l-crit-right {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    gap: 8px;
+    padding-bottom: 18px;
+  }
+
+  .l-bullet {
+    display: flex;
+    align-items: center;
+    gap: 5.5px;
+    font-size: 12.6px;
+    font-weight: 400;
+    color: var(--ink-primary);
+    line-height: 1.22;
+  }
+
+  .dot-gold {
+    width: 7.5px;
+    height: 7.5px;
+    border-radius: 50%;
+    background: radial-gradient(circle at 35% 30%, color-mix(in srgb, var(--c4) 32%, #ffffff) 0%, var(--c4) 68%, color-mix(in srgb, var(--c4) 76%, #0f172a) 100%);
+    border: 0.9px solid var(--c4-ink);
+    box-shadow: 0 1px 1.5px rgba(120, 70, 20, 0.2);
+    flex-shrink: 0;
+  }
+
+  .l-ribbon-wrap {
+    position: relative;
+    height: 30px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    margin-top: 2px;
+  }
+
+  .l-ribbon-bg {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    pointer-events: none;
+  }
+
+  .l-ribbon-txt {
+    position: relative;
+    z-index: 2;
+    font-size: 12.3px;
+    font-weight: 500;
+    color: var(--ink-primary);
+    line-height: 1.1;
+    white-space: nowrap;
+  }
+
+  /* Bottom Card inside Left Panel */
+  .l-bottom-card {
+    margin-top: auto;
+    margin-right: 14px;
+    padding: 7px 8px 7px 7px;
+    background: linear-gradient(180deg, color-mix(in srgb, var(--c4) 24%, #ffffff) 0%, color-mix(in srgb, var(--c4) 36%, #ffffff) 100%);
+    border: 1.3px solid color-mix(in srgb, var(--c4) 76%, #0f172a);
+    border-radius: 12px;
+    box-shadow: inset 0 1px 2px rgba(255, 252, 240, 0.7), 0 2px 4px rgba(110, 62, 26, 0.12);
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+  }
+
+  .l-bot-head {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    font-size: 12.8px;
+    font-weight: 600;
+    color: var(--ink-primary);
+    line-height: 1.22;
+  }
+
+  .l-bot-body {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+
+  .l-bot-bullets {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+
+  /* ==================== CENTER VS. STARBURST ==================== */
+  .vs-wrap {
+    position: absolute;
+    left: 280px;
+    top: 3px;
+    width: 60px;
+    height: 60px;
+    z-index: 30;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  .vs-text {
+    position: absolute;
+    top: 21px;
+    font-size: 15.5px;
+    font-weight: 800;
+    color: var(--c5-ink);
+    letter-spacing: 0.3px;
+    line-height: 1;
+  }
+
+  /* ==================== RIGHT PANEL: OUR COUPLED FRAMEWORK ==================== */
+  .right-panel {
+    position: absolute;
+    left: 316px;
+    top: 24px;
+    width: 477px;
+    height: 536px;
+    background: linear-gradient(180deg, var(--c1-tint) 0%, var(--c1-soft) 32%, #ebf5fa 72%, #f1f8fb 100%);
+    border: 2.4px dashed color-mix(in srgb, var(--c1) 88%, #ffffff);
+    border-radius: 16px;
+    box-shadow: inset 0 0 20px rgba(38, 105, 182, 0.07);
+  }
+
+  /* Subtle nested soft inner border matching original right panel */
+  .r-inner-frame {
+    position: absolute;
+    left: 7px;
+    top: 43px;
+    right: 7px;
+    bottom: 7px;
+    border: 1.2px solid color-mix(in srgb, var(--c1) 52%, transparent);
+    border-radius: 13px;
+    background: linear-gradient(180deg, rgba(255,255,255,0.22) 0%, rgba(255,255,255,0.06) 100%);
+    pointer-events: none;
+    z-index: 1;
+  }
+
+  .banner-right {
+    position: absolute;
+    top: -18px;
+    left: 50%;
+    transform: translateX(-50%);
+    width: 406px;
+    height: 34px;
+    border-radius: 10px;
+    background: linear-gradient(180deg, color-mix(in srgb, var(--c1) 84%, #ffffff) 0%, var(--c1) 54%, color-mix(in srgb, var(--c1) 80%, #0f172a) 100%);
+    border: 1.5px solid var(--c1-ink);
+    box-shadow: inset 0 1.8px 2px rgba(255, 255, 255, 0.4), 0 2.5px 6px rgba(20, 52, 96, 0.24);
+    color: #ffffff;
+    font-size: 16.8px;
+    font-weight: 500;
+    letter-spacing: 1.3px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    white-space: nowrap;
+    z-index: 8;
+  }
+
+  .r-subtitle {
+    position: absolute;
+    left: 10px;
+    right: 10px;
+    top: 17px;
+    height: 23px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    font-size: 13.0px;
+    font-weight: 500;
+    color: var(--c1-ink);
+    white-space: nowrap;
+    z-index: 3;
+  }
+
+  .r-sub-arr {
+    color: var(--c3-ink);
+    font-weight: 700;
+  }
+
+  /* Standing 3D Marshmallow Robot Mascot next to Task 1 */
+  .bot-task1 {
+    position: absolute;
+    left: 1px;
+    top: 45px;
+    width: 76px;
+    height: 124px;
+    z-index: 12;
+    pointer-events: none;
+  }
+
+  /* Task 1 Glossy Blue Pill Tab */
+  .t1-tab {
+    position: absolute;
+    left: 136px;
+    top: 45px;
+    height: 24px;
+    padding: 0 24px;
+    border-radius: 8px;
+    background: linear-gradient(180deg, color-mix(in srgb, var(--c1) 84%, #ffffff) 0%, var(--c1) 60%, color-mix(in srgb, var(--c1) 80%, #0f172a) 100%);
+    border: 1.2px solid color-mix(in srgb, var(--c1) 64%, #0f172a);
+    color: #ffffff;
+    font-size: 13.0px;
+    font-weight: 500;
+    letter-spacing: 0.4px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    white-space: nowrap;
+    z-index: 10;
+    box-shadow: inset 0 1px 1.5px rgba(255, 255, 255, 0.38), 0 2px 4px rgba(22, 54, 98, 0.2);
+  }
+
+  /* Task 1 Main Panel */
+  .t1-box {
+    position: absolute;
+    left: 66px;
+    top: 66px;
+    width: 398px;
+    height: 114px;
+    background: linear-gradient(180deg, #f3fafd 0%, #e5f3f9 100%);
+    border: 1.3px solid color-mix(in srgb, var(--c1) 60%, #ffffff);
+    border-radius: 12px;
+    box-shadow: inset 0 1px 3px rgba(255, 255, 255, 0.8), 0 1.5px 4px rgba(35, 82, 118, 0.08);
+    padding: 6px 6px 5px 7px;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    z-index: 3;
+  }
+
+  .t1-top-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 5px;
+    height: 36px;
+  }
+
+  .t1-mini-prog {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    padding: 3px 5px;
+    border-radius: 7px;
+    background: linear-gradient(180deg, #f1f8f1 0%, #e5f2e8 100%);
+    border: 1px solid color-mix(in srgb, var(--c6) 64%, #ffffff);
+    height: 32px;
+    flex-shrink: 0;
+  }
+
+  .t1-mode-wrap {
+    flex: 1;
+    height: 35px;
+    border-radius: 7px;
+    background: linear-gradient(180deg, #f8fbf7 0%, #edf5f1 100%);
+    border: 1px solid color-mix(in srgb, var(--c3) 44%, #ffffff);
+    padding: 3px 7px 2px;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+  }
+
+  .t1-mode-labels {
+    display: flex;
+    justify-content: space-between;
+    font-size: 12.2px;
+    font-weight: 400;
+    color: var(--c1-ink);
+    line-height: 1.08;
+  }
+
+  .t1-hooks {
+    width: 92px;
+    height: 35px;
+    padding: 1px 2px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    font-size: 12.2px;
+    font-weight: 500;
+    color: var(--c1-ink);
+    line-height: 1.18;
+    flex-shrink: 0;
+  }
+
+  .t1-hooks span {
+    white-space: nowrap;
+  }
+
+  .t1-bot-row {
+    display: flex;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 2px;
+    height: 62px;
+  }
+
+  .gauge-col {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: flex-end;
+  }
+
+  .gauge-lbl {
+    font-size: 12.6px;
+    font-weight: 500;
+    color: var(--ink-primary);
+    line-height: 1.12;
+    margin-top: 2px;
+    white-space: nowrap;
+  }
+
+  .gauge-lbl-sub {
+    font-size: 14px;
+  }
+
+  .t1-docs-cluster {
+    width: 84px;
+    height: 60px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+  }
+
+  /* Down arrow Task 1 -> Task 2 */
+  .t1-to-t2-arr {
+    position: absolute;
+    left: 168px;
+    top: 179px;
+    width: 18px;
+    height: 16px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    z-index: 6;
+  }
+
+  /* ==================== TASK 2: MACRO-MICRO COUPLED POLICY ==================== */
+  .t2-box {
+    position: absolute;
+    left: 12px;
+    top: 193px;
+    width: 288px;
+    height: 241px;
+    background: linear-gradient(180deg, color-mix(in srgb, var(--c3) 16%, #ffffff) 0%, #eaf5fa 100%);
+    border: 1.3px solid color-mix(in srgb, var(--c3) 64%, #ffffff);
+    border-radius: 12px;
+    box-shadow: inset 0 1px 2px rgba(255, 255, 255, 0.72), 0 1.5px 4px rgba(35, 82, 118, 0.08);
+    padding: 5px 7px 6px;
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+    z-index: 3;
+  }
+
+  .t2-title {
+    text-align: center;
+    font-size: 13.3px;
+    font-weight: 600;
+    color: var(--c1-ink);
+    line-height: 1.18;
+  }
+
+  .t2-macro {
+    background: linear-gradient(180deg, color-mix(in srgb, var(--c4) 12%, #ffffff) 0%, var(--c4-soft) 100%);
+    border: 1.2px solid color-mix(in srgb, var(--c5) 60%, #ffffff);
+    border-radius: 9px;
+    padding: 5px 7px 5px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px;
+    box-shadow: inset 0 1px 2px rgba(255, 255, 245, 0.75);
+  }
+
+  .t2-macro-left {
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+  }
+
+  .pill-macro {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    padding: 1.5px 12px;
+    border-radius: 12px;
+    background: linear-gradient(180deg, color-mix(in srgb, var(--c4) 64%, #ffffff) 0%, var(--c4) 100%);
+    border: 1.1px solid color-mix(in srgb, var(--c4) 72%, #0f172a);
+    box-shadow: inset 0 1px 1.5px rgba(255, 250, 225, 0.65);
+    color: var(--ink-primary);
+    font-size: 12.6px;
+    font-weight: 600;
+    line-height: 1.18;
+    width: fit-content;
+  }
+
+  .t2-macro-list {
+    display: flex;
+    flex-direction: column;
+    gap: 1.5px;
+    font-size: 12.4px;
+    font-weight: 400;
+    color: var(--ink-primary);
+    line-height: 1.2;
+    white-space: nowrap;
+  }
+
+  .t2-dot-o {
+    color: var(--c5-ink);
+    margin-right: 2px;
+  }
+
+  .t2-decision {
+    padding: 6px 8px;
+    border-radius: 7px;
+    background: linear-gradient(180deg, color-mix(in srgb, var(--c4) 48%, #ffffff) 0%, color-mix(in srgb, var(--c4) 68%, #ffffff) 100%);
+    border: 1.3px solid color-mix(in srgb, var(--c5) 92%, #0f172a);
+    box-shadow: inset 0 1px 1.5px rgba(255, 248, 236, 0.6), 0 1.5px 3px rgba(130, 68, 28, 0.12);
+    color: var(--ink-primary);
+    font-size: 12.6px;
+    font-weight: 600;
+    text-align: center;
+    line-height: 1.2;
+    white-space: nowrap;
+  }
+
+  .t2-micro {
+    flex: 1;
+    background: linear-gradient(180deg, #f2f7e8 0%, var(--c2-soft) 100%);
+    border: 1.2px solid color-mix(in srgb, var(--c2) 68%, #ffffff);
+    border-radius: 9px;
+    padding: 4px 7px 5px;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    box-shadow: inset 0 1px 2px rgba(255, 255, 248, 0.72);
+  }
+
+  .t2-micro-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 5px;
+  }
+
+  .pill-micro {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    padding: 1.5px 12px;
+    border-radius: 12px;
+    background: linear-gradient(180deg, color-mix(in srgb, var(--c2) 24%, #ffffff) 0%, var(--c2-tint) 100%);
+    border: 1.1px solid color-mix(in srgb, var(--c2) 92%, #ffffff);
+    box-shadow: inset 0 1px 1.5px rgba(255, 255, 240, 0.7);
+    color: var(--ink-primary);
+    font-size: 12.6px;
+    font-weight: 600;
+    line-height: 1.18;
+    width: fit-content;
+  }
+
+  .micro-grid {
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+  }
+
+  .micro-head-row {
+    display: flex;
+    align-items: center;
+  }
+
+  .micro-lbl-col {
+    width: 78px;
+    flex-shrink: 0;
+    font-size: 12.2px;
+    font-weight: 500;
+    color: var(--ink-primary);
+    line-height: 1.15;
+    white-space: nowrap;
+  }
+
+  .micro-u-cols {
+    flex: 1;
+    display: flex;
+    justify-content: space-around;
+    padding-right: 15px;
+    font-size: 12.2px;
+    font-weight: 600;
+    color: var(--ink-secondary);
+    line-height: 1.1;
+  }
+
+  .micro-row {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+  }
+
+  .micro-row-lbl {
+    width: 74px;
+    flex-shrink: 0;
+    font-size: 12.2px;
+    font-weight: 400;
+    color: var(--ink-primary);
+    line-height: 1.15;
+    white-space: nowrap;
+  }
+
+  .cap-bar {
+    flex: 1;
+    height: 11px;
+    border-radius: 6px;
+    border: 1px solid color-mix(in srgb, var(--c6) 92%, #0f172a);
+    box-shadow: inset 0 1px 1px rgba(255, 255, 255, 0.45), 0 0.8px 1.5px rgba(45, 72, 55, 0.12);
+    overflow: hidden;
+    display: flex;
+    background: #eef4e6;
+  }
+
+  .seg {
+    flex: 1;
+    height: 100%;
+    border-right: 0.9px solid color-mix(in srgb, var(--c2) 36%, transparent);
+    position: relative;
+  }
+  .seg:last-child { border-right: none; }
+
+  .sg-g1 { background: linear-gradient(180deg, color-mix(in srgb, var(--c2) 88%, #ffffff) 0%, var(--c2) 100%); }
+  .sg-g2 { background: linear-gradient(180deg, color-mix(in srgb, var(--c2) 72%, #ffffff) 0%, color-mix(in srgb, var(--c2) 92%, #ffffff) 100%); }
+  .sg-g3 { background: linear-gradient(180deg, color-mix(in srgb, var(--c2) 28%, #ffffff) 0%, var(--c2-tint) 100%); }
+  .sg-y1 { background: linear-gradient(180deg, color-mix(in srgb, var(--c4) 80%, #ffffff) 0%, var(--c4) 100%); }
+  .sg-y2 { background: linear-gradient(180deg, color-mix(in srgb, var(--c4) 36%, #ffffff) 0%, var(--c4-tint) 100%); }
+  .sg-b1 { background: linear-gradient(180deg, color-mix(in srgb, var(--c3) 80%, #ffffff) 0%, var(--c3) 100%); }
+  .sg-b2 { background: linear-gradient(180deg, color-mix(in srgb, var(--c3) 16%, #ffffff) 0%, var(--c3-tint) 100%); }
+  .sg-o1 { background: linear-gradient(180deg, color-mix(in srgb, var(--c5) 80%, #ffffff) 0%, var(--c5) 100%); }
+
+  .micro-mini-ico {
+    width: 13px;
+    height: 13px;
+    flex-shrink: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  /* ==================== RIGHT COLUMN: STRIP, VERIFY & LIMITS ==================== */
+  .r-mini-strip {
+    position: absolute;
+    left: 314px;
+    top: 193px;
+    width: 150px;
+    height: 34px;
+    background: linear-gradient(180deg, #faf8ec 0%, #eef4e6 100%);
+    border: 1.2px solid color-mix(in srgb, var(--c3) 60%, #ffffff);
+    border-radius: 10px;
+    box-shadow: inset 0 1px 2px rgba(255, 255, 255, 0.78), 0 1.5px 3px rgba(38, 78, 108, 0.08);
+    padding: 3px 8px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    z-index: 3;
+  }
+
+  .verify-zone {
+    position: absolute;
+    left: 313px;
+    top: 229px;
+    width: 154px;
+    height: 60px;
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    z-index: 6;
+  }
+
+  .verify-text {
+    font-size: 13.4px;
+    font-weight: 600;
+    color: var(--c1-ink);
+    line-height: 1.26;
+  }
+
+  /* Limits & What We Don't Claim Warm Parchment Card */
+  .limits-card {
+    position: absolute;
+    left: 309px;
+    top: 318px;
+    width: 143px;
+    height: 208px;
+    background: linear-gradient(180deg, #f7f1e2 0%, var(--c6-soft) 58%, color-mix(in srgb, var(--c4) 32%, #ffffff) 100%);
+    border: 1.3px solid color-mix(in srgb, var(--c6) 92%, #ffffff);
+    border-radius: 12px;
+    padding: 8px 8px 8px 8px;
+    box-shadow: inset 0 0 10px rgba(175, 152, 112, 0.16), 0 2px 5px rgba(55, 58, 48, 0.12);
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    z-index: 4;
+  }
+
+  .limits-head {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 5px;
+    font-size: 13.0px;
+    font-weight: 600;
+    color: #3a3026;
+    line-height: 1.2;
+    text-align: center;
+    padding-bottom: 1px;
+  }
+
+  .limits-list {
+    display: flex;
+    flex-direction: column;
+    gap: 6.5px;
+    font-size: 12.2px;
+    font-weight: 400;
+    color: var(--ink-primary);
+    line-height: 1.24;
+  }
+
+  .limits-item {
+    display: flex;
+    align-items: flex-start;
+    gap: 5px;
+  }
+
+  .lim-dot {
+    width: 5px;
+    height: 5px;
+    border-radius: 50%;
+    background: color-mix(in srgb, var(--c6) 84%, #0f172a);
+    margin-top: 5px;
+    flex-shrink: 0;
+  }
+
+  .lim-dot-blue {
+    background: var(--c3);
+  }
+
+  /* ==================== DELIVERABLES SHELF (3D TEAL LEDGE + 5 NOTEBOOK CARDS) ==================== */
+  .deliver-shelf {
+    position: absolute;
+    left: 38px;
+    top: 439px;
+    width: 263px;
+    height: 87px;
+    background: linear-gradient(180deg, #e2efee 0%, var(--c6-tint) 100%);
+    border: 1.3px solid color-mix(in srgb, var(--c6) 88%, #ffffff);
+    border-radius: 11px;
+    box-shadow: inset 0 1px 2px rgba(255, 255, 255, 0.72), 0 1.5px 4px rgba(45, 76, 82, 0.1);
+    padding: 4px 6px 11px;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    z-index: 3;
+  }
+
+  .deliver-title {
+    padding-left: 16px;
+    font-size: 13.0px;
+    font-weight: 600;
+    color: var(--c1-ink);
+    line-height: 1.15;
+  }
+
+  .deliver-cards {
+    display: flex;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 3.5px;
+    z-index: 4;
+  }
+
+  .del-card {
+    flex: 1;
+    height: 56px;
+    background: linear-gradient(180deg, #fefaf0 0%, color-mix(in srgb, var(--c4) 24%, #ffffff) 100%);
+    border: 1.1px solid color-mix(in srgb, var(--c6) 84%, #0f172a);
+    border-radius: 4.5px;
+    padding: 3px 1px 3px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: space-between;
+    text-align: center;
+    font-size: 12.2px;
+    font-weight: 400;
+    color: var(--ink-primary);
+    line-height: 1.16;
+    white-space: nowrap;
+    box-shadow: 0 1.5px 2.5px rgba(40, 58, 56, 0.16);
+  }
+
+  .del-tilt {
+    transform: rotate(-2.5deg) translateY(-1px);
+  }
+
+  /* 3D shaded teal-blue shelf ledge with bright top bevel + deep face + cast shadow */
+  .del-ledge {
+    position: absolute;
+    left: 4px;
+    right: 4px;
+    bottom: 2.5px;
+    height: 9px;
+    border-radius: 3.5px;
+    background: linear-gradient(180deg, color-mix(in srgb, var(--c3) 48%, #ffffff) 0%, var(--c6) 34%, color-mix(in srgb, var(--c3) 60%, #0f172a) 78%, color-mix(in srgb, var(--c3) 44%, #0f172a) 100%);
+    border: 0.9px solid color-mix(in srgb, var(--c6) 48%, #0f172a);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.5), 0 2.5px 4px rgba(26, 48, 56, 0.28);
+    z-index: 3;
+  }
+
+  /* Overlay SVG inside Right Panel for arrows */
+  .r-svg-overlay {
+    position: absolute;
+    inset: 0;
+    width: 477px;
+    height: 536px;
+    pointer-events: none;
+    z-index: 7;
+  }
+
+  /* Two adorable 3D boundary mascot robots (bottom-center junction) */
+  .bot-mid-left {
+    position: absolute;
+    left: 274px;
+    top: 389px;
+    width: 78px;
+    height: 92px;
+    z-index: 22;
+    pointer-events: none;
+  }
+
+  .bot-low-left {
+    position: absolute;
+    left: 277px;
+    top: 472px;
+    width: 78px;
+    height: 90px;
+    z-index: 24;
+    pointer-events: none;
+  }
+</style>
+</head>
+<body>
+<div class="fig">
+
+  <!-- Shared SVG Gradients for 3D Marshmallow Robots, Glossy Arrows & Gauges -->
+  <svg width="0" height="0" style="position:absolute;overflow:hidden;" aria-hidden="true">
+    <defs>
+      <!-- 3D Marshmallow Robot Head / Body (warm ivory-white top -> mint-cream mid -> sage shadow) -->
+      <radialGradient id="rbWhite" cx="30%" cy="22%" r="76%">
+        <stop offset="0%" stop-color="#ffffff"/>
+        <stop offset="38%" stop-color="#f7fbf2"/>
+        <stop offset="76%" stop-color="#d5ead1"/>
+        <stop offset="100%" stop-color="#a8c9a5"/>
+      </radialGradient>
+      <radialGradient id="rbLimb" cx="34%" cy="24%" r="72%">
+        <stop offset="0%" stop-color="#f9fdf6"/>
+        <stop offset="56%" stop-color="#d9edd6"/>
+        <stop offset="100%" stop-color="#a1c4a0"/>
+      </radialGradient>
+      <radialGradient id="rbMintOrb" cx="34%" cy="26%" r="68%">
+        <stop offset="0%" stop-color="#f0ffe6"/>
+        <stop offset="46%" stop-color="#8ccf7f"/>
+        <stop offset="100%" stop-color="#488c46"/>
+      </radialGradient>
+      <radialGradient id="rbVisor" cx="35%" cy="22%" r="78%">
+        <stop offset="0%" stop-color="#2c6b37"/>
+        <stop offset="52%" stop-color="#143e1c"/>
+        <stop offset="100%" stop-color="#081f0c"/>
+      </radialGradient>
+      <radialGradient id="rbEye" cx="42%" cy="35%" r="65%">
+        <stop offset="0%" stop-color="#f7ffe2"/>
+        <stop offset="52%" stop-color="#c6f795"/>
+        <stop offset="100%" stop-color="#7fd668"/>
+      </radialGradient>
+      <linearGradient id="rbBlueCap" x1="18%" y1="5%" x2="82%" y2="95%">
+        <stop offset="0%" stop-color="#61aaed"/>
+        <stop offset="46%" stop-color="var(--c1)"/>
+        <stop offset="100%" stop-color="#164175"/>
+      </linearGradient>
+      <radialGradient id="rbBlueEar" cx="34%" cy="28%" r="68%">
+        <stop offset="0%" stop-color="#ccebfc"/>
+        <stop offset="50%" stop-color="#6bb3e0"/>
+        <stop offset="100%" stop-color="#3271a1"/>
+      </radialGradient>
+      <linearGradient id="rbOrangeWand" x1="0%" y1="0%" x2="0%" y2="100%">
+        <stop offset="0%" stop-color="#ffda82"/>
+        <stop offset="46%" stop-color="var(--c4)"/>
+        <stop offset="100%" stop-color="#ca6224"/>
+      </linearGradient>
+      <radialGradient id="rbShadow" cx="50%" cy="50%" r="50%">
+        <stop offset="0%" stop-color="rgba(42,68,58,0.30)"/>
+        <stop offset="70%" stop-color="rgba(42,68,58,0.11)"/>
+        <stop offset="100%" stop-color="rgba(42,68,58,0)"/>
+      </radialGradient>
+
+      <!-- Warm Orange Block Arrow Gradient -->
+      <linearGradient id="oraArrV" x1="0%" y1="0%" x2="0%" y2="100%">
+        <stop offset="0%" stop-color="#f2995b"/>
+        <stop offset="58%" stop-color="var(--c5)"/>
+        <stop offset="100%" stop-color="#bf5127"/>
+      </linearGradient>
+      <linearGradient id="oraArrH" x1="0%" y1="0%" x2="100%" y2="0%">
+        <stop offset="0%" stop-color="#f2995b"/>
+        <stop offset="58%" stop-color="var(--c5)"/>
+        <stop offset="100%" stop-color="#bf5127"/>
+      </linearGradient>
+
+      <!-- Gauge Dial & Smooth Arc Gradients (original: coral-red left -> amber -> yellow top -> lush green right) -->
+      <radialGradient id="gaugeFace" cx="50%" cy="88%" r="74%">
+        <stop offset="0%" stop-color="#fffef9"/>
+        <stop offset="70%" stop-color="#fbf4e0"/>
+        <stop offset="100%" stop-color="#e9ddc1"/>
+      </radialGradient>
+      <linearGradient id="gaugeArc" x1="4%" y1="80%" x2="96%" y2="80%">
+        <stop offset="0%" stop-color="#e25d38"/>
+        <stop offset="26%" stop-color="#f29b3e"/>
+        <stop offset="52%" stop-color="#f6da5c"/>
+        <stop offset="76%" stop-color="#87c758"/>
+        <stop offset="100%" stop-color="#4b9c50"/>
+      </linearGradient>
+
+      <!-- Glossy Continuous Sweeping Blue Ribbon Arrow -->
+      <linearGradient id="sweepBlue" x1="0%" y1="0%" x2="95%" y2="100%">
+        <stop offset="0%" stop-color="#a8d8ec"/>
+        <stop offset="26%" stop-color="#55a8d1"/>
+        <stop offset="64%" stop-color="var(--c3)"/>
+        <stop offset="100%" stop-color="var(--c1)"/>
+      </linearGradient>
+
+      <!-- Blue Block Arrow -->
+      <linearGradient id="blueBlock" x1="0%" y1="0%" x2="100%" y2="100%">
+        <stop offset="0%" stop-color="#4b94d9"/>
+        <stop offset="60%" stop-color="var(--c1)"/>
+        <stop offset="100%" stop-color="#1a4e8c"/>
+      </linearGradient>
+
+      <!-- Soft Paper Gradient -->
+      <linearGradient id="paperCream" x1="0%" y1="0%" x2="100%" y2="100%">
+        <stop offset="0%" stop-color="#fffbf0"/>
+        <stop offset="65%" stop-color="#faefd7"/>
+        <stop offset="100%" stop-color="#eedbb7"/>
+      </linearGradient>
+    </defs>
+  </svg>
+
+  <!-- ==================== LEFT PANEL: COMMON PRACTICE ==================== -->
+  <div class="left-panel">
+    <div class="banner-left" data-edit="1">常规做法</div>
+
+    <!-- Card 1: Occupation tasks & labor baseline -->
+    <div class="l-top-card">
+      <!-- Illustrated Tilted ONET Newspaper + Shaded Mountain Photo overlapping top-left -->
+      <svg class="l-news-svg" width="74" height="58" viewBox="0 0 74 58">
+        <ellipse cx="36" cy="51" rx="28" ry="4" fill="rgba(110,55,25,0.16)"/>
+        <!-- Green mountain landscape photo tilted right -->
+        <g transform="rotate(8 50 28)">
+          <rect x="36" y="10" width="30" height="34" rx="2.5" fill="#fbf8ee" stroke="#854e2b" stroke-width="1.3"/>
+          <rect x="39" y="13" width="24" height="24" rx="1" fill="#d9eef5" stroke="#7a9e8b" stroke-width="0.8"/>
+          <circle cx="57" cy="18" r="2.8" fill="#fae078"/>
+          <path d="M 39,37 L 48,22 L 55,30 L 59,25 L 63,37 Z" fill="#70b56a"/>
+          <path d="M 39,37 L 46,27 L 53,37 Z" fill="#4f934d"/>
+          <path d="M 48,22 L 50,25.5 L 46,25.5 Z" fill="#f3f9f2" opacity="0.7"/>
+        </g>
+        <!-- Tilted ONET Newspaper on front-left -->
+        <g transform="rotate(-7 23 28)">
+          <rect x="5" y="5" width="37" height="44" rx="2.5" fill="url(#paperCream)" stroke="#854e2b" stroke-width="1.35"/>
+          <rect x="8.5" y="8.5" width="30" height="8" rx="1.2" fill="#e9d8b6"/>
+          <!-- Tiny vector 'O N E T' -->
+          <g fill="none" stroke="#6d3f22" stroke-width="1.15" stroke-linecap="round" stroke-linejoin="round">
+            <rect x="10.8" y="10.6" width="3.2" height="3.8" rx="1.2"/>
+            <polyline points="16.2,14.4 16.2,10.6 19.2,14.4 19.2,10.6"/>
+            <polyline points="24.2,10.6 21.5,10.6 21.5,14.4 24.2,14.4"/>
+            <line x1="21.5" y1="12.5" x2="23.6" y2="12.5"/>
+            <line x1="26.1" y1="10.6" x2="29.3" y2="10.6"/>
+            <line x1="27.7" y1="10.6" x2="27.7" y2="14.4"/>
+          </g>
+          <line x1="31.5" y1="11.2" x2="36.2" y2="11.2" stroke="#8f6342" stroke-width="1"/>
+          <line x1="31.5" y1="13.8" x2="36.2" y2="13.8" stroke="#8f6342" stroke-width="1"/>
+          <line x1="9" y1="21" x2="37" y2="21" stroke="#9b7855" stroke-width="1.4" stroke-linecap="round"/>
+          <line x1="9" y1="25.5" x2="34" y2="25.5" stroke="#9b7855" stroke-width="1.25" stroke-linecap="round"/>
+          <line x1="9" y1="30" x2="36" y2="30" stroke="#9b7855" stroke-width="1.25" stroke-linecap="round"/>
+          <line x1="9" y1="34.5" x2="27" y2="34.5" stroke="#9b7855" stroke-width="1.25" stroke-linecap="round"/>
+          <line x1="9" y1="39.5" x2="33" y2="39.5" stroke="#b6936d" stroke-width="1.25" stroke-linecap="round"/>
+        </g>
+      </svg>
+
+      <div class="l-top-head" data-edit="1">基础任务与<br>现状基线</div>
+
+      <div class="l-top-tray">
+        <div class="l-tray-left">
+          <span data-edit="1">任务输入</span>
+          <!-- 3D-shaded 4-slice colorful pie chart -->
+          <svg width="28" height="28" viewBox="0 0 28 28">
+            <ellipse cx="14.5" cy="24.5" rx="9" ry="2.2" fill="rgba(110,60,25,0.16)"/>
+            <circle cx="14" cy="13.5" r="10.2" fill="var(--c4-tint)" stroke="#8b552c" stroke-width="1.15"/>
+            <path d="M14,13.5 L14,3.3 A10.2,10.2 0 0,1 24.2,13.5 Z" fill="#e56f45" stroke="#8b552c" stroke-width="0.9"/>
+            <path d="M14,13.5 L24.2,13.5 A10.2,10.2 0 0,1 14,23.7 Z" fill="#6ab563" stroke="#8b552c" stroke-width="0.9"/>
+            <path d="M14,13.5 L14,23.7 A10.2,10.2 0 0,1 5.6,19.2 Z" fill="#529ec4" stroke="#8b552c" stroke-width="0.9"/>
+            <ellipse cx="11.5" cy="9.5" rx="4.5" ry="2.4" fill="#ffffff" opacity="0.28" transform="rotate(-22 11.5 9.5)"/>
+          </svg>
+        </div>
+
+        <div class="l-tray-right">
+          <span data-edit="1">现状基线</span>
+          <!-- Shaded mini bar chart with cute angled wooden pencil -->
+          <svg width="88" height="22" viewBox="0 0 88 22">
+            <line x1="2" y1="20" x2="86" y2="20" stroke="#9e7048" stroke-width="1.1"/>
+            <rect x="6" y="12" width="8" height="8" rx="1" fill="#e57848" stroke="#934c29" stroke-width="0.8"/>
+            <rect x="17" y="9" width="8" height="11" rx="1" fill="#f0b650" stroke="#94621d" stroke-width="0.8"/>
+            <rect x="28" y="13" width="8" height="7" rx="1" fill="#76b86f" stroke="#457042" stroke-width="0.8"/>
+            <rect x="52" y="10" width="8" height="10" rx="1" fill="#f0b650" stroke="#94621d" stroke-width="0.8"/>
+            <rect x="63" y="7" width="8" height="13" rx="1" fill="#76b86f" stroke="#457042" stroke-width="0.8"/>
+            <rect x="74" y="4" width="8" height="16" rx="1" fill="#e57848" stroke="#934c29" stroke-width="0.8"/>
+            <!-- Cute diagonal shaded pencil -->
+            <g transform="rotate(-44 45 12)">
+              <rect x="35" y="10.2" width="17" height="3.2" rx="0.8" fill="#4f6c4a" stroke="#2d422b" stroke-width="0.7"/>
+              <polygon points="35,10.2 31.2,11.8 35,13.4" fill="#f6d296" stroke="#855a2c" stroke-width="0.6"/>
+              <polygon points="32.4,11.3 31.2,11.8 32.4,12.3" fill="#2e2a26"/>
+              <rect x="52" y="10.2" width="2.8" height="3.2" rx="0.6" fill="#e89485" stroke="#8c483d" stroke-width="0.6"/>
+            </g>
+          </svg>
+        </div>
+      </div>
+    </div>
+
+    <div class="l-down-arrow">
+      <svg width="26" height="19" viewBox="0 0 26 19">
+        <polygon points="8,1 18,1 18,9.5 23.5,9.5 13,18 2.5,9.5 8,9.5" fill="url(#oraArrV)" stroke="#a84922" stroke-width="0.9" stroke-linejoin="round"/>
+      </svg>
+    </div>
+
+    <!-- Step 2 -->
+    <div class="l-step-pill" data-edit="1">简化趋势与经验预测</div>
+
+    <div class="l-down-arrow">
+      <svg width="26" height="19" viewBox="0 0 26 19">
+        <polygon points="8,1 18,1 18,9.5 23.5,9.5 13,18 2.5,9.5 8,9.5" fill="url(#oraArrV)" stroke="#a84922" stroke-width="0.9" stroke-linejoin="round"/>
+      </svg>
+    </div>
+
+    <!-- Step 3 -->
+    <div class="l-step-pill l-step-light" data-edit="1">直接给出扩 / 稳 / 缩建议</div>
+
+    <div class="l-down-arrow">
+      <svg width="26" height="19" viewBox="0 0 26 19">
+        <polygon points="8,1 18,1 18,9.5 23.5,9.5 13,18 2.5,9.5 8,9.5" fill="url(#oraArrV)" stroke="#a84922" stroke-width="0.9" stroke-linejoin="round"/>
+      </svg>
+    </div>
+
+    <!-- Block 4: Header bar + open Grow?/Shrink? visual -->
+    <div class="l-crit-head" data-edit="1">结论过于简化且难以审计</div>
+
+    <div class="l-crit-open">
+      <div class="l-crit-left">
+        <div class="l-folder-stack">
+          <!-- Peeking stack of ONET papers/documents atop Grow? wooden plaque -->
+          <svg width="96" height="49" viewBox="0 0 96 49" style="margin-bottom:-2px;margin-left:1px;">
+            <rect x="4" y="14" width="16" height="34" rx="1.8" fill="#e8cf9b" stroke="#85512b" stroke-width="1.2" transform="rotate(-10 12 31)"/>
+            <rect x="13" y="9" width="19" height="39" rx="1.8" fill="#f9d87f" stroke="#85512b" stroke-width="1.2" transform="rotate(-4 22 28)"/>
+            <rect x="63" y="12" width="18" height="36" rx="1.8" fill="#88c482" stroke="#487545" stroke-width="1.2" transform="rotate(9 72 30)"/>
+            <rect x="21" y="3" width="46" height="45" rx="2.2" fill="url(#paperCream)" stroke="#85512b" stroke-width="1.35"/>
+            <rect x="25" y="7" width="38" height="8" rx="1.2" fill="#e9d8b6"/>
+            <g fill="none" stroke="#6d3f22" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round">
+              <rect x="28" y="9.1" width="3.5" height="3.8" rx="1.2"/>
+              <polyline points="34,12.9 34,9.1 37.3,12.9 37.3,9.1"/>
+              <polyline points="42.8,9.1 39.8,9.1 39.8,12.9 42.8,12.9"/>
+              <line x1="39.8" y1="11" x2="42" y2="11"/>
+              <line x1="45" y1="9.1" x2="48.5" y2="9.1"/>
+              <line x1="46.75" y1="9.1" x2="46.75" y2="12.9"/>
+            </g>
+            <line x1="52" y1="10" x2="60" y2="10" stroke="#9b7855" stroke-width="1.1"/>
+            <line x1="52" y1="12.5" x2="60" y2="12.5" stroke="#9b7855" stroke-width="1.1"/>
+            <line x1="26" y1="20" x2="42" y2="20" stroke="#9b7855" stroke-width="1.3"/>
+            <line x1="46" y1="20" x2="61" y2="20" stroke="#9b7855" stroke-width="1.3"/>
+            <line x1="26" y1="25" x2="41" y2="25" stroke="#9b7855" stroke-width="1.2"/>
+            <line x1="46" y1="25" x2="60" y2="25" stroke="#9b7855" stroke-width="1.2"/>
+            <line x1="26" y1="30" x2="42" y2="30" stroke="#9b7855" stroke-width="1.2"/>
+            <line x1="46" y1="30" x2="61" y2="30" stroke="#9b7855" stroke-width="1.2"/>
+            <line x1="26" y1="35" x2="40" y2="35" stroke="#9b7855" stroke-width="1.2"/>
+            <line x1="46" y1="35" x2="57" y2="35" stroke="#9b7855" stroke-width="1.2"/>
+            <line x1="26" y1="40" x2="58" y2="40" stroke="#b6936d" stroke-width="1.2"/>
+          </svg>
+          <div class="l-choice-row">
+            <div class="l-btn-grow" data-edit="1">扩增？</div>
+            <svg width="24" height="18" viewBox="0 0 24 18">
+              <polygon points="1,5.5 13,5.5 13,1.5 23,9 13,16.5 13,12.5 1,12.5" fill="url(#oraArrH)" stroke="#a84922" stroke-width="0.9" stroke-linejoin="round"/>
+            </svg>
+          </div>
+        </div>
+
+        <div class="l-choice-row">
+          <div class="l-btn-shrink" data-edit="1">收缩？</div>
+          <svg width="24" height="18" viewBox="0 0 24 18">
+            <polygon points="1,5.5 13,5.5 13,1.5 23,9 13,16.5 13,12.5 1,12.5" fill="url(#oraArrH)" stroke="#a84922" stroke-width="0.9" stroke-linejoin="round"/>
+          </svg>
+        </div>
+      </div>
+
+      <div class="l-crit-right">
+        <div class="l-bullet"><span class="dot-gold"></span><span data-edit="1">评估粒度较粗</span></div>
+        <div class="l-bullet">
+          <!-- Cute tiny golden gear doodle accent matching original -->
+          <svg width="12" height="12" viewBox="0 0 12 12" style="flex-shrink:0;margin-left:-2px;margin-right:-1px;">
+            <circle cx="6" cy="6" r="3.6" fill="var(--c4-tint)" stroke="var(--c4-ink)" stroke-width="0.9" stroke-dasharray="1.8 1"/>
+            <circle cx="6" cy="6" r="1.5" fill="var(--c4)"/>
+          </svg>
+          <span data-edit="1">粗略优先排序</span>
+        </div>
+        <!-- Delicate wavy paper scroll banner -->
+        <div class="l-ribbon-wrap">
+          <svg class="l-ribbon-bg" viewBox="0 0 156 30" preserveAspectRatio="none">
+            <path d="M 4,7 Q 52,1 102,6 T 152,5 L 150,24 Q 102,29 52,24 T 6,25 Z" fill="#fef4e8" stroke="#cc9a72" stroke-width="1"/>
+          </svg>
+          <span class="l-ribbon-txt" data-edit="1">扩增？保持？收缩？</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- Bottom Card: Oversimplified / Evidence risk with tilted ONET newspapers & 3D peeking mini robot -->
+    <div class="l-bottom-card">
+      <div class="l-bot-head">
+        <svg width="15" height="15" viewBox="0 0 15 15" style="flex-shrink:0;">
+          <polygon points="7.5,1 9.4,5.4 14,5.8 10.4,8.8 11.5,13.5 7.5,11 3.5,13.5 4.6,8.8 1,5.8 5.6,5.4" fill="var(--c4-tint)" stroke="#b37422" stroke-width="1"/>
+        </svg>
+        <span data-edit="1">缺乏证据链的简化决策建议</span>
+      </div>
+      <div class="l-bot-body">
+        <svg width="96" height="60" viewBox="0 0 96 60" style="flex-shrink:0;">
+          <ellipse cx="46" cy="55" rx="40" ry="3.8" fill="rgba(115,65,28,0.14)"/>
+          <!-- Back-left tilted newspaper -->
+          <g transform="rotate(-12 22 33)">
+            <rect x="4" y="10" width="29" height="42" rx="2" fill="#f3dfc2" stroke="#854f2b" stroke-width="1.2"/>
+            <rect x="8" y="14" width="21" height="5" rx="1" fill="#e1c69d"/>
+            <line x1="8" y1="23" x2="27" y2="23" stroke="#9b7553" stroke-width="1.3"/>
+            <line x1="8" y1="28" x2="25" y2="28" stroke="#9b7553" stroke-width="1.2"/>
+            <line x1="8" y1="33" x2="27" y2="33" stroke="#9b7553" stroke-width="1.2"/>
+            <line x1="8" y1="38" x2="22" y2="38" stroke="#9b7553" stroke-width="1.2"/>
+          </g>
+          <!-- Front tilted ONET newspaper -->
+          <g transform="rotate(4 44 30)">
+            <rect x="26" y="7" width="35" height="46" rx="2.2" fill="url(#paperCream)" stroke="#854f2b" stroke-width="1.3"/>
+            <rect x="29.5" y="10.5" width="28" height="6.5" rx="1" fill="#e8d6b3"/>
+            <g fill="none" stroke="#6d3f22" stroke-width="1.05" stroke-linecap="round" stroke-linejoin="round">
+              <rect x="32" y="12.1" width="2.8" height="3.2" rx="1"/>
+              <polyline points="36.8,15.3 36.8,12.1 39.4,15.3 39.4,12.1"/>
+              <polyline points="43.8,12.1 41.4,12.1 41.4,15.3 43.8,15.3"/>
+              <line x1="41.4" y1="13.7" x2="43.2" y2="13.7"/>
+              <line x1="45.6" y1="12.1" x2="48.5" y2="12.1"/>
+              <line x1="47.05" y1="12.1" x2="47.05" y2="15.3"/>
+            </g>
+            <line x1="30" y1="21.5" x2="55" y2="21.5" stroke="#9b7855" stroke-width="1.3"/>
+            <line x1="30" y1="26.5" x2="53" y2="26.5" stroke="#9b7855" stroke-width="1.2"/>
+            <line x1="30" y1="31.5" x2="54" y2="31.5" stroke="#9b7855" stroke-width="1.2"/>
+            <line x1="30" y1="36.5" x2="48" y2="36.5" stroke="#9b7855" stroke-width="1.2"/>
+            <line x1="30" y1="41.5" x2="51" y2="41.5" stroke="#b6936d" stroke-width="1.2"/>
+          </g>
+          <!-- Adorable 3D Marshmallow Mini-Robot E peeking right beside newspaper -->
+          <g transform="translate(53, 13)">
+            <ellipse cx="19" cy="43" rx="13.5" ry="3.2" fill="url(#rbShadow)"/>
+            <line x1="19" y1="3.2" x2="19" y2="8.5" stroke="#3c5e47" stroke-width="1.7" stroke-linecap="round"/>
+            <circle cx="19" cy="2.8" r="2.7" fill="url(#rbMintOrb)" stroke="#355840" stroke-width="0.9"/>
+            <ellipse cx="4.2" cy="18.5" rx="2.6" ry="4.6" fill="url(#rbLimb)" stroke="#355840" stroke-width="1.1"/>
+            <ellipse cx="33.8" cy="18.5" rx="2.6" ry="4.6" fill="url(#rbLimb)" stroke="#355840" stroke-width="1.1"/>
+            <rect x="4.5" y="8" width="29" height="22.5" rx="10.5" fill="url(#rbWhite)" stroke="#355840" stroke-width="1.35"/>
+            <ellipse cx="14" cy="11.5" rx="6" ry="2.3" fill="#ffffff" opacity="0.72"/>
+            <rect x="8.8" y="12" width="20.4" height="13.8" rx="5.8" fill="url(#rbVisor)" stroke="#23452a" stroke-width="0.9"/>
+            <path d="M 11.5,14.5 Q 19,12.8 26.5,14.5" fill="none" stroke="#ffffff" stroke-width="1" opacity="0.3" stroke-linecap="round"/>
+            <ellipse cx="15.2" cy="18.8" rx="2.3" ry="3.3" fill="url(#rbEye)"/>
+            <ellipse cx="22.8" cy="18.8" rx="2.3" ry="3.3" fill="url(#rbEye)"/>
+            <circle cx="14.5" cy="17.4" r="0.75" fill="#ffffff"/>
+            <circle cx="22.1" cy="17.4" r="0.75" fill="#ffffff"/>
+            <rect x="9.5" y="30" width="19" height="12" rx="5.5" fill="url(#rbWhite)" stroke="#355840" stroke-width="1.25"/>
+            <circle cx="19" cy="36" r="2.2" fill="url(#rbMintOrb)" stroke="#355840" stroke-width="0.8"/>
+            <ellipse cx="7" cy="35" rx="3.5" ry="2.9" fill="url(#rbLimb)" stroke="#355840" stroke-width="1.1"/>
+            <ellipse cx="31" cy="35" rx="3.5" ry="2.9" fill="url(#rbLimb)" stroke="#355840" stroke-width="1.1"/>
+            <line x1="5.5" y1="34.5" x2="0" y2="27" stroke="#e59a45" stroke-width="2.6" stroke-linecap="round"/>
+          </g>
+        </svg>
+
+        <div class="l-bot-bullets">
+          <div class="l-bullet"><span class="dot-gold"></span><span data-edit="1">依据难复核追溯</span></div>
+          <div class="l-bullet"><span class="dot-gold"></span><span data-edit="1" style="font-weight:600;">扩增？保持？<br>收缩？</span></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== CENTER VS. STARBURST ==================== -->
+  <div class="vs-wrap">
+    <svg width="60" height="60" viewBox="0 0 60 60">
+      <defs>
+        <radialGradient id="vsGrad" cx="46%" cy="42%" r="58%">
+          <stop offset="0%" stop-color="#fff8ad"/>
+          <stop offset="65%" stop-color="var(--c4-tint)"/>
+          <stop offset="100%" stop-color="var(--c4)"/>
+        </radialGradient>
+      </defs>
+      <polygon points="30,2 35,14 47,6 44,19 57,21 47,30 56,40 43,41 44,54 33,46 25,57 22,44 9,48 15,36 2,30 15,23 9,11 22,16"
+        fill="url(#vsGrad)" stroke="#693b1a" stroke-width="1.8" stroke-linejoin="round"/>
+    </svg>
+    <div class="vs-text" data-edit="1">VS.</div>
+  </div>
+
+  <!-- ==================== RIGHT PANEL: OUR COUPLED FRAMEWORK ==================== -->
+  <div class="right-panel">
+    <div class="r-inner-frame"></div>
+    <div class="banner-right" data-edit="1">本文耦合决策框架</div>
+
+    <div class="r-subtitle">
+      <span data-edit="1">可审计信号</span>
+      <span class="r-sub-arr">→</span>
+      <span data-edit="1">宏观-微观策略</span>
+      <span class="r-sub-arr">→</span>
+      <span data-edit="1">再仿真与验证</span>
+    </div>
+
+    <!-- SVG Overlay for Right Panel Connectors & ONE Lush Continuous Glossy 3D Sweeping Blue Arrow -->
+    <svg class="r-svg-overlay" viewBox="0 0 477 536">
+      <!-- Glossy blue horizontal block arrow from Task 2 right edge to Verify mascot -->
+      <polygon points="300,264 311,264 311,259 320,268 311,277 311,272 300,272"
+        fill="url(#blueBlock)" stroke="#1b467a" stroke-width="1.05" stroke-linejoin="round"/>
+
+      <!-- Soft drop shadow under continuous sweeping ribbon arrow -->
+      <path d="M 315,303 C 362,282 426,283 451,303 C 468,318 471,351 467,395 L 474,395 L 462,418 L 451,393 L 457,394 C 460,356 456,328 439,315 C 414,298 361,299 317,310 Z"
+        fill="rgba(22,68,112,0.17)" transform="translate(1.5, 2.5)"/>
+
+      <!-- ONE graceful, lush, continuous glossy 3D curved swooping blue arrow curving smoothly around top-right corner & sweeping down right side of Limits card -->
+      <path d="M 315,303 C 362,282 426,283 451,303 C 468,318 471,351 467,395 L 474,395 L 462,418 L 451,393 L 457,394 C 460,356 456,328 439,315 C 414,298 361,299 317,310 Z"
+        fill="url(#sweepBlue)" stroke="#1d5280" stroke-width="1.05" stroke-linejoin="round"/>
+
+      <!-- Glossy white-cyan specular reflection highlight along the lush outer curve -->
+      <path d="M 332,299 C 374,287 420,289 445,306 C 461,318 465,348 464,383"
+        fill="none" stroke="#e8f8ff" stroke-width="2.5" stroke-linecap="round" opacity="0.65"/>
+    </svg>
+
+    <!-- Robot A: Adorable Chubby 3D Marshmallow Standing Robot Mascot next to Task 1 -->
+    <svg class="bot-task1" viewBox="0 0 78 126">
+      <ellipse cx="29" cy="114" rx="22" ry="4.8" fill="url(#rbShadow)"/>
+      <!-- Antenna stem + glowing mint orb -->
+      <line x1="29" y1="9.5" x2="29" y2="20" stroke="#355840" stroke-width="2.4" stroke-linecap="round"/>
+      <circle cx="29" cy="8" r="4.8" fill="url(#rbMintOrb)" stroke="#31523a" stroke-width="1.2"/>
+      <circle cx="27.4" cy="6.4" r="1.5" fill="#ffffff" opacity="0.82"/>
+      <!-- Puffy rounded ear caps -->
+      <ellipse cx="6" cy="38" rx="4.4" ry="8.2" fill="url(#rbLimb)" stroke="#355840" stroke-width="1.35"/>
+      <ellipse cx="52" cy="38" rx="4.4" ry="8.2" fill="url(#rbLimb)" stroke="#355840" stroke-width="1.35"/>
+      <!-- Chubby puffy 3D marshmallow helmet head -->
+      <rect x="8" y="19" width="42" height="35" rx="16.5" fill="url(#rbWhite)" stroke="#355840" stroke-width="1.45"/>
+      <ellipse cx="22.5" cy="24.2" rx="10" ry="3.4" fill="#ffffff" opacity="0.76"/>
+      <!-- Glossy dark-emerald visor -->
+      <rect x="14" y="26.5" width="30" height="21.5" rx="8.8" fill="url(#rbVisor)" stroke="#214228" stroke-width="1.05"/>
+      <path d="M 18,30.2 Q 29,27.8 40,30.2" fill="none" stroke="#ffffff" stroke-width="1.4" opacity="0.3" stroke-linecap="round"/>
+      <!-- Glowing mint oval eyes + glints -->
+      <ellipse cx="23.5" cy="37.2" rx="3.1" ry="4.9" fill="url(#rbEye)"/>
+      <ellipse cx="34.5" cy="37.2" rx="3.1" ry="4.9" fill="url(#rbEye)"/>
+      <circle cx="22.4" cy="35.1" r="1" fill="#ffffff"/>
+      <circle cx="33.4" cy="35.1" r="1" fill="#ffffff"/>
+      <!-- Soft neck ring -->
+      <rect x="21.5" y="53.5" width="15" height="5" rx="2.5" fill="url(#rbLimb)" stroke="#355840" stroke-width="1.1"/>
+      <!-- Chubby pear-rounded 3D marshmallow torso -->
+      <path d="M 17,58 C 12,62 11,76 14,85 C 16,90 42,90 44,85 C 47,76 46,62 41,58 C 36,56 22,56 17,58 Z"
+        fill="url(#rbWhite)" stroke="#355840" stroke-width="1.45" stroke-linejoin="round"/>
+      <ellipse cx="23" cy="64" rx="6.5" ry="2.6" fill="#ffffff" opacity="0.65"/>
+      <!-- Subtle belly panel stitch -->
+      <line x1="21" y1="74" x2="37" y2="74" stroke="#486e52" stroke-width="1.4" stroke-linecap="round"/>
+      <line x1="24.5" y1="70.5" x2="24.5" y2="77.5" stroke="#486e52" stroke-width="1.3" stroke-linecap="round"/>
+      <line x1="29" y1="70.5" x2="29" y2="77.5" stroke="#486e52" stroke-width="1.3" stroke-linecap="round"/>
+      <line x1="33.5" y1="70.5" x2="33.5" y2="77.5" stroke="#486e52" stroke-width="1.3" stroke-linecap="round"/>
+      <!-- Left curved marshmallow arm -->
+      <path d="M 14,65 C 5.5,70 5.5,81 11.5,85.5" fill="none" stroke="#355840" stroke-width="7.2" stroke-linecap="round"/>
+      <path d="M 14,65 C 5.5,70 5.5,81 11.5,85.5" fill="none" stroke="url(#rbLimb)" stroke-width="4.6" stroke-linecap="round"/>
+      <circle cx="12" cy="86" r="4" fill="url(#rbWhite)" stroke="#355840" stroke-width="1.2"/>
+      <!-- Right pointing arm + slender pointer rod + glowing green orb -->
+      <path d="M 44,67 L 58,71.5" stroke="#355840" stroke-width="7" stroke-linecap="round"/>
+      <path d="M 44,67 L 58,71.5" stroke="url(#rbLimb)" stroke-width="4.4" stroke-linecap="round"/>
+      <circle cx="58.5" cy="71.5" r="4" fill="url(#rbWhite)" stroke="#355840" stroke-width="1.2"/>
+      <line x1="61" y1="70" x2="70.5" y2="63.5" stroke="#46594c" stroke-width="1.5" stroke-linecap="round"/>
+      <circle cx="71.8" cy="62.8" r="3.8" fill="url(#rbMintOrb)" stroke="#2b5231" stroke-width="1"/>
+      <circle cx="70.6" cy="61.6" r="1.2" fill="#ffffff" opacity="0.82"/>
+      <!-- Cute stubby legs & chunky rounded 3D marshmallow boots -->
+      <rect x="17.5" y="88.5" width="9.5" height="14" rx="4.2" fill="url(#rbLimb)" stroke="#355840" stroke-width="1.3"/>
+      <rect x="31" y="88.5" width="9.5" height="14" rx="4.2" fill="url(#rbLimb)" stroke="#355840" stroke-width="1.3"/>
+      <ellipse cx="21" cy="106.5" rx="8.4" ry="5.2" fill="url(#rbWhite)" stroke="#355840" stroke-width="1.4"/>
+      <ellipse cx="36.5" cy="106.5" rx="8.4" ry="5.2" fill="url(#rbWhite)" stroke="#355840" stroke-width="1.4"/>
+    </svg>
+
+    <!-- Task 1 Blue Pill Tab -->
+    <div class="t1-tab" data-edit="1">任务 1：紧致可审计信号</div>
+
+    <!-- Task 1 Box -->
+    <div class="t1-box">
+      <!-- Top strip: mini monitor + glossy capsule progress + 3-mode slider + hooks text -->
+      <div class="t1-top-row">
+        <div class="t1-mini-prog">
+          <svg width="26" height="24" viewBox="0 0 26 24">
+            <rect x="1" y="2" width="24" height="20" rx="3.5" fill="#f3f8e6" stroke="#68836b" stroke-width="1.15"/>
+            <polyline points="4,15 9.5,11.5 14.5,12.5 21.5,6.5" fill="none" stroke="#538753" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+            <circle cx="9.5" cy="11.5" r="1.4" fill="var(--c5)"/>
+            <circle cx="18" cy="16" r="3" fill="url(#rbMintOrb)" stroke="#39663c" stroke-width="0.8"/>
+          </svg>
+          <!-- Glossy 3D horizontal capsule progress bar -->
+          <svg width="42" height="15" viewBox="0 0 42 15">
+            <rect x="1" y="1.5" width="40" height="12" rx="6" fill="#f6f1dd" stroke="#60786c" stroke-width="1.1"/>
+            <path d="M 7,2.2 L 20,2.2 L 20,12.8 L 7,12.8 A 5.3,5.3 0 0,1 7,2.2 Z" fill="#9bd2b8"/>
+            <path d="M 20,2.2 L 35,2.2 A 5.3,5.3 0 0,1 35,12.8 L 20,12.8 Z" fill="var(--c4)"/>
+            <line x1="6" y1="4.4" x2="35" y2="4.4" stroke="#ffffff" stroke-width="1.4" opacity="0.45" stroke-linecap="round"/>
+          </svg>
+        </div>
+
+        <div class="t1-mode-wrap">
+          <!-- Shaded 3-stage mode slider bar with cute mini robot-head rider -->
+          <svg width="100%" height="15" viewBox="0 0 184 15" preserveAspectRatio="none">
+            <defs>
+              <linearGradient id="modeGrad" x1="0%" y1="0%" x2="100%" y2="0%">
+                <stop offset="0%" stop-color="#c3dfef"/>
+                <stop offset="48%" stop-color="#9ad2b0"/>
+                <stop offset="100%" stop-color="var(--c4)"/>
+              </linearGradient>
+            </defs>
+            <path d="M 3,4 L 166,4 L 166,1.5 L 181,7.5 L 166,13.5 L 166,11 L 3,11 Z"
+              fill="url(#modeGrad)" stroke="#6c8999" stroke-width="1" stroke-linejoin="round"/>
+            <line x1="60" y1="4" x2="60" y2="11" stroke="#5c7b8a" stroke-width="0.9" stroke-dasharray="2 1.5"/>
+            <line x1="120" y1="4" x2="120" y2="11" stroke="#5c7b8a" stroke-width="0.9" stroke-dasharray="2 1.5"/>
+            <rect x="83" y="1" width="16" height="13" rx="5.5" fill="url(#rbWhite)" stroke="#355840" stroke-width="1.15"/>
+            <rect x="86" y="3.5" width="10" height="8" rx="3" fill="url(#rbVisor)"/>
+            <ellipse cx="89" cy="7.5" rx="1.2" ry="1.9" fill="#c8f795"/>
+            <ellipse cx="93" cy="7.5" rx="1.2" ry="1.9" fill="#c8f795"/>
+          </svg>
+          <div class="t1-mode-labels">
+            <span data-edit="1">人工</span>
+            <span data-edit="1">协同</span>
+            <span data-edit="1">自主</span>
+          </div>
+        </div>
+
+        <div class="t1-hooks">
+          <span data-edit="1">信号→决策</span>
+          <span data-edit="1" style="color:var(--c3-ink);font-weight:400;">指标映射表</span>
+        </div>
+      </div>
+
+      <!-- Bottom row: 4 glossy beveled semicircular gauges + miniature evidence icons -->
+      <div class="t1-bot-row">
+        <!-- Gauge 1: P_end -->
+        <div class="gauge-col">
+          <svg width="70" height="41" viewBox="0 0 70 41">
+            <ellipse cx="35" cy="39" rx="28" ry="2.2" fill="rgba(55,75,85,0.14)"/>
+            <path d="M 6,37 A 29,29 0 0,1 64,37 Z" fill="url(#gaugeFace)" stroke="#7a7260" stroke-width="1.2"/>
+            <path d="M 10,36 A 25,25 0 0,1 60,36" fill="none" stroke="url(#gaugeArc)" stroke-width="6.8" stroke-linecap="butt"/>
+            <path d="M 14,35.5 A 21,21 0 0,1 56,35.5" fill="none" stroke="#ffffff" stroke-width="1.1" opacity="0.6"/>
+            <polygon points="33.4,36 36.6,36 47.5,20.5" fill="#2c3a32"/>
+            <circle cx="35" cy="36" r="4.1" fill="#f3f7ef" stroke="#485a50" stroke-width="1.2"/>
+            <circle cx="35" cy="36" r="1.8" fill="#2d3e34"/>
+          </svg>
+          <div class="gauge-lbl gauge-lbl-sub" data-edit="1">P<sub>end</sub></div>
+        </div>
+
+        <!-- Gauge 2: R_end -->
+        <div class="gauge-col">
+          <svg width="70" height="41" viewBox="0 0 70 41">
+            <ellipse cx="35" cy="39" rx="28" ry="2.2" fill="rgba(55,75,85,0.14)"/>
+            <path d="M 6,37 A 29,29 0 0,1 64,37 Z" fill="url(#gaugeFace)" stroke="#7a7260" stroke-width="1.2"/>
+            <path d="M 10,36 A 25,25 0 0,1 60,36" fill="none" stroke="url(#gaugeArc)" stroke-width="6.8" stroke-linecap="butt"/>
+            <path d="M 14,35.5 A 21,21 0 0,1 56,35.5" fill="none" stroke="#ffffff" stroke-width="1.1" opacity="0.6"/>
+            <polygon points="33.4,36 36.6,36 49.5,22.5" fill="#2c3a32"/>
+            <circle cx="35" cy="36" r="4.1" fill="#f3f7ef" stroke="#485a50" stroke-width="1.2"/>
+            <circle cx="35" cy="36" r="1.8" fill="#2d3e34"/>
+          </svg>
+          <div class="gauge-lbl gauge-lbl-sub" data-edit="1">R<sub>end</sub></div>
+        </div>
+
+        <!-- Gauge 3: AttrExp -->
+        <div class="gauge-col">
+          <svg width="70" height="41" viewBox="0 0 70 41">
+            <ellipse cx="35" cy="39" rx="28" ry="2.2" fill="rgba(55,75,85,0.14)"/>
+            <path d="M 6,37 A 29,29 0 0,1 64,37 Z" fill="url(#gaugeFace)" stroke="#7a7260" stroke-width="1.2"/>
+            <path d="M 10,36 A 25,25 0 0,1 60,36" fill="none" stroke="url(#gaugeArc)" stroke-width="6.8" stroke-linecap="butt"/>
+            <path d="M 14,35.5 A 21,21 0 0,1 56,35.5" fill="none" stroke="#ffffff" stroke-width="1.1" opacity="0.6"/>
+            <polygon points="33.4,36 36.6,36 51.5,24.5" fill="#2c3a32"/>
+            <circle cx="35" cy="36" r="4.1" fill="#f3f7ef" stroke="#485a50" stroke-width="1.2"/>
+            <circle cx="35" cy="36" r="1.8" fill="#2d3e34"/>
+          </svg>
+          <div class="gauge-lbl" data-edit="1">AttrExp</div>
+        </div>
+
+        <!-- Gauge 4: EnvExp -->
+        <div class="gauge-col">
+          <svg width="70" height="41" viewBox="0 0 70 41">
+            <ellipse cx="35" cy="39" rx="28" ry="2.2" fill="rgba(55,75,85,0.14)"/>
+            <path d="M 6,37 A 29,29 0 0,1 64,37 Z" fill="url(#gaugeFace)" stroke="#7a7260" stroke-width="1.2"/>
+            <path d="M 10,36 A 25,25 0 0,1 60,36" fill="none" stroke="url(#gaugeArc)" stroke-width="6.8" stroke-linecap="butt"/>
+            <path d="M 14,35.5 A 21,21 0 0,1 56,35.5" fill="none" stroke="#ffffff" stroke-width="1.1" opacity="0.6"/>
+            <polygon points="33.4,36 36.6,36 48.5,21.5" fill="#2c3a32"/>
+            <circle cx="35" cy="36" r="4.1" fill="#f3f7ef" stroke="#485a50" stroke-width="1.2"/>
+            <circle cx="35" cy="36" r="1.8" fill="#2d3e34"/>
+          </svg>
+          <div class="gauge-lbl" data-edit="1">EnvExp</div>
+        </div>
+
+        <!-- Right side delicate miniature multi-document + hook/envelope cluster -->
+        <div class="t1-docs-cluster">
+          <svg width="84" height="58" viewBox="0 0 84 58">
+            <rect x="2" y="6" width="16" height="32" rx="2.2" fill="url(#paperCream)" stroke="#6f8579" stroke-width="1.1"/>
+            <line x1="5" y1="12" x2="15" y2="12" stroke="var(--c2)" stroke-width="1.5" stroke-linecap="round"/>
+            <line x1="5" y1="17" x2="14" y2="17" stroke="#8fa699" stroke-width="1.2" stroke-linecap="round"/>
+            <line x1="5" y1="22" x2="15" y2="22" stroke="#8fa699" stroke-width="1.2" stroke-linecap="round"/>
+            <line x1="5" y1="27" x2="12" y2="27" stroke="var(--c4)" stroke-width="1.4" stroke-linecap="round"/>
+
+            <rect x="22" y="6" width="18" height="32" rx="2.2" fill="url(#paperCream)" stroke="#6f8579" stroke-width="1.1"/>
+            <line x1="25" y1="12" x2="36" y2="12" stroke="var(--c3)" stroke-width="1.5" stroke-linecap="round"/>
+            <line x1="25" y1="17" x2="37" y2="17" stroke="#8fa699" stroke-width="1.2" stroke-linecap="round"/>
+            <line x1="25" y1="22" x2="35" y2="22" stroke="#8fa699" stroke-width="1.2" stroke-linecap="round"/>
+            <circle cx="31" cy="30" r="3.4" fill="url(#rbMintOrb)" stroke="#4c734b" stroke-width="0.8"/>
+
+            <rect x="44" y="6" width="18" height="32" rx="2.2" fill="url(#paperCream)" stroke="#6f8579" stroke-width="1.1"/>
+            <rect x="47" y="10" width="12" height="5" rx="1" fill="var(--c4-tint)"/>
+            <line x1="47" y1="19" x2="59" y2="19" stroke="#8fa699" stroke-width="1.2" stroke-linecap="round"/>
+            <line x1="47" y1="24" x2="57" y2="24" stroke="#8fa699" stroke-width="1.2" stroke-linecap="round"/>
+            <line x1="47" y1="29" x2="58" y2="29" stroke="var(--c2)" stroke-width="1.4" stroke-linecap="round"/>
+
+            <rect x="65" y="19" width="17" height="17" rx="2.2" fill="var(--c3-tint)" stroke="#3e6f8c" stroke-width="1.1"/>
+            <polyline points="66,21 73.5,27 81,21" fill="none" stroke="#3e6f8c" stroke-width="1"/>
+            <circle cx="73.5" cy="13" r="3" fill="var(--c4)" stroke="#9c621c" stroke-width="0.8"/>
+
+            <line x1="6" y1="48" x2="78" y2="48" stroke="#9ab5c4" stroke-width="1.1" stroke-dasharray="3.5 3"/>
+            <circle cx="24" cy="48" r="2" fill="var(--c2)"/>
+            <circle cx="48" cy="48" r="2" fill="var(--c3)"/>
+            <circle cx="68" cy="48" r="2" fill="var(--c4)"/>
+          </svg>
+        </div>
+      </div>
+    </div>
+
+    <!-- Glossy Blue Down Block Arrow Task 1 -> Task 2 -->
+    <div class="t1-to-t2-arr">
+      <svg width="18" height="16" viewBox="0 0 18 16">
+        <polygon points="5.5,0.5 12.5,0.5 12.5,8 16.5,8 9,15.5 1.5,8 5.5,8" fill="url(#blueBlock)" stroke="#1b467a" stroke-width="1" stroke-linejoin="round"/>
+      </svg>
+    </div>
+
+    <!-- ==================== TASK 2: MACRO-MICRO COUPLED POLICY ==================== -->
+    <div class="t2-box">
+      <div class="t2-title" data-edit="1">任务 2：宏观-微观耦合策略</div>
+
+      <!-- Macro sub-card -->
+      <div class="t2-macro">
+        <div class="t2-macro-left">
+          <div class="pill-macro" data-edit="1">宏观层</div>
+          <div class="t2-macro-list">
+            <div data-edit="1"><span class="t2-dot-o">•</span>项目规模</div>
+            <div data-edit="1"><span class="t2-dot-o">•</span>培养画像</div>
+          </div>
+        </div>
+        <div class="t2-decision" data-edit="1">扩增？保持？收缩？</div>
+      </div>
+
+      <!-- Micro sub-card -->
+      <div class="t2-micro">
+        <div class="t2-micro-top">
+          <div class="pill-micro" data-edit="1">微观层</div>
+          <!-- Horizontal 5-node shaded teal bead chain -->
+          <svg width="174" height="16" viewBox="0 0 174 16">
+            <line x1="12" y1="8" x2="160" y2="8" stroke="#539894" stroke-width="2.6" stroke-linecap="round"/>
+            <circle cx="18" cy="8" r="4.6" fill="#77c1b3" stroke="#39726a" stroke-width="1.15"/>
+            <circle cx="53" cy="8" r="4.6" fill="#82c278" stroke="#39726a" stroke-width="1.15"/>
+            <circle cx="88" cy="8" r="4.6" fill="#67b3a8" stroke="#39726a" stroke-width="1.15"/>
+            <circle cx="123" cy="8" r="4.6" fill="#8ac9b0" stroke="#39726a" stroke-width="1.15"/>
+            <circle cx="156" cy="8" r="4.6" fill="#5aa5a3" stroke="#39726a" stroke-width="1.15"/>
+            <circle cx="16.7" cy="6.6" r="1.2" fill="#ffffff" opacity="0.65"/>
+            <circle cx="51.7" cy="6.6" r="1.2" fill="#ffffff" opacity="0.65"/>
+            <circle cx="86.7" cy="6.6" r="1.2" fill="#ffffff" opacity="0.65"/>
+            <circle cx="121.7" cy="6.6" r="1.2" fill="#ffffff" opacity="0.65"/>
+            <circle cx="154.7" cy="6.6" r="1.2" fill="#ffffff" opacity="0.65"/>
+          </svg>
+        </div>
+
+        <div class="micro-grid">
+          <div class="micro-head-row">
+            <div class="micro-lbl-col" data-edit="1"><span class="t2-dot-o">•</span>能力目标</div>
+            <div class="micro-u-cols">
+              <span>u1</span><span>u2</span><span>u3</span><span>u4</span><span>u5</span>
+            </div>
+          </div>
+
+          <div class="micro-row">
+            <div class="micro-row-lbl" data-edit="1"><span class="t2-dot-o">•</span>基础素养</div>
+            <div class="cap-bar">
+              <div class="seg sg-g1"></div>
+              <div class="seg sg-g2"></div>
+              <div class="seg sg-g3"></div>
+              <div class="seg sg-g3"></div>
+              <div class="seg sg-g3"></div>
+            </div>
+            <div class="micro-mini-ico"></div>
+          </div>
+
+          <div class="micro-row">
+            <div class="micro-row-lbl" data-edit="1"><span class="t2-dot-o">•</span>安全约束</div>
+            <div class="cap-bar">
+              <div class="seg sg-g1"></div>
+              <div class="seg sg-g2"></div>
+              <div class="seg sg-y1"></div>
+              <div class="seg sg-y2"></div>
+              <div class="seg sg-g3"></div>
+            </div>
+            <div class="micro-mini-ico">
+              <svg width="12" height="12" viewBox="0 0 12 12">
+                <circle cx="6" cy="6" r="4.8" fill="#dfeee8" stroke="#537971" stroke-width="1"/>
+                <path d="M2.8,6 A3.2,3.2 0 0,1 9.2,6" fill="none" stroke="#537971" stroke-width="1"/>
+                <line x1="6" y1="6" x2="8.2" y2="3.8" stroke="#537971" stroke-width="1" stroke-linecap="round"/>
+              </svg>
+            </div>
+          </div>
+
+          <div class="micro-row">
+            <div class="micro-row-lbl" data-edit="1"><span class="t2-dot-o">•</span>转型适配</div>
+            <div class="cap-bar">
+              <div class="seg sg-g1"></div>
+              <div class="seg sg-g2"></div>
+              <div class="seg sg-y1"></div>
+              <div class="seg sg-b2"></div>
+              <div class="seg sg-g3"></div>
+            </div>
+            <div class="micro-mini-ico">
+              <svg width="12" height="12" viewBox="0 0 12 12">
+                <circle cx="6" cy="3.8" r="2.2" fill="#beddd3" stroke="#537971" stroke-width="0.95"/>
+                <path d="M2.2,10.5 C2.2,7.6 9.8,7.6 9.8,10.5" fill="#beddd3" stroke="#537971" stroke-width="0.95"/>
+              </svg>
+            </div>
+          </div>
+
+          <div class="micro-row">
+            <div class="micro-row-lbl" data-edit="1"><span class="t2-dot-o">•</span>归因透明</div>
+            <div class="cap-bar">
+              <div class="seg sg-g1"></div>
+              <div class="seg sg-b1"></div>
+              <div class="seg sg-b1"></div>
+              <div class="seg sg-y2"></div>
+              <div class="seg sg-b2"></div>
+            </div>
+            <div class="micro-mini-ico">
+              <svg width="12" height="12" viewBox="0 0 12 12">
+                <circle cx="6" cy="3.6" r="2.1" fill="none" stroke="#537971" stroke-width="1.05"/>
+                <circle cx="6" cy="8.2" r="2.1" fill="none" stroke="#537971" stroke-width="1.05"/>
+              </svg>
+            </div>
+          </div>
+
+          <div class="micro-row">
+            <div class="micro-row-lbl" data-edit="1"><span class="t2-dot-o">•</span>持续运行</div>
+            <div class="cap-bar">
+              <div class="seg sg-g1"></div>
+              <div class="seg sg-o1"></div>
+              <div class="seg sg-b2"></div>
+              <div class="seg sg-b2"></div>
+              <div class="seg sg-y1"></div>
+            </div>
+            <div class="micro-mini-ico"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Right Column Top: Mini 5-icon shaded governance strip -->
+    <div class="r-mini-strip">
+      <svg width="20" height="22" viewBox="0 0 20 22">
+        <rect x="2" y="2" width="16" height="18" rx="2.2" fill="url(#paperCream)" stroke="#687a67" stroke-width="1.1"/>
+        <line x1="5" y1="7" x2="15" y2="7" stroke="#748c72" stroke-width="1.3" stroke-linecap="round"/>
+        <line x1="5" y1="11" x2="14" y2="11" stroke="#748c72" stroke-width="1.2" stroke-linecap="round"/>
+        <line x1="5" y1="15" x2="12" y2="15" stroke="#748c72" stroke-width="1.2" stroke-linecap="round"/>
+      </svg>
+      <svg width="19" height="20" viewBox="0 0 19 20">
+        <rect x="3" y="5" width="11" height="11" rx="2.5" fill="#92c5a3" stroke="#46705a" stroke-width="1.1"/>
+        <ellipse cx="8.5" cy="5" rx="5.5" ry="2" fill="#d1ebd8" stroke="#46705a" stroke-width="1"/>
+        <path d="M14,8 C17.5,8 17.5,13 14,13" fill="none" stroke="#46705a" stroke-width="1.15"/>
+      </svg>
+      <svg width="22" height="20" viewBox="0 0 22 20">
+        <circle cx="11" cy="11" r="7.2" fill="url(#rbWhite)" stroke="#4a6e4c" stroke-width="1.1"/>
+        <rect x="7" y="8" width="8" height="5.2" rx="2.2" fill="url(#rbVisor)"/>
+        <circle cx="9.5" cy="10.6" r="1.1" fill="#c8f59a"/>
+        <circle cx="12.5" cy="10.6" r="1.1" fill="#c8f59a"/>
+      </svg>
+      <svg width="19" height="22" viewBox="0 0 19 22">
+        <rect x="2" y="2" width="15" height="18" rx="2.2" fill="url(#paperCream)" stroke="#587b5c" stroke-width="1.1"/>
+        <line x1="5" y1="7" x2="14" y2="7" stroke="var(--c2)" stroke-width="1.5" stroke-linecap="round"/>
+        <line x1="5" y1="11.5" x2="13" y2="11.5" stroke="var(--c2)" stroke-width="1.25" stroke-linecap="round"/>
+        <line x1="5" y1="16" x2="11" y2="16" stroke="#8ea691" stroke-width="1.25" stroke-linecap="round"/>
+      </svg>
+      <svg width="20" height="20" viewBox="0 0 20 20">
+        <line x1="10" y1="2.2" x2="10" y2="5.5" stroke="#426846" stroke-width="1.2" stroke-linecap="round"/>
+        <circle cx="10" cy="2" r="1.5" fill="url(#rbMintOrb)"/>
+        <rect x="3" y="5.5" width="14" height="12" rx="4.5" fill="url(#rbWhite)" stroke="#426846" stroke-width="1.1"/>
+        <rect x="5.5" y="8.2" width="9" height="6.2" rx="2.2" fill="url(#rbVisor)"/>
+        <circle cx="8" cy="11.3" r="1.2" fill="#cdf5a4"/>
+        <circle cx="12" cy="11.3" r="1.2" fill="#cdf5a4"/>
+      </svg>
+    </div>
+
+    <!-- Robot B: Cute 3D Marshmallow Robot in Peaked Blue Cap waving/pointing right + Re-simulate & Verify -->
+    <div class="verify-zone">
+      <svg width="72" height="62" viewBox="0 0 72 62" style="flex-shrink:0;">
+        <ellipse cx="27" cy="57.5" rx="17" ry="3.5" fill="url(#rbShadow)"/>
+        <!-- Glossy dark-blue peaked cap -->
+        <path d="M 13,15.5 C 15,5 40,5 42,15.5 Z" fill="url(#rbBlueCap)" stroke="#1b4372" stroke-width="1.25"/>
+        <path d="M 19,8.8 C 25,6.5 32,6.5 36,9.8" fill="none" stroke="#9ad1f8" stroke-width="1.6" stroke-linecap="round" opacity="0.72"/>
+        <path d="M 10,15 L 46,15 C 48.5,15 48,18.5 43.5,18.5 L 12,18.5 Z" fill="#468ad0" stroke="#1b4372" stroke-width="1.15"/>
+        <!-- Puffy 3D marshmallow head -->
+        <rect x="11.5" y="17" width="32" height="24" rx="11" fill="url(#rbWhite)" stroke="#355840" stroke-width="1.4"/>
+        <rect x="16.5" y="21" width="22" height="14.5" rx="6" fill="url(#rbVisor)" stroke="#204227" stroke-width="0.9"/>
+        <path d="M 19.5,23.5 Q 27.5,22 35.5,23.5" fill="none" stroke="#ffffff" stroke-width="1.1" opacity="0.28" stroke-linecap="round"/>
+        <ellipse cx="23.5" cy="28.2" rx="2.3" ry="3.4" fill="url(#rbEye)"/>
+        <ellipse cx="31.5" cy="28.2" rx="2.3" ry="3.4" fill="url(#rbEye)"/>
+        <circle cx="22.8" cy="26.8" r="0.75" fill="#ffffff"/>
+        <circle cx="30.8" cy="26.8" r="0.75" fill="#ffffff"/>
+        <!-- Plump pear torso + mint chest glow -->
+        <rect x="16" y="40.5" width="23" height="16" rx="7.5" fill="url(#rbWhite)" stroke="#355840" stroke-width="1.35"/>
+        <rect x="23" y="45" width="9" height="5.5" rx="2" fill="url(#rbMintOrb)" stroke="#355840" stroke-width="0.9"/>
+        <!-- Cute left arm -->
+        <ellipse cx="12" cy="46.5" rx="4.6" ry="3.6" fill="url(#rbLimb)" stroke="#355840" stroke-width="1.2"/>
+        <!-- Energetic right arm waving/pointing right -->
+        <path d="M 39,44.5 L 55.5,40.5" stroke="#355840" stroke-width="6.2" stroke-linecap="round"/>
+        <path d="M 39,44.5 L 55.5,40.5" stroke="url(#rbLimb)" stroke-width="3.8" stroke-linecap="round"/>
+        <circle cx="57.5" cy="40" r="3.9" fill="url(#rbWhite)" stroke="#355840" stroke-width="1.15"/>
+        <!-- Playful motion accents -->
+        <path d="M 63,36.2 L 68.5,34.2 M 63.5,40.2 L 69,40.2 M 63,44 L 67.5,45.5" stroke="#4d99be" stroke-width="1.35" stroke-linecap="round"/>
+      </svg>
+      <div class="verify-text" data-edit="1">再仿真<br>与验证</div>
+    </div>
+
+    <!-- Limits & What We Don't Claim Warm Parchment Card -->
+    <div class="limits-card">
+      <div class="limits-head">
+        <!-- Cute warm-tan shaded padlock/badge icon -->
+        <svg width="17" height="18" viewBox="0 0 17 18" style="flex-shrink:0;">
+          <path d="M 5.2,6.5 L 5.2,4.5 C 5.2,2.2 11.8,2.2 11.8,4.5 L 11.8,6.5" fill="none" stroke="#855a2b" stroke-width="1.6" stroke-linecap="round"/>
+          <rect x="2.5" y="6.2" width="12" height="10.2" rx="3" fill="#efc67c" stroke="#7d5222" stroke-width="1.2"/>
+          <circle cx="6.5" cy="10.2" r="1.05" fill="#593915"/>
+          <circle cx="10.5" cy="10.2" r="1.05" fill="#593915"/>
+          <path d="M 6.5,13.5 Q 8.5,12.2 10.5,13.5" fill="none" stroke="#593915" stroke-width="1.1" stroke-linecap="round"/>
+        </svg>
+        <span data-edit="1">边界与<br>不作声明：</span>
+      </div>
+
+      <div class="limits-list">
+        <div class="limits-item">
+          <span class="lim-dot"></span>
+          <span data-edit="1">代理指标源于文本，非真实份额</span>
+        </div>
+        <div class="limits-item">
+          <span class="lim-dot"></span>
+          <span data-edit="1">劳动基线随区域与周期漂移</span>
+        </div>
+        <div class="limits-item">
+          <span class="lim-dot lim-dot-blue"></span>
+          <span data-edit="1">机构资质与容量约束各异</span>
+        </div>
+        <div class="limits-item">
+          <span class="lim-dot"></span>
+          <span data-edit="1">未量化公平、隐私与心理等</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- ==================== DELIVERABLES SHELF (3D Teal Ledge + 5 Illustrated Parchment Cards) ==================== -->
+    <div class="deliver-shelf">
+      <div class="deliver-title" data-edit="1">可交付成果</div>
+      <div class="deliver-cards">
+        <!-- Card 1: Workflow icon -->
+        <div class="del-card">
+          <svg width="36" height="18" viewBox="0 0 36 18">
+            <rect x="4" y="2" width="11" height="5.5" rx="1.3" fill="#cbe5c4" stroke="#5c7d59" stroke-width="0.9"/>
+            <rect x="21" y="2" width="11" height="5.5" rx="1.3" fill="#fce4a0" stroke="#99762e" stroke-width="0.9"/>
+            <line x1="15" y1="4.8" x2="21" y2="4.8" stroke="#6c8070" stroke-width="1"/>
+            <rect x="12" y="11" width="12" height="5" rx="1.3" fill="#cce5f0" stroke="#4f7c91" stroke-width="0.9"/>
+            <path d="M 9.5,7.5 L 9.5,13.5 L 12,13.5 M 26.5,7.5 L 26.5,13.5 L 24,13.5" fill="none" stroke="#6c8070" stroke-width="0.9"/>
+          </svg>
+          <span data-edit="1">可复现<br>工作流</span>
+        </div>
+
+        <!-- Card 2: Verification checklist icon -->
+        <div class="del-card">
+          <svg width="36" height="18" viewBox="0 0 36 18">
+            <rect x="7" y="1.5" width="22" height="15" rx="2" fill="#f7f2df" stroke="#6f7c6c" stroke-width="0.95"/>
+            <polyline points="10.5,6.2 12.2,7.8 15,4.8" fill="none" stroke="var(--c2)" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/>
+            <line x1="17.5" y1="6.3" x2="25.5" y2="6.3" stroke="#7c8f7d" stroke-width="1.2" stroke-linecap="round"/>
+            <polyline points="10.5,11.6 12.2,13.2 15,10.2" fill="none" stroke="var(--c2)" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/>
+            <line x1="17.5" y1="11.7" x2="24.5" y2="11.7" stroke="#7c8f7d" stroke-width="1.2" stroke-linecap="round"/>
+          </svg>
+          <span data-edit="1">验证与<br>证据包</span>
+        </div>
+
+        <!-- Card 3: Tilted Bridge maps icon -->
+        <div class="del-card del-tilt">
+          <svg width="36" height="18" viewBox="0 0 36 18">
+            <rect x="3" y="4" width="12" height="11" rx="1.8" fill="#bfe2b4" stroke="#537e4d" stroke-width="0.9"/>
+            <rect x="21" y="4" width="12" height="11" rx="1.8" fill="#b8dff0" stroke="#457891" stroke-width="0.9"/>
+            <path d="M 13,8 Q 18,2 23,8" fill="none" stroke="#c47d31" stroke-width="1.4" stroke-linecap="round"/>
+            <path d="M 13,12 Q 18,16 23,12" fill="none" stroke="#457891" stroke-width="1.2" stroke-linecap="round"/>
+          </svg>
+          <span data-edit="1">映射<br>桥接表</span>
+        </div>
+
+        <!-- Card 4: Provenance certificate & wax seal icon -->
+        <div class="del-card">
+          <svg width="36" height="18" viewBox="0 0 36 18">
+            <rect x="5" y="2" width="20" height="14" rx="1.8" fill="#f7f2df" stroke="#6d7c74" stroke-width="0.95"/>
+            <line x1="8" y1="6.2" x2="21.5" y2="6.2" stroke="var(--c3)" stroke-width="1.3" stroke-linecap="round"/>
+            <line x1="8" y1="10" x2="18.5" y2="10" stroke="#859a92" stroke-width="1.15" stroke-linecap="round"/>
+            <line x1="8" y1="13" x2="16.5" y2="13" stroke="#859a92" stroke-width="1.15" stroke-linecap="round"/>
+            <circle cx="26.5" cy="11" r="4.2" fill="var(--c4-tint)" stroke="#a36c20" stroke-width="0.95"/>
+            <circle cx="26.5" cy="11" r="1.8" fill="var(--c4)"/>
+          </svg>
+          <span data-edit="1">溯源与<br>许可</span>
+        </div>
+
+        <!-- Card 5: Iteration log notebook icon -->
+        <div class="del-card">
+          <svg width="36" height="18" viewBox="0 0 36 18">
+            <rect x="6" y="2" width="19" height="14" rx="1.8" fill="#f7f2df" stroke="#787262" stroke-width="0.95"/>
+            <line x1="9" y1="6" x2="21" y2="6" stroke="var(--c5)" stroke-width="1.3" stroke-linecap="round"/>
+            <line x1="9" y1="9.6" x2="20" y2="9.6" stroke="#8c9282" stroke-width="1.15" stroke-linecap="round"/>
+            <line x1="9" y1="13" x2="18" y2="13" stroke="var(--c2)" stroke-width="1.2" stroke-linecap="round"/>
+            <path d="M 27,13 L 32,5" stroke="#d9773a" stroke-width="2.2" stroke-linecap="round"/>
+            <circle cx="27" cy="13" r="1.2" fill="#5e3a20"/>
+          </svg>
+          <span data-edit="1">迭代<br>日志</span>
+        </div>
+      </div>
+      <div class="del-ledge"></div>
+    </div>
+  </div>
+
+  <!-- ==================== TWO ICONIC 3D BOUNDARY ROBOTS (BOTTOM CENTER-LEFT) ==================== -->
+  <!-- Robot C: Upper Boundary Robot (chubby, glossy dark-blue captain cap, pointing LEFT) -->
+  <svg class="bot-mid-left" viewBox="0 0 76 92">
+    <ellipse cx="40" cy="87" rx="19" ry="4" fill="url(#rbShadow)"/>
+    <!-- Glossy 3D dark-blue peaked cap -->
+    <path d="M 21,16 C 23,4.5 54,4.5 56,16 Z" fill="url(#rbBlueCap)" stroke="#1a4170" stroke-width="1.35"/>
+    <path d="M 28,9.2 C 34,6.8 44,6.8 49,10.2" fill="none" stroke="#9ad1f8" stroke-width="1.7" stroke-linecap="round" opacity="0.72"/>
+    <ellipse cx="38.5" cy="16.5" rx="20.5" ry="4.8" fill="#4489d0" stroke="#1a4170" stroke-width="1.3"/>
+    <circle cx="38.5" cy="11.2" r="2.7" fill="var(--c4-tint)" stroke="#915b19" stroke-width="0.85"/>
+    <!-- Chubby puffy 3D marshmallow head -->
+    <rect x="19" y="18.5" width="39" height="30" rx="14" fill="url(#rbWhite)" stroke="#355840" stroke-width="1.5"/>
+    <ellipse cx="32" cy="23" rx="8" ry="2.6" fill="#ffffff" opacity="0.72"/>
+    <rect x="24.5" y="24" width="28" height="18.5" rx="7.2" fill="url(#rbVisor)" stroke="#1f4126" stroke-width="1"/>
+    <path d="M 28,27.2 Q 38.5,25 49,27.2" fill="none" stroke="#ffffff" stroke-width="1.25" opacity="0.28" stroke-linecap="round"/>
+    <ellipse cx="33" cy="33.2" rx="2.7" ry="4.2" fill="url(#rbEye)"/>
+    <ellipse cx="44" cy="33.2" rx="2.7" ry="4.2" fill="url(#rbEye)"/>
+    <circle cx="32.1" cy="31.5" r="0.9" fill="#ffffff"/>
+    <circle cx="43.1" cy="31.5" r="0.9" fill="#ffffff"/>
+    <!-- Plump pear torso -->
+    <path d="M 26,48.5 C 22,52 21,65 24,72 C 26,75 51,75 53,72 C 56,65 55,52 51,48.5 Z"
+      fill="url(#rbWhite)" stroke="#355840" stroke-width="1.45" stroke-linejoin="round"/>
+    <rect x="33" y="55" width="11" height="7.5" rx="2.5" fill="url(#rbMintOrb)" stroke="#355840" stroke-width="1"/>
+    <!-- Left arm extended pointing LEFT toward Common Practice -->
+    <path d="M 24.5,55.5 L 9,49.5" stroke="#355840" stroke-width="7.2" stroke-linecap="round"/>
+    <path d="M 24.5,55.5 L 9,49.5" stroke="url(#rbLimb)" stroke-width="4.6" stroke-linecap="round"/>
+    <circle cx="7" cy="48.8" r="4.3" fill="url(#rbWhite)" stroke="#355840" stroke-width="1.25"/>
+    <!-- Right arm gesturing out -->
+    <path d="M 53,56.5 L 65.5,63" stroke="#355840" stroke-width="6.8" stroke-linecap="round"/>
+    <path d="M 53,56.5 L 65.5,63" stroke="url(#rbLimb)" stroke-width="4.3" stroke-linecap="round"/>
+    <circle cx="67" cy="64" r="4.1" fill="url(#rbWhite)" stroke="#355840" stroke-width="1.2"/>
+    <!-- Cute stubby legs -->
+    <rect x="28" y="73.5" width="8.5" height="10.5" rx="3.8" fill="url(#rbLimb)" stroke="#355840" stroke-width="1.3"/>
+    <rect x="41" y="73.5" width="8.5" height="10.5" rx="3.8" fill="url(#rbLimb)" stroke="#355840" stroke-width="1.3"/>
+  </svg>
+
+  <!-- Robot D: Lower Boundary Robot (chubby, glossy blue aviator dome helmet + ear-cups, holding orange pencil/wand) -->
+  <svg class="bot-low-left" viewBox="0 0 76 90">
+    <ellipse cx="38" cy="85" rx="22" ry="4.2" fill="url(#rbShadow)"/>
+    <!-- Glossy cobalt-blue aviator dome helmet -->
+    <path d="M 16,29 C 16,7.5 59,7.5 59,29 Z" fill="url(#rbBlueCap)" stroke="#1a4170" stroke-width="1.45"/>
+    <path d="M 25,14 C 33,10 44,10 51,16" fill="none" stroke="#9ed5fa" stroke-width="2.3" stroke-linecap="round" opacity="0.72"/>
+    <path d="M 17.5,24.5 Q 37.5,20.5 57.5,24.5" fill="none" stroke="#183d6b" stroke-width="2" opacity="0.45"/>
+    <!-- Cute glossy blue aviator ear-cups -->
+    <circle cx="14.5" cy="32" r="6.4" fill="url(#rbBlueEar)" stroke="#1a4170" stroke-width="1.3"/>
+    <circle cx="13" cy="30.2" r="1.9" fill="#ffffff" opacity="0.68"/>
+    <circle cx="60.5" cy="32" r="6.4" fill="url(#rbBlueEar)" stroke="#1a4170" stroke-width="1.3"/>
+    <circle cx="59" cy="30.2" r="1.9" fill="#ffffff" opacity="0.68"/>
+    <!-- Puffy 3D marshmallow face -->
+    <rect x="18.5" y="23.5" width="38" height="26.5" rx="12.5" fill="url(#rbWhite)" stroke="#355840" stroke-width="1.45"/>
+    <rect x="23.5" y="28" width="28" height="17.5" rx="6.8" fill="url(#rbVisor)" stroke="#1f4126" stroke-width="1"/>
+    <path d="M 27,31 Q 37.5,29 48,31" fill="none" stroke="#ffffff" stroke-width="1.2" opacity="0.28" stroke-linecap="round"/>
+    <ellipse cx="32.5" cy="36.8" rx="2.6" ry="3.9" fill="url(#rbEye)"/>
+    <ellipse cx="42.5" cy="36.8" rx="2.6" ry="3.9" fill="url(#rbEye)"/>
+    <circle cx="31.7" cy="35.3" r="0.85" fill="#ffffff"/>
+    <circle cx="41.7" cy="35.3" r="0.85" fill="#ffffff"/>
+    <!-- Plump torso -->
+    <path d="M 24,50 C 20,54 19,67 22,74 C 24,77 51,77 53,74 C 56,67 55,54 51,50 Z"
+      fill="url(#rbWhite)" stroke="#355840" stroke-width="1.45" stroke-linejoin="round"/>
+    <!-- Bright orange shaded pencil/wand held diagonally across chest -->
+    <g transform="rotate(-27 47 64)">
+      <path d="M 28,60 L 61,58 C 64.5,58 64.5,67 61,67 L 28,66 Z" fill="url(#rbOrangeWand)" stroke="#8c4c1b" stroke-width="1.25" stroke-linejoin="round"/>
+      <polygon points="28,60 21.5,63 28,66" fill="#fbe2ad" stroke="#8c4c1b" stroke-width="1.1" stroke-linejoin="round"/>
+      <polygon points="24,61.9 21.5,63 24,64.1" fill="#3a281c"/>
+      <line x1="38" y1="59.5" x2="38" y2="66" stroke="#a65b22" stroke-width="1.05" opacity="0.7"/>
+      <line x1="47" y1="59" x2="47" y2="66.2" stroke="#a65b22" stroke-width="1.05" opacity="0.7"/>
+      <line x1="55.5" y1="58.5" x2="55.5" y2="66.5" stroke="#a65b22" stroke-width="1.05" opacity="0.7"/>
+    </g>
+    <!-- Cute rounded marshmallow hands holding the orange wand -->
+    <circle cx="27.5" cy="65" r="4.8" fill="url(#rbWhite)" stroke="#355840" stroke-width="1.25"/>
+    <circle cx="45.5" cy="61.5" r="4.8" fill="url(#rbWhite)" stroke="#355840" stroke-width="1.25"/>
+    <!-- Chunky 3D boots -->
+    <ellipse cx="29" cy="79" rx="7.8" ry="4.8" fill="url(#rbWhite)" stroke="#355840" stroke-width="1.4"/>
+    <ellipse cx="45.5" cy="79" rx="7.8" ry="4.8" fill="url(#rbWhite)" stroke="#355840" stroke-width="1.4"/>
+  </svg>
+
+</div>
+</body>
+</html>

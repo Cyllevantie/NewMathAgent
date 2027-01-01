@@ -1,0 +1,305 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>三阶段递进耦合与环境响应建模流程图</title>
+<style>
+  :root {
+    --canvas-bg: #FFFFFF;
+    --ink-primary: #141414;
+    --ink-secondary: #4E6475;
+    --ink-muted: #728899;
+    --grid-line: #CBD5E1;
+
+    /* c1: Dusty Steel Blue (Dash-dot outer zone frames & text ink) */
+    --c1: #829FB8;
+    --c1-soft: #F2F6FA;
+    --c1-tint: #DCE7F0;
+    --c1-ink: #60788A;
+
+    /* c2: Dark Espresso Brown (All node, pill & subroutine borders) */
+    --c2: #685249;
+    --c2-soft: #F6F2F0;
+    --c2-tint: #E5DBD6;
+    --c2-ink: #46352E;
+
+    /* c3: Slate Blue-Gray (Secondary accent) */
+    --c3: #60788A;
+    --c3-soft: #F1F5F8;
+    --c3-tint: #D8E2E9;
+    --c3-ink: #3C5262;
+
+    /* c4: Muted Denim Blue (Auxiliary accent) */
+    --c4: #5C7A94;
+    --c4-soft: #EFF4F8;
+    --c4-tint: #D5E2EC;
+    --c4-ink: #364E63;
+
+    /* c5: Neutral Slate (Auxiliary frame accent) */
+    --c5: #6F8596;
+    --c5-soft: #F3F6F8;
+    --c5-tint: #DDE4EA;
+    --c5-ink: #415463;
+
+    /* c6: Warm Taupe (Auxiliary border accent) */
+    --c6: #7D655B;
+    --c6-soft: #F7F3F1;
+    --c6-tint: #E8DFDB;
+    --c6-ink: #4D3B34;
+  }
+
+  * {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+  }
+
+  html, body {
+    background: var(--canvas-bg);
+    font-family: "Verdana", "Calibri", "Arial", "Noto Sans SC", "Microsoft YaHei", "PingFang SC", sans-serif;
+    color: var(--c1-ink);
+    -webkit-font-smoothing: antialiased;
+  }
+
+  .fig {
+    position: relative;
+    width: 800px;
+    height: 536px;
+    background: var(--canvas-bg);
+    overflow: hidden;
+  }
+
+  /* Full vector overlay for dash-dot zone frames, dash-dot boxes & crisp black orthogonal arrows */
+  .wire-layer {
+    position: absolute;
+    inset: 0;
+    width: 800px;
+    height: 536px;
+    z-index: 3;
+    pointer-events: none;
+  }
+
+  sub {
+    font-size: 0.96em;
+    line-height: 0;
+    vertical-align: -0.18em;
+    font-style: normal;
+  }
+
+  /* Classic Visio double-barred subroutine side badges (Model I / II / III) */
+  .sub-badge {
+    position: absolute;
+    width: 98px;
+    height: 44px;
+    border-radius: 0px;
+    background: var(--canvas-bg);
+    border: 2.2px solid var(--c2);
+    display: flex;
+    align-items: stretch;
+    z-index: 2;
+  }
+  .sub-badge.badge-3 {
+    height: 45px;
+  }
+  .sb-bar {
+    width: 12px;
+    background: var(--canvas-bg);
+    flex-shrink: 0;
+  }
+  .sb-bar-l {
+    border-right: 2px solid var(--c2);
+  }
+  .sb-bar-r {
+    border-left: 2px solid var(--c2);
+  }
+  .sb-mid {
+    flex: 1;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    padding: 0 2px;
+  }
+  .sb-label {
+    font-size: 14.4px;
+    font-weight: 700;
+    line-height: 1.15;
+    color: var(--c1-ink);
+    letter-spacing: 0.2px;
+    white-space: nowrap;
+  }
+
+  /* Sharp 90-degree rectangular process nodes inside Model I & Model II */
+  .rect-node {
+    position: absolute;
+    width: 196px;
+    height: 49px;
+    border-radius: 0px;
+    background: var(--canvas-bg);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    padding: 0 8px;
+    z-index: 2;
+  }
+  .rect-solid {
+    border: 2.2px solid var(--c2);
+  }
+  .rect-dashdot {
+    border: none;
+  }
+
+  /* Full-semicircle stadium / capsule nodes inside Model III */
+  .pill-node {
+    position: absolute;
+    border-radius: 999px;
+    background: var(--canvas-bg);
+    border: 2.2px solid var(--c2);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    padding: 0 22px;
+    z-index: 2;
+  }
+
+  /* Uniform bold centered slate-blue text matching original figure */
+  .node-line {
+    font-size: 14.8px;
+    font-weight: 700;
+    line-height: 1.22;
+    color: var(--c1-ink);
+    letter-spacing: 0.1px;
+    white-space: nowrap;
+  }
+</style>
+</head>
+<body>
+<div class="fig">
+  <!-- Side double-barred subroutine badges (sharp 90-degree Visio predefined-process boxes) -->
+  <div class="sub-badge" style="left: 27px; top: 101px;">
+    <div class="sb-bar sb-bar-l"></div>
+    <div class="sb-mid">
+      <div class="sb-label" data-edit="1">模型 I</div>
+    </div>
+    <div class="sb-bar sb-bar-r"></div>
+  </div>
+
+  <div class="sub-badge" style="left: 605px; top: 101px;">
+    <div class="sb-bar sb-bar-l"></div>
+    <div class="sb-mid">
+      <div class="sb-label" data-edit="1">模型 II</div>
+    </div>
+    <div class="sb-bar sb-bar-r"></div>
+  </div>
+
+  <div class="sub-badge badge-3" style="left: 124px; top: 316px;">
+    <div class="sb-bar sb-bar-l"></div>
+    <div class="sb-mid">
+      <div class="sb-label" data-edit="1">模型 III</div>
+    </div>
+    <div class="sb-bar sb-bar-r"></div>
+  </div>
+
+  <!-- Model I stacked sharp rectangles -->
+  <div class="rect-node rect-solid" style="left: 150px; top: 35px; height: 49px;">
+    <div class="node-line" data-edit="1">单一主体的基础</div>
+    <div class="node-line" data-edit="1">分解与演化速率</div>
+  </div>
+
+  <div class="rect-node rect-solid" style="left: 150px; top: 105px; height: 49px;">
+    <div class="node-line" data-edit="1">引入竞争指数 I<sub>c</sub></div>
+    <div class="node-line" data-edit="1">由参数 m 与 u 确定</div>
+  </div>
+
+  <div class="rect-node rect-dashdot" style="left: 150px; top: 175px; height: 48px;">
+    <div class="node-line" data-edit="1">多主体交互作用下的</div>
+    <div class="node-line" data-edit="1">综合演化速率</div>
+  </div>
+
+  <!-- Model II stacked sharp rectangles -->
+  <div class="rect-node rect-dashdot" style="left: 376px; top: 35px; height: 49px;">
+    <div class="node-line" data-edit="1">Lotka-Volterra 模型</div>
+  </div>
+
+  <div class="rect-node rect-solid" style="left: 376px; top: 105px; height: 49px;">
+    <div class="node-line" data-edit="1">定义交互参数 s 与 r</div>
+  </div>
+
+  <div class="rect-node rect-solid" style="left: 376px; top: 175px; height: 48px;">
+    <div class="node-line" data-edit="1">交互作用对系统群落</div>
+    <div class="node-line" data-edit="1">生长演化的影响效应</div>
+  </div>
+
+  <!-- Model III stadium / capsule nodes -->
+  <div class="pill-node" style="left: 240px; top: 273px; width: 242px; height: 48px;">
+    <div class="node-line" data-edit="1">引入外部环境变量</div>
+    <div class="node-line" data-edit="1">温度与湿度驱动因子</div>
+  </div>
+
+  <div class="pill-node" style="left: 240px; top: 341px; width: 242px; height: 49px;">
+    <div class="node-line" data-edit="1">环境条件剧烈波动的</div>
+    <div class="node-line" data-edit="1">动态冲击影响</div>
+  </div>
+
+  <div class="pill-node" style="left: 521px; top: 341px; width: 241px; height: 49px;">
+    <div class="node-line" data-edit="1">系统多主体间的交互作用</div>
+  </div>
+
+  <div class="pill-node" style="left: 376px; top: 454px; width: 242px; height: 51px;">
+    <div class="node-line" data-edit="1">不同环境条件下综合</div>
+    <div class="node-line" data-edit="1">演化速率的变化规律</div>
+  </div>
+
+  <!-- Crisp SVG layer: sharp dash-dot zone frames, dash-dot node outlines & thin black orthogonal arrows -->
+  <svg class="wire-layer" viewBox="0 0 800 536" xmlns="http://www.w3.org/2000/svg">
+    <!-- Three sharp-cornered dusty steel-blue dash-dot zone frames -->
+    <rect x="138" y="15" width="220" height="225" rx="0"
+          fill="none" stroke="var(--c1)" stroke-width="2.2" stroke-dasharray="9.5 4 2.4 4"/>
+    <rect x="364" y="15" width="220" height="225" rx="0"
+          fill="none" stroke="var(--c1)" stroke-width="2.2" stroke-dasharray="9.5 4 2.4 4"/>
+    <rect x="231" y="261" width="541" height="261" rx="0"
+          fill="none" stroke="var(--c1)" stroke-width="2.2" stroke-dasharray="9.5 4 2.4 4"/>
+
+    <!-- Sharp-cornered dark espresso-brown dash-dot borders on Box I-3 & Box II-1 -->
+    <rect x="151.1" y="176.1" width="193.8" height="45.8" rx="0"
+          fill="none" stroke="var(--c2)" stroke-width="2.2" stroke-dasharray="9.2 4.2 2.2 4.2" stroke-dashoffset="5"/>
+    <rect x="377.1" y="36.1" width="193.8" height="46.8" rx="0"
+          fill="none" stroke="var(--c2)" stroke-width="2.2" stroke-dasharray="9.2 4.2 2.2 4.2" stroke-dashoffset="2"/>
+
+    <!-- Internal vertical arrows in Model I -->
+    <line x1="248" y1="84" x2="248" y2="101" stroke="var(--ink-primary)" stroke-width="1"/>
+    <polygon points="248,105 245,99.4 248,100.8 251,99.4" fill="var(--ink-primary)"/>
+
+    <line x1="248" y1="154" x2="248" y2="171" stroke="var(--ink-primary)" stroke-width="1"/>
+    <polygon points="248,175 245,169.4 248,170.8 251,169.4" fill="var(--ink-primary)"/>
+
+    <!-- Internal vertical arrows in Model II -->
+    <line x1="474" y1="84" x2="474" y2="101" stroke="var(--ink-primary)" stroke-width="1"/>
+    <polygon points="474,105 471,99.4 474,100.8 477,99.4" fill="var(--ink-primary)"/>
+
+    <line x1="474" y1="154" x2="474" y2="171" stroke="var(--ink-primary)" stroke-width="1"/>
+    <polygon points="474,175 471,169.4 474,170.8 477,169.4" fill="var(--ink-primary)"/>
+
+    <!-- Upper orthogonal T-merge directly from Box I-3 & Box II-3 bottoms to Pill III-1 top -->
+    <path d="M 248,223 L 248,247.5 L 474,247.5 L 474,223"
+          fill="none" stroke="var(--ink-primary)" stroke-width="1"/>
+    <line x1="361" y1="247.5" x2="361" y2="269" stroke="var(--ink-primary)" stroke-width="1"/>
+    <polygon points="361,273 358,267.4 361,268.8 364,267.4" fill="var(--ink-primary)"/>
+
+    <!-- Internal vertical arrow inside Model III: Pill III-1 -> Pill III-2 -->
+    <line x1="361" y1="321" x2="361" y2="337" stroke="var(--ink-primary)" stroke-width="1"/>
+    <polygon points="361,341 358,335.4 361,336.8 364,335.4" fill="var(--ink-primary)"/>
+
+    <!-- Lower orthogonal T-merge inside Model III: Pill III-2 & Pill III-3 bottoms -> Pill III-4 top -->
+    <path d="M 361,390 L 361,414.5 L 641.5,414.5 L 641.5,390"
+          fill="none" stroke="var(--ink-primary)" stroke-width="1"/>
+    <line x1="497" y1="414.5" x2="497" y2="450" stroke="var(--ink-primary)" stroke-width="1"/>
+    <polygon points="497,454 494,448.4 497,449.8 500,448.4" fill="var(--ink-primary)"/>
+  </svg>
+</div>
+</body>
+</html>

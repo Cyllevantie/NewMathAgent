@@ -1,0 +1,205 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>三阶段机理测度—多目标规划—案例实证流程图</title>
+<style>
+:root {
+  --canvas-bg: #FFFFFF;
+  --ink-primary: #000000;
+  --ink-secondary: #1A1A1A;
+  --ink-muted: #4A4A4A;
+  --grid-line: #E5E7EB;
+
+  /* 中心主干 — 玫瑰粉 */
+  --c1: #D96B8C;
+  --c1-soft: #FCEEF2;
+  --c1-tint: #EF99B2;
+  --c1-ink: #6E1C35;
+
+  /* 左上测度方法 — 淡琥珀黄 */
+  --c2: #D4A017;
+  --c2-soft: #FFF9E6;
+  --c2-tint: #FFE699;
+  --c2-ink: #6B4E00;
+
+  /* 右上子模型 — 淡天蓝 */
+  --c3: #5B9BD5;
+  --c3-soft: #EEF5FC;
+  --c3-tint: #BDD7EE;
+  --c3-ink: #1B4F72;
+
+  /* 右中目标体系 — 淡丁香紫 */
+  --c4: #9B6BC2;
+  --c4-soft: #F5EEFA;
+  --c4-tint: #D1B2E8;
+  --c4-ink: #4A236B;
+
+  /* 左下实证输出 — 淡鼠尾草绿 */
+  --c5: #70AD47;
+  --c5-soft: #F1F8EC;
+  --c5-tint: #C5E0B4;
+  --c5-ink: #274E13;
+
+  /* 标注文字 — 经典科研蓝 */
+  --c6: #0070C0;
+  --c6-soft: #EBF5FC;
+  --c6-tint: #CFE6F7;
+  --c6-ink: #004E87;
+}
+
+* {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+body {
+  background: var(--canvas-bg);
+  margin: 0;
+  padding: 0;
+  color: var(--ink-primary);
+  font-family: "Times New Roman", "Noto Serif SC", "Source Han Serif SC", "STSong", "SimSun", Georgia, serif;
+  -webkit-font-smoothing: antialiased;
+}
+
+.fig {
+  position: relative;
+  width: 800px;
+  height: 468px;
+  background: var(--canvas-bg);
+  overflow: hidden;
+  box-sizing: border-box;
+}
+
+/* SVG 黑色直角连线与弧线层 */
+.wires {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 800px;
+  height: 468px;
+  z-index: 3;
+  pointer-events: none;
+}
+
+/* 经典学术直角矩形框 */
+.node {
+  position: absolute;
+  border: 1.4px solid var(--ink-primary);
+  border-radius: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  padding: 2px 6px;
+  color: var(--ink-primary);
+  font-family: "Times New Roman", "Noto Serif SC", "Source Han Serif SC", "STSong", "SimSun", Georgia, serif;
+  font-size: 14.5px;
+  font-weight: 400;
+  line-height: 1.24;
+  z-index: 2;
+}
+
+.node-c1 {
+  background: var(--c1-tint);
+  font-size: 15.5px;
+  font-weight: 700;
+  line-height: 1.26;
+}
+
+.node-c2 { background: var(--c2-tint); }
+.node-c3 { background: var(--c3-tint); }
+.node-c4 { background: var(--c4-tint); line-height: 1.15; }
+.node-c5 { background: var(--c5-tint); }
+
+/* 蓝色无框文字标注（对应原图 Refine the Model / Targets） */
+.ann-label {
+  position: absolute;
+  font-family: "Calibri", "Arial", "Noto Sans SC", "Microsoft YaHei", "PingFang SC", sans-serif;
+  font-size: 14.5px;
+  font-weight: 400;
+  color: var(--c6);
+  text-align: center;
+  line-height: 1.32;
+  z-index: 4;
+}
+</style>
+</head>
+<body>
+<div class="fig">
+
+  <!-- ===== 黑色实线连接与箭头层 ===== -->
+  <svg class="wires" width="800" height="468" viewBox="0 0 800 468" xmlns="http://www.w3.org/2000/svg">
+    <defs>
+      <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="4.8" markerHeight="4.8" orient="auto">
+        <path d="M 0 1.2 L 9.5 5 L 0 8.8 Z" fill="var(--ink-primary)"/>
+      </marker>
+    </defs>
+
+    <!-- 中心主干纵向实线箭头：C1 -> C2 -> C3 -->
+    <line x1="402" y1="98" x2="402" y2="218" stroke="var(--ink-primary)" stroke-width="1.35" marker-end="url(#arrow)"/>
+    <line x1="402" y1="265" x2="402" y2="372" stroke="var(--ink-primary)" stroke-width="1.35" marker-end="url(#arrow)"/>
+
+    <!-- 左上分支：C1 -> TL1, TL2 -->
+    <line x1="288" y1="75" x2="208" y2="75" stroke="var(--ink-primary)" stroke-width="1.35"/>
+    <line x1="208" y1="34" x2="208" y2="118.5" stroke="var(--ink-primary)" stroke-width="1.35" stroke-linecap="square"/>
+    <line x1="208" y1="34" x2="180" y2="34" stroke="var(--ink-primary)" stroke-width="1.35" marker-end="url(#arrow)"/>
+    <line x1="208" y1="118.5" x2="180" y2="118.5" stroke="var(--ink-primary)" stroke-width="1.35" marker-end="url(#arrow)"/>
+
+    <!-- 右上分支：C1 -> TR1, TR2 -->
+    <line x1="516" y1="75" x2="590" y2="75" stroke="var(--ink-primary)" stroke-width="1.35"/>
+    <line x1="590" y1="34" x2="590" y2="118.5" stroke="var(--ink-primary)" stroke-width="1.35" stroke-linecap="square"/>
+    <line x1="590" y1="34" x2="621" y2="34" stroke="var(--ink-primary)" stroke-width="1.35" marker-end="url(#arrow)"/>
+    <line x1="590" y1="118.5" x2="621" y2="118.5" stroke="var(--ink-primary)" stroke-width="1.35" marker-end="url(#arrow)"/>
+
+    <!-- 右中目标汇聚：RM1..RM4 -> 竖线 -> C2（严格还原原图左指箭头与无箭头主干） -->
+    <line x1="592" y1="242" x2="516" y2="242" stroke="var(--ink-primary)" stroke-width="1.35"/>
+    <line x1="592" y1="175.5" x2="592" y2="301.5" stroke="var(--ink-primary)" stroke-width="1.35" stroke-linecap="square"/>
+    <line x1="624" y1="175.5" x2="593.5" y2="175.5" stroke="var(--ink-primary)" stroke-width="1.35" marker-end="url(#arrow)"/>
+    <line x1="624" y1="217.5" x2="593.5" y2="217.5" stroke="var(--ink-primary)" stroke-width="1.35" marker-end="url(#arrow)"/>
+    <line x1="624" y1="259.5" x2="593.5" y2="259.5" stroke="var(--ink-primary)" stroke-width="1.35" marker-end="url(#arrow)"/>
+    <line x1="624" y1="301.5" x2="593.5" y2="301.5" stroke="var(--ink-primary)" stroke-width="1.35" marker-end="url(#arrow)"/>
+
+    <!-- 左下实证分支：C3 -> BL1, BL2, BL3 -->
+    <line x1="288" y1="396" x2="213" y2="396" stroke="var(--ink-primary)" stroke-width="1.35"/>
+    <line x1="213" y1="345" x2="213" y2="444.5" stroke="var(--ink-primary)" stroke-width="1.35" stroke-linecap="square"/>
+    <line x1="213" y1="345" x2="185" y2="345" stroke="var(--ink-primary)" stroke-width="1.35" marker-end="url(#arrow)"/>
+    <line x1="213" y1="396" x2="185" y2="396" stroke="var(--ink-primary)" stroke-width="1.35" marker-end="url(#arrow)"/>
+    <line x1="213" y1="444.5" x2="185" y2="444.5" stroke="var(--ink-primary)" stroke-width="1.35" marker-end="url(#arrow)"/>
+
+    <!-- 左侧黑色实线弧形连线：C1 -> C3（模型修正） -->
+    <path d="M 288 75 A 74 160 0 0 0 287 394.2" fill="none" stroke="var(--ink-primary)" stroke-width="1.35" marker-end="url(#arrow)"/>
+  </svg>
+
+  <!-- ===== 中心主干三阶段（玫瑰粉，加粗衬线） ===== -->
+  <div class="node node-c1" style="left:288px; top:52px; width:228px; height:46px;" data-edit="1">机理核算与测度模型</div>
+  <div class="node node-c1" style="left:288px; top:219px; width:228px; height:46px;" data-edit="1">多目标规划<br>协同优化模型</div>
+  <div class="node node-c1" style="left:288px; top:373px; width:228px; height:46px;" data-edit="1">案例实证研究</div>
+
+  <!-- ===== 左上测度方法（淡琥珀黄） ===== -->
+  <div class="node node-c2" style="left:16px; top:11px; width:163px; height:46px;" data-edit="1">机理参数转换<br>系数核算方法</div>
+  <div class="node node-c2" style="left:16px; top:96px; width:163px; height:45px;" data-edit="1">BP 神经网络模型</div>
+
+  <!-- ===== 右上子系统模型（淡天蓝） ===== -->
+  <div class="node node-c3" style="left:622px; top:11px; width:163px; height:46px;" data-edit="1">主体系统存量<br>测度分析模型</div>
+  <div class="node node-c3" style="left:622px; top:96px; width:163px; height:45px;" data-edit="1">衍生产品留存<br>动态核算模型</div>
+
+  <!-- ===== 右中多目标体系（淡丁香紫） ===== -->
+  <div class="node node-c4" style="left:624px; top:161px; width:162px; height:29px;" data-edit="1">核心效益目标</div>
+  <div class="node node-c4" style="left:624px; top:203px; width:162px; height:29px;" data-edit="1">资源涵养目标</div>
+  <div class="node node-c4" style="left:624px; top:245px; width:162px; height:29px;" data-edit="1">环境稳态目标</div>
+  <div class="node node-c4" style="left:624px; top:287px; width:162px; height:29px;" data-edit="1">产出收益目标</div>
+
+  <!-- ===== 左下实证输出（淡鼠尾草绿） ===== -->
+  <div class="node node-c5" style="left:24px; top:324px; width:160px; height:42px;" data-edit="1">核心指标演化<br>趋势预测结果</div>
+  <div class="node node-c5" style="left:24px; top:375px; width:160px; height:42px;" data-edit="1">最优系统管控<br>综合规划方案</div>
+  <div class="node node-c5" style="left:24px; top:426px; width:160px; height:37px;" data-edit="1">阶段过渡策略</div>
+
+  <!-- ===== 蓝色无框文字标注 ===== -->
+  <div class="ann-label" style="left:168px; top:205px; width:44px; line-height:1.28;" data-edit="1">迭代<br>修正<br>模型</div>
+  <div class="ann-label" style="left:520px; top:221px; width:68px; line-height:1.2;" data-edit="1">优化目标</div>
+
+</div>
+</body>
+</html>

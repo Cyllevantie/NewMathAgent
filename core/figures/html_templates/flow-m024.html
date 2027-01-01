@@ -1,0 +1,480 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>文献综述与研究脉络三维交叉矩阵</title>
+<style>
+  :root {
+    --canvas-bg: #FFFFFF;
+    --ink-primary: #111111;
+    --ink-secondary: #2B2B2B;
+    --ink-muted: #555555;
+    --grid-line: #D4DCE4;
+
+    /* Col 1: 潜变量参数估计 (Muted Sage + Mint Teal) */
+    --c1: #B3CFC4;
+    --c1-soft: #A8DED0;
+    --c1-tint: #B3CFC4;
+    --c1-ink: #111111;
+
+    /* Col 2: 投票机制分析 (Sky Blue) */
+    --c2: #94C3D9;
+    --c2-soft: #94C3D9;
+    --c2-tint: #83C4E1;
+    --c2-ink: #111111;
+
+    /* Col 3: 多主体动态演化 (Periwinkle + Dusty Lilac) */
+    --c3: #A5A5E1;
+    --c3-soft: #C3BDD9;
+    --c3-tint: #BBBBE6;
+    --c3-ink: #111111;
+
+    /* Row 1 & Row 2 Horizontal Dash-Dot Band Frame (Sky Blue) */
+    --c4: #87C6E3;
+    --c4-soft: #FFFFFF;
+    --c4-tint: #B2D7EA;
+    --c4-ink: #111111;
+
+    /* Row 3 Horizontal Dash-Dot Band Frame: 研究局限 (Warm Gold) */
+    --c5: #F7D28C;
+    --c5-soft: #FFFFFF;
+    --c5-tint: #FBE6BD;
+    --c5-ink: #111111;
+
+    /* Row 3 Causal Connector Arrow Accent (Academic Blue) */
+    --c6: #4472C4;
+    --c6-soft: #EEF3FA;
+    --c6-tint: #D5E0F5;
+    --c6-ink: #111111;
+  }
+
+  * {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+  }
+
+  body {
+    margin: 0;
+    padding: 0;
+    background: var(--canvas-bg);
+    font-family: "Times New Roman", "Noto Serif SC", "Source Han Serif SC", "STSong", "SimSun", Georgia, serif;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  .fig {
+    position: relative;
+    width: 840px;
+    height: 416px;
+    background: var(--canvas-bg);
+    overflow: hidden;
+    box-sizing: border-box;
+  }
+
+  /* Full-canvas inline SVG backbone layer */
+  .backbone-svg {
+    position: absolute;
+    inset: 0;
+    width: 840px;
+    height: 416px;
+    pointer-events: none;
+    z-index: 2;
+  }
+
+  /* Plain Academic Serif Root Title (floating directly over Col 2 center) */
+  .root-title {
+    position: absolute;
+    left: 415px;
+    top: 8px;
+    width: 162px;
+    height: 28px;
+    z-index: 4;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 20px;
+    font-weight: 700;
+    color: var(--ink-primary);
+    letter-spacing: 1.5px;
+    line-height: 1.1;
+    text-align: center;
+  }
+
+  /* 3 Column Pillar Headers (crisp dark outline, no shadow, no icons) */
+  .pillar {
+    position: absolute;
+    top: 108px;
+    height: 54px;
+    z-index: 4;
+    border-radius: 9px;
+    border: 1px solid var(--ink-secondary);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 4px 8px;
+    text-align: center;
+    font-size: 15px;
+    font-weight: 500;
+    line-height: 1.28;
+    color: var(--ink-primary);
+  }
+
+  .pillar-c1 {
+    left: 173px;
+    width: 129px;
+    background: var(--c1-tint);
+    color: var(--c1-ink);
+  }
+
+  .pillar-c2 {
+    left: 434px;
+    width: 129px;
+    background: var(--c2-tint);
+    color: var(--c2-ink);
+  }
+
+  .pillar-c3 {
+    left: 653px;
+    width: 139px;
+    background: var(--c3-soft);
+    color: var(--c3-ink);
+  }
+
+  /* Left Row Labels (classic 3D split dart + bold black serif) */
+  .row-label {
+    position: absolute;
+    left: 16px;
+    width: 84px;
+    z-index: 4;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 5px;
+    color: var(--ink-primary);
+  }
+
+  .row-label-1 {
+    top: 193px;
+    height: 26px;
+  }
+
+  .row-label-2 {
+    top: 265px;
+    height: 26px;
+  }
+
+  .row-label-3 {
+    top: 350px;
+    height: 26px;
+  }
+
+  .row-label-text {
+    font-size: 14.5px;
+    font-weight: 700;
+    line-height: 1.1;
+    color: var(--ink-primary);
+    letter-spacing: 0.2px;
+  }
+
+  /* Generic Matrix Card Base: solid pastel fill + crisp thin black outline, zero shadow */
+  .card {
+    position: absolute;
+    z-index: 4;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    border: 1px solid var(--ink-secondary);
+    border-radius: 8px;
+    padding: 3px 5px;
+    font-weight: 400;
+    line-height: 1.24;
+  }
+
+  /* Row 1: Dual Keyword Boxes */
+  .r1-c1-l {
+    left: 114px;
+    top: 183px;
+    width: 99px;
+    height: 46px;
+    font-size: 14px;
+    border-radius: 8px;
+  }
+
+  .r1-c1-r {
+    left: 255px;
+    top: 182px;
+    width: 78px;
+    height: 48px;
+    font-size: 14.5px;
+    border-radius: 8px;
+  }
+
+  .r1-c2-l {
+    left: 414px;
+    top: 184px;
+    width: 72px;
+    height: 44px;
+    font-size: 13.8px;
+    border-radius: 8px;
+  }
+
+  .r1-c2-r {
+    left: 502px;
+    top: 184px;
+    width: 72px;
+    height: 44px;
+    font-size: 13.8px;
+    border-radius: 8px;
+  }
+
+  .r1-c3-l {
+    left: 629px;
+    top: 183px;
+    width: 88px;
+    height: 46px;
+    font-size: 13.8px;
+    border-radius: 8px;
+  }
+
+  .r1-c3-r {
+    left: 729px;
+    top: 183px;
+    width: 89px;
+    height: 46px;
+    font-size: 13.8px;
+    border-radius: 8px;
+  }
+
+  /* Row 2: Wide Focus Cards */
+  .r2-c1 {
+    left: 114px;
+    top: 256px;
+    width: 243px;
+    height: 45px;
+    font-size: 13.8px;
+    border-radius: 8px;
+  }
+
+  .r2-c2 {
+    left: 409px;
+    top: 255px;
+    width: 183px;
+    height: 47px;
+    font-size: 13.5px;
+    border-radius: 8px;
+  }
+
+  .r2-c3 {
+    left: 635px;
+    top: 255px;
+    width: 183px;
+    height: 47px;
+    font-size: 13.5px;
+    border-radius: 8px;
+  }
+
+  /* Row 3: Gap Left Tag + Right Detail Cards */
+  .r3-c1-l {
+    left: 108px;
+    top: 331px;
+    width: 116px;
+    height: 64px;
+    font-size: 14px;
+    border-radius: 10px;
+  }
+
+  .r3-c1-r {
+    left: 239px;
+    top: 331px;
+    width: 118px;
+    height: 64px;
+    font-size: 13.5px;
+    border-radius: 10px;
+  }
+
+  .r3-c2-l {
+    left: 399px;
+    top: 335px;
+    width: 84px;
+    height: 56px;
+    font-size: 13.8px;
+    border-radius: 9px;
+  }
+
+  .r3-c2-r {
+    left: 497px;
+    top: 335px;
+    width: 103px;
+    height: 56px;
+    font-size: 13.5px;
+    border-radius: 9px;
+  }
+
+  .r3-c3-l {
+    left: 630px;
+    top: 335px;
+    width: 80px;
+    height: 56px;
+    font-size: 13.8px;
+    border-radius: 9px;
+  }
+
+  .r3-c3-r {
+    left: 723px;
+    top: 335px;
+    width: 96px;
+    height: 56px;
+    font-size: 13.5px;
+    border-radius: 9px;
+  }
+
+  /* Exact Two-Tone Column Fills (Live-Recolorable via :root) */
+  .c1-main {
+    background: var(--c1-tint);
+    color: var(--c1-ink);
+  }
+
+  .c1-alt {
+    background: var(--c1-soft);
+    color: var(--c1-ink);
+  }
+
+  .c2-main {
+    background: var(--c2-soft);
+    color: var(--c2-ink);
+  }
+
+  .c3-main {
+    background: var(--c3-tint);
+    color: var(--c3-ink);
+  }
+
+  .c3-alt {
+    background: var(--c3-soft);
+    color: var(--c3-ink);
+  }
+</style>
+</head>
+<body>
+<div class="fig">
+  <!-- Inline SVG Structural Layer: Radiating Block Arrows, V-Chevrons, Sharp Cross-Matrix Frames & Causal Arrows -->
+  <svg class="backbone-svg" viewBox="0 0 840 416" xmlns="http://www.w3.org/2000/svg">
+    <defs>
+      <marker id="arr-gap" viewBox="0 0 10 10" refX="7.5" refY="5" markerWidth="5.5" markerHeight="5.5" orient="auto">
+        <path d="M 1 1.5 L 8.5 5 L 1 8.5 z" fill="var(--c6)" />
+      </marker>
+    </defs>
+
+    <!-- 3 Flat Borderless Radiating Block Arrows from Root Title to 3 Pillars -->
+    <!-- Left arrow (Sage Green -> Col 1 Pillar) -->
+    <polygon points="360.4,28.4 365.6,39.6 264.3,85.8 266.8,91.3 248.6,86.0 256.6,69.1 259.1,74.6"
+             fill="var(--c1)" />
+    <!-- Center arrow (Sky Blue -> Col 2 Pillar) -->
+    <polygon points="488.5,55.5 501.5,55.5 501.5,86.8 507.2,86.8 495.0,99.0 482.8,86.8 488.5,86.8"
+             fill="var(--c2)" />
+    <!-- Right arrow (Periwinkle -> Col 3 Pillar) -->
+    <polygon points="610.1,22.9 712.2,69.4 714.7,63.9 722.8,81.0 704.5,86.1 707.0,80.6 604.9,34.1"
+             fill="var(--c3)" />
+
+    <!-- Dual Wide Soft-Tinted V-Chevron Arrows: Row 1 -> Row 2 ONLY (none between Row 2 and Row 3) -->
+    <!-- Col 1 (cx=163.5, cx=294.0) -->
+    <polygon points="146.5,232 163.5,241 180.5,232 180.5,241 163.5,250 146.5,241"
+             fill="var(--c1-tint)" fill-opacity="0.58" />
+    <polygon points="277.0,232 294.0,241 311.0,232 311.0,241 294.0,250 277.0,241"
+             fill="var(--c1-tint)" fill-opacity="0.58" />
+    <!-- Col 2 (cx=450.0, cx=538.0) -->
+    <polygon points="433.0,232 450.0,241 467.0,232 467.0,241 450.0,250 433.0,241"
+             fill="var(--c2-tint)" fill-opacity="0.62" />
+    <polygon points="521.0,232 538.0,241 555.0,232 555.0,241 538.0,250 521.0,241"
+             fill="var(--c2-tint)" fill-opacity="0.62" />
+    <!-- Col 3 (cx=673.0, cx=773.5) -->
+    <polygon points="656.0,232 673.0,241 690.0,232 690.0,241 673.0,250 656.0,241"
+             fill="var(--c3-soft)" fill-opacity="0.72" />
+    <polygon points="756.5,232 773.5,241 790.5,232 790.5,241 773.5,250 756.5,241"
+             fill="var(--c3-soft)" fill-opacity="0.72" />
+
+    <!-- 3 Horizontal Dash-Dot Row Bands (Sharp 90-deg rectangles, NO fill) -->
+    <!-- Row 1: 核心方法 -->
+    <rect x="14" y="178" width="812" height="56" rx="0" ry="0"
+          fill="none" stroke="var(--c4)" stroke-width="2.2" stroke-dasharray="15 4 3 4" />
+    <!-- Row 2: 研究焦点 -->
+    <rect x="14" y="250" width="812" height="56" rx="0" ry="0"
+          fill="none" stroke="var(--c4)" stroke-width="2.2" stroke-dasharray="15 4 3 4" />
+    <!-- Row 3: 研究局限 -->
+    <rect x="14" y="325" width="812" height="76" rx="0" ry="0"
+          fill="none" stroke="var(--c5)" stroke-width="2.2" stroke-dasharray="15 4 3 4" />
+
+    <!-- 3 Vertical Black Dashed Column Containers (Sharp 90-deg rectangles, NO fill) -->
+    <!-- Col 1: x=102..373 -->
+    <rect x="102" y="174" width="271" height="227" rx="0" ry="0"
+          fill="none" stroke="var(--ink-secondary)" stroke-width="1.25" stroke-dasharray="7 4" />
+    <!-- Col 2: x=391..606 -->
+    <rect x="391" y="174" width="215" height="227" rx="0" ry="0"
+          fill="none" stroke="var(--ink-secondary)" stroke-width="1.25" stroke-dasharray="7 4" />
+    <!-- Col 3: x=619..826 -->
+    <rect x="619" y="174" width="207" height="227" rx="0" ry="0"
+          fill="none" stroke="var(--ink-secondary)" stroke-width="1.25" stroke-dasharray="7 4" />
+
+    <!-- 3 Crisp Thin Horizontal Blue Arrows inside Row 3: Left Tag -> Right Detail -->
+    <line x1="224" y1="363" x2="237.5" y2="363" stroke="var(--c6)" stroke-width="1.2" marker-end="url(#arr-gap)" />
+    <line x1="483" y1="363" x2="495.5" y2="363" stroke="var(--c6)" stroke-width="1.2" marker-end="url(#arr-gap)" />
+    <line x1="710" y1="363" x2="721.5" y2="363" stroke="var(--c6)" stroke-width="1.2" marker-end="url(#arr-gap)" />
+  </svg>
+
+  <!-- Plain Bold Serif Root Title -->
+  <div class="root-title" data-edit="1">文献综述</div>
+
+  <!-- 3 Pillar Headers -->
+  <div class="pillar pillar-c1" data-edit="1">潜变量<br>参数估计</div>
+  <div class="pillar pillar-c2" data-edit="1">投票机制<br>分析</div>
+  <div class="pillar pillar-c3" data-edit="1">多主体动态演化</div>
+
+  <!-- Left Row Labels with Classic Two-Tone 3D Split Arrowhead Bullet -->
+  <div class="row-label row-label-1">
+    <svg width="13" height="12" viewBox="0 0 15 14" fill="none" xmlns="http://www.w3.org/2000/svg" style="flex-shrink:0;">
+      <polygon points="1,1.5 14,7 4.6,7" fill="#FFFFFF" stroke="var(--ink-primary)" stroke-width="0.9" stroke-linejoin="round" />
+      <polygon points="4.6,7 14,7 1,12.5" fill="var(--ink-primary)" stroke="var(--ink-primary)" stroke-width="0.9" stroke-linejoin="round" />
+    </svg>
+    <div class="row-label-text" data-edit="1">核心方法</div>
+  </div>
+
+  <div class="row-label row-label-2">
+    <svg width="13" height="12" viewBox="0 0 15 14" fill="none" xmlns="http://www.w3.org/2000/svg" style="flex-shrink:0;">
+      <polygon points="1,1.5 14,7 4.6,7" fill="#FFFFFF" stroke="var(--ink-primary)" stroke-width="0.9" stroke-linejoin="round" />
+      <polygon points="4.6,7 14,7 1,12.5" fill="var(--ink-primary)" stroke="var(--ink-primary)" stroke-width="0.9" stroke-linejoin="round" />
+    </svg>
+    <div class="row-label-text" data-edit="1">研究焦点</div>
+  </div>
+
+  <div class="row-label row-label-3">
+    <svg width="13" height="12" viewBox="0 0 15 14" fill="none" xmlns="http://www.w3.org/2000/svg" style="flex-shrink:0;">
+      <polygon points="1,1.5 14,7 4.6,7" fill="#FFFFFF" stroke="var(--ink-primary)" stroke-width="0.9" stroke-linejoin="round" />
+      <polygon points="4.6,7 14,7 1,12.5" fill="var(--ink-primary)" stroke="var(--ink-primary)" stroke-width="0.9" stroke-linejoin="round" />
+    </svg>
+    <div class="row-label-text" data-edit="1">研究局限</div>
+  </div>
+
+  <!-- ROW 1: 核心方法 -->
+  <div class="card r1-c1-l c1-main" data-edit="1">排序模型<br>(PL)</div>
+  <div class="card r1-c1-r c1-alt" data-edit="1">MCMC</div>
+  <div class="card r1-c2-l c2-main" data-edit="1">孔多塞<br>胜者</div>
+  <div class="card r1-c2-r c2-main" data-edit="1">序数秩<br>聚合</div>
+  <div class="card r1-c3-l c3-main" data-edit="1">多阶段<br>动态博弈</div>
+  <div class="card r1-c3-r c3-alt" data-edit="1">实力与偏好<br>权衡</div>
+
+  <!-- ROW 2: 研究焦点 -->
+  <div class="card r2-c1 c1-main" data-edit="1">由观测排序（淘汰结果）反演<br>隐性偏好（群体投票权重）</div>
+  <div class="card r2-c2 c2-main" data-edit="1">对比序数（名次制）与基数<br>（比例制）规则的公平性</div>
+  <div class="card r2-c3 c3-main" data-edit="1">刻画“客观实力最优”与<br>“群体偏好最优”间的权衡</div>
+
+  <!-- ROW 3: 研究局限 -->
+  <div class="card r3-c1-l c1-main" data-edit="1">静态假设</div>
+  <div class="card r3-c1-r c1-alt" data-edit="1">难以刻画动态<br>序贯淘汰与<br>生存数据</div>
+  <div class="card r3-c2-l c2-main" data-edit="1">单轮事件<br>偏差</div>
+  <div class="card r3-c2-r c2-main" data-edit="1">仅限单次投票<br>忽略多阶段<br>策略互动</div>
+  <div class="card r3-c3-l c3-main" data-edit="1">定性分析<br>主导</div>
+  <div class="card r3-c3-r c3-alt" data-edit="1">缺乏定量优化<br>框架以权衡<br>区分度与公平</div>
+</div>
+</body>
+</html>

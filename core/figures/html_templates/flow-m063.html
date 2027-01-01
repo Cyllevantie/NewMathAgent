@@ -1,0 +1,409 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>三模型协同与蚁群优化路径规划框架图</title>
+<style>
+:root {
+  --canvas-bg: #ffffff;
+  --ink-primary: #12183f;
+  --ink-secondary: #1e2436;
+  --ink-muted: #868686;
+  --grid-line: #d5d9e0;
+
+  --c1: #2d85c1;
+  --c1-soft: #ffffff;
+  --c1-tint: #e8f3fa;
+  --c1-ink: #2d85c1;
+
+  --c2: #118972;
+  --c2-soft: #ffffff;
+  --c2-tint: #e5f5f1;
+  --c2-ink: #118972;
+
+  --c3: #c26383;
+  --c3-soft: #ffffff;
+  --c3-tint: #f8e8ee;
+  --c3-ink: #c26383;
+
+  --c4: #ffc37c;
+  --c4-soft: #ffffff;
+  --c4-tint: #fff3e4;
+  --c4-ink: #ee7c31;
+
+  --c5: #afafaf;
+  --c5-soft: #ffffff;
+  --c5-tint: #f2f2f2;
+  --c5-ink: #868686;
+
+  --c6: #12183f;
+  --c6-soft: #ffffff;
+  --c6-tint: #e9ecf4;
+  --c6-ink: #111111;
+}
+
+* {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+html, body {
+  background: var(--canvas-bg);
+  font-family: "Calibri", "Arial", "Noto Sans SC", "Microsoft YaHei", "PingFang SC", sans-serif;
+  color: var(--ink-primary);
+  -webkit-font-smoothing: antialiased;
+}
+
+.fig {
+  position: relative;
+  width: 800px;
+  height: 684px;
+  background: var(--canvas-bg);
+  overflow: hidden;
+}
+
+/* Vector Layer for Thick Dashed Zone Borders & Open-Chevron Arrows */
+.layer-svg {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 800px;
+  height: 684px;
+  pointer-events: none;
+}
+
+/* Zone Titles (Plain Bold Centered Text — No Badges or Icons) */
+.zone-title {
+  position: absolute;
+  text-align: center;
+  font-size: 20.5px;
+  font-weight: 700;
+  line-height: 1.28;
+  letter-spacing: 0.2px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+}
+
+.title-m1 {
+  left: 12px;
+  top: 16px;
+  width: 274px;
+  height: 66px;
+  color: var(--c1-ink);
+}
+
+.title-m2 {
+  left: 315px;
+  top: 14px;
+  width: 275px;
+  height: 68px;
+  color: var(--c2-ink);
+}
+
+.title-m3 {
+  left: 20px;
+  top: 415px;
+  width: 560px;
+  height: 55px;
+  color: var(--c3-ink);
+}
+
+.title-eval {
+  left: 620px;
+  top: 16px;
+  width: 168px;
+  height: 64px;
+  color: var(--c4-ink);
+}
+
+.title-memo {
+  left: 622px;
+  top: 572px;
+  width: 164px;
+  height: 98px;
+  font-size: 21px;
+  font-weight: 700;
+  line-height: 1.32;
+  color: var(--c5-ink);
+}
+
+/* Crisp Sharp-Cornered Rectangular Step Boxes */
+.step-box {
+  position: absolute;
+  background: var(--canvas-bg);
+  border-radius: 0px;
+  border-style: solid;
+  border-width: 1.8px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  padding: 4px 10px;
+  font-size: 16.5px;
+  font-weight: 700;
+  line-height: 1.32;
+}
+
+.box-m1 {
+  border-color: var(--c1);
+  color: var(--c1-ink);
+}
+
+.box-m2 {
+  border-color: var(--c2);
+  color: var(--c2-ink);
+}
+
+.box-m3 {
+  border-color: var(--c3);
+  color: var(--c3-ink);
+  font-size: 17px;
+  line-height: 1.28;
+}
+
+.box-eval {
+  border-color: var(--c4);
+  color: var(--c4-ink);
+  font-size: 16px;
+  line-height: 1.32;
+  padding: 4px 8px;
+}
+
+/* Embedded ACO Algorithmic Flowchart (Borderless White Background, Dark Navy Crisp Outlines) */
+.aco-node {
+  position: absolute;
+  background: var(--canvas-bg);
+  border: 2px solid var(--c6);
+  color: var(--c6-ink);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  font-size: 14.5px;
+  font-weight: 600;
+  line-height: 1.16;
+  padding: 1px 3px;
+}
+
+.aco-pill {
+  border-radius: 999px;
+  white-space: nowrap;
+}
+
+.aco-rect {
+  border-radius: 0px;
+}
+
+.aco-formula-title {
+  font-size: 14.5px;
+  font-weight: 600;
+  line-height: 1.14;
+  color: var(--c6-ink);
+}
+
+.aco-formula {
+  font-family: "Cambria Math", "Times New Roman", "Segoe UI Symbol", serif;
+  font-size: 14.5px;
+  font-weight: 400;
+  color: var(--c6-ink);
+  line-height: 1.14;
+  white-space: nowrap;
+  letter-spacing: -0.2px;
+}
+
+.aco-formula i {
+  font-style: italic;
+}
+
+.aco-diamond-label {
+  position: absolute;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  font-size: 14.5px;
+  font-weight: 600;
+  line-height: 1.12;
+  color: var(--c6-ink);
+}
+
+.aco-branch-tag {
+  position: absolute;
+  font-size: 14.5px;
+  font-weight: 600;
+  color: var(--c6-ink);
+  line-height: 1;
+  text-align: center;
+}
+</style>
+</head>
+<body>
+<div class="fig">
+
+  <!-- Main SVG Layer: 5 Thick Dashed Frames + Bold Open-Chevron Arrows + ACO Connectors & Diamond -->
+  <svg class="layer-svg" viewBox="0 0 800 684" xmlns="http://www.w3.org/2000/svg">
+    <defs>
+      <marker id="aco-arr" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto">
+        <path d="M 0.5 1.2 L 9.5 5 L 0.5 8.8 z" fill="var(--c6-ink)"/>
+      </marker>
+    </defs>
+
+    <!-- ========== 1. Model 1 Thick Dashed Frame (Blue: 6x8 dashes, 5px thick) ========== -->
+    <g stroke="var(--c1)" stroke-width="4.8" fill="none" stroke-linecap="butt">
+      <line x1="3" y1="7" x2="295" y2="7" stroke-dasharray="31 21.2"/>
+      <line x1="3" y1="394" x2="295" y2="394" stroke-dasharray="31 21.2"/>
+      <line x1="5.4" y1="4.6" x2="5.4" y2="396.4" stroke-dasharray="31 20.54"/>
+      <line x1="292.6" y1="4.6" x2="292.6" y2="396.4" stroke-dasharray="31 20.54"/>
+    </g>
+
+    <!-- ========== 2. Model 2 Thick Dashed Frame (Teal: 6x8 dashes, 5px thick) ========== -->
+    <g stroke="var(--c2)" stroke-width="4.8" fill="none" stroke-linecap="butt">
+      <line x1="306" y1="7" x2="599" y2="7" stroke-dasharray="31 21.4"/>
+      <line x1="306" y1="394" x2="599" y2="394" stroke-dasharray="31 21.4"/>
+      <line x1="308.4" y1="4.6" x2="308.4" y2="396.4" stroke-dasharray="31 20.54"/>
+      <line x1="596.6" y1="4.6" x2="596.6" y2="396.4" stroke-dasharray="31 20.54"/>
+    </g>
+
+    <!-- ========== 3. Model 3 Thick Dashed Frame (Dusty Rose: 12x6 dashes, 5px thick) ========== -->
+    <g stroke="var(--c3)" stroke-width="4.8" fill="none" stroke-linecap="butt">
+      <line x1="3" y1="409" x2="598" y2="409" stroke-dasharray="31 20.27"/>
+      <line x1="3" y1="678.5" x2="598" y2="678.5" stroke-dasharray="31 20.27"/>
+      <line x1="5.4" y1="406.6" x2="5.4" y2="680.9" stroke-dasharray="29 20.06"/>
+      <line x1="595.6" y1="406.6" x2="595.6" y2="680.9" stroke-dasharray="29 20.06"/>
+    </g>
+
+    <!-- ========== 4. Evaluation & Extension Thick Dashed Frame (Peach-Orange: 4x11 dashes, 5px thick) ========== -->
+    <g stroke="var(--c4)" stroke-width="4.8" fill="none" stroke-linecap="butt">
+      <line x1="611" y1="5.4" x2="796" y2="5.4" stroke-dasharray="30 21.67"/>
+      <line x1="611" y1="552" x2="796" y2="552" stroke-dasharray="30 21.67"/>
+      <line x1="613.4" y1="3" x2="613.4" y2="554.4" stroke-dasharray="31 21.04"/>
+      <line x1="793.6" y1="3" x2="793.6" y2="554.4" stroke-dasharray="31 21.04"/>
+    </g>
+
+    <!-- ========== 5. Memo Thick Dashed Frame (Silver Grey: 4x3 dashes, 5px thick) ========== -->
+    <g stroke="var(--c5)" stroke-width="4.8" fill="none" stroke-linecap="butt">
+      <line x1="611" y1="564.4" x2="796" y2="564.4" stroke-dasharray="30 21.67"/>
+      <line x1="611" y1="678" x2="796" y2="678" stroke-dasharray="30 21.67"/>
+      <line x1="613.4" y1="562" x2="613.4" y2="680.4" stroke-dasharray="26 20.2"/>
+      <line x1="793.6" y1="562" x2="793.6" y2="680.4" stroke-dasharray="26 20.2"/>
+    </g>
+
+    <!-- ========== Bold Open-Chevron Arrows: Model 1 ========== -->
+    <g stroke="var(--c1)" stroke-width="3.6" fill="none" stroke-linecap="round" stroke-linejoin="round">
+      <line x1="149.5" y1="165" x2="149.5" y2="195"/>
+      <polyline points="141.5,182 149.5,196 157.5,182"/>
+      <line x1="149.5" y1="254" x2="149.5" y2="284"/>
+      <polyline points="141.5,271 149.5,285 157.5,271"/>
+    </g>
+
+    <!-- ========== Bold Open-Chevron Arrows: Model 2 ========== -->
+    <g stroke="var(--c2)" stroke-width="3.6" fill="none" stroke-linecap="round" stroke-linejoin="round">
+      <line x1="452.5" y1="168" x2="452.5" y2="188"/>
+      <polyline points="444.5,176 452.5,189 460.5,176"/>
+      <line x1="452.5" y1="264" x2="452.5" y2="295"/>
+      <polyline points="444.5,282 452.5,296 460.5,282"/>
+    </g>
+
+    <!-- ========== Bold Open-Chevron Arrows: Model 3 Top Row ========== -->
+    <g stroke="var(--c3)" stroke-width="3.6" fill="none" stroke-linecap="round" stroke-linejoin="round">
+      <line x1="146" y1="505.5" x2="185" y2="505.5"/>
+      <polyline points="172,497.5 186,505.5 172,513.5"/>
+      <line x1="402" y1="505.5" x2="435" y2="505.5"/>
+      <polyline points="422,497.5 436,505.5 422,513.5"/>
+    </g>
+
+    <!-- ========== Bold Open-Chevron Arrows: Evaluation & Extension ========== -->
+    <g stroke="var(--c4)" stroke-width="3.4" fill="none" stroke-linecap="round" stroke-linejoin="round">
+      <line x1="703.5" y1="202" x2="703.5" y2="228"/>
+      <polyline points="696,216 703.5,229 711,216"/>
+      <line x1="703.5" y1="308" x2="703.5" y2="334"/>
+      <polyline points="696,322 703.5,335 711,322"/>
+      <line x1="703.5" y1="378" x2="703.5" y2="403"/>
+      <polyline points="696,391 703.5,404 711,391"/>
+      <line x1="703.5" y1="469" x2="703.5" y2="492"/>
+      <polyline points="696,480 703.5,493 711,480"/>
+    </g>
+
+    <!-- ========== Embedded ACO Flowchart Connectors & Decision Diamond ========== -->
+    <!-- Row 1 Horizontal Arrows -->
+    <line x1="108" y1="565" x2="142" y2="565" stroke="var(--c6-ink)" stroke-width="1.25" marker-end="url(#aco-arr)"/>
+    <line x1="256" y1="565" x2="272" y2="565" stroke="var(--c6-ink)" stroke-width="1.25" marker-end="url(#aco-arr)"/>
+    <line x1="376" y1="565" x2="392" y2="565" stroke="var(--c6-ink)" stroke-width="1.25" marker-end="url(#aco-arr)"/>
+
+    <!-- Feedback Line: Box 4 Bottom -> Down -> Left -> Diamond Top -->
+    <polyline points="489,587 489,595 256,595 256,602" fill="none" stroke="var(--c6-ink)" stroke-width="1.25" stroke-linejoin="miter" marker-end="url(#aco-arr)"/>
+
+    <!-- Decision Diamond (Pure White Fill, Thick Dark Navy Outline) -->
+    <polygon points="256,604 328,636 256,668 184,636" fill="var(--canvas-bg)" stroke="var(--c6)" stroke-width="2" stroke-linejoin="miter"/>
+
+    <!-- Diamond Left (No) -> K=K+1 -->
+    <line x1="184" y1="636" x2="157" y2="636" stroke="var(--c6-ink)" stroke-width="1.25" marker-end="url(#aco-arr)"/>
+
+    <!-- K=K+1 Up -> Joins Horizontal Line between Pill 1 and Rect 1 (Exact Original Topology!) -->
+    <line x1="126" y1="620" x2="126" y2="567" stroke="var(--c6-ink)" stroke-width="1.25" marker-end="url(#aco-arr)"/>
+
+    <!-- Diamond Right (Yes) -> Output Best Solution -->
+    <line x1="328" y1="636" x2="354" y2="636" stroke="var(--c6-ink)" stroke-width="1.25" marker-end="url(#aco-arr)"/>
+
+    <!-- Output Best Solution -> END -->
+    <line x1="432" y1="636" x2="466" y2="636" stroke="var(--c6-ink)" stroke-width="1.25" marker-end="url(#aco-arr)"/>
+  </svg>
+
+  <!-- ==================== ZONE 1: MODEL 1 ==================== -->
+  <div class="zone-title title-m1" data-edit="1">模型一：<br>时空位置预测模型</div>
+
+  <div class="step-box box-m1" style="left:41px; top:95px; width:217px; height:70px;" data-edit="1">构建目标运动学<br>与动力学模型</div>
+  <div class="step-box box-m1" style="left:41px; top:198px; width:217px; height:56px;" data-edit="1">考虑相关随机<br>扰动因素</div>
+  <div class="step-box box-m1" style="left:41px; top:287px; width:217px; height:89px;" data-edit="1">采用 Runge-Kutta<br>数值方法求解<br>微分方程组</div>
+
+  <!-- ==================== ZONE 2: MODEL 2 ==================== -->
+  <div class="zone-title title-m2" data-edit="1">模型二：<br>成本效益分析模型</div>
+
+  <div class="step-box box-m2" style="left:344px; top:95px; width:217px; height:73px;" data-edit="1">按多层级条件筛选<br>待评估方案</div>
+  <div class="step-box box-m2" style="left:344px; top:191px; width:217px; height:73px;" data-edit="1">构建四维评估指标<br>及对应成本体系</div>
+  <div class="step-box box-m2" style="left:344px; top:298px; width:217px; height:71px;" data-edit="1">基于熵权法 (EWM)<br>的成本效益模型</div>
+
+  <!-- ==================== ZONE 3: MODEL 3 ==================== -->
+  <div class="zone-title title-m3" data-edit="1">模型三：<br>基于蚁群优化 (ACO) 的路径规划</div>
+
+  <!-- Model 3 Top 3 Boxes -->
+  <div class="step-box box-m3" style="left:20px; top:478px; width:126px; height:55px;" data-edit="1">Monte Carlo<br>随机模拟</div>
+  <div class="step-box box-m3" style="left:188px; top:478px; width:214px; height:55px;" data-edit="1">划分为四个并行<br>探索子区域</div>
+  <div class="step-box box-m3" style="left:438px; top:478px; width:134px; height:55px;" data-edit="1">蚁群优化<br>(ACO)</div>
+
+  <!-- Embedded ACO Flowchart Nodes -->
+  <div class="aco-node aco-pill" style="left:16px; top:550px; width:92px; height:30px;" data-edit="1">初始化参数</div>
+  <div class="aco-node aco-rect" style="left:144px; top:543px; width:112px; height:44px;" data-edit="1">计算 M 个体<br>目标值 f(t)</div>
+  <div class="aco-node aco-rect" style="left:274px; top:543px; width:102px; height:44px;" data-edit="1">Bayes 定理<br>更新样本空间</div>
+  <div class="aco-node aco-rect" style="left:394px; top:543px; width:190px; height:44px;">
+    <div class="aco-formula-title" data-edit="1">全局信息素更新</div>
+    <div class="aco-formula" data-edit="1"><i>τ</i>ᵢⱼ(<i>t</i>+1)=(1−<i>ρ</i>)·<i>τ</i>ᵢⱼ(<i>t</i>)+Δ<i>τ</i>ᵢⱼ</div>
+  </div>
+
+  <div class="aco-node aco-rect" style="left:97px; top:620px; width:58px; height:32px;" data-edit="1">K=K+1</div>
+  <div class="aco-branch-tag" style="left:159px; top:617px; width:22px;" data-edit="1">否</div>
+  <div class="aco-diamond-label" style="left:219px; top:618px; width:74px; height:36px;" data-edit="1">达到最大<br>迭代次数</div>
+  <div class="aco-branch-tag" style="left:331px; top:617px; width:22px;" data-edit="1">是</div>
+  <div class="aco-node aco-rect" style="left:356px; top:616px; width:76px; height:40px;" data-edit="1">输出最优<br>规划解</div>
+  <div class="aco-node aco-pill" style="left:468px; top:622px; width:52px; height:28px;" data-edit="1">结束</div>
+
+  <!-- ==================== ZONE 4: EVALUATION & EXTENSION ==================== -->
+  <div class="zone-title title-eval" data-edit="1">评价与<br>推广拓展</div>
+
+  <div class="step-box box-eval" style="left:624px; top:95px; width:159px; height:107px;" data-edit="1">推广至更复杂的<br>异构应用场景<br>（跨区域验证）</div>
+  <div class="step-box box-eval" style="left:624px; top:231px; width:159px; height:77px;" data-edit="1">拓展至多主体<br>协同情形</div>
+  <div class="step-box box-eval" style="left:624px; top:337px; width:159px; height:41px;" data-edit="1">灵敏度分析</div>
+  <div class="step-box box-eval" style="left:624px; top:406px; width:159px; height:63px;" data-edit="1">模型优势与<br>局限性评价</div>
+  <div class="step-box box-eval" style="left:624px; top:495px; width:159px; height:41px;" data-edit="1">未来研究展望</div>
+
+  <!-- ==================== ZONE 5: POLICY MEMO ==================== -->
+  <div class="zone-title title-memo" data-edit="1">致决策部门的<br>政策建议<br>备忘录</div>
+
+</div>
+</body>
+</html>

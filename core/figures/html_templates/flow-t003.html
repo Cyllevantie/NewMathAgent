@@ -1,0 +1,345 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>分阶段顺序主干与大括号展开技术路线图</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body {
+    margin: 0;
+    padding: 0;
+    width: 100%;
+    background: var(--canvas-bg, #ffffff);
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    font-family: "Calibri", "Arial", "Noto Sans SC", "Microsoft YaHei", "PingFang SC", sans-serif;
+    color: var(--ink-primary, #111111);
+  }
+  @media screen {
+    html, body { min-height: 100vh; }
+  }
+  :root {
+    --canvas-bg: #ffffff;
+    --ink-primary: #111111;
+    --ink-secondary: #222222;
+    --ink-muted: #555555;
+    --grid-line: #cccccc;
+
+    /* C1: Part 1 header banner (sky blue) */
+    --c1: #4a9cc8;
+    --c1-tint: #aed6ec;
+    --c1-soft: #e8f4fb;
+    --c1-ink: #111111;
+
+    /* C2: Part 2 header banner (warm coral-salmon) */
+    --c2: #e56a44;
+    --c2-tint: #fe9474;
+    --c2-soft: #ffece6;
+    --c2-ink: #111111;
+
+    /* C3: Part 1 teal arrows & sage-mint nodes / bottom cards 1-2 */
+    --c3: #2fa6a6;
+    --c3-tint: #92ceb4;
+    --c3-soft: #e4f5ee;
+    --c3-ink: #111111;
+
+    /* C4: Part 2 Task 1 main nodes & vertical arrows (soft peach) */
+    --c4: #e6b88a;
+    --c4-tint: #f4d0ae;
+    --c4-soft: #fdf2e8;
+    --c4-ink: #111111;
+
+    /* C5: Task 1/2/3 pills (pale lemon cream) & brace sub-items (warm khaki-cream) */
+    --c5: #c9be68;
+    --c5-tint: #f0e8b4;
+    --c5-soft: #fafcda;
+    --c5-ink: #111111;
+
+    /* C6: Top title banner (pale blush-lavender) & Part 3 banner (dusty terracotta) */
+    --c6: #b86f66;
+    --c6-tint: #dca296;
+    --c6-soft: #f8e8f2;
+    --c6-ink: #111111;
+  }
+
+  .fig {
+    width: 816px;
+    height: 764px;
+    position: relative;
+    overflow: hidden;
+    box-sizing: border-box;
+    background: var(--canvas-bg, #ffffff);
+    padding: 14px 18px;
+  }
+
+  .stage {
+    position: relative;
+    width: 780px;
+    height: 736px;
+  }
+
+  .vector-layer {
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 780px;
+    height: 736px;
+    pointer-events: none;
+    overflow: visible;
+  }
+
+  /* Common node box style: crisp thin black border, regular clean sans-serif */
+  .box {
+    position: absolute;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    border: 1.2px solid var(--ink-primary, #111111);
+    border-radius: 5.5px;
+    color: var(--ink-primary, #111111);
+    font-weight: 400;
+    line-height: 1.26;
+    padding: 2px 8px;
+  }
+
+  /* Row 1: Top Title Banner (ONLY bold text in original) */
+  .title-banner {
+    left: 5px;
+    top: 0px;
+    width: 770px;
+    height: 57px;
+    background: var(--c6-soft, #f8e8f2);
+    border: 1.45px solid var(--ink-primary, #111111);
+    border-radius: 8.5px;
+    padding: 5px 16px;
+    line-height: 1.34;
+  }
+  .title-line {
+    font-size: 15.5px;
+    font-weight: 700;
+    color: var(--ink-primary, #111111);
+    letter-spacing: 0.2px;
+  }
+
+  /* Row 2 & Row 4: Part Header Banners */
+  .part-bar {
+    height: 30px;
+    border-radius: 6px;
+    font-size: 14.6px;
+    font-weight: 400;
+  }
+  .part-bar.p1 {
+    left: 5px;
+    top: 73px;
+    width: 268px;
+    background: var(--c1-tint, #aed6ec);
+  }
+  .part-bar.p2 {
+    left: 282px;
+    top: 73px;
+    width: 493px;
+    background: var(--c2-tint, #fe9474);
+  }
+  .part-bar.p3 {
+    left: 5px;
+    top: 659px;
+    width: 770px;
+    background: var(--c6-tint, #dca296);
+  }
+
+  /* Part 1 Left Chain Nodes */
+  .p1-node {
+    left: 20px;
+    width: 232px;
+    height: 43px;
+    background: var(--c3-tint, #92ceb4);
+    font-size: 14.8px;
+  }
+
+  /* Task 1 & Task 2 Pale Lemon-Cream Pills */
+  .task-pill {
+    background: var(--c5-soft, #fafcda);
+    font-size: 14.5px;
+  }
+  .task1-pill {
+    left: 311px;
+    top: 132px;
+    width: 230px;
+    height: 33px;
+  }
+  .task2-pill {
+    left: 311px;
+    top: 586px;
+    width: 216px;
+    height: 36px;
+  }
+
+  /* Part 2 Task 1 Main Peach Nodes */
+  .main-node {
+    left: 311px;
+    width: 216px;
+    height: 30px;
+    background: var(--c4-tint, #f4d0ae);
+    font-size: 14.5px;
+  }
+  .main-node.tall {
+    height: 50px;
+    line-height: 1.28;
+  }
+
+  /* Part 2 Sub-Item Warm Khaki-Cream Nodes */
+  .sub-node {
+    left: 545px;
+    width: 216px;
+    height: 30px;
+    background: var(--c5-tint, #f0e8b4);
+    font-size: 14.5px;
+  }
+
+  /* Row 5: Bottom 3 Output Cards */
+  .out-card {
+    top: 700px;
+    height: 35px;
+    font-size: 14.6px;
+  }
+  .out-card.c1 {
+    left: 5px;
+    width: 232px;
+    background: var(--c3-tint, #92ceb4);
+  }
+  .out-card.c2 {
+    left: 266px;
+    width: 188px;
+    background: var(--c3-tint, #92ceb4);
+  }
+  .out-card.c3 {
+    left: 484px;
+    width: 291px;
+    background: var(--c5-soft, #fafcda);
+  }
+</style>
+</head>
+<body>
+<div class="fig">
+  <div class="stage">
+
+    <!-- Vector Layer: Bold Dashed Containers, Teal/Peach Arrows, Crisp Curly Braces -->
+    <svg class="vector-layer" viewBox="0 0 780 736" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+      <!-- 3 Bold Black Long-Dash Rounded Containers -->
+      <rect x="1.7" y="150.5" width="269.6" height="432.5" rx="16" ry="16"
+            fill="none" stroke="var(--ink-primary, #111111)" stroke-width="3.3" stroke-dasharray="10.5 4.5"/>
+      <rect x="287.5" y="116" width="490.8" height="432.5" rx="16" ry="16"
+            fill="none" stroke="var(--ink-primary, #111111)" stroke-width="3.3" stroke-dasharray="10.5 4.5"/>
+      <rect x="287.5" y="559" width="487.5" height="90" rx="16" ry="16"
+            fill="none" stroke="var(--ink-primary, #111111)" stroke-width="3.3" stroke-dasharray="10.5 4.5"/>
+
+      <!-- Part 1: 4 Crisp Slender Teal Arrows (cx = 136) -->
+      <g fill="var(--c3, #2fa6a6)">
+        <path d="M134.1,226 L137.9,226 L137.9,253.5 L141.4,253.5 L136,262 L130.6,253.5 L134.1,253.5 Z"/>
+        <path d="M134.1,307 L137.9,307 L137.9,334.5 L141.4,334.5 L136,343 L130.6,334.5 L134.1,334.5 Z"/>
+        <path d="M134.1,388 L137.9,388 L137.9,415.5 L141.4,415.5 L136,424 L130.6,415.5 L134.1,415.5 Z"/>
+        <path d="M134.1,469 L137.9,469 L137.9,496.5 L141.4,496.5 L136,505 L130.6,496.5 L134.1,496.5 Z"/>
+      </g>
+
+      <!-- Part 2 Task 1: 4 Soft Peach Graduated Vertical Arrows (cx = 419) -->
+      <g fill="var(--c4-tint, #f4d0ae)">
+        <!-- Arrow 1: Main1 (bot 211) -> Main2 (top 260) -->
+        <path d="M416.6,212 L421.4,212 L421.4,249.5 L426.2,249.5 L419,259 L411.8,249.5 L416.6,249.5 Z"/>
+        <!-- Arrow 2: Main2 (bot 290) -> Main3 (top 330) -->
+        <path d="M416.9,291 L421.1,291 L421.1,320.5 L424.8,320.5 L419,329 L413.2,320.5 L416.9,320.5 Z"/>
+        <!-- Arrow 3: Main3 (bot 380) -> Main4 (top 405) -->
+        <path d="M417.5,381 L420.5,381 L420.5,397.8 L423.1,397.8 L419,404 L414.9,397.8 L417.5,397.8 Z"/>
+        <!-- Arrow 4: Main4 (bot 455) -> Main5 (top 488) -->
+        <path d="M417.1,456 L420.9,456 L420.9,479.5 L424.3,479.5 L419,487 L413.7,479.5 L417.1,479.5 Z"/>
+      </g>
+
+      <!-- Crisp Classic Curly Braces { and Horizontal Connector (x = 526.5 to 545.5, cleanly seated at box borders) -->
+      <g fill="none" stroke="var(--ink-primary, #111111)" stroke-width="1.35" stroke-linecap="butt" stroke-linejoin="round">
+        <!-- Brace 1: ym=196, yt=177, yb=215 -->
+        <path d="M526.5,196 L532,196 Q536,196 536,192 L536,181 Q536,177 540,177 L545.5,177"/>
+        <path d="M526.5,196 L532,196 Q536,196 536,200 L536,211 Q536,215 540,215 L545.5,215"/>
+
+        <!-- Brace 2: ym=275, yt=256, yb=294 -->
+        <path d="M526.5,275 L532,275 Q536,275 536,271 L536,260 Q536,256 540,256 L545.5,256"/>
+        <path d="M526.5,275 L532,275 Q536,275 536,279 L536,290 Q536,294 540,294 L545.5,294"/>
+
+        <!-- Brace 3: ym=355, yt=336, yb=374 -->
+        <path d="M526.5,355 L532,355 Q536,355 536,351 L536,340 Q536,336 540,336 L545.5,336"/>
+        <path d="M526.5,355 L532,355 Q536,355 536,359 L536,370 Q536,374 540,374 L545.5,374"/>
+
+        <!-- Connector 4: single horizontal line at y=430 -->
+        <line x1="526.5" y1="430" x2="545.5" y2="430"/>
+
+        <!-- Brace 5: ym=503, yt=483, yb=523 -->
+        <path d="M526.5,503 L532,503 Q536,503 536,499 L536,487 Q536,483 540,483 L545.5,483"/>
+        <path d="M526.5,503 L532,503 Q536,503 536,507 L536,519 Q536,523 540,523 L545.5,523"/>
+
+        <!-- Brace 6 (Task 2): ym=604, yt=584, yb=624 -->
+        <path d="M526.5,604 L532,604 Q536,604 536,600 L536,588 Q536,584 540,584 L545.5,584"/>
+        <path d="M526.5,604 L532,604 Q536,604 536,608 L536,620 Q536,624 540,624 L545.5,624"/>
+      </g>
+    </svg>
+
+    <!-- Row 1: Top Title Banner -->
+    <div class="box title-banner">
+      <div class="title-line" data-edit="1">环境、经济与社会的三元协同平衡</div>
+      <div class="title-line" data-edit="1">基于系统动力学（SD）的可持续管理与演化建模框架</div>
+    </div>
+
+    <!-- Row 2: Part 1 & Part 2 Header Banners (NO invented icons) -->
+    <div class="box part-bar p1" data-edit="1">第一部分：数据处理与分析</div>
+    <div class="box part-bar p2" data-edit="1">第二部分：模型构建</div>
+
+    <!-- Left Column: Part 1 Vertical Chain (5 Mint Nodes) -->
+    <div class="box p1-node" style="top:182px;" data-edit="1">多源数据采集</div>
+    <div class="box p1-node" style="top:263px;" data-edit="1">数据清洗与预处理</div>
+    <div class="box p1-node" style="top:344px;" data-edit="1">综合指标体系构建</div>
+    <div class="box p1-node" style="top:425px;" data-edit="1">多维数据可视化</div>
+    <div class="box p1-node" style="top:506px;" data-edit="1">数据统计与特征分析</div>
+
+    <!-- Right Column Upper: Task 1 Header Pill -->
+    <div class="box task-pill task1-pill" data-edit="1">任务一：核心模型构建</div>
+
+    <!-- Task 1 Main Peach Nodes -->
+    <div class="box main-node" style="top:181px;" data-edit="1">界定系统边界</div>
+    <div class="box main-node" style="top:260px;" data-edit="1">识别关键变量</div>
+    <div class="box main-node tall" style="top:330px;" data-edit="1">构建系统因果<br>关系网络</div>
+    <div class="box main-node tall" style="top:405px;" data-edit="1">建立系统动力学<br>数学模型</div>
+    <div class="box main-node" style="top:488px;" data-edit="1">模型仿真与验证</div>
+
+    <!-- Task 1 Sub-Item Warm Khaki-Cream Nodes -->
+    <div class="box sub-node" style="top:162px;" data-edit="1">内部驱动因素</div>
+    <div class="box sub-node" style="top:200px;" data-edit="1">外部环境因素</div>
+
+    <div class="box sub-node" style="top:241px;" data-edit="1">流量变量（Flow）</div>
+    <div class="box sub-node" style="top:279px;" data-edit="1">存量变量（Stock）</div>
+
+    <div class="box sub-node" style="top:321px;" data-edit="1">正反馈回路</div>
+    <div class="box sub-node" style="top:359px;" data-edit="1">负反馈回路</div>
+
+    <div class="box sub-node" style="top:415px;" data-edit="1">微分方程组</div>
+
+    <div class="box sub-node" style="top:468px;" data-edit="1">历史数据拟合</div>
+    <div class="box sub-node" style="top:508px;" data-edit="1">敏感性分析</div>
+
+    <!-- Right Column Lower: Task 2 -->
+    <div class="box task-pill task2-pill" data-edit="1">任务二：情景拓展迁移</div>
+    <div class="box sub-node" style="top:569px;" data-edit="1">同类典型案例</div>
+    <div class="box sub-node" style="top:609px;" data-edit="1">新兴未知场景</div>
+
+    <!-- Row 4: Part 3 Header Banner -->
+    <div class="box part-bar p3" data-edit="1">第三部分：结果输出</div>
+
+    <!-- Row 5: Bottom 3 Output Cards -->
+    <div class="box out-card c1" data-edit="1">模型优缺点与改进</div>
+    <div class="box out-card c2" data-edit="1">拓展讨论与展望</div>
+    <div class="box out-card c3" data-edit="1">任务三：政策建议报告</div>
+
+  </div>
+</div>
+</body>
+</html>

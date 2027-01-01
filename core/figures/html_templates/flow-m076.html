@@ -1,0 +1,235 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>生态-经济-干预因果回路图</title>
+<style>
+  :root {
+    --canvas-bg: #FFFFFF;
+    --ink-primary: #000000;
+    --ink-secondary: #222222;
+    --ink-muted: #555555;
+    --grid-line: #D4D4D4;
+
+    /* c1: 正向因果箭头 (Exact Original Emerald Green) */
+    --c1: #00B050;
+    --c1-soft: #EBF9F1;
+    --c1-tint: #CCEFDB;
+    --c1-ink: #007A37;
+
+    /* c2: 负向因果箭头 (Exact Original Vivid Red) */
+    --c2: #FF0000;
+    --c2-soft: #FFF0F0;
+    --c2-tint: #FFD6D6;
+    --c2-ink: #B80000;
+
+    /* c3: 中介与干预节点边框 (Exact Original Warm Orange) */
+    --c3: #ED8540;
+    --c3-soft: #FEF5EE;
+    --c3-tint: #FBE2CF;
+    --c3-ink: #A85218;
+
+    /* c4..c6: 扩展学术色槽 (保持动态调色板兼容) */
+    --c4: #2B6CB0;
+    --c4-soft: #F1F6FC;
+    --c4-tint: #DCEBFA;
+    --c4-ink: #1B4978;
+
+    --c5: #475569;
+    --c5-soft: #F5F7FA;
+    --c5-tint: #E2E8F0;
+    --c5-ink: #273244;
+
+    --c6: #6355A4;
+    --c6-soft: #F5F3FC;
+    --c6-tint: #E3DDF5;
+    --c6-ink: #433776;
+  }
+
+  * {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+  }
+
+  html, body {
+    background: var(--canvas-bg);
+    font-family: "Times New Roman", "Noto Serif SC", "Source Han Serif SC", "STSong", "SimSun", Georgia, serif;
+    color: var(--ink-primary);
+    -webkit-font-smoothing: antialiased;
+  }
+
+  .fig {
+    position: relative;
+    width: 800px;
+    height: 540px;
+    background: var(--canvas-bg);
+    overflow: hidden;
+  }
+
+  .diagram-svg {
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 800px;
+    height: 540px;
+    z-index: 1;
+    pointer-events: none;
+  }
+
+  .node-label {
+    position: absolute;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    color: var(--ink-primary);
+    font-size: 15.5px;
+    font-weight: 400;
+    line-height: 1.24;
+    letter-spacing: 0.2px;
+    z-index: 2;
+    pointer-events: auto;
+  }
+
+  .node-label.compact {
+    font-size: 15px;
+    line-height: 1.2;
+  }
+
+  .line {
+    white-space: nowrap;
+  }
+</style>
+</head>
+<body>
+<div class="fig">
+  <!-- Pure Academic SVG Layer: 9 True Mathematical Ellipses + 21 Exact Directed Causal Arrows -->
+  <svg class="diagram-svg" viewBox="0 0 800 540" xmlns="http://www.w3.org/2000/svg">
+    <defs>
+      <marker id="arr-pos" markerUnits="userSpaceOnUse" markerWidth="8.5" markerHeight="8" refX="2.2" refY="4" orient="auto">
+        <polygon points="0,0.6 8.4,4.0 0,7.4" fill="var(--c1)"/>
+      </marker>
+      <marker id="arr-neg" markerUnits="userSpaceOnUse" markerWidth="8.5" markerHeight="8" refX="2.2" refY="4" orient="auto">
+        <polygon points="0,0.6 8.4,4.0 0,7.4" fill="var(--c2)"/>
+      </marker>
+    </defs>
+
+    <!-- ========== 9 TRUE ELLIPSES (6 Black Core States + 3 Orange Intervention/Mediation Nodes) ========== -->
+    <!-- N1: Predator -->
+    <ellipse cx="276" cy="113" rx="52" ry="28" fill="var(--canvas-bg)" stroke="var(--ink-primary)" stroke-width="1.2"/>
+    <!-- N2: Prey -->
+    <ellipse cx="534" cy="127.5" rx="35.5" ry="28.5" fill="var(--canvas-bg)" stroke="var(--ink-primary)" stroke-width="1.2"/>
+    <!-- N3: Migrations (Orange) -->
+    <ellipse cx="398" cy="192.5" rx="61.5" ry="24.5" fill="var(--canvas-bg)" stroke="var(--c3)" stroke-width="1.2"/>
+    <!-- N4: Environmental degradation -->
+    <ellipse cx="411" cy="290.5" rx="84.5" ry="28" fill="var(--canvas-bg)" stroke="var(--ink-primary)" stroke-width="1.2"/>
+    <!-- N5: Retaliatory killings -->
+    <ellipse cx="243.5" cy="359.5" rx="63" ry="28" fill="var(--canvas-bg)" stroke="var(--ink-primary)" stroke-width="1.2"/>
+    <!-- N6: Poaching -->
+    <ellipse cx="561" cy="353.5" rx="51.5" ry="27.5" fill="var(--canvas-bg)" stroke="var(--ink-primary)" stroke-width="1.2"/>
+    <!-- N7: Boma (Orange) -->
+    <ellipse cx="257" cy="449.5" rx="39.5" ry="24.5" fill="var(--canvas-bg)" stroke="var(--c3)" stroke-width="1.2"/>
+    <!-- N8: Tourism revenue -->
+    <ellipse cx="395" cy="459" rx="48" ry="28.5" fill="var(--canvas-bg)" stroke="var(--ink-primary)" stroke-width="1.2"/>
+    <!-- N9: Anti-poaching (Orange) -->
+    <ellipse cx="544.5" cy="448" rx="51" ry="25.5" fill="var(--canvas-bg)" stroke="var(--c3)" stroke-width="1.2"/>
+
+    <!-- ========== 3 SELF-FEEDBACK LOOPS ========== -->
+    <!-- 1. Predator self-loop (RED) -->
+    <path d="M 235.5 95.0 C 236.5 64.0, 211.0 49.0, 193.5 55.0 C 176.0 61.5, 173.5 108.5, 217.8 108.5"
+          fill="none" stroke="var(--c2)" stroke-width="2.3" stroke-linecap="butt" marker-end="url(#arr-neg)"/>
+    <!-- 2. Prey self-loop (GREEN) -->
+    <path d="M 555.5 104.0 C 553.0 74.5, 578.5 59.0, 597.5 65.5 C 616.5 72.5, 619.5 124.5, 575.4 119.3"
+          fill="none" stroke="var(--c1)" stroke-width="2.3" stroke-linecap="butt" marker-end="url(#arr-pos)"/>
+    <!-- 3. Environmental degradation self-loop (GREEN, enters upper-left) -->
+    <path d="M 329.5 297.5 C 310.5 316.0, 274.0 312.5, 270.0 286.5 C 266.0 260.0, 311.5 244.5, 327.1 275.8"
+          fill="none" stroke="var(--c1)" stroke-width="2.3" stroke-linecap="butt" marker-end="url(#arr-pos)"/>
+
+    <!-- ========== 18 STRAIGHT DIRECTED CAUSAL ARROWS ========== -->
+    <!-- Top pair: Prey <-> Predator -->
+    <line x1="533.5" y1="99.0" x2="319.3" y2="93.4" stroke="var(--c1)" stroke-width="2.3" marker-end="url(#arr-pos)"/>
+    <line x1="328.5" y1="113.0" x2="502.4" y2="107.6" stroke="var(--c2)" stroke-width="2.3" marker-end="url(#arr-neg)"/>
+
+    <!-- Migrations couplings -->
+    <line x1="398.5" y1="167.8" x2="492.5" y2="129.9" stroke="var(--c1)" stroke-width="2.3" marker-end="url(#arr-pos)"/>
+    <line x1="441.9" y1="175.0" x2="502.9" y2="150.1" stroke="var(--c2)" stroke-width="2.3" marker-end="url(#arr-neg)"/>
+    <line x1="410.9" y1="262.0" x2="399.8" y2="223.2" stroke="var(--c1)" stroke-width="2.3" marker-end="url(#arr-pos)"/>
+
+    <!-- Environmental degradation -> Predator & Prey -->
+    <line x1="351.0" y1="270.3" x2="279.3" y2="146.6" stroke="var(--c2)" stroke-width="2.3" marker-end="url(#arr-neg)"/>
+    <line x1="471.0" y1="270.3" x2="530.9" y2="161.7" stroke="var(--c2)" stroke-width="2.3" marker-end="url(#arr-neg)"/>
+
+    <!-- Left vertical chain: Predator <-> Retaliatory killings <- Boma -->
+    <line x1="239.2" y1="133.3" x2="243.4" y2="325.0" stroke="var(--c1)" stroke-width="2.3" marker-end="url(#arr-pos)"/>
+    <line x1="199.0" y1="339.2" x2="223.3" y2="120.4" stroke="var(--c2)" stroke-width="2.3" marker-end="url(#arr-neg)"/>
+    <line x1="256.8" y1="424.5" x2="245.7" y2="393.6" stroke="var(--c2)" stroke-width="2.3" marker-end="url(#arr-neg)"/>
+
+    <!-- Right vertical chain: Prey <-> Poaching <- Anti-poaching -->
+    <line x1="559.1" y1="148.2" x2="560.9" y2="319.5" stroke="var(--c1)" stroke-width="2.3" marker-end="url(#arr-pos)"/>
+    <line x1="597.3" y1="333.6" x2="570.3" y2="135.9" stroke="var(--c2)" stroke-width="2.3" marker-end="url(#arr-neg)"/>
+    <line x1="544.7" y1="422.0" x2="558.6" y2="387.0" stroke="var(--c2)" stroke-width="2.3" marker-end="url(#arr-neg)"/>
+
+    <!-- Environmental degradation <-> Tourism revenue -->
+    <line x1="351.3" y1="310.8" x2="360.6" y2="432.4" stroke="var(--c2)" stroke-width="2.3" marker-end="url(#arr-neg)"/>
+    <line x1="395.1" y1="430.0" x2="410.1" y2="324.9" stroke="var(--c1)" stroke-width="2.3" marker-end="url(#arr-pos)"/>
+    <line x1="429.1" y1="438.4" x2="468.7" y2="316.5" stroke="var(--c2)" stroke-width="2.3" marker-end="url(#arr-neg)"/>
+
+    <!-- Bottom horizontal links: Tourism revenue -> Boma & Anti-poaching -->
+    <line x1="346.5" y1="458.9" x2="302.9" y2="450.7" stroke="var(--c1)" stroke-width="2.3" marker-end="url(#arr-pos)"/>
+    <line x1="443.5" y1="458.9" x2="487.1" y2="449.4" stroke="var(--c1)" stroke-width="2.3" marker-end="url(#arr-pos)"/>
+  </svg>
+
+  <!-- ========== 9 EDITABLE SERIF TEXT OVERLAYS (Exact Original 1-line / 2-line Density) ========== -->
+  <!-- N1: Predator -->
+  <div class="node-label" style="left:228px; top:87px; width:96px; height:52px;">
+    <div class="line" data-edit="1">捕食者</div>
+  </div>
+
+  <!-- N2: Prey -->
+  <div class="node-label" style="left:500px; top:101px; width:68px; height:53px;">
+    <div class="line" data-edit="1">猎物</div>
+  </div>
+
+  <!-- N3: Migrations -->
+  <div class="node-label" style="left:340px; top:169px; width:116px; height:47px;">
+    <div class="line"><span data-edit="1">种群</span><span data-edit="1">迁徙</span></div>
+  </div>
+
+  <!-- N4: Environmental degradation -->
+  <div class="node-label" style="left:332px; top:264px; width:158px; height:53px;">
+    <div class="line"><span data-edit="1">生态</span><span data-edit="1">环境</span></div>
+    <div class="line" data-edit="1">退化</div>
+  </div>
+
+  <!-- N5: Retaliatory killings -->
+  <div class="node-label" style="left:184px; top:333px; width:119px; height:53px;">
+    <div class="line" data-edit="1">报复性</div>
+    <div class="line" data-edit="1">捕杀</div>
+  </div>
+
+  <!-- N6: Poaching -->
+  <div class="node-label" style="left:513px; top:328px; width:96px; height:51px;">
+    <div class="line"><span data-edit="1">非法</span><span data-edit="1">盗猎</span></div>
+  </div>
+
+  <!-- N7: Boma -->
+  <div class="node-label compact" style="left:220px; top:426px; width:74px; height:47px;">
+    <div class="line"><span data-edit="1">围栏</span><span data-edit="1">防护</span></div>
+  </div>
+
+  <!-- N8: Tourism revenue -->
+  <div class="node-label" style="left:350px; top:432px; width:90px; height:54px;">
+    <div class="line"><span data-edit="1">生态</span><span data-edit="1">旅游</span></div>
+    <div class="line" data-edit="1">收益</div>
+  </div>
+
+  <!-- N9: Anti-poaching -->
+  <div class="node-label compact" style="left:496px; top:424px; width:97px; height:48px;">
+    <div class="line" data-edit="1">反盗猎</div>
+    <div class="line" data-edit="1">巡护</div>
+  </div>
+</div>
+</body>
+</html>

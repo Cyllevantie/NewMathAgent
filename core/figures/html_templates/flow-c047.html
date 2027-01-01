@@ -1,0 +1,374 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>模型总览</title>
+<style>
+html, body { margin: 0; padding: 0; background: var(--canvas-bg, #ffffff); }
+body { -webkit-font-smoothing: antialiased; text-rendering: geometricPrecision; }
+.fig { position: relative; overflow: hidden; background: var(--canvas-bg, #ffffff); box-sizing: border-box; line-height: 1.22; color: var(--ink-primary, #1e293b); font-family: "Lexend", "Microsoft YaHei", "PingFang SC", "Noto Sans CJK SC", sans-serif; }
+.fig *, .fig *::before, .fig *::after { box-sizing: border-box; }
+.fig img { display: block; }
+.fig .svg-layer { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; overflow: visible; }
+.slot { display: inline; }
+.katex { font-size: 1em; }
+.katex-display { margin: 0; }
+</style>
+<link rel="stylesheet" href="/api/figures/html-assets/katex/katex.min.css">
+<style>
+  
+  .fig {
+    width: 1442px;
+    height: 1439px;
+    display: grid;
+    grid-template-columns: 10px 18px 42px 216px 74px 244px 72px 102px 293px 55px 258px 48px 10px;
+    grid-template-rows: 104px 188px 38px 42px 209px 37px 34px 7px 220px 6px 26px 53px 102px 55px 307px 11px;
+    background: var(--canvas-bg, #ffffff);
+    font-family: "Microsoft YaHei", "SimHei", sans-serif;
+    color: var(--ink-primary, #1e293b);
+  }
+  .fig b { font-weight: 700; }
+
+  /* ---- 标题 ---- */
+  .title {
+    grid-area: 1 / 1 / 2 / 14;
+    justify-self: start;
+    align-self: start;
+    margin-left: 607px;
+    margin-top: 7px;
+    font-size: 48px;
+    font-weight: 700;
+    line-height: 1;
+    white-space: nowrap;
+    color: var(--c1, #0071C1);
+  }
+
+  /* ---- 问题框（渐变蓝底 + 深蓝描边），内部用嵌套边界网格 ---- */
+  .pbox {
+    border: 4px solid var(--c1, #0071C1);
+    background: linear-gradient(180deg, var(--c1-soft, #E6F0FA) 0%, var(--c1-tint, #CBD8EE) 100%);
+    display: grid;
+    color: var(--c1-ink, #102850);
+  }
+  .p1 { grid-area: 2 / 4 / 3 / 8;
+    grid-template-columns: 19px 15px 19px 1fr;
+    grid-template-rows: 20px 26px 7px 32px 7px 31px 7px 32px 18px; }
+  .p2 { grid-area: 2 / 9 / 3 / 12;
+    grid-template-columns: 19px 15px 19px 1fr;
+    grid-template-rows: 20px 26px 7px 32px 7px 31px 7px 32px 18px; }
+  .p3 { grid-area: 5 / 6 / 6 / 10;
+    grid-template-columns: 19px 15px 19px 1fr;
+    grid-template-rows: 11px 27px 6px 31px 7px 32px 6px 31px 8px 32px 10px; }
+  .p4 { grid-area: 8 / 2 / 11 / 7;
+    grid-template-columns: 19px 15px 20px 1fr;
+    grid-template-rows: 43px 25px 7px 31px 7px 32px 7px 32px 41px; }
+  .p5 { grid-area: 9 / 9 / 10 / 13;
+    grid-template-columns: 19px 15px 20px 1fr;
+    grid-template-rows: 16px 26px 7px 31px 7px 31px 7px 31px 8px 31px 17px; }
+
+  .bullet { grid-area: 2 / 2 / 3 / 3; width: 15px; height: 15px; background: var(--c1, #0071C1); align-self: start; margin-top: 5px; }
+  .ptitle {
+    grid-area: 2 / 3 / 3 / 5;
+    align-self: start;
+    margin-left: 19px;
+    margin-top: -1px;
+    font-size: 26px;
+    font-weight: 700;
+    line-height: 1;
+    white-space: nowrap;
+    justify-self: start;
+  }
+  .txt {
+    grid-column: 1 / 5;
+    align-self: start;
+    margin-top: -2px;
+    font-size: 32px;
+    line-height: 1;
+    text-align: center;
+    white-space: nowrap;
+    justify-self: stretch;
+  }
+  .r1 { grid-row: 4 / 5; }
+  .r2 { grid-row: 6 / 7; }
+  .r3 { grid-row: 8 / 9; }
+  .r4 { grid-row: 10 / 11; }
+  .p1 .txt, .p2 .txt { margin-top: -3px; }
+  .p4 .ptitle { margin-left: 21px; }
+  .red { color: var(--c3, #C10000); font-weight: 700; }
+  .latin { font-family: Arial, "Microsoft YaHei", sans-serif; font-weight: 700; }
+  .tight2 { letter-spacing: -2.5px; }
+
+  /* ---- 黄色高亮结论框 ---- */
+  .yellow {
+    grid-area: 13 / 5 / 14 / 11;
+    border: 4px solid var(--c4, #B8860B);
+    background: linear-gradient(180deg, var(--c4-soft, #FFFBEE) 0%, var(--c4-tint, #FFE48C) 75%, var(--c4-tint, #FFECAC) 100%);
+    display: grid;
+    grid-template-columns: 1fr;
+    grid-template-rows: 24px 43px 27px;
+  }
+  .ytxt {
+    grid-area: 2 / 1 / 3 / 2;
+    align-self: start;
+    font-size: 43px;
+    font-weight: 700;
+    letter-spacing: -0.35px;
+    line-height: 1;
+    color: var(--c4-ink, #6B4E00);
+    text-align: center;
+    white-space: nowrap;
+  }
+
+  /* ---- 公式框 ---- */
+  .fbox {
+    grid-area: 15 / 3 / 16 / 12;
+    position: relative;
+    border: 4px solid var(--c4, #B8860B);
+    background: var(--c4-soft, #FFFBEE);
+    display: grid;
+    grid-template-columns: 1fr;
+    grid-template-rows: 1fr;
+  }
+  .formula {
+    position: absolute;
+    left: 28px;
+    top: 40px;
+    font-size: 37.3px;
+    line-height: 1;
+    white-space: nowrap;
+    color: var(--c4-ink, #6B4E00);
+  }
+  .flabel {
+    position: absolute;
+    font-size: 29px;
+    font-weight: 400;
+    line-height: 1;
+    white-space: nowrap;
+    color: var(--c4-ink, #6B4E00);
+  }
+  .fl1 { left: 733px; top: 258px; }
+  .fl2 { left: 1093px; top: 256px; }
+
+  /* ---- 连接线旁的标签与灰色斜体注释 ---- */
+  .ltag {
+    font-size: 32px;
+    font-weight: 700;
+    line-height: 1;
+    white-space: nowrap;
+    color: var(--c2-ink, #0B4F6C);
+    justify-self: start;
+    align-self: start;
+  }
+  .jichu { grid-area: 3 / 8 / 4 / 9; margin-left: -1px; margin-top: 7px; }
+  .tz1   { grid-area: 7 / 8 / 9 / 9; margin-left: 0; margin-top: 18px; }
+  .tz2   { grid-area: 9 / 8 / 11 / 9; margin-left: 0; margin-top: 207px; }
+  .model { grid-area: 14 / 8 / 15 / 9; margin-left: 42px; margin-top: 12px; }
+  .gtext {
+    font-size: 28px;
+    font-weight: 700;
+    font-style: italic;
+    line-height: 1;
+    white-space: nowrap;
+    color: var(--ink-muted, #64748b);
+    justify-self: start;
+    align-self: start;
+  }
+  .note1 { grid-area: 6 / 6 / 7 / 13; margin-left: 351px; margin-top: 8px; }
+  .note2 { grid-area: 14 / 9 / 15 / 13; margin-left: 17px; margin-top: 9px; letter-spacing: 0.15px; }
+
+  /* ---- 全画布线层：连接线 / 箭头 / 弧形符号 / 公式下花括号 ---- */
+  .wires {
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 1442px;
+    height: 1439px;
+    pointer-events: none;
+  }
+
+  /* semantic palette bindings */
+  .p1 { border-color: var(--c1, #0071C1); background: linear-gradient(180deg, var(--c1-soft, #E6F0FA) 0%, var(--c1-tint, #CBD8EE) 100%); color: var(--c1-ink, #102850); }
+.p1 .bullet { background: var(--c1, #0071C1); }
+.p1 .ptitle { color: var(--c1-ink, #102850); }
+.p1 .txt { color: var(--c1-ink, #102850); }
+.p1 .red { color: var(--c3, #C10000); }
+.p2 { border-color: var(--c2, #0B6E99); background: linear-gradient(180deg, var(--c2-soft, #EAF6FB) 0%, var(--c2-tint, #CFEAF5) 100%); color: var(--c2-ink, #0B4F6C); }
+.p2 .bullet { background: var(--c2, #0B6E99); }
+.p2 .ptitle { color: var(--c2-ink, #0B4F6C); }
+.p2 .txt { color: var(--c2-ink, #0B4F6C); }
+.p2 .red { color: var(--c3, #C10000); }
+.p3 { border-color: var(--c3, #C10000); background: linear-gradient(180deg, var(--c3-soft, #FDECEC) 0%, var(--c3-tint, #F8D2D2) 100%); color: var(--c3-ink, #7A0000); }
+.p3 .bullet { background: var(--c3, #C10000); }
+.p3 .ptitle { color: var(--c3-ink, #7A0000); }
+.p3 .txt { color: var(--c3-ink, #7A0000); }
+.p3 .red { color: var(--c3, #C10000); }
+.p4 { border-color: var(--c4, #B8860B); background: linear-gradient(180deg, var(--c4-soft, #FFFBEE) 0%, var(--c4-tint, #FFE48C) 100%); color: var(--c4-ink, #6B4E00); }
+.p4 .bullet { background: var(--c4, #B8860B); }
+.p4 .ptitle { color: var(--c4-ink, #6B4E00); }
+.p4 .txt { color: var(--c4-ink, #6B4E00); }
+.p4 .red { color: var(--c3, #C10000); }
+.p5 { border-color: var(--c4, #B8860B); background: linear-gradient(180deg, var(--c4-soft, #FFFBEE) 0%, var(--c4-tint, #FFE48C) 100%); color: var(--c4-ink, #6B4E00); }
+.p5 .bullet { background: var(--c4, #B8860B); }
+.p5 .ptitle { color: var(--c4-ink, #6B4E00); }
+.p5 .txt { color: var(--c4-ink, #6B4E00); }
+.p5 .red { color: var(--c3, #C10000); }
+.jichu { color: var(--c2-ink, #0B4F6C); }
+.tz1, .tz2 { color: var(--c3-ink, #7A0000); }
+.model { color: var(--c4-ink, #6B4E00); }
+.yellow { border-color: var(--c4, #B8860B); background: linear-gradient(180deg, var(--c4-soft, #FFFBEE) 0%, var(--c4-tint, #FFE48C) 75%, var(--c4-tint, #FFECAC) 100%); }
+.ytxt { color: var(--c4-ink, #6B4E00); }
+.fbox { border-color: var(--c4, #B8860B); background: var(--c4-soft, #FFFBEE); }
+.formula, .flabel { color: var(--c4-ink, #6B4E00); }
+.gtext { color: var(--ink-muted, #64748b); }
+</style>
+</head>
+<body>
+<div class="fig" data-template-id="fig_00174" data-source-fig="fig_00174" data-width="1442" data-height="1439" data-category="flowchart">
+
+  <header class="title" data-slot="s01"><span class="slot" spellcheck="false">模型总览</span></header>
+
+  <!-- 问题1 -->
+  <div class="pbox p1">
+    <div class="bullet" aria-hidden="true"></div>
+    <div class="ptitle" data-slot="s02"><span class="slot" spellcheck="false">问题1</span></div>
+    <div class="txt r1" data-slot="s03"><span class="slot" spellcheck="false">目标矩阵：<b>DFT矩阵</b></span></div>
+    <div class="txt r2" data-slot="s04"><span class="slot" spellcheck="false">条件：<b>满足约束1</b></span></div>
+    <div class="txt r3 red" data-slot="s05"><span class="slot" spellcheck="false">算法：C-T 基<span class="tight2">-2</span> 分解</span></div>
+  </div>
+
+  <!-- 问题2 -->
+  <div class="pbox p2">
+    <div class="bullet" aria-hidden="true"></div>
+    <div class="ptitle" data-slot="s06"><span class="slot" spellcheck="false">问题2</span></div>
+    <div class="txt r1" data-slot="s07"><span class="slot" spellcheck="false">目标矩阵：<b>DFT矩阵</b></span></div>
+    <div class="txt r2" data-slot="s08"><span class="slot" spellcheck="false">条件：<b>满足约束2</b></span></div>
+    <div class="txt r3 red" data-slot="s09"><span class="slot" spellcheck="false">算法：整数映射约束的层次分解</span></div>
+  </div>
+
+  <!-- 问题1、2 → 问题3 的连接标签 -->
+  <div class="ltag jichu" data-slot="s10"><span class="slot" spellcheck="false">基础</span></div>
+
+  <!-- 问题3 -->
+  <div class="pbox p3">
+    <div class="bullet" aria-hidden="true"></div>
+    <div class="ptitle" data-slot="s11"><span class="slot" spellcheck="false">问题3</span></div>
+    <div class="txt r1" data-slot="s12"><span class="slot" spellcheck="false">目标矩阵：<b>DFT矩阵</b></span></div>
+    <div class="txt r2" data-slot="s13"><span class="slot" spellcheck="false">条件：<b>满足约束1<span class="latin">&amp;</span>2</b></span></div>
+    <div class="txt r3 red" data-slot="s14"><span class="slot" spellcheck="false">蝶形稀疏矩阵分层量化分解算法</span></div>
+    <div class="txt r4 red" data-slot="s15"><span class="slot" spellcheck="false">遍历性定理 （解析逼近）</span></div>
+  </div>
+
+  <!-- 灰色注释：约束定义 -->
+  <div class="gtext note1" data-slot="s16"><span class="slot" spellcheck="false">*约束1：经典稀疏约束，约束2：整数为2的有限幂次</span></div>
+
+  <!-- 问题3 → 问题4、5 的连接标签 -->
+  <div class="ltag tz1" data-slot="s17"><span class="slot" spellcheck="false">拓展</span></div>
+
+  <!-- 问题4 -->
+  <div class="pbox p4">
+    <div class="bullet" aria-hidden="true"></div>
+    <div class="ptitle" data-slot="s18"><span class="slot" spellcheck="false">问题4</span></div>
+    <div class="txt r1" data-slot="s19"><span class="slot" spellcheck="false">目标矩阵：<b>蝶形矩阵</b></span></div>
+    <div class="txt r2" data-slot="s20"><span class="slot" spellcheck="false">条件：<b>满足约束1<span class="latin">&amp;</span>2</b></span></div>
+    <div class="txt r3 red" data-slot="s21"><span class="slot" spellcheck="false">丢番图逼近 （解析逼近）</span></div>
+  </div>
+
+  <!-- 问题5 -->
+  <div class="pbox p5">
+    <div class="bullet" aria-hidden="true"></div>
+    <div class="ptitle" data-slot="s22"><span class="slot" spellcheck="false">问题5</span></div>
+    <div class="txt r1" data-slot="s23"><span class="slot" spellcheck="false">目标矩阵：<b>DFT矩阵</b></span></div>
+    <div class="txt r2" data-slot="s24"><span class="slot" spellcheck="false">条件：<b>满足约束1<span class="latin">&amp;</span>2</b></span></div>
+    <div class="txt r3 red" data-slot="s25"><span class="slot" spellcheck="false">改进的固定支持矩阵量化分解</span></div>
+    <div class="txt r4 red" data-slot="s26"><span class="slot" spellcheck="false">丢番图逼近<span class="latin">+</span>遍历性定理</span></div>
+  </div>
+
+  <!-- 问题4、5 → 结论 的连接标签 -->
+  <div class="ltag tz2" data-slot="s27"><span class="slot" spellcheck="false">拓展</span></div>
+
+  <!-- 黄色结论框 -->
+  <div class="yellow">
+    <div class="ytxt" data-slot="s28"><span class="slot" spellcheck="false">任意矩阵任意精度的复整数稀疏矩阵分解</span></div>
+  </div>
+
+  <!-- 模型标签与灰色注释 -->
+  <div class="ltag model" data-slot="s29"><span class="slot" spellcheck="false">模型</span></div>
+  <div class="gtext note2" data-slot="s30"><span class="slot" spellcheck="false">*矩阵为偶数阶，还需考虑硬件复杂度</span></div>
+
+  <!-- 公式框 -->
+  <div class="fbox">
+    <div class="formula" data-slot="s31"><span class="math">\(\displaystyle \min_{\beta,\mathbf{A}_1,\cdotp\cdotp\cdotp,\mathbf{A}_k}\!\Psi\left(\mathbf{A}_1,\ldots,\mathbf{A}_K,\beta\right)\mathrel{:=}\frac{1}{2}\left\|\mathbf{F}_N-\beta\prod_{k=1}^{K}\mathbf{A}_k\right\|_F^2+\sum_{k=1}^{k}\delta_{\varepsilon_k}\left(\mathbf{A}_k\right)\)</span></div>
+    <div class="flabel fl1" data-slot="s32"><span class="slot" spellcheck="false">逼近程度</span></div>
+    <div class="flabel fl2" data-slot="s33"><span class="slot" spellcheck="false">稀疏性约束</span></div>
+  </div>
+
+  <!-- SVG wire / frame layer：坐标 = 原图像素 -->
+  <svg data-edit="illustration" class="wires" viewBox="0 0 1442 1439" xmlns="http://www.w3.org/2000/svg">
+    <defs>
+      <g id="curlArrow" fill="none" stroke="var(--c1, #0071C1)" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M 7 3.2 C 3.2 3.2 1.3 6.2 1.3 8.8 C 1.3 11 2.9 12.2 5.6 12.2 H 46.2"/>
+        <path d="M 37.8 1.2 C 41 6 44 9.4 47.6 12.2 C 44 15.2 41 19 37.8 23.2"/>
+      </g>
+    </defs>
+
+    <!-- 连接线（黑，4px）与实心三角箭头 -->
+    <g fill="var(--c2, #0B6E99)" stroke="none">
+      <!-- 问题1、2 → 问题3 -->
+      <rect x="371" y="292" width="4" height="42"/>
+      <rect x="1079" y="292" width="4" height="42"/>
+      <rect x="371" y="330" width="712" height="4"/>
+      <rect x="713" y="332" width="4" height="26"/>
+      <polygon points="707.5,357 723.5,357 715.5,372"/>
+
+      <!-- 问题3 → 问题4、5 -->
+      <rect x="305" y="618" width="802" height="4"/>
+      <rect x="305" y="618" width="4" height="22"/>
+      <polygon points="299,639 315,639 307,652"/>
+      <rect x="1103" y="618" width="4" height="27"/>
+      <polygon points="1097,644 1113,644 1105,659"/>
+
+      <!-- 问题4、5 → 结论框 -->
+      <rect x="305" y="885" width="4" height="30"/>
+      <rect x="1103" y="879" width="4" height="36"/>
+      <rect x="305" y="911" width="802" height="4"/>
+      <rect x="704" y="911" width="4" height="39"/>
+      <polygon points="698,949 714,949 706,964"/>
+
+      <!-- 公式框 → 结论框（向上箭头） -->
+      <rect x="704" y="1079" width="4" height="42"/>
+      <polygon points="698,1079.5 714,1079.5 706,1066"/>
+    </g>
+
+    <!-- 问题框内的弧形箭头符号（每个框左侧） -->
+    <g>
+      <use href="#curlArrow" transform="translate(121 243)"/>
+      <use href="#curlArrow" transform="translate(798 243)"/>
+      <use href="#curlArrow" transform="translate(411 517)"/>
+      <use href="#curlArrow" transform="translate(28 815)"/>
+      <use href="#curlArrow" transform="translate(816 820)"/>
+    </g>
+
+    <!-- 公式下方大括号 -->
+    <g fill="none" stroke="var(--c4, #B8860B)" stroke-width="4" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M 657 1335 C 657 1346 663 1352 674 1352 H 814 Q 828 1352 828 1370 Q 828 1352 842 1352 H 982 C 993 1352 999 1346 999 1335"/>
+      <path d="M 1069 1335 C 1069 1346 1075 1352 1086 1352 H 1185 Q 1199.5 1352 1199.5 1370 Q 1199.5 1352 1214 1352 H 1313 C 1324 1352 1329 1346 1329 1335"/>
+    </g>
+  </svg>
+</div>
+<script src="/api/figures/html-assets/katex/katex.min.js"></script>
+<script src="/api/figures/html-assets/katex/contrib/auto-render.min.js"></script>
+<script>
+  document.addEventListener("DOMContentLoaded", function () {
+    if (window.renderMathInElement) {
+      renderMathInElement(document.querySelector(".fig"), {
+        delimiters: [
+          {left: "\\(", right: "\\)", display: false},
+          {left: "$$", right: "$$", display: true}
+        ],
+        throwOnError: false
+      });
+    }
+  });
+</script>
+</body>
+</html>

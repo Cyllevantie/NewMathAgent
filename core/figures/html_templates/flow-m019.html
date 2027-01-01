@@ -1,0 +1,525 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>flow-m019 多物理场电热动力学与负阻抗反馈架构图</title>
+<style>
+  :root {
+    --canvas-bg: #FFFFFF;
+    --ink-primary: #141414;
+    --ink-secondary: #3C3C3C;
+    --ink-muted: #595959;
+    --grid-line: #CCCCCC;
+
+    --c1: #D99242;
+    --c1-soft: #F9E8CE;
+    --c1-tint: #F5C78D;
+    --c1-ink: #141414;
+
+    --c2: #4A90B8;
+    --c2-soft: #E8F4FA;
+    --c2-tint: #B0D5E7;
+    --c2-ink: #141414;
+
+    --c3: #C9B236;
+    --c3-soft: #FCF8DB;
+    --c3-tint: #F5EB9F;
+    --c3-ink: #141414;
+
+    --c4: #6D9B59;
+    --c4-soft: #DCEAD3;
+    --c4-tint: #B2D1A3;
+    --c4-ink: #141414;
+
+    --c5: #A20908;
+    --c5-soft: #F9D3D2;
+    --c5-tint: #EF918B;
+    --c5-ink: #8E1110;
+
+    --c6: #7A7A76;
+    --c6-soft: #EFEFEB;
+    --c6-tint: #D3D3CF;
+    --c6-ink: #141414;
+  }
+
+  * {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+  }
+
+  body {
+    background: #FFFFFF;
+    font-family: "Calibri", "Arial", "Noto Sans SC", "Microsoft YaHei", "PingFang SC", sans-serif;
+    display: flex;
+    justify-content: center;
+    align-items: flex-start;
+  }
+
+  .fig {
+    position: relative;
+    width: 800px;
+    height: 536px;
+    background: var(--canvas-bg);
+    overflow: hidden;
+    box-sizing: border-box;
+    color: var(--ink-primary);
+  }
+
+  /* Main Title */
+  .fig-title {
+    position: absolute;
+    left: 10px;
+    top: 4px;
+    width: 780px;
+    height: 26px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 17.5px;
+    font-weight: 700;
+    letter-spacing: 0.2px;
+    color: var(--ink-primary);
+    z-index: 4;
+  }
+
+  /* SVG Layers */
+  .shape-layer,
+  .wire-layer,
+  .overlay-layer {
+    position: absolute;
+    inset: 0;
+    width: 800px;
+    height: 536px;
+    pointer-events: none;
+  }
+  .shape-layer { z-index: 1; }
+  .wire-layer { z-index: 2; }
+  .overlay-layer { z-index: 5; }
+
+  /* Zones */
+  .zone {
+    position: absolute;
+    border-radius: 10px;
+    border: 1.2px dashed var(--ink-secondary);
+    z-index: 0;
+    overflow: visible;
+  }
+
+  .zone-load { background: var(--c6-soft); }
+  .zone-core { background: var(--c1-soft); }
+  .zone-green { background: var(--c4-soft); }
+  .zone-red { background: var(--c5-soft); }
+
+  .zone-header {
+    position: absolute;
+    left: -1.2px;
+    right: -1.2px;
+    top: -1.2px;
+    height: 24px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 14.5px;
+    font-weight: 700;
+    letter-spacing: 0.1px;
+    border: 1.2px solid var(--ink-secondary);
+    border-radius: 9px;
+    color: var(--ink-primary);
+  }
+
+  .zone-load .zone-header,
+  .zone-core .zone-header {
+    background: var(--c1-tint);
+    color: var(--c1-ink);
+  }
+
+  .zone-green .zone-header {
+    background: var(--c4-tint);
+    color: var(--c4-ink);
+  }
+
+  .zone-red .zone-header {
+    background: var(--c5-tint);
+    color: var(--ink-primary);
+  }
+
+  /* Rectangular Nodes */
+  .node {
+    position: absolute;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    border-radius: 5px;
+    border: 1.2px solid var(--ink-secondary);
+    padding: 1px 4px;
+    line-height: 1.15;
+    z-index: 3;
+  }
+
+  .node-gray {
+    background: var(--c6-tint);
+    color: var(--c6-ink);
+  }
+
+  .node-blue {
+    background: var(--c2-tint);
+    color: var(--c2-ink);
+  }
+
+  .node-task {
+    background: var(--c2-tint);
+    color: var(--c2-ink);
+    border-radius: 12px;
+    line-height: 1.24;
+  }
+
+  .node-line {
+    font-size: 14.5px;
+    font-weight: 400;
+    color: inherit;
+    white-space: nowrap;
+  }
+
+  .node-line-bold {
+    font-size: 14.5px;
+    font-weight: 700;
+    color: inherit;
+    white-space: nowrap;
+  }
+
+  /* Parallelogram text overlay */
+  .para-text {
+    position: absolute;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    line-height: 1.15;
+    color: var(--c3-ink);
+    z-index: 3;
+    pointer-events: auto;
+  }
+
+  .para-text .node-line {
+    font-size: 14.5px;
+    font-weight: 400;
+    color: var(--c3-ink);
+  }
+
+  /* Wire labels */
+  .wire-label {
+    position: absolute;
+    font-size: 14.5px;
+    font-weight: 400;
+    text-align: center;
+    line-height: 1.15;
+    z-index: 4;
+  }
+
+  .wire-label-k {
+    color: var(--ink-primary);
+  }
+
+  .wire-label-fb {
+    color: var(--c5-ink);
+    font-weight: 500;
+    line-height: 1.2;
+    white-space: nowrap;
+  }
+
+  sub, sup {
+    font-size: 14.2px;
+    line-height: 0;
+    position: relative;
+    vertical-align: baseline;
+  }
+  sub { bottom: -0.22em; }
+  sup { top: -0.34em; }
+</style>
+</head>
+<body>
+<div class="fig">
+
+  <!-- Figure Title -->
+  <div class="fig-title" data-edit="1">HETD：混合电-热动力学耦合模型架构（含 CPL 负阻抗反馈）</div>
+
+  <!-- ========== ZONES (Layer 0) ========== -->
+  <!-- Row 1, Left: Load Model -->
+  <div class="zone zone-load" style="left:10px; top:34px; width:526px; height:158px;">
+    <div class="zone-header" data-edit="1">负荷子模型（组件级物理建模）</div>
+  </div>
+
+  <!-- Row 1, Right: Environmental Inputs -->
+  <div class="zone zone-green" style="left:544px; top:34px; width:246px; height:158px;">
+    <div class="zone-header" data-edit="1">环境输入边界（热边界条件）</div>
+  </div>
+
+  <!-- Row 2, Left: HETM Core Dynamics -->
+  <div class="zone zone-core" style="left:10px; top:200px; width:432px; height:196px;">
+    <div class="zone-header" data-edit="1">HETM 核心动力学（电-热-化学多场耦合）</div>
+  </div>
+
+  <!-- Row 2, Right: CPL Instability Loop -->
+  <div class="zone zone-red" style="left:454px; top:200px; width:336px; height:158px;">
+    <div class="zone-header" data-edit="1">CPL 失稳反馈环（负阻抗特性）</div>
+  </div>
+
+  <!-- Row 3, Left: Scenarios -->
+  <div class="zone zone-green" style="left:10px; top:414px; width:252px; height:110px;">
+    <div class="zone-header" data-edit="1">仿真工况（评估任务）</div>
+  </div>
+
+  <!-- Row 3, Center: Optimization -->
+  <div class="zone zone-green" style="left:274px; top:414px; width:222px; height:110px;">
+    <div class="zone-header" data-edit="1">调控优化（干预策略）</div>
+  </div>
+
+  <!-- Row 3, Right: Output Logic -->
+  <div class="zone zone-green" style="left:526px; top:366px; width:264px; height:158px;">
+    <div class="zone-header" data-edit="1">输出判定逻辑（截止与 TTE）</div>
+  </div>
+
+  <!-- ========== SVG PARALLELOGRAM SHAPES (Layer 1) ========== -->
+  <svg class="shape-layer" viewBox="0 0 800 536" xmlns="http://www.w3.org/2000/svg">
+    <!-- 1A: Total System Power -->
+    <polygon points="406,104 528,104 516,147 394,147" fill="var(--c3-tint)" stroke="var(--ink-secondary)" stroke-width="1.2" stroke-linejoin="miter"/>
+
+    <!-- 1B: Arrhenius Effect -->
+    <polygon points="572,149 754,149 742,187 560,187" fill="var(--c3-tint)" stroke="var(--ink-secondary)" stroke-width="1.2" stroke-linejoin="miter"/>
+
+    <!-- 2A: SOC Estimation -->
+    <polygon points="46,344 182,344 170,386 34,386" fill="var(--c3-tint)" stroke="var(--ink-secondary)" stroke-width="1.2" stroke-linejoin="miter"/>
+
+    <!-- 2A: Non-Linear OCV Map -->
+    <polygon points="248,344 384,344 372,386 236,386" fill="var(--c3-tint)" stroke="var(--ink-secondary)" stroke-width="1.2" stroke-linejoin="miter"/>
+
+    <!-- 2B: Current Demand I(t) -->
+    <polygon points="522,266 678,266 666,304 510,304" fill="var(--c3-tint)" stroke="var(--ink-secondary)" stroke-width="1.2" stroke-linejoin="miter"/>
+
+    <!-- 3B: Predictive Current Limiting -->
+    <polygon points="296,447 380,447 366,513 282,513" fill="var(--c3-tint)" stroke="var(--ink-secondary)" stroke-width="1.2" stroke-linejoin="miter"/>
+
+    <!-- 3B: RRC Tail Alignment -->
+    <polygon points="400,447 484,447 470,513 386,513" fill="var(--c3-tint)" stroke="var(--ink-secondary)" stroke-width="1.2" stroke-linejoin="miter"/>
+
+    <!-- 3C: Vterm Calc -->
+    <polygon points="550,400 770,400 758,429 538,429" fill="var(--c3-tint)" stroke="var(--ink-secondary)" stroke-width="1.2" stroke-linejoin="miter"/>
+  </svg>
+
+  <!-- ========== SVG CONNECTORS & ARROWS (Layer 2) ========== -->
+  <svg class="wire-layer" viewBox="0 0 800 536" xmlns="http://www.w3.org/2000/svg">
+    <defs>
+      <marker id="arrDark" viewBox="0 0 10 10" refX="8.6" refY="5" markerWidth="5.8" markerHeight="5.8" orient="auto-start-reverse">
+        <path d="M 0 1.4 L 9.5 5 L 0 8.6 z" fill="var(--ink-primary)"/>
+      </marker>
+    </defs>
+
+    <!-- === Zone 1A Internal Connectors === -->
+    <!-- Left gray boxes -> middle blue boxes -->
+    <line x1="143" y1="82.5" x2="166" y2="82.5" stroke="var(--ink-primary)" stroke-width="1.3"/>
+    <path d="M 143,95 L 154,95 L 154,156 L 143,156" fill="none" stroke="var(--ink-primary)" stroke-width="1.3"/>
+    <line x1="154" y1="125.5" x2="166" y2="125.5" stroke="var(--ink-primary)" stroke-width="1.3"/>
+    <line x1="143" y1="168.5" x2="166" y2="168.5" stroke="var(--ink-primary)" stroke-width="1.3"/>
+
+    <!-- Middle blue boxes -> Total System Power -->
+    <path d="M 342,82.5 L 368,82.5 L 368,168.5 L 342,168.5" fill="none" stroke="var(--ink-primary)" stroke-width="1.3"/>
+    <line x1="342" y1="125.5" x2="398" y2="125.5" stroke="var(--ink-primary)" stroke-width="1.3" marker-end="url(#arrDark)"/>
+
+    <!-- === Zone 1B Internal Connectors === -->
+    <line x1="660" y1="88" x2="660" y2="98.5" stroke="var(--ink-primary)" stroke-width="1.3" marker-end="url(#arrDark)"/>
+    <line x1="660" y1="137" x2="660" y2="147.5" stroke="var(--ink-primary)" stroke-width="1.3" marker-end="url(#arrDark)"/>
+
+    <!-- === Zone 2A Internal Connectors === -->
+    <!-- KiBaM -> Available Well & Bound Well -->
+    <line x1="53" y1="267" x2="53" y2="280.5" stroke="var(--ink-primary)" stroke-width="1.3" marker-end="url(#arrDark)"/>
+    <line x1="173" y1="267" x2="173" y2="280.5" stroke="var(--ink-primary)" stroke-width="1.3" marker-end="url(#arrDark)"/>
+    <!-- Bidirectional diffusion arrow y1 <-> y2 -->
+    <line x1="88" y1="301" x2="138" y2="301" stroke="var(--ink-primary)" stroke-width="1.3" marker-start="url(#arrDark)" marker-end="url(#arrDark)"/>
+
+    <!-- 2nd-Order ECM -> Impedance Network -->
+    <line x1="323" y1="267" x2="323" y2="280.5" stroke="var(--ink-primary)" stroke-width="1.3" marker-end="url(#arrDark)"/>
+
+    <!-- Impedance Network left -> KiBaM right -->
+    <path d="M 234,301 L 220,301 L 220,248.5 L 207.5,248.5" fill="none" stroke="var(--ink-primary)" stroke-width="1.3" marker-end="url(#arrDark)"/>
+
+    <!-- y1, y2 & Impedance Network -> SOC Estimation -->
+    <path d="M 53,320 L 53,328 L 173,328 L 173,320" fill="none" stroke="var(--ink-primary)" stroke-width="1.3"/>
+    <path d="M 323,320 L 323,334 L 113,334" fill="none" stroke="var(--ink-primary)" stroke-width="1.3"/>
+    <line x1="113" y1="328" x2="113" y2="342.5" stroke="var(--ink-primary)" stroke-width="1.3" marker-end="url(#arrDark)"/>
+
+    <!-- SOC Estimation -> Non-Linear OCV Map -->
+    <line x1="176" y1="365" x2="240" y2="365" stroke="var(--ink-primary)" stroke-width="1.3" marker-end="url(#arrDark)"/>
+
+    <!-- === Zone 2B Internal Connectors === -->
+    <line x1="596" y1="254" x2="596" y2="264.5" stroke="var(--ink-primary)" stroke-width="1.3" marker-end="url(#arrDark)"/>
+    <line x1="596" y1="304" x2="596" y2="314.5" stroke="var(--ink-primary)" stroke-width="1.3" marker-end="url(#arrDark)"/>
+
+    <!-- BOLD Negative Impedance Voltage Feedback Loop (broken cleanly around text label) -->
+    <path d="M 676,334.5 L 724,334.5 L 724,307" fill="none" stroke="var(--c5)" stroke-width="4.2" stroke-linejoin="miter"/>
+    <path d="M 724,264 L 724,242 L 689,242" fill="none" stroke="var(--c5)" stroke-width="4.2" stroke-linejoin="miter"/>
+    <polygon points="676,242 692,233.5 692,250.5" fill="var(--c5)"/>
+
+    <!-- === Zone 3C Internal Connectors === -->
+    <line x1="654" y1="429" x2="654" y2="441.5" stroke="var(--ink-primary)" stroke-width="1.3" marker-end="url(#arrDark)"/>
+    <line x1="654" y1="469" x2="654" y2="483.5" stroke="var(--ink-primary)" stroke-width="1.3" marker-end="url(#arrDark)"/>
+
+    <!-- === INTER-ZONE CONNECTORS (EXACT 1:1 ORIGINAL TOPOLOGY) === -->
+    <!-- 1. Total System Power bottom -> straight down inside Zone 2B left -> right into PMIC -->
+    <path d="M 462,147 L 462,242 L 514.5,242" fill="none" stroke="var(--ink-primary)" stroke-width="1.3" marker-end="url(#arrDark)"/>
+
+    <!-- 2. 2nd-Order ECM right -> down -> Impedance Network right (with T-junction from Current Demand left) -->
+    <path d="M 412,248.5 L 428,248.5 L 428,301 L 413.5,301" fill="none" stroke="var(--ink-primary)" stroke-width="1.3" marker-end="url(#arrDark)"/>
+    <line x1="516" y1="285" x2="428" y2="285" stroke="var(--ink-primary)" stroke-width="1.3"/>
+
+    <!-- 3. Non-Linear OCV Map right -> vertical trunk x=504 -> UP to Vterm & DOWN to Vterm Calc -->
+    <line x1="378" y1="365" x2="504" y2="365" stroke="var(--ink-primary)" stroke-width="1.3"/>
+    <path d="M 504,365 L 504,334.5 L 514.5,334.5" fill="none" stroke="var(--ink-primary)" stroke-width="1.3" marker-end="url(#arrDark)"/>
+    <path d="M 504,365 L 504,414.5 L 542.5,414.5" fill="none" stroke="var(--ink-primary)" stroke-width="1.3" marker-end="url(#arrDark)"/>
+
+    <!-- 4. Scenarios & Optimization top stems -> horizontal bus y=405 -> vertical trunk x=504 -->
+    <path d="M 136,414 L 136,405 L 504,405" fill="none" stroke="var(--ink-primary)" stroke-width="1.3"/>
+    <line x1="385" y1="414" x2="385" y2="405" stroke="var(--ink-primary)" stroke-width="1.3"/>
+
+    <!-- 5. RRC Tail Alignment right edge -> step right & UP into Vterm Calc input wire -->
+    <path d="M 477,480 L 514,480 L 514,414.5" fill="none" stroke="var(--ink-primary)" stroke-width="1.3"/>
+
+    <!-- 6. Vterm Calc right -> far-right interior thermal feedback wire -> Heat Generation Q right -->
+    <path d="M 764,414.5 L 779,414.5 L 779,118.5 L 745.5,118.5" fill="none" stroke="var(--ink-primary)" stroke-width="1.3" stroke-linejoin="miter" marker-end="url(#arrDark)"/>
+  </svg>
+
+  <!-- ========== NODES & LABELS (Layer 3) ========== -->
+
+  <!-- Row 1, Left: Load Model -->
+  <div class="node node-gray" style="left:19px; top:64px; width:124px; height:42px;">
+    <div class="node-line" data-edit="1">用户行为特征</div>
+    <div class="node-line" data-edit="1">(工况/时变负载)</div>
+  </div>
+  <div class="node node-gray" style="left:19px; top:145px; width:124px; height:42px;">
+    <div class="node-line" data-edit="1">外部信号输入</div>
+    <div class="node-line" data-edit="1">(通信/环境强度)</div>
+  </div>
+
+  <div class="node node-blue" style="left:166px; top:64px; width:176px; height:37px;">
+    <div class="node-line" data-edit="1">核心计算模块</div>
+    <div class="node-line" data-edit="1">(DVFS: P ∝ f³)</div>
+  </div>
+  <div class="node node-blue" style="left:166px; top:107px; width:176px; height:37px;">
+    <div class="node-line" data-edit="1">显示交互单元</div>
+    <div class="node-line" data-edit="1">(能效衰减特性)</div>
+  </div>
+  <div class="node node-blue" style="left:166px; top:150px; width:176px; height:37px;">
+    <div class="node-line" data-edit="1">通信射频模块</div>
+    <div class="node-line" data-edit="1">(RRC 尾态能耗)</div>
+  </div>
+
+  <div class="para-text" style="left:404px; top:104px; width:114px; height:43px;">
+    <div class="node-line" data-edit="1">系统总功率</div>
+    <div class="node-line" data-edit="1">(P<sub>sys</sub>)</div>
+  </div>
+
+  <!-- Row 1, Right: Environmental Inputs -->
+  <div class="node node-gray" style="left:576px; top:64px; width:168px; height:24px;">
+    <div class="node-line" data-edit="1">环境温度 (T<sub>amb</sub>)</div>
+  </div>
+  <div class="node node-blue" style="left:576px; top:100px; width:168px; height:37px;">
+    <div class="node-line" data-edit="1">系统产热 Q</div>
+    <div class="node-line" data-edit="1">(焦耳热 + 熵热)</div>
+  </div>
+  <div class="para-text" style="left:572px; top:149px; width:170px; height:38px;">
+    <div class="node-line" data-edit="1">阿伦尼乌斯效应</div>
+    <div class="node-line" data-edit="1">(速率 k(T), 内阻 R(T))</div>
+  </div>
+
+  <!-- Row 2, Left: HETM Core Dynamics -->
+  <div class="node node-blue" style="left:20px; top:230px; width:186px; height:37px;">
+    <div class="node-line" data-edit="1">改进 KiBaM 模型</div>
+    <div class="node-line" data-edit="1">(扩散机理)</div>
+  </div>
+  <div class="node node-blue" style="left:234px; top:230px; width:178px; height:37px;">
+    <div class="node-line" data-edit="1">二阶等效电路 ECM</div>
+    <div class="node-line" data-edit="1">(极化动态)</div>
+  </div>
+
+  <div class="node node-gray" style="left:20px; top:282px; width:66px; height:38px;">
+    <div class="node-line" data-edit="1">可用阱</div>
+    <div class="node-line" data-edit="1">(y₁)</div>
+  </div>
+  <div class="wire-label wire-label-k" style="left:86px; top:281px; width:54px;" data-edit="1">扩散</div>
+  <div class="wire-label wire-label-k" style="left:86px; top:305px; width:54px;" data-edit="1">k</div>
+  <div class="node node-gray" style="left:140px; top:282px; width:66px; height:38px;">
+    <div class="node-line" data-edit="1">束缚阱</div>
+    <div class="node-line" data-edit="1">(y₂)</div>
+  </div>
+
+  <div class="node node-gray" style="left:234px; top:282px; width:178px; height:38px;">
+    <div class="node-line" data-edit="1">多阶阻抗网络</div>
+    <div class="node-line" data-edit="1">(R₀, R₁C₁, R₂C₂)</div>
+  </div>
+
+  <div class="para-text" style="left:44px; top:344px; width:128px; height:42px;">
+    <div class="node-line" data-edit="1">SOC 状态估计</div>
+    <div class="node-line" data-edit="1">(EKF 滤波)</div>
+  </div>
+  <div class="para-text" style="left:246px; top:344px; width:128px; height:42px;">
+    <div class="node-line" data-edit="1">非线性映射</div>
+    <div class="node-line" data-edit="1">(OCV 曲线)</div>
+  </div>
+
+  <!-- Row 2, Right: CPL Instability Loop -->
+  <div class="node node-blue" style="left:516px; top:230px; width:160px; height:24px;">
+    <div class="node-line" data-edit="1">PMIC / CPL 功率变换</div>
+  </div>
+  <div class="para-text" style="left:518px; top:266px; width:152px; height:38px;">
+    <div class="node-line" data-edit="1">需求电流求解</div>
+    <div class="node-line" data-edit="1">I(t) = P<sub>sys</sub> / V<sub>term</sub></div>
+  </div>
+  <div class="node node-gray" style="left:516px; top:316px; width:160px; height:37px;">
+    <div class="node-line" data-edit="1">端电压 V<sub>term</sub></div>
+    <div class="node-line" data-edit="1">(系统反馈输入)</div>
+  </div>
+
+  <div class="wire-label wire-label-fb" style="left:679px; top:268px; width:90px;" data-edit="1">电压反馈<br>(失稳机理源)</div>
+
+  <!-- Row 3, Left: Scenarios -->
+  <div class="node node-task" style="left:20px; top:446px; width:110px; height:68px;">
+    <div class="node-line-bold" data-edit="1">任务 A：</div>
+    <div class="node-line" data-edit="1">低温通勤工况</div>
+    <div class="node-line" data-edit="1">(高内阻, 低温)</div>
+  </div>
+  <div class="node node-task" style="left:142px; top:446px; width:110px; height:68px;">
+    <div class="node-line-bold" data-edit="1">任务 B：</div>
+    <div class="node-line" data-edit="1">高载高耗工况</div>
+    <div class="node-line" data-edit="1">(热失控风险)</div>
+  </div>
+
+  <!-- Row 3, Center: Optimization -->
+  <div class="para-text" style="left:294px; top:447px; width:74px; height:66px;">
+    <div class="node-line" data-edit="1">预测性<br>限流<br>调控</div>
+  </div>
+  <div class="para-text" style="left:398px; top:447px; width:74px; height:66px;">
+    <div class="node-line" data-edit="1">RRC 尾态<br>对齐优化</div>
+  </div>
+
+  <!-- Row 3, Right: Output Logic -->
+  <div class="para-text" style="left:548px; top:400px; width:212px; height:29px;">
+    <div class="node-line" data-edit="1">V<sub>term</sub> 计算 (V<sub>OCV</sub> − I·R<sub>total</sub>)</div>
+  </div>
+  <div class="node node-blue" style="left:536px; top:443px; width:236px; height:26px;">
+    <div class="node-line" data-edit="1">停机判定 (V &lt; V<sub>cutoff</sub>)</div>
+  </div>
+  <div class="node node-gray" style="left:536px; top:485px; width:236px; height:27px;">
+    <div class="node-line" data-edit="1">最终输出：TTE (剩余续航时间)</div>
+  </div>
+
+  <!-- ========== SVG OVERLAY (Layer 5: Signature Red Emphasis Oval) ========== -->
+  <svg class="overlay-layer" viewBox="0 0 800 536" xmlns="http://www.w3.org/2000/svg">
+    <ellipse cx="654" cy="498.5" rx="131" ry="23" fill="none" stroke="var(--c5)" stroke-width="3.6"/>
+  </svg>
+
+</div>
+</body>
+</html>

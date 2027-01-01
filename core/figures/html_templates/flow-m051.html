@@ -1,0 +1,338 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>动力学建模与反馈稳定性分析流程图</title>
+<style>
+  :root {
+    --canvas-bg: #FFFFFF;
+    --ink-primary: #111111;
+    --ink-secondary: #333333;
+    --ink-muted: #555555;
+    --grid-line: #CCCCCC;
+
+    /* c1: Vivid Academic Red (Base Logistic & BFM Dynamics) */
+    --c1: #F50A14;
+    --c1-soft: #FFF2F2;
+    --c1-tint: #FFCCCC;
+    --c1-ink: #A80008;
+
+    /* c2: Academic Orange (Parameter Determination & Multi-Agent Nodes) */
+    --c2: #FF9900;
+    --c2-soft: #FFF7EB;
+    --c2-tint: #FFE0B2;
+    --c2-ink: #B36800;
+
+    /* c3: Leaf Green (Stability Boxes, Feedback Fork & Circular Halo) */
+    --c3: #6AA84F;
+    --c3-soft: #F1F9EE;
+    --c3-tint: #BFF5A9;
+    --c3-ink: #246B38;
+
+    /* c4: Royal Blue (Sensitivity Analysis & Intervention Strategies) */
+    --c4: #3B78D7;
+    --c4-soft: #EEF4FC;
+    --c4-tint: #C7DBF7;
+    --c4-ink: #1E4D96;
+
+    /* c5: Deep Teal (Feedback Model Display Heading) */
+    --c5: #008080;
+    --c5-soft: #EAF5F5;
+    --c5-tint: #B3DDDD;
+    --c5-ink: #005555;
+
+    /* c6: Olive Gold (Interactions Display Heading) */
+    --c6: #C4C400;
+    --c6-soft: #FAFCE6;
+    --c6-tint: #ECEE99;
+    --c6-ink: #808000;
+  }
+
+  * {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+  }
+
+  html, body {
+    background: var(--canvas-bg);
+    font-family: "Times New Roman", "Noto Serif SC", "Source Han Serif SC", "STSong", "SimSun", Georgia, serif;
+    color: var(--ink-primary);
+  }
+
+  .fig {
+    position: relative;
+    width: 800px;
+    height: 508px;
+    background: var(--canvas-bg);
+    overflow: hidden;
+  }
+
+  .svg-layer {
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 800px;
+    height: 508px;
+    pointer-events: none;
+  }
+
+  .svg-halo  { z-index: 1; }
+  .svg-lines { z-index: 3; }
+
+  /* Sharp 90-degree LaTeX/TikZ academic boxes */
+  .node {
+    position: absolute;
+    z-index: 5;
+    background: transparent;
+    border-radius: 0px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    padding: 0 6px;
+    font-size: 17px;
+    font-weight: 400;
+    line-height: 1.15;
+    color: var(--ink-primary);
+    white-space: nowrap;
+  }
+
+  .node-c1 {
+    border: 1.4px solid var(--c1);
+    background: var(--canvas-bg);
+  }
+
+  .node-c2 {
+    border: 1.4px solid var(--c2);
+    background: var(--canvas-bg);
+  }
+
+  .node-c3 {
+    border: 1.4px solid var(--c3);
+    background: transparent;
+  }
+
+  .node-c4 {
+    border: 1.4px solid var(--c4);
+    background: var(--canvas-bg);
+  }
+
+  .node-bar {
+    font-size: 14.5px;
+    font-weight: 400;
+    line-height: 1;
+    padding: 0 6px;
+  }
+
+  /* Mathematical italic symbols */
+  .math-sym {
+    font-family: "Times New Roman", Georgia, serif;
+    font-style: italic;
+    font-size: 20px;
+    font-weight: 400;
+    color: var(--ink-primary);
+    line-height: 1;
+  }
+
+  .math-sym sub {
+    font-style: italic;
+    font-size: 14.5px;
+    vertical-align: -3px;
+    line-height: 0;
+  }
+
+  .math-inline {
+    font-family: "Times New Roman", Georgia, serif;
+    font-style: italic;
+    margin: 0 4px;
+  }
+
+  /* Bare floating serif display headings (no pill / no border) */
+  .heading-inter {
+    position: absolute;
+    z-index: 6;
+    left: 440px;
+    top: 86px;
+    width: 242px;
+    height: 48px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-family: "Times New Roman", "Noto Serif SC", "Source Han Serif SC", "STSong", "SimSun", Georgia, serif;
+    font-size: 32px;
+    font-weight: 700;
+    font-style: italic;
+    letter-spacing: 8px;
+    padding-left: 8px;
+    color: var(--c6);
+    line-height: 1;
+    white-space: nowrap;
+  }
+
+  .heading-feedback {
+    position: absolute;
+    z-index: 6;
+    left: 468px;
+    top: 369px;
+    width: 186px;
+    height: 31px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-family: "Times New Roman", "Noto Serif SC", "Source Han Serif SC", "STSong", "SimSun", Georgia, serif;
+    font-size: 24px;
+    font-weight: 700;
+    letter-spacing: 3px;
+    padding-left: 3px;
+    color: var(--c5);
+    line-height: 1;
+    white-space: nowrap;
+  }
+</style>
+</head>
+<body>
+<div class="fig">
+
+  <!-- Layer 1: Single Large Clockwise Light-Green Circular Feedback Arrow (Behind Green Boxes) -->
+  <svg class="svg-layer svg-halo" viewBox="0 0 800 508" xmlns="http://www.w3.org/2000/svg">
+    <path d="M 717.9 427.5
+             A 189 116.5 0 1 1 754 359
+             L 782 359
+             L 727.5 406
+             L 673 359
+             L 701 359
+             A 136 82.5 0 1 0 675.0 407.5
+             Z"
+          fill="var(--c3-tint)" fill-opacity="0.92"/>
+  </svg>
+
+  <!-- Layer 3: Dashed Frame, Crisp LaTeX/TikZ Arrows, and Thin Serif Plus Signs -->
+  <svg class="svg-layer svg-lines" viewBox="0 0 800 508" xmlns="http://www.w3.org/2000/svg">
+    <defs>
+      <!-- Classic TikZ stealth sharp dart arrowheads -->
+      <marker id="arr-c1" viewBox="0 0 10 8" refX="9" refY="4" markerWidth="7.5" markerHeight="6" orient="auto">
+        <path d="M 0.5 0.7 L 9.5 4 L 0.5 7.3 L 2.8 4 Z" fill="var(--c1)"/>
+      </marker>
+      <marker id="arr-c2" viewBox="0 0 10 8" refX="9" refY="4" markerWidth="7.5" markerHeight="6" orient="auto">
+        <path d="M 0.5 0.7 L 9.5 4 L 0.5 7.3 L 2.8 4 Z" fill="var(--c2)"/>
+      </marker>
+      <marker id="arr-c3" viewBox="0 0 10 8" refX="9" refY="4" markerWidth="7.5" markerHeight="6" orient="auto">
+        <path d="M 0.5 0.7 L 9.5 4 L 0.5 7.3 L 2.8 4 Z" fill="var(--c3)"/>
+      </marker>
+      <marker id="arr-c4" viewBox="0 0 10 8" refX="9" refY="4" markerWidth="7.5" markerHeight="6" orient="auto">
+        <path d="M 0.5 0.7 L 9.5 4 L 0.5 7.3 L 2.8 4 Z" fill="var(--c4)"/>
+      </marker>
+      <marker id="arr-ink" viewBox="0 0 10 8" refX="9" refY="4" markerWidth="7.5" markerHeight="6" orient="auto">
+        <path d="M 0.5 0.7 L 9.5 4 L 0.5 7.3 L 2.8 4 Z" fill="var(--ink-primary)"/>
+      </marker>
+    </defs>
+
+    <!-- ONLY outer container in the diagram: Top-Right Black Dashed Sharp Rectangle -->
+    <rect x="381" y="20" width="360" height="181"
+          fill="none" stroke="var(--ink-primary)" stroke-width="1.15" stroke-dasharray="5.5 3"/>
+
+    <!-- Top-Left Red Thin '+' Signs -->
+    <g stroke="var(--c1)" stroke-width="1.25" stroke-linecap="butt">
+      <line x1="84" y1="105" x2="101" y2="105"/>
+      <line x1="92.5" y1="96.5" x2="92.5" y2="113.5"/>
+      <line x1="277" y1="105" x2="294" y2="105"/>
+      <line x1="285.5" y1="96.5" x2="285.5" y2="113.5"/>
+    </g>
+
+    <!-- Top-Left Red Arrows: Sex Ratio & Age Structure -> BFM Model -->
+    <line x1="92.5" y1="169" x2="92.5" y2="217" stroke="var(--c1)" stroke-width="1.35" marker-end="url(#arr-c1)"/>
+    <line x1="285.5" y1="169" x2="285.5" y2="217" stroke="var(--c1)" stroke-width="1.35" marker-end="url(#arr-c1)"/>
+
+    <!-- Black Sharp Orthogonal Bridge: BFM Model right -> Determination of α and τ left -->
+    <polyline points="358,239 374,239 374,60 391,60"
+              fill="none" stroke="var(--ink-primary)" stroke-width="1.3" stroke-linejoin="miter" marker-end="url(#arr-ink)"/>
+
+    <!-- Top-Right Orange Arrows: Determination of α and τ -> Predator / Host / Parasite -->
+    <line x1="437" y1="81" x2="437" y2="142" stroke="var(--c2)" stroke-width="1.35" marker-end="url(#arr-c2)"/>
+    <line x1="561" y1="81" x2="561" y2="142" stroke="var(--c2)" stroke-width="1.35" marker-end="url(#arr-c2)"/>
+    <line x1="685" y1="81" x2="685" y2="142" stroke="var(--c2)" stroke-width="1.35" marker-end="url(#arr-c2)"/>
+
+    <!-- Black Downward Arrow: Dashed Container bottom -> Biodiversity top -->
+    <line x1="561" y1="201" x2="561" y2="230" stroke="var(--ink-primary)" stroke-width="1.3" marker-end="url(#arr-ink)"/>
+
+    <!-- Bottom-Left Blue 3-Way Fork: Sensitivity Analysis -> r_H, K, μ -->
+    <line x1="189" y1="317" x2="189" y2="334" stroke="var(--c4)" stroke-width="1.35"/>
+    <line x1="60" y1="334" x2="318" y2="334" stroke="var(--c4)" stroke-width="1.35"/>
+    <line x1="60" y1="334" x2="60" y2="362" stroke="var(--c4)" stroke-width="1.35" marker-end="url(#arr-c4)"/>
+    <line x1="189" y1="334" x2="189" y2="362" stroke="var(--c4)" stroke-width="1.35" marker-end="url(#arr-c4)"/>
+    <line x1="318" y1="334" x2="318" y2="362" stroke="var(--c4)" stroke-width="1.35" marker-end="url(#arr-c4)"/>
+
+    <!-- Bottom-Left Blue Manifold: μ bottom -> 3 Stacked Intervention Bars -->
+    <line x1="318" y1="404" x2="318" y2="477.5" stroke="var(--c4)" stroke-width="1.35"/>
+    <line x1="318" y1="429.5" x2="277" y2="429.5" stroke="var(--c4)" stroke-width="1.35" marker-end="url(#arr-c4)"/>
+    <line x1="318" y1="453.5" x2="277" y2="453.5" stroke="var(--c4)" stroke-width="1.35" marker-end="url(#arr-c4)"/>
+    <line x1="318" y1="477.5" x2="277" y2="477.5" stroke="var(--c4)" stroke-width="1.35" marker-end="url(#arr-c4)"/>
+
+    <!-- Bottom-Right Dark-Green Thin '+' Signs (1 below Biodiversity, 2 between bottom boxes) -->
+    <g stroke="var(--c3-ink)" stroke-width="1.3" stroke-linecap="butt">
+      <!-- Between Biodiversity and Stability pair -->
+      <line x1="552.5" y1="299" x2="569.5" y2="299"/>
+      <line x1="561" y1="290.5" x2="561" y2="307.5"/>
+      <!-- Between Suitable and Perturbation -->
+      <line x1="470" y1="465" x2="487" y2="465"/>
+      <line x1="478.5" y1="456.5" x2="478.5" y2="473.5"/>
+      <!-- Between Perturbation and Reproduction -->
+      <line x1="634.5" y1="465" x2="651.5" y2="465"/>
+      <line x1="643" y1="456.5" x2="643" y2="473.5"/>
+    </g>
+
+    <!-- Bottom-Right Green Upward 2-Way Fork: Perturbation top -> Resistance & Resilience Stability -->
+    <line x1="561" y1="444" x2="561" y2="402" stroke="var(--c3)" stroke-width="1.35"/>
+    <line x1="461.5" y1="402" x2="660.5" y2="402" stroke="var(--c3)" stroke-width="1.35"/>
+    <line x1="461.5" y1="402" x2="461.5" y2="368" stroke="var(--c3)" stroke-width="1.35" marker-end="url(#arr-c3)"/>
+    <line x1="660.5" y1="402" x2="660.5" y2="368" stroke="var(--c3)" stroke-width="1.35" marker-end="url(#arr-c3)"/>
+  </svg>
+
+  <!-- ==================== TOP-LEFT (RED): LOGISTIC & BFM MODEL ==================== -->
+  <div class="node node-c1" style="left: 20px; top: 40px; width: 338px; height: 42px;" data-edit="1">Logistic 增长模型</div>
+  <div class="node node-c1" style="left: 20px; top: 128px; width: 145px; height: 41px;" data-edit="1">性别比例</div>
+  <div class="node node-c1" style="left: 213px; top: 128px; width: 145px; height: 41px;" data-edit="1">年龄结构</div>
+  <div class="node node-c1" style="left: 20px; top: 218px; width: 338px; height: 42px;" data-edit="1">BFM 核心模型</div>
+
+  <!-- ==================== BOTTOM-LEFT (BLUE): SENSITIVITY ANALYSIS ==================== -->
+  <div class="node node-c4" style="left: 20px; top: 275px; width: 338px; height: 42px;" data-edit="1">灵敏度分析</div>
+
+  <div class="node node-c4" style="left: 26px; top: 363px; width: 68px; height: 41px;">
+    <span class="math-sym" data-edit="1">r<sub>H</sub></span>
+  </div>
+  <div class="node node-c4" style="left: 155px; top: 363px; width: 68px; height: 41px;">
+    <span class="math-sym" data-edit="1">K</span>
+  </div>
+  <div class="node node-c4" style="left: 284px; top: 363px; width: 68px; height: 41px;">
+    <span class="math-sym" data-edit="1">μ</span>
+  </div>
+
+  <div class="node node-c4 node-bar" style="left: 26px; top: 418px; width: 250px; height: 23px;" data-edit="1">持续性人为干预</div>
+  <div class="node node-c4 node-bar" style="left: 26px; top: 442px; width: 250px; height: 23px;" data-edit="1">生物与化学协同防治</div>
+  <div class="node node-c4 node-bar" style="left: 26px; top: 466px; width: 250px; height: 23px;" data-edit="1">集中式规模管控</div>
+
+  <!-- ==================== TOP-RIGHT (ORANGE): INTERACTIONS ==================== -->
+  <div class="node node-c2" style="left: 392px; top: 39px; width: 338px; height: 42px;" data-edit="1">参数<span class="math-inline">α</span>与<span class="math-inline">τ</span>的确定</div>
+
+  <div class="heading-inter" data-edit="1">交互作用</div>
+
+  <div class="node node-c2" style="left: 392px; top: 143px; width: 90px; height: 41px;" data-edit="1">捕食者</div>
+  <div class="node node-c2" style="left: 516px; top: 143px; width: 90px; height: 41px;" data-edit="1">宿主群</div>
+  <div class="node node-c2" style="left: 640px; top: 143px; width: 90px; height: 41px;" data-edit="1">寄生体</div>
+
+  <!-- ==================== BOTTOM-RIGHT (GREEN): FEEDBACK & STABILITY ==================== -->
+  <div class="node node-c3" style="left: 392px; top: 231px; width: 338px; height: 42px;" data-edit="1">系统多样性</div>
+
+  <div class="node node-c3" style="left: 371px; top: 325px; width: 181px; height: 42px;" data-edit="1">抵抗力稳定性</div>
+  <div class="node node-c3" style="left: 570px; top: 325px; width: 181px; height: 42px;" data-edit="1">恢复力稳定性</div>
+
+  <div class="heading-feedback" data-edit="1">反馈模型</div>
+
+  <div class="node node-c3" style="left: 371px; top: 444px; width: 91px; height: 42px;" data-edit="1">适宜环境</div>
+  <div class="node node-c3" style="left: 495px; top: 444px; width: 132px; height: 42px;" data-edit="1">外部扰动</div>
+  <div class="node node-c3" style="left: 659px; top: 444px; width: 120px; height: 42px;" data-edit="1">繁殖演化</div>
+
+</div>
+</body>
+</html>

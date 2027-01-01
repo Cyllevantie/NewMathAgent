@@ -1,0 +1,816 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>三任务并行研究路线与多源反馈闭环图</title>
+<style>
+:root {
+  --canvas-bg: #ffffff;
+  --ink-primary: #111111;
+  --ink-secondary: #333333;
+  --ink-muted: #7e8598;
+  --grid-line: #d0d5dd;
+
+  /* c1: 蓝色系（任务点线框 / 顶部准备天蓝卡 / 菱形浅紫蓝 / 底部汇合线） */
+  --c1: #1f45eb;
+  --c1-soft: #d7daff;
+  --c1-tint: #bfe4ff;
+  --c1-ink: #6d83ff;
+
+  /* c2: 绿色系（方法六边形深绿 / 因素列表浅薄荷 / 步骤亮绿横幅） */
+  --c2: #3f9d63;
+  --c2-soft: #d5fddb;
+  --c2-tint: #76ff8a;
+  --c2-ink: #2b7347;
+
+  /* c3: 珊瑚橙红（研究主线入口） */
+  --c3: #ff967a;
+  --c3-soft: #ffe7e0;
+  --c3-tint: #ffb7a3;
+  --c3-ink: #cc7259;
+
+  /* c4: 暖橙与明黄（M1/M2/M3 核心圆 / 任务一二三明黄胶囊） */
+  --c4: #ffb001;
+  --c4-soft: #fff5cc;
+  --c4-tint: #ffda1f;
+  --c4-ink: #c79500;
+
+  /* c5: 玫红与粉紫（应用检验椭圆 / 案例矩形 / 外围反馈环） */
+  --c5: #ff01cf;
+  --c5-soft: #ffc4f4;
+  --c5-tint: #ff8ae8;
+  --c5-ink: #c2009e;
+
+  /* c6: 辅助线外轮廓灰蓝 */
+  --c6: #81889b;
+  --c6-soft: #eef0f7;
+  --c6-tint: #c8cde0;
+  --c6-ink: #555d73;
+}
+
+* {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+body {
+  background: var(--canvas-bg);
+  font-family: "Arial", "Calibri", "Noto Sans SC", "Microsoft YaHei", "PingFang SC", sans-serif;
+  color: var(--ink-primary);
+  -webkit-font-smoothing: antialiased;
+}
+
+.fig {
+  position: relative;
+  width: 800px;
+  height: 760px;
+  background: var(--canvas-bg);
+  overflow: hidden;
+  box-sizing: border-box;
+}
+
+.bg-svg {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 800px;
+  height: 760px;
+  pointer-events: none;
+  z-index: 1;
+}
+
+.layer-nodes {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 800px;
+  height: 760px;
+  z-index: 2;
+}
+
+/* 通用文字层基类 */
+.node {
+  position: absolute;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  line-height: 1.2;
+  font-size: 12.4px;
+  color: var(--ink-primary);
+  padding: 1px 3px;
+}
+
+/* 顶部天蓝准备阶段卡片（近直角矩形，黑粗字） */
+.prep-card {
+  background: var(--c1-tint);
+  border: 0.9px solid color-mix(in srgb, var(--c6) 68%, #ffffff);
+  border-radius: 3px;
+  color: var(--ink-primary);
+  font-weight: 700;
+  font-size: 12.4px;
+  line-height: 1.26;
+}
+
+/* 珊瑚色研究主线入口（柔和圆角，白粗衬线风格） */
+.hero-badge {
+  background: var(--c3);
+  border: 0.9px solid var(--c3-ink);
+  border-radius: 5px;
+  color: #ffffff;
+  font-family: "Georgia", "Times New Roman", "Noto Serif SC", "STSong", "Microsoft YaHei", serif;
+  font-weight: 700;
+  font-size: 18px;
+  letter-spacing: 1.2px;
+}
+
+/* 菱形文字叠加层 */
+.diamond-label {
+  color: var(--ink-primary);
+  font-weight: 400;
+  font-size: 12.4px;
+  line-height: 1.2;
+}
+
+/* 三大任务明黄胶囊（黑粗字，无图标） */
+.task-pill {
+  background: var(--c4-tint);
+  border: 0.9px solid color-mix(in srgb, var(--c4) 84%, #0f172a);
+  border-radius: 999px;
+  color: var(--ink-primary);
+  font-weight: 700;
+  font-size: 12.8px;
+  letter-spacing: 0.4px;
+}
+
+/* 亮绿尖顶/尖底步骤文字（斜体黑字，形状由 SVG 精确绘制） */
+.step-label {
+  color: var(--ink-primary);
+  font-style: italic;
+  font-weight: 500;
+  font-size: 12.4px;
+  line-height: 1.18;
+}
+
+/* 浅薄荷色因素清单（纯90度直角矩形，左对齐黑字） */
+.factor-box {
+  background: var(--c2-soft);
+  border: 0.9px solid color-mix(in srgb, var(--c2) 60%, #ffffff);
+  border-radius: 0px;
+  color: var(--ink-primary);
+  font-size: 12.4px;
+  font-weight: 400;
+  line-height: 1.28;
+  align-items: flex-start;
+  justify-content: center;
+  text-align: left;
+  padding: 2px 5px;
+}
+.factor-box.tight {
+  line-height: 1.2;
+  padding: 2px 4px;
+}
+.factor-box span {
+  display: block;
+  white-space: nowrap;
+}
+.factor-box span.sub {
+  padding-left: 11px;
+}
+
+/* 深绿方法六边形文字（白粗字） */
+.hex-label {
+  color: #ffffff;
+  font-weight: 700;
+  font-size: 12.4px;
+  line-height: 1.16;
+}
+
+/* 暖橙单圆核心模型文字（白色衬线粗体） */
+.hub-label {
+  color: #ffffff;
+  font-family: "Georgia", "Times New Roman", "Noto Serif SC", "Microsoft YaHei", serif;
+  font-weight: 700;
+  font-size: 15px;
+  letter-spacing: 0.2px;
+}
+
+/* 玫红实心椭圆应用检验文字（白粗字） */
+.oval-label {
+  color: #ffffff;
+  font-weight: 700;
+  font-size: 12.4px;
+  line-height: 1.12;
+}
+
+/* 粉紫案例区域（纯90度直角矩形，黑粗字） */
+.case-box {
+  background: var(--c5-soft);
+  border: 0.9px solid color-mix(in srgb, var(--c6) 68%, #ffffff);
+  border-radius: 0px;
+  color: var(--ink-primary);
+  font-weight: 700;
+  font-size: 12.4px;
+  line-height: 1.28;
+}
+
+/* SVG 线条双层外框管状样式 */
+.arr-case {
+  fill: none;
+  stroke: var(--c6);
+  stroke-width: 3.1;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.arr-core {
+  fill: none;
+  stroke-width: 1.85;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.dash-long {
+  stroke-dasharray: 8 5.2;
+}
+.dash-med {
+  stroke-dasharray: 6.5 4.5;
+}
+.dash-short {
+  stroke-dasharray: 4.5 3.6;
+}
+.dot-link {
+  fill: none;
+  stroke: var(--c2);
+  stroke-width: 1.35;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.dot-end {
+  fill: #ffffff;
+  stroke: var(--c2);
+  stroke-width: 1.25;
+}
+</style>
+</head>
+<body>
+<div class="fig">
+  <!-- 全矢量框架、形状、渐变压边箭线、双空心点连线 SVG -->
+  <svg class="bg-svg" viewBox="0 0 800 760" xmlns="http://www.w3.org/2000/svg">
+    <defs>
+      <!-- 渐变色（用于跨色节点间的平滑渐变箭线） -->
+      <linearGradient id="g-coral-lav" x1="0%" y1="0%" x2="100%" y2="0%">
+        <stop offset="0%" stop-color="var(--c3)"/>
+        <stop offset="100%" stop-color="var(--c1-soft)"/>
+      </linearGradient>
+      <linearGradient id="g-lav-blue" x1="0%" y1="100%" x2="0%" y2="0%">
+        <stop offset="0%" stop-color="var(--c1-soft)"/>
+        <stop offset="100%" stop-color="var(--c1-tint)"/>
+      </linearGradient>
+      <linearGradient id="g-lav-blue-h" x1="0%" y1="0%" x2="100%" y2="0%">
+        <stop offset="0%" stop-color="var(--c1-soft)"/>
+        <stop offset="100%" stop-color="var(--c1-tint)"/>
+      </linearGradient>
+      <linearGradient id="g-lav-yel-l" x1="100%" y1="0%" x2="0%" y2="100%">
+        <stop offset="0%" stop-color="var(--c1-soft)"/>
+        <stop offset="45%" stop-color="var(--c4-tint)"/>
+        <stop offset="100%" stop-color="var(--c4-tint)"/>
+      </linearGradient>
+      <linearGradient id="g-lav-yel-m" x1="0%" y1="0%" x2="0%" y2="100%">
+        <stop offset="0%" stop-color="var(--c1-soft)"/>
+        <stop offset="100%" stop-color="var(--c4-tint)"/>
+      </linearGradient>
+      <linearGradient id="g-lav-yel-r" x1="0%" y1="0%" x2="100%" y2="100%">
+        <stop offset="0%" stop-color="var(--c1-soft)"/>
+        <stop offset="45%" stop-color="var(--c4-tint)"/>
+        <stop offset="100%" stop-color="var(--c4-tint)"/>
+      </linearGradient>
+      <linearGradient id="g-yel-blue" x1="0%" y1="0%" x2="0%" y2="100%">
+        <stop offset="0%" stop-color="var(--c4-tint)"/>
+        <stop offset="100%" stop-color="var(--c1-ink)"/>
+      </linearGradient>
+      <linearGradient id="g-blue-pink-l" x1="100%" y1="0%" x2="0%" y2="100%">
+        <stop offset="0%" stop-color="var(--c1-tint)"/>
+        <stop offset="45%" stop-color="var(--c5-soft)"/>
+        <stop offset="100%" stop-color="var(--c5-soft)"/>
+      </linearGradient>
+      <linearGradient id="g-blue-pink-r" x1="0%" y1="0%" x2="100%" y2="100%">
+        <stop offset="0%" stop-color="var(--c1-tint)"/>
+        <stop offset="45%" stop-color="var(--c5-soft)"/>
+        <stop offset="100%" stop-color="var(--c5-soft)"/>
+      </linearGradient>
+      <linearGradient id="g-mint-grn" x1="100%" y1="0%" x2="0%" y2="100%">
+        <stop offset="0%" stop-color="var(--c2-soft)"/>
+        <stop offset="100%" stop-color="var(--c2-tint)"/>
+      </linearGradient>
+      <linearGradient id="g-mint-grn-r" x1="0%" y1="100%" x2="100%" y2="0%">
+        <stop offset="0%" stop-color="var(--c2-soft)"/>
+        <stop offset="100%" stop-color="var(--c2-tint)"/>
+      </linearGradient>
+      <linearGradient id="g-grn-org-v" x1="0%" y1="0%" x2="0%" y2="100%">
+        <stop offset="0%" stop-color="var(--c2-tint)"/>
+        <stop offset="100%" stop-color="var(--c4)"/>
+      </linearGradient>
+      <linearGradient id="g-grn-org-h" x1="0%" y1="0%" x2="100%" y2="100%">
+        <stop offset="0%" stop-color="var(--c2-tint)"/>
+        <stop offset="100%" stop-color="var(--c4)"/>
+      </linearGradient>
+      <linearGradient id="g-org-grn" x1="0%" y1="100%" x2="100%" y2="0%">
+        <stop offset="0%" stop-color="var(--c4)"/>
+        <stop offset="50%" stop-color="var(--c2-tint)"/>
+        <stop offset="100%" stop-color="var(--c2-tint)"/>
+      </linearGradient>
+      <linearGradient id="g-mag-org-r" x1="0%" y1="0%" x2="100%" y2="0%">
+        <stop offset="0%" stop-color="var(--c5)"/>
+        <stop offset="100%" stop-color="var(--c4)"/>
+      </linearGradient>
+      <linearGradient id="g-mag-org-l" x1="100%" y1="0%" x2="0%" y2="0%">
+        <stop offset="0%" stop-color="var(--c5)"/>
+        <stop offset="100%" stop-color="var(--c4)"/>
+      </linearGradient>
+      <linearGradient id="g-pink-mag" x1="0%" y1="100%" x2="0%" y2="0%">
+        <stop offset="0%" stop-color="var(--c5-soft)"/>
+        <stop offset="100%" stop-color="var(--c5)"/>
+      </linearGradient>
+      <linearGradient id="g-pink-mag-d" x1="0%" y1="0%" x2="0%" y2="100%">
+        <stop offset="0%" stop-color="var(--c5-soft)"/>
+        <stop offset="100%" stop-color="var(--c5)"/>
+      </linearGradient>
+      <linearGradient id="g-org-lav" x1="0%" y1="0%" x2="100%" y2="100%">
+        <stop offset="0%" stop-color="var(--c4)"/>
+        <stop offset="65%" stop-color="var(--c4)"/>
+        <stop offset="100%" stop-color="var(--c1-soft)"/>
+      </linearGradient>
+      <linearGradient id="g-mag-lav" x1="100%" y1="0%" x2="0%" y2="100%">
+        <stop offset="0%" stop-color="var(--c5)"/>
+        <stop offset="55%" stop-color="var(--c5)"/>
+        <stop offset="100%" stop-color="var(--c1-soft)"/>
+      </linearGradient>
+
+      <!-- 双层圆角V形开环箭头标记（还原原图经典 ProcessOn/BoardMix 压边箭尖） -->
+      <marker id="mk-lav" viewBox="0 0 12 12" refX="8.6" refY="6" markerWidth="10" markerHeight="10" orient="auto" markerUnits="userSpaceOnUse">
+        <path d="M 3.6 2.1 L 8.6 6 L 3.6 9.9" fill="none" stroke="var(--c6)" stroke-width="3.0" stroke-linecap="round" stroke-linejoin="round"/>
+        <path d="M 3.6 2.1 L 8.6 6 L 3.6 9.9" fill="none" stroke="var(--c1-soft)" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+        <line x1="0.8" y1="6" x2="7.4" y2="6" stroke="var(--c1-soft)" stroke-width="1.85" stroke-linecap="round"/>
+      </marker>
+      <marker id="mk-blue" viewBox="0 0 12 12" refX="8.6" refY="6" markerWidth="10" markerHeight="10" orient="auto" markerUnits="userSpaceOnUse">
+        <path d="M 3.6 2.1 L 8.6 6 L 3.6 9.9" fill="none" stroke="var(--c6)" stroke-width="3.0" stroke-linecap="round" stroke-linejoin="round"/>
+        <path d="M 3.6 2.1 L 8.6 6 L 3.6 9.9" fill="none" stroke="var(--c1-tint)" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+        <line x1="0.8" y1="6" x2="7.4" y2="6" stroke="var(--c1-tint)" stroke-width="1.85" stroke-linecap="round"/>
+      </marker>
+      <marker id="mk-rblue" viewBox="0 0 12 12" refX="8.6" refY="6" markerWidth="10" markerHeight="10" orient="auto" markerUnits="userSpaceOnUse">
+        <path d="M 3.6 2.1 L 8.6 6 L 3.6 9.9" fill="none" stroke="var(--c6)" stroke-width="3.0" stroke-linecap="round" stroke-linejoin="round"/>
+        <path d="M 3.6 2.1 L 8.6 6 L 3.6 9.9" fill="none" stroke="var(--c1-ink)" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+        <line x1="0.8" y1="6" x2="7.4" y2="6" stroke="var(--c1-ink)" stroke-width="1.85" stroke-linecap="round"/>
+      </marker>
+      <marker id="mk-yel" viewBox="0 0 12 12" refX="8.6" refY="6" markerWidth="10" markerHeight="10" orient="auto" markerUnits="userSpaceOnUse">
+        <path d="M 3.6 2.1 L 8.6 6 L 3.6 9.9" fill="none" stroke="var(--c6)" stroke-width="3.0" stroke-linecap="round" stroke-linejoin="round"/>
+        <path d="M 3.6 2.1 L 8.6 6 L 3.6 9.9" fill="none" stroke="var(--c4-tint)" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+        <line x1="0.8" y1="6" x2="7.4" y2="6" stroke="var(--c4-tint)" stroke-width="1.85" stroke-linecap="round"/>
+      </marker>
+      <marker id="mk-grn" viewBox="0 0 12 12" refX="8.6" refY="6" markerWidth="10" markerHeight="10" orient="auto" markerUnits="userSpaceOnUse">
+        <path d="M 3.6 2.1 L 8.6 6 L 3.6 9.9" fill="none" stroke="var(--c6)" stroke-width="3.0" stroke-linecap="round" stroke-linejoin="round"/>
+        <path d="M 3.6 2.1 L 8.6 6 L 3.6 9.9" fill="none" stroke="var(--c2-tint)" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+        <line x1="0.8" y1="6" x2="7.4" y2="6" stroke="var(--c2-tint)" stroke-width="1.85" stroke-linecap="round"/>
+      </marker>
+      <marker id="mk-org" viewBox="0 0 12 12" refX="8.6" refY="6" markerWidth="10" markerHeight="10" orient="auto" markerUnits="userSpaceOnUse">
+        <path d="M 3.6 2.1 L 8.6 6 L 3.6 9.9" fill="none" stroke="var(--c6)" stroke-width="3.0" stroke-linecap="round" stroke-linejoin="round"/>
+        <path d="M 3.6 2.1 L 8.6 6 L 3.6 9.9" fill="none" stroke="var(--c4)" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+        <line x1="0.8" y1="6" x2="7.4" y2="6" stroke="var(--c4)" stroke-width="1.85" stroke-linecap="round"/>
+      </marker>
+      <marker id="mk-pink" viewBox="0 0 12 12" refX="8.6" refY="6" markerWidth="10" markerHeight="10" orient="auto" markerUnits="userSpaceOnUse">
+        <path d="M 3.6 2.1 L 8.6 6 L 3.6 9.9" fill="none" stroke="var(--c6)" stroke-width="3.0" stroke-linecap="round" stroke-linejoin="round"/>
+        <path d="M 3.6 2.1 L 8.6 6 L 3.6 9.9" fill="none" stroke="var(--c5-soft)" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+        <line x1="0.8" y1="6" x2="7.4" y2="6" stroke="var(--c5-soft)" stroke-width="1.85" stroke-linecap="round"/>
+      </marker>
+      <marker id="mk-mag" viewBox="0 0 12 12" refX="8.6" refY="6" markerWidth="10" markerHeight="10" orient="auto" markerUnits="userSpaceOnUse">
+        <path d="M 3.6 2.1 L 8.6 6 L 3.6 9.9" fill="none" stroke="var(--c6)" stroke-width="3.0" stroke-linecap="round" stroke-linejoin="round"/>
+        <path d="M 3.6 2.1 L 8.6 6 L 3.6 9.9" fill="none" stroke="var(--c5)" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+        <line x1="0.8" y1="6" x2="7.4" y2="6" stroke="var(--c5)" stroke-width="1.85" stroke-linecap="round"/>
+      </marker>
+
+      <!-- 复用连线路径定义（每条路径绘制外轮廓 + 内色芯两层） -->
+      <!-- 外围长程虚线数据流 -->
+      <path id="p-loop-l" d="M 494 123 L 502 123 Q 507 123 507 118 L 507 31 Q 507 26 502 26 L 39 26 Q 34 26 34 31 L 34 547 Q 34 552 39 552 L 57 552"/>
+      <path id="p-loop-r" d="M 494 123 L 763 123 Q 768 123 768 128 L 768 499 Q 768 504 763 504 L 749 504"/>
+
+      <!-- 顶部阶段连线 -->
+      <path id="p-hero-d1" d="M 269 196 L 298 196"/>
+      <path id="p-d1-p1" d="M 378 167 L 378 72 Q 378 67 383 67 L 388 67"/>
+      <path id="p-d1-p2" d="M 378 167 L 378 128 Q 378 123 383 123 L 388 123"/>
+      <path id="p-d1-d2" d="M 455 196 L 467 196"/>
+      <path id="p-p2-p3" d="M 442 139 L 442 155 Q 442 160 447 160 L 574 160"/>
+      <path id="p-d2-p3" d="M 615 196 L 630 196 Q 635 196 635 191 L 635 182"/>
+      <path id="p-d2-d3" d="M 542 225 L 542 243 Q 542 248 537 248 L 450 248"/>
+
+      <!-- 数学建模 -> 三任务总分支 -->
+      <path id="p-bus-t1" d="M 376 267 L 376 283 Q 376 288 371 288 L 161 288 Q 156 288 156 293 L 156 305"/>
+      <path id="p-bus-t2" d="M 376 267 L 376 283 Q 376 288 381 288 L 384 288 Q 389 288 389 293 L 389 305"/>
+      <path id="p-bus-t3" d="M 376 267 L 376 283 Q 376 288 381 288 L 628 288 Q 633 288 633 293 L 633 305"/>
+
+      <!-- 任务胶囊 -> 点线框短向下箭头 -->
+      <path id="p-t1-box" d="M 156 327 L 156 338"/>
+      <path id="p-t2-box" d="M 389 327 L 389 338"/>
+      <path id="p-t3-box" d="M 633 327 L 633 338"/>
+
+      <!-- 任务一内部连线 -->
+      <path id="p-t1-s12" d="M 105 385 L 105 395"/>
+      <path id="p-t1-f1s2" d="M 206 414 Q 186 426 151 417"/>
+      <path id="p-t1-fork-top" d="M 105 435 L 105 443 Q 105 449 111 449 L 158 449"/>
+      <path id="p-t1-fork-bot" d="M 105 462 L 105 455 Q 105 449 111 449"/>
+      <path id="p-t1-s4m1" d="M 218 467 L 218 486"/>
+      <path id="p-t1-ovm1" d="M 139 507 L 197 507"/>
+      <path id="p-t1-c1ov" d="M 96 532 L 96 523"/>
+
+      <!-- 跨任务：M1 -> 任务二改进 -->
+      <path id="p-m1-t2" d="M 237 507 L 265 507 Q 270 507 270 502 L 270 369 Q 270 364 275 364 L 281 364"/>
+
+      <!-- 任务二内部连线 -->
+      <path id="p-t2-f1s1" d="M 396 374 Q 387 365 377 364"/>
+      <path id="p-t2-s1s2" d="M 329 381 Q 329 388 335 388 Q 340 388 340 394"/>
+      <path id="p-t2-f2s2" d="M 304 436 Q 286 423 295 413"/>
+      <path id="p-t2-s2s3" d="M 340 430 L 340 441 Q 340 446 345 446 L 376 446 Q 381 446 381 451 L 381 454"/>
+      <path id="p-t2-f3s3" d="M 326 514 Q 319 492 338 482"/>
+      <path id="p-t2-s3m2" d="M 381 504 L 381 540 Q 381 545 386 545 L 436 545"/>
+
+      <!-- 任务三内部连线 -->
+      <path id="p-t3-f1s1" d="M 547 389 Q 543 372 559 367"/>
+      <path id="p-t3-s1s2" d="M 604 385 L 604 404 Q 604 409 609 409 L 629 409 Q 634 409 634 414 L 634 425"/>
+      <path id="p-t3-f2s2" d="M 554 464 Q 565 447 592 445"/>
+      <path id="p-t3-s2s3" d="M 634 463 L 634 474"/>
+      <path id="p-t3-s3m3" d="M 634 508 L 634 525"/>
+      <path id="p-t3-c3ov" d="M 712 517 L 712 530"/>
+      <path id="p-t3-ovm3" d="M 672 547 L 655 547"/>
+
+      <!-- 底部汇合连线 -->
+      <path id="p-bot-t1" d="M 156 585 L 156 593 Q 156 598 161 598 L 471 598 Q 476 598 476 603 L 476 604"/>
+      <path id="p-bot-t2" d="M 389 585 L 389 593 Q 389 598 394 598 L 471 598"/>
+      <path id="p-bot-t3" d="M 634 585 L 634 593 Q 634 598 629 598 L 481 598 Q 476 598 476 603 L 476 604"/>
+      <path id="p-m1-d4" d="M 218 526 L 218 586 Q 218 591 223 591 L 269 591 Q 274 591 274 596 L 274 603"/>
+      <path id="p-ov3-d6" d="M 712 562 L 712 588 Q 712 593 707 593 L 683 593 Q 678 593 678 598 L 678 603"/>
+      <path id="p-d4-d7" d="M 274 652 L 274 679 Q 274 684 279 684 L 365 684 Q 370 684 370 689 L 370 691"/>
+      <path id="p-d5-d7" d="M 476 677 L 476 679 Q 476 684 471 684 L 375 684 Q 370 684 370 689 L 370 691"/>
+    </defs>
+
+    <!-- 1. 外围粗黑圆角虚线大框 -->
+    <rect x="13" y="9" width="774" height="743" rx="24" ry="24"
+          fill="none" stroke="var(--ink-primary)" stroke-width="3.1" stroke-dasharray="14 6"/>
+
+    <!-- 2. 三大并行任务宝蓝点线圆角容器（纯白内底） -->
+    <rect x="49" y="340" width="214" height="245" rx="10" ry="10"
+          fill="none" stroke="var(--c1)" stroke-width="2.3" stroke-dasharray="2.4 3.4"/>
+    <rect x="278" y="340" width="220" height="245" rx="10" ry="10"
+          fill="none" stroke="var(--c1)" stroke-width="2.3" stroke-dasharray="2.4 3.4"/>
+    <rect x="512" y="340" width="242" height="245" rx="10" ry="10"
+          fill="none" stroke="var(--c1)" stroke-width="2.3" stroke-dasharray="2.4 3.4"/>
+
+    <!-- 3. 全部双层压边渐变压边箭线（外轮廓 + 彩色芯） -->
+    <!-- 3a. 外围左右长程反馈虚线环 -->
+    <use href="#p-loop-l" class="arr-case dash-short"/>
+    <use href="#p-loop-l" class="arr-core dash-short" stroke="url(#g-blue-pink-l)" marker-end="url(#mk-pink)"/>
+    <use href="#p-loop-r" class="arr-case dash-short"/>
+    <use href="#p-loop-r" class="arr-core dash-short" stroke="url(#g-blue-pink-r)" marker-end="url(#mk-pink)"/>
+
+    <!-- 3b. 顶部阶段连线 -->
+    <use href="#p-hero-d1" class="arr-case"/>
+    <use href="#p-hero-d1" class="arr-core" stroke="url(#g-coral-lav)" marker-end="url(#mk-lav)"/>
+    <use href="#p-d1-p1" class="arr-case dash-long"/>
+    <use href="#p-d1-p1" class="arr-core dash-long" stroke="url(#g-lav-blue)" marker-end="url(#mk-blue)"/>
+    <use href="#p-d1-p2" class="arr-case"/>
+    <use href="#p-d1-p2" class="arr-core" stroke="url(#g-lav-blue)" marker-end="url(#mk-blue)"/>
+    <use href="#p-d1-d2" class="arr-case"/>
+    <use href="#p-d1-d2" class="arr-core" stroke="var(--c1-soft)" marker-end="url(#mk-lav)"/>
+    <use href="#p-p2-p3" class="arr-case dash-short"/>
+    <use href="#p-p2-p3" class="arr-core dash-short" stroke="var(--c1-tint)" marker-end="url(#mk-blue)"/>
+    <use href="#p-d2-p3" class="arr-case dash-med"/>
+    <use href="#p-d2-p3" class="arr-core dash-med" stroke="url(#g-lav-blue-h)" marker-end="url(#mk-blue)"/>
+    <use href="#p-d2-d3" class="arr-case"/>
+    <use href="#p-d2-d3" class="arr-core" stroke="var(--c1-soft)" marker-end="url(#mk-lav)"/>
+
+    <!-- 3c. 三任务总分支 & 胶囊到框短箭 -->
+    <use href="#p-bus-t1" class="arr-case"/>
+    <use href="#p-bus-t1" class="arr-core" stroke="url(#g-lav-yel-l)" marker-end="url(#mk-yel)"/>
+    <use href="#p-bus-t2" class="arr-case"/>
+    <use href="#p-bus-t2" class="arr-core" stroke="url(#g-lav-yel-m)" marker-end="url(#mk-yel)"/>
+    <use href="#p-bus-t3" class="arr-case"/>
+    <use href="#p-bus-t3" class="arr-core" stroke="url(#g-lav-yel-r)" marker-end="url(#mk-yel)"/>
+
+    <use href="#p-t1-box" class="arr-case"/>
+    <use href="#p-t1-box" class="arr-core" stroke="url(#g-yel-blue)" marker-end="url(#mk-rblue)"/>
+    <use href="#p-t2-box" class="arr-case"/>
+    <use href="#p-t2-box" class="arr-core" stroke="url(#g-yel-blue)" marker-end="url(#mk-rblue)"/>
+    <use href="#p-t3-box" class="arr-case"/>
+    <use href="#p-t3-box" class="arr-core" stroke="url(#g-yel-blue)" marker-end="url(#mk-rblue)"/>
+
+    <!-- 3d. 任务一内部连线 -->
+    <use href="#p-t1-s12" class="arr-case"/>
+    <use href="#p-t1-s12" class="arr-core" stroke="var(--c2-tint)" marker-end="url(#mk-grn)"/>
+    <use href="#p-t1-f1s2" class="arr-case dash-short"/>
+    <use href="#p-t1-f1s2" class="arr-core dash-short" stroke="url(#g-mint-grn)" marker-end="url(#mk-grn)"/>
+    <use href="#p-t1-fork-bot" class="arr-case dash-med"/>
+    <use href="#p-t1-fork-bot" class="arr-core dash-med" stroke="var(--c2-tint)"/>
+    <use href="#p-t1-fork-top" class="arr-case dash-med"/>
+    <use href="#p-t1-fork-top" class="arr-core dash-med" stroke="var(--c2-tint)" marker-end="url(#mk-grn)"/>
+    <use href="#p-t1-s4m1" class="arr-case dash-med"/>
+    <use href="#p-t1-s4m1" class="arr-core dash-med" stroke="url(#g-grn-org-v)" marker-end="url(#mk-org)"/>
+    <use href="#p-t1-ovm1" class="arr-case dash-med"/>
+    <use href="#p-t1-ovm1" class="arr-core dash-med" stroke="url(#g-mag-org-r)" marker-end="url(#mk-org)"/>
+    <use href="#p-t1-c1ov" class="arr-case dash-short"/>
+    <use href="#p-t1-c1ov" class="arr-core dash-short" stroke="url(#g-pink-mag)" marker-end="url(#mk-mag)"/>
+
+    <!-- 3e. 跨任务 M1 -> 任务二 -->
+    <use href="#p-m1-t2" class="arr-case dash-med"/>
+    <use href="#p-m1-t2" class="arr-core dash-med" stroke="url(#g-org-grn)" marker-end="url(#mk-grn)"/>
+
+    <!-- 3f. 任务二内部连线 -->
+    <use href="#p-t2-f1s1" class="arr-case dash-short"/>
+    <use href="#p-t2-f1s1" class="arr-core dash-short" stroke="url(#g-mint-grn)" marker-end="url(#mk-grn)"/>
+    <use href="#p-t2-s1s2" class="arr-case dash-med"/>
+    <use href="#p-t2-s1s2" class="arr-core dash-med" stroke="var(--c2-tint)" marker-end="url(#mk-grn)"/>
+    <use href="#p-t2-f2s2" class="arr-case dash-short"/>
+    <use href="#p-t2-f2s2" class="arr-core dash-short" stroke="url(#g-mint-grn-r)" marker-end="url(#mk-grn)"/>
+    <use href="#p-t2-s2s3" class="arr-case dash-med"/>
+    <use href="#p-t2-s2s3" class="arr-core dash-med" stroke="var(--c2-tint)" marker-end="url(#mk-grn)"/>
+    <use href="#p-t2-f3s3" class="arr-case dash-short"/>
+    <use href="#p-t2-f3s3" class="arr-core dash-short" stroke="url(#g-mint-grn-r)" marker-end="url(#mk-grn)"/>
+    <use href="#p-t2-s3m2" class="arr-case dash-med"/>
+    <use href="#p-t2-s3m2" class="arr-core dash-med" stroke="url(#g-grn-org-h)" marker-end="url(#mk-org)"/>
+
+    <!-- 3g. 任务三内部连线 -->
+    <use href="#p-t3-f1s1" class="arr-case dash-short"/>
+    <use href="#p-t3-f1s1" class="arr-core dash-short" stroke="url(#g-mint-grn-r)" marker-end="url(#mk-grn)"/>
+    <use href="#p-t3-s1s2" class="arr-case dash-med"/>
+    <use href="#p-t3-s1s2" class="arr-core dash-med" stroke="var(--c2-tint)" marker-end="url(#mk-grn)"/>
+    <use href="#p-t3-f2s2" class="arr-case dash-short"/>
+    <use href="#p-t3-f2s2" class="arr-core dash-short" stroke="url(#g-mint-grn-r)" marker-end="url(#mk-grn)"/>
+    <use href="#p-t3-s2s3" class="arr-case"/>
+    <use href="#p-t3-s2s3" class="arr-core" stroke="var(--c2-tint)" marker-end="url(#mk-grn)"/>
+    <use href="#p-t3-s3m3" class="arr-case dash-med"/>
+    <use href="#p-t3-s3m3" class="arr-core dash-med" stroke="url(#g-grn-org-v)" marker-end="url(#mk-org)"/>
+    <use href="#p-t3-c3ov" class="arr-case dash-short"/>
+    <use href="#p-t3-c3ov" class="arr-core dash-short" stroke="url(#g-pink-mag-d)" marker-end="url(#mk-pink)"/>
+    <use href="#p-t3-ovm3" class="arr-case dash-med"/>
+    <use href="#p-t3-ovm3" class="arr-core dash-med" stroke="url(#g-mag-org-l)" marker-end="url(#mk-org)"/>
+
+    <!-- 3h. 底部蓝色三路汇合总线（全部汇入中间“模型优缺点分析与展望”） -->
+    <use href="#p-bot-t1" class="arr-case"/>
+    <use href="#p-bot-t2" class="arr-case"/>
+    <use href="#p-bot-t3" class="arr-case"/>
+    <use href="#p-bot-t1" class="arr-core" stroke="var(--c1-ink)"/>
+    <use href="#p-bot-t2" class="arr-core" stroke="var(--c1-ink)"/>
+    <use href="#p-bot-t3" class="arr-core" stroke="var(--c1-ink)" marker-end="url(#mk-lav)"/>
+
+    <!-- 3i. M1 橙紫立管跨过蓝总线进入左侧检验菱形；M3 玫红立管进入右侧建议菱形 -->
+    <use href="#p-m1-d4" class="arr-case"/>
+    <use href="#p-m1-d4" class="arr-core" stroke="url(#g-org-lav)" marker-end="url(#mk-lav)"/>
+    <use href="#p-ov3-d6" class="arr-case"/>
+    <use href="#p-ov3-d6" class="arr-core" stroke="url(#g-mag-lav)" marker-end="url(#mk-lav)"/>
+
+    <!-- 3j. 底部双菱形汇入论文撰写 -->
+    <use href="#p-d4-d7" class="arr-case"/>
+    <use href="#p-d5-d7" class="arr-case"/>
+    <use href="#p-d4-d7" class="arr-core" stroke="var(--c1-soft)"/>
+    <use href="#p-d5-d7" class="arr-core" stroke="var(--c1-soft)" marker-end="url(#mk-lav)"/>
+
+    <!-- 4. 深绿方法六边形的双空心圆点连接线 (o---o) -->
+    <!-- 灰色预测法 <-> 典型案例 -->
+    <line x1="131" y1="553" x2="139" y2="553" class="dot-link"/>
+    <circle cx="131" cy="553" r="2.1" class="dot-end"/>
+    <circle cx="139" cy="553" r="2.1" class="dot-end"/>
+    <!-- 评价指标筛选 -> TOPSIS（直角折线两端空心点） -->
+    <path d="M 384 413 L 456 413 Q 460 413 460 417 L 460 427" class="dot-link"/>
+    <circle cx="384" cy="413" r="2.1" class="dot-end"/>
+    <circle cx="460" cy="427" r="2.1" class="dot-end"/>
+    <!-- 综合评价值计算 <-> AHP -->
+    <line x1="421" y1="482" x2="429" y2="482" class="dot-link"/>
+    <circle cx="421" cy="482" r="2.1" class="dot-end"/>
+    <circle cx="429" cy="482" r="2.1" class="dot-end"/>
+    <!-- 保护对象价值评估 <-> 模糊综合评价法 -->
+    <line x1="653" y1="368" x2="677" y2="368" class="dot-link"/>
+    <circle cx="653" cy="368" r="2.1" class="dot-end"/>
+    <circle cx="677" cy="368" r="2.1" class="dot-end"/>
+    <!-- 模糊综合评价法 <-> 专家评估方法 -->
+    <line x1="712" y1="388" x2="712" y2="406" class="dot-link"/>
+    <circle cx="712" cy="388" r="2.1" class="dot-end"/>
+    <circle cx="712" cy="406" r="2.1" class="dot-end"/>
+
+    <!-- 5. 全部 7 个柔和圆角菱形（统一浅紫蓝填充 #d7daff） -->
+    <g fill="var(--c1-soft)" stroke="var(--c6-mid)" stroke-width="0.9" stroke-linejoin="round">
+      <!-- D1: 问题重述与问题剖析 (cx=378, cy=196, rx=77, ry=29) -->
+      <path d="M 372 169.3 Q 378 167 384 169.3 L 448.8 193.7 Q 455 196 448.8 198.3 L 384 222.7 Q 378 225 372 222.7 L 307.2 198.3 Q 301 196 307.2 193.7 Z"/>
+      <!-- D2: 边界条件与模型假设 (cx=542, cy=196, rx=73, ry=29) -->
+      <path d="M 536 169.4 Q 542 167 548 169.4 L 609.2 193.6 Q 615 196 609.2 198.4 L 548 222.6 Q 542 225 536 222.6 L 474.8 198.4 Q 469 196 474.8 193.6 Z"/>
+      <!-- D3: 数学建模 (cx=376, cy=248, rx=72, ry=19) -->
+      <path d="M 370 230.6 Q 376 229 382 230.6 L 442.2 246.4 Q 448 248 442.2 249.6 L 382 265.4 Q 376 267 370 265.4 L 309.8 249.6 Q 304 248 309.8 246.4 Z"/>
+      <!-- D4: 模型检验与灵敏度分析 (cx=274, cy=628, rx=77, ry=24) -->
+      <path d="M 268 605.9 Q 274 604 280 605.9 L 344.8 626.1 Q 351 628 344.8 629.9 L 280 650.1 Q 274 652 268 650.1 L 203.2 629.9 Q 197 628 203.2 626.1 Z"/>
+      <!-- D5: 模型优缺点分析与展望 (cx=476, cy=641, rx=75, ry=36) -->
+      <path d="M 470 607.9 Q 476 605 482 607.9 L 545 638.1 Q 551 641 545 643.9 L 482 674.1 Q 476 677 470 674.1 L 407 643.9 Q 401 641 407 638.1 Z"/>
+      <!-- D6: 保护建议与实施时序 (cx=678, cy=628, rx=76, ry=24) -->
+      <path d="M 672 605.9 Q 678 604 684 605.9 L 747.8 626.1 Q 754 628 747.8 629.9 L 684 650.1 Q 678 652 672 650.1 L 608.2 629.9 Q 602 628 608.2 626.1 Z"/>
+      <!-- D7: 论文撰写 (cx=370, cy=715, rx=72, ry=22) -->
+      <path d="M 364 694.8 Q 370 693 376 694.8 L 436.2 713.2 Q 442 715 436.2 716.8 L 376 735.2 Q 370 737 364 735.2 L 303.8 716.8 Q 298 715 303.8 713.2 Z"/>
+    </g>
+
+    <!-- 6. 全部 10 个亮绿尖顶/尖底六边形步骤横幅 (#76ff8a) -->
+    <g fill="var(--c2-tint)" stroke="var(--c2)" stroke-width="0.9" stroke-linejoin="round">
+      <!-- 任务一：4 个 -->
+      <polygon points="61,352.5 105,349 149,352.5 149,381.5 105,385 61,381.5"/>
+      <polygon points="61,400.5 105,397 149,400.5 149,431.5 105,435 61,431.5"/>
+      <polygon points="61,465 105,462 149,465 149,484 105,487 61,484"/>
+      <polygon points="160,436.5 207.5,433 255,436.5 255,463.5 207.5,467 160,463.5"/>
+      <!-- 任务二：3 个 -->
+      <polygon points="283,351.5 329,348 375,351.5 375,377.5 329,381 283,377.5"/>
+      <polygon points="296,399.5 340,396 384,399.5 384,426.5 340,430 296,426.5"/>
+      <polygon points="341,459.5 381,456 421,459.5 421,500.5 381,504 341,500.5"/>
+      <!-- 任务三：3 个 -->
+      <polygon points="561,352.5 607,349 653,352.5 653,381.5 607,385 561,381.5"/>
+      <polygon points="594,430.5 634,427 674,430.5 674,459.5 634,463 594,459.5"/>
+      <polygon points="594,479 634,476 674,479 674,505 634,508 594,505"/>
+    </g>
+
+    <!-- 7. 全部 5 个深绿微圆角方法六边形 (#3f9d63) -->
+    <g fill="var(--c2)" stroke="var(--c2)" stroke-width="3.2" stroke-linejoin="round">
+      <!-- 任务一：灰色预测方法 (x=140..206, y=536..570) -->
+      <polygon points="150,536 196,536 206,553 196,570 150,570 140,553"/>
+      <!-- 任务二：TOPSIS (x=430..491, y=429..455) -->
+      <polygon points="439,429 482,429 491,442 482,455 439,455 430,442"/>
+      <!-- 任务二：AHP (x=430..491, y=469..495) -->
+      <polygon points="439,469 482,469 491,482 482,495 439,495 430,482"/>
+      <!-- 任务三：模糊综合评价法 (x=678..746, y=349..387) -->
+      <polygon points="688,349 736,349 746,368 736,387 688,387 678,368"/>
+      <!-- 任务三：专家评估方法 (x=678..746, y=407..439) -->
+      <polygon points="688,407 736,407 746,423 736,439 688,439 678,423"/>
+    </g>
+
+    <!-- 8. 全部 3 个暖橙单实心核心模型圆 (#ffb001，无外环光晕) -->
+    <g fill="var(--c4)" stroke="var(--c4-ink)" stroke-width="0.9">
+      <circle cx="218" cy="507" r="18.5"/>
+      <circle cx="457" cy="545" r="18.5"/>
+      <circle cx="634" cy="546" r="18.5"/>
+    </g>
+
+    <!-- 9. 两个玫红实心椭圆应用检验节点 (#ff01cf) -->
+    <g fill="var(--c5)" stroke="var(--c5-ink)" stroke-width="0.9">
+      <ellipse cx="98" cy="507" rx="41" ry="15"/>
+      <ellipse cx="711" cy="547" rx="39" ry="15"/>
+    </g>
+  </svg>
+
+  <!-- 全部可编辑 HTML 文字节点层 -->
+  <div class="layer-nodes">
+    <!-- 顶部天蓝准备卡片 -->
+    <div class="node prep-card" style="left:390px; top:38px; width:104px; height:58px;" data-edit="1">
+      数学建模理论<br>与计算机编程<br>基础学习
+    </div>
+    <div class="node prep-card" style="left:390px; top:107px; width:104px; height:32px;" data-edit="1">
+      相关数据与<br>政策调研
+    </div>
+    <div class="node prep-card" style="left:576px; top:140px; width:118px; height:40px;" data-edit="1">
+      研究目标、背景<br>与现实意义解析
+    </div>
+
+    <!-- 珊瑚色研究主线入口 -->
+    <div class="node hero-badge" style="left:145px; top:178px; width:124px; height:36px;" data-edit="1">
+      研究主线
+    </div>
+
+    <!-- 上部三菱形文字 -->
+    <div class="node diamond-label" style="left:326px; top:178px; width:104px; height:36px;" data-edit="1">
+      问题重述与<br>问题剖析
+    </div>
+    <div class="node diamond-label" style="left:492px; top:178px; width:100px; height:36px;" data-edit="1">
+      边界条件与<br>模型假设
+    </div>
+    <div class="node diamond-label" style="left:328px; top:236px; width:96px; height:24px;" data-edit="1">
+      数学建模
+    </div>
+
+    <!-- 三大任务明黄胶囊 -->
+    <div class="node task-pill" style="left:111px; top:306px; width:90px; height:21px;" data-edit="1">
+      任务一
+    </div>
+    <div class="node task-pill" style="left:344px; top:306px; width:90px; height:21px;" data-edit="1">
+      任务二
+    </div>
+    <div class="node task-pill" style="left:588px; top:306px; width:90px; height:21px;" data-edit="1">
+      任务三
+    </div>
+
+    <!-- ==================== 任务一节点 ==================== -->
+    <div class="node step-label" style="left:61px; top:351px; width:88px; height:32px;" data-edit="1">
+      区域风险<br>量化评估
+    </div>
+    <div class="node factor-box" style="left:159px; top:351px; width:95px; height:63px;" data-edit="1">
+      <span>1.折现现金流</span>
+      <span>2.补贴与分担</span>
+      <span>3.长期可持续</span>
+    </div>
+    <div class="node step-label" style="left:61px; top:399px; width:88px; height:34px;" data-edit="1">
+      多方收益<br>函数构建
+    </div>
+    <div class="node step-label" style="left:61px; top:463px; width:88px; height:23px;" data-edit="1">
+      个体效用函数
+    </div>
+    <div class="node step-label" style="left:161px; top:435px; width:93px; height:30px;" data-edit="1">
+      零利润曲线<br>与图像分析
+    </div>
+    <div class="node oval-label" style="left:63px; top:493px; width:70px; height:28px;" data-edit="1">
+      M₁应用<br>与检验
+    </div>
+    <div class="node hub-label" style="left:199px; top:488px; width:38px; height:38px;" data-edit="1">M₁</div>
+    <div class="node case-box" style="left:59px; top:532px; width:72px; height:42px;" data-edit="1">
+      典型案例<br>区域 A/B
+    </div>
+    <div class="node hex-label" style="left:145px; top:537px; width:56px; height:32px;" data-edit="1">
+      灰色预测<br>方法
+    </div>
+
+    <!-- ==================== 任务二节点 ==================== -->
+    <div class="node step-label" style="left:283px; top:349px; width:92px; height:31px;" data-edit="1">
+      基础模型M₁<br>迭代改进
+    </div>
+    <div class="node factor-box" style="left:396px; top:346px; width:92px; height:58px;" data-edit="1">
+      <span>1.多主体间</span>
+      <span class="sub">博弈交互与</span>
+      <span class="sub">利益协同</span>
+    </div>
+    <div class="node step-label" style="left:296px; top:398px; width:88px; height:30px;" data-edit="1">
+      评价指标<br>体系筛选
+    </div>
+    <div class="node factor-box tight" style="left:284px; top:436px; width:50px; height:64px;" data-edit="1">
+      <span>1.风险</span>
+      <span>2.韧性</span>
+      <span>3.效益</span>
+      <span>4.成本</span>
+    </div>
+    <div class="node hex-label" style="left:434px; top:431px; width:53px; height:22px;" data-edit="1">
+      TOPSIS
+    </div>
+    <div class="node step-label" style="left:341px; top:458px; width:80px; height:44px;" data-edit="1">
+      各备选方案<br>综合评价值<br>计算
+    </div>
+    <div class="node hex-label" style="left:434px; top:471px; width:53px; height:22px;" data-edit="1">
+      AHP
+    </div>
+    <div class="node factor-box" style="left:284px; top:514px; width:86px; height:52px;" data-edit="1">
+      <span>1.指标赋权</span>
+      <span>2.标准变换</span>
+    </div>
+    <div class="node hub-label" style="left:438px; top:526px; width:38px; height:38px;" data-edit="1">M₂</div>
+
+    <!-- ==================== 任务三节点 ==================== -->
+    <div class="node step-label" style="left:561px; top:351px; width:92px; height:32px;" data-edit="1">
+      保护对象多维<br>综合价值评估
+    </div>
+    <div class="node hex-label" style="left:683px; top:351px; width:58px; height:34px;" data-edit="1">
+      模糊综合<br>评价法
+    </div>
+    <div class="node factor-box tight" style="left:519px; top:389px; width:56px; height:64px;" data-edit="1">
+      <span>1.文化</span>
+      <span>2.历史</span>
+      <span>3.生态</span>
+      <span>4.社会</span>
+    </div>
+    <div class="node hex-label" style="left:683px; top:409px; width:58px; height:28px;" data-edit="1">
+      专家评估<br>方法
+    </div>
+    <div class="node step-label" style="left:594px; top:429px; width:80px; height:32px;" data-edit="1">
+      实施与维护<br>成本评估
+    </div>
+    <div class="node factor-box tight" style="left:519px; top:464px; width:68px; height:100px;" data-edit="1">
+      <span>1.原地维护</span>
+      <span class="sub">型保护</span>
+      <span>2.原地修复</span>
+      <span class="sub">型保护</span>
+      <span>3.异地迁移</span>
+      <span class="sub">保护方案</span>
+    </div>
+    <div class="node step-label" style="left:594px; top:478px; width:80px; height:28px;" data-edit="1">
+      最小成本<br>方案优选
+    </div>
+    <div class="node case-box" style="left:679px; top:491px; width:68px; height:26px;" data-edit="1">
+      案例区域 C
+    </div>
+    <div class="node hub-label" style="left:615px; top:527px; width:38px; height:38px;" data-edit="1">M₃</div>
+    <div class="node oval-label" style="left:677px; top:533px; width:68px; height:28px;" data-edit="1">
+      M₃应用<br>与检验
+    </div>
+
+    <!-- ==================== 底部四菱形文字 ==================== -->
+    <div class="node diamond-label" style="left:224px; top:612px; width:100px; height:32px;" data-edit="1">
+      模型检验与<br>灵敏度分析
+    </div>
+    <div class="node diamond-label" style="left:426px; top:618px; width:100px; height:46px;" data-edit="1">
+      模型优缺点<br>分析与未来<br>展望
+    </div>
+    <div class="node diamond-label" style="left:628px; top:612px; width:100px; height:32px;" data-edit="1">
+      保护建议与<br>实施时序
+    </div>
+    <div class="node diamond-label" style="left:322px; top:703px; width:96px; height:24px;" data-edit="1">
+      论文撰写
+    </div>
+  </div>
+</div>
+</body>
+</html>

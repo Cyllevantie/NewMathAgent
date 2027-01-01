@@ -1,0 +1,1022 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>多面板数据建模与下游可视化综合流程总览图</title>
+<style>
+  :root {
+    --canvas-bg: #FFFFFF;
+    --ink-primary: #1E293B;
+    --ink-secondary: #475569;
+
+    --c1: #E15759;
+    --c1-tint: #FDECEC;
+    --c1-soft: #F6A8A9;
+    --c1-ink: #A62D30;
+
+    --c2: #4E89E8;
+    --c2-tint: #EBF2FD;
+    --c2-soft: #9BBDF5;
+    --c2-ink: #1D4EA3;
+
+    --c3: #F28E2B;
+    --c3-tint: #FEF2E4;
+    --c3-soft: #F8C48E;
+    --c3-ink: #A85408;
+
+    --c4: #1E8449;
+    --c4-tint: #E6F4EC;
+    --c4-soft: #7EC89B;
+    --c4-ink: #0F5132;
+
+    --c5: #1CA9A6;
+    --c5-tint: #E5F6F6;
+    --c5-soft: #85D4D2;
+    --c5-ink: #0F6B69;
+
+    --c6: #6C5CE7;
+    --c6-tint: #F0EEFC;
+    --c6-soft: #B5AEF3;
+    --c6-ink: #3B28A8;
+  }
+
+  * {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+  }
+
+  html, body {
+    width: 1200px;
+    height: 908px;
+    overflow: hidden;
+    background: var(--canvas-bg, #FFFFFF);
+    font-family: "Microsoft YaHei", "PingFang SC", "Noto Sans CJK SC", "Helvetica Neue", Arial, sans-serif;
+    color: var(--ink-primary, #1E293B);
+    -webkit-font-smoothing: antialiased;
+  }
+
+  .fig {
+    position: relative;
+    width: 1200px;
+    height: 908px;
+    background: var(--canvas-bg, #FFFFFF);
+    overflow: hidden;
+  }
+
+  .m {
+    font-family: "Times New Roman", Georgia, "Cambria Math", serif;
+    font-style: italic;
+  }
+
+  .overlay-svg {
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 1200px;
+    height: 908px;
+    display: block;
+    pointer-events: none;
+  }
+
+  .panel {
+    position: absolute;
+    background: var(--canvas-bg, #FFFFFF);
+    border: 1.5px solid var(--ink-primary, #1E293B);
+  }
+
+  .panel-title {
+    font-size: 21px;
+    font-weight: 700;
+    color: var(--ink-primary, #1E293B);
+    text-align: center;
+    letter-spacing: 0.4px;
+    line-height: 1.3;
+  }
+
+  #p-kb {
+    left: 22px;
+    top: 14px;
+    width: 560px;
+    height: 368px;
+    padding: 14px 16px;
+  }
+
+  .kb-sources {
+    position: absolute;
+    left: 332px;
+    top: 48px;
+    font-size: 15.5px;
+    font-weight: 500;
+    line-height: 1.48;
+    color: var(--ink-primary, #1E293B);
+  }
+
+  .kb-brand {
+    position: absolute;
+    left: 326px;
+    top: 158px;
+    width: 214px;
+    text-align: center;
+    font-size: 26px;
+    font-weight: 800;
+    letter-spacing: 1px;
+    line-height: 1.1;
+  }
+
+  .kb-pie-label {
+    position: absolute;
+    left: 206px;
+    top: 266px;
+    width: 152px;
+    font-size: 13px;
+    font-weight: 600;
+    text-align: center;
+    color: var(--ink-primary, #1E293B);
+    transform: rotate(-90deg);
+    transform-origin: center center;
+    line-height: 1.4;
+    white-space: nowrap;
+  }
+
+  #p-input {
+    left: 608px;
+    top: 14px;
+    width: 570px;
+    height: 368px;
+    padding: 14px 16px;
+  }
+
+  .opt-box {
+    position: absolute;
+    top: 66px;
+    height: 168px;
+    border: 1.5px dashed var(--ink-secondary, #475569);
+    background: var(--canvas-bg, #FFFFFF);
+  }
+
+  .opt1 {
+    left: 174px;
+    width: 126px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    padding: 10px;
+    text-align: center;
+  }
+
+  .opt2 {
+    left: 318px;
+    width: 234px;
+  }
+
+  .opt-tag {
+    position: absolute;
+    top: 8px;
+    left: 0;
+    right: 0;
+    text-align: center;
+    font-size: 15px;
+    font-weight: 600;
+    color: var(--ink-primary, #1E293B);
+  }
+
+  .opt1-body {
+    margin-top: 18px;
+    font-size: 17px;
+    font-weight: 500;
+    line-height: 1.45;
+    color: var(--ink-primary, #1E293B);
+  }
+
+  .input-footer {
+    position: absolute;
+    left: 20px;
+    right: 20px;
+    bottom: 24px;
+    text-align: center;
+    font-size: 19px;
+    font-weight: 600;
+    color: var(--ink-primary, #1E293B);
+  }
+
+  #p-vis {
+    left: 22px;
+    top: 432px;
+    width: 546px;
+    height: 202px;
+    padding: 12px 12px;
+  }
+
+  .vis-pill {
+    position: absolute;
+    top: 38px;
+    height: 24px;
+    background: var(--c2-tint, #EBF2FD);
+    border-radius: 3px;
+    font-size: 13.5px;
+    font-weight: 600;
+    color: var(--ink-primary, #1E293B);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  #p-model {
+    left: 608px;
+    top: 432px;
+    width: 570px;
+    height: 202px;
+    padding: 14px 28px;
+  }
+
+  .model-list {
+    margin-top: 22px;
+    font-size: 17.5px;
+    line-height: 1.52;
+    color: var(--ink-primary, #1E293B);
+  }
+
+  .model-list p {
+    margin-bottom: 14px;
+    padding-left: 18px;
+    position: relative;
+  }
+
+  .model-list p::before {
+    content: "•";
+    position: absolute;
+    left: 0;
+    top: 0;
+    font-weight: 700;
+    color: var(--c6-ink, #3B28A8);
+  }
+
+  #p-down {
+    left: 22px;
+    top: 672px;
+    width: 1156px;
+    height: 222px;
+    padding: 12px 16px;
+  }
+</style>
+</head>
+<body>
+<div class="fig">
+
+  <!-- 5 Panel Cards -->
+  <div id="p-kb" class="panel" data-edit="card">
+    <div class="panel-title" data-edit="text">先验知识库人工整理与构建</div>
+    <div class="kb-sources" data-edit="text">
+      • 公开基准知识库<br>
+      • 权威文献与专家规则
+    </div>
+    <div class="kb-brand" data-edit="badge">
+      <span style="color:var(--c1, #E15759);">先</span><span style="color:var(--c3, #F28E2B);">验</span><span style="color:var(--c4, #1E8449);">知</span><span style="color:var(--c5, #1CA9A6);">识</span><span style="color:var(--c2, #4E89E8);">图</span><span style="color:var(--c6, #6C5CE7);">谱</span>
+    </div>
+    <div class="kb-pie-label" data-edit="text">基准关系库（~2,021 对）</div>
+  </div>
+
+  <div id="p-input" class="panel" data-edit="card">
+    <div class="panel-title" data-edit="text">结构化矩阵数据输入与预处理</div>
+    <div class="opt-box opt1" data-edit="card">
+      <div class="opt-tag" data-edit="text">选项 1</div>
+      <div class="opt1-body" data-edit="text">分组标签<br>先验信息</div>
+    </div>
+    <div class="opt-box opt2" data-edit="card">
+      <div class="opt-tag" data-edit="text">选项 2</div>
+    </div>
+    <div class="input-footer" data-edit="text">各分组显著特征与高表达因子识别</div>
+  </div>
+
+  <div id="p-vis" class="panel" data-edit="card">
+    <div class="panel-title" data-edit="text">多维交互网络可视化</div>
+    <div class="vis-pill" style="left:16px; width:218px;" data-edit="badge">层级流向图</div>
+    <div class="vis-pill" style="left:244px; width:146px;" data-edit="badge">环形弦图</div>
+    <div class="vis-pill" style="left:400px; width:130px;" data-edit="badge">气泡矩阵图</div>
+  </div>
+
+  <div id="p-model" class="panel" data-edit="card">
+    <div class="panel-title" data-edit="text">核心关系量化建模与统计推断</div>
+    <div class="model-list" data-edit="text">
+      <p>基于质量作用定律与非线性核函数量化<br>节点间交互概率 <span class="m">P<sub>ij</sub></span> 与耦合强度</p>
+      <p>通过置换检验与显著性水平筛选，推断<br>统计稳健且具科学解释力的关键交互关系</p>
+    </div>
+  </div>
+
+  <div id="p-down" class="panel" data-edit="card">
+    <div class="panel-title" data-edit="text">下游交互网络分析与模式挖掘</div>
+  </div>
+
+  <!-- Master Inline SVG Layer -->
+  <svg class="overlay-svg" viewBox="0 0 1200 908" width="1200" height="908" xmlns="http://www.w3.org/2000/svg">
+    <defs>
+      <marker id="arrDark" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+        <path d="M1,2L9,5L1,8Z" fill="var(--ink-primary, #1E293B)"/>
+      </marker>
+      <marker id="arrSmall" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5" markerHeight="5" orient="auto">
+        <path d="M1,2L9,5L1,8Z" fill="var(--ink-primary, #1E293B)"/>
+      </marker>
+    </defs>
+
+    <!-- ============ TOP-LEFT: Dual-Interaction Vector Schematic ============ -->
+    <g data-edit="illustration">
+      <rect x="38" y="168" width="234" height="6" rx="2" fill="var(--c3-soft, #F8C48E)" stroke="var(--c3-ink, #A85408)" stroke-width="1.1"/>
+      <rect x="38" y="177" width="234" height="6" rx="2" fill="var(--c3-soft, #F8C48E)" stroke="var(--c3-ink, #A85408)" stroke-width="1.1"/>
+      <g stroke="var(--c3-ink, #A85408)" stroke-width="1.1" opacity="0.65">
+        <line x1="48" y1="168" x2="48" y2="183"/><line x1="62" y1="168" x2="62" y2="183"/>
+        <line x1="76" y1="168" x2="76" y2="183"/><line x1="152" y1="168" x2="152" y2="183"/>
+        <line x1="166" y1="168" x2="166" y2="183"/><line x1="238" y1="168" x2="238" y2="183"/>
+        <line x1="252" y1="168" x2="252" y2="183"/>
+      </g>
+
+      <path d="M116,84C98,74 86,90 98,108C110,124 128,136 128,158L128,284C128,306 118,322 128,334C136,342 146,334 146,318C146,298 136,286 136,262L136,158C136,132 146,118 142,102C138,88 128,80 116,84Z"
+            fill="var(--canvas-bg, #FFFFFF)" stroke="var(--c2-ink, #1D4EA3)" stroke-width="2.2"/>
+      <ellipse cx="122" cy="96" rx="16" ry="12" transform="rotate(-18 122 96)" fill="var(--c2-ink, #1D4EA3)"/>
+
+      <path d="M192,84C210,74 222,90 210,108C198,124 180,136 180,158L180,284C180,306 190,322 180,334C172,342 162,334 162,318C162,298 172,286 172,262L172,158C172,132 162,118 166,102C170,88 180,80 192,84Z"
+            fill="var(--canvas-bg, #FFFFFF)" stroke="var(--c2, #4E89E8)" stroke-width="2.2"/>
+      <ellipse cx="186" cy="96" rx="16" ry="12" transform="rotate(18 186 96)" fill="var(--c2-soft, #9BBDF5)"/>
+
+      <path d="M78,76C68,86 70,102 82,110C90,102 90,88 78,76Z" fill="var(--c3, #F28E2B)"/>
+      <text x="64" y="68" font-size="13.5" font-style="italic" font-weight="600" text-anchor="middle" fill="var(--c3-ink, #A85408)">激活因子</text>
+
+      <path d="M228,74C242,84 242,102 226,112C218,100 218,86 228,74Z" fill="var(--c1, #E15759)"/>
+      <text x="248" y="68" font-size="13.5" font-style="italic" font-weight="600" text-anchor="middle" fill="var(--c1-ink, #A62D30)">抑制因子</text>
+
+      <text x="154" y="70" font-size="13.5" font-style="italic" font-weight="600" text-anchor="middle" fill="var(--ink-primary, #1E293B)">配体输入</text>
+      <text x="154" y="358" font-size="13.5" font-style="italic" font-weight="600" text-anchor="middle" fill="var(--ink-primary, #1E293B)">接收耦联模块</text>
+
+      <text x="116" y="246" font-size="13" font-style="italic" font-weight="600" text-anchor="middle" fill="var(--c2-ink, #1D4EA3)" transform="rotate(-90 116 246)">子单元 1</text>
+      <text x="194" y="246" font-size="13" font-style="italic" font-weight="600" text-anchor="middle" fill="var(--c2-ink, #1D4EA3)" transform="rotate(-90 194 246)">子单元 2</text>
+
+      <rect x="48" y="138" width="44" height="106" rx="4" fill="var(--c1-tint, #FDECEC)" stroke="var(--c1, #E15759)" stroke-width="1.8"/>
+      <text x="70" y="191" font-size="13.5" font-weight="700" text-anchor="middle" fill="var(--c1-ink, #A62D30)" transform="rotate(-90 70 191)">协抑制受体</text>
+
+      <rect x="216" y="138" width="44" height="106" rx="4" fill="var(--c3-tint, #FEF2E4)" stroke="var(--c3, #F28E2B)" stroke-width="1.8"/>
+      <text x="238" y="191" font-size="13.5" font-weight="700" text-anchor="middle" fill="var(--c3-ink, #A85408)" transform="rotate(-90 238 191)">协激活受体</text>
+    </g>
+
+    <!-- ============ TOP-LEFT: Abstract Academic Cluster Emblem + Arrow ============ -->
+    <g data-edit="illustration">
+      <line x1="432" y1="112" x2="432" y2="128" stroke="var(--ink-primary, #1E293B)" stroke-width="1.5" marker-end="url(#arrDark)"/>
+      <circle cx="384" cy="148" r="13" fill="var(--c2-tint, #EBF2FD)" stroke="var(--c2-ink, #1D4EA3)" stroke-width="1.6"/>
+      <circle cx="384" cy="148" r="5.5" fill="var(--c2, #4E89E8)"/>
+      <circle cx="422" cy="145" r="10.5" fill="var(--c5-tint, #E5F6F6)" stroke="var(--c5-ink, #0F6B69)" stroke-width="1.4"/>
+      <circle cx="422" cy="145" r="4.2" fill="var(--c5, #1CA9A6)"/>
+      <circle cx="462" cy="144" r="9.5" fill="var(--c1-tint, #FDECEC)" stroke="var(--c1, #E15759)" stroke-width="1.4"/>
+      <circle cx="462" cy="144" r="3.8" fill="var(--c1, #E15759)"/>
+      <circle cx="502" cy="148" r="13" fill="var(--c4-tint, #E6F4EC)" stroke="var(--c4-ink, #0F5132)" stroke-width="1.6"/>
+      <circle cx="502" cy="148" r="5.5" fill="var(--c4, #1E8449)"/>
+      <line x1="397" y1="147" x2="411" y2="146" stroke="var(--ink-secondary, #475569)" stroke-width="1.1" stroke-dasharray="2,2"/>
+      <line x1="433" y1="145" x2="452" y2="144" stroke="var(--ink-secondary, #475569)" stroke-width="1.1" stroke-dasharray="2,2"/>
+      <line x1="472" y1="145" x2="489" y2="147" stroke="var(--ink-secondary, #475569)" stroke-width="1.1" stroke-dasharray="2,2"/>
+    </g>
+
+    <!-- ============ TOP-LEFT: Two Pie Charts ============ -->
+    <g data-edit="illustration">
+<path d="M366.0,244.0L366.0,203.0A41.0,41.0 0 0 1 404.1,228.9Z" fill="var(--c2, #4E89E8)" stroke="#FFFFFF" stroke-width="1.5"/>
+<path d="M366.0,244.0L404.1,228.9A41.0,41.0 0 0 1 390.1,277.2Z" fill="var(--c4, #1E8449)" stroke="#FFFFFF" stroke-width="1.5"/>
+<path d="M366.0,244.0L390.1,277.2A41.0,41.0 0 1 1 366.0,203.0Z" fill="var(--c1, #E15759)" stroke="#FFFFFF" stroke-width="1.5"/>
+<text x="380.3" y="227.5" font-size="13" font-weight="700" text-anchor="middle" fill="#FFFFFF">19%</text>
+<text x="389.6" y="255.4" font-size="13" font-weight="700" text-anchor="middle" fill="#FFFFFF">21%</text>
+<text x="346.5" y="254.8" font-size="13" font-weight="700" text-anchor="middle" fill="#FFFFFF">60%</text>
+</g>
+<rect x="424" y="213" width="12" height="12" rx="2" fill="var(--c1, #E15759)"/>
+<text x="442" y="224" font-size="13.5" font-weight="500" fill="var(--ink-primary, #1E293B)">直接耦合信号</text>
+<rect x="424" y="237" width="12" height="12" rx="2" fill="var(--c4, #1E8449)"/>
+<text x="442" y="248" font-size="13.5" font-weight="500" fill="var(--ink-primary, #1E293B)">介质传递关系</text>
+<rect x="424" y="261" width="12" height="12" rx="2" fill="var(--c2, #4E89E8)"/>
+<text x="442" y="272" font-size="13.5" font-weight="500" fill="var(--ink-primary, #1E293B)">接触交互关系</text>
+<g data-edit="illustration">
+<path d="M366.0,330.0L366.0,289.0A41.0,41.0 0 0 1 371.1,370.7Z" fill="var(--c5, #1CA9A6)" stroke="#FFFFFF" stroke-width="1.5"/>
+<path d="M366.0,330.0L371.1,370.7A41.0,41.0 0 1 1 366.0,289.0Z" fill="var(--c6-soft, #B5AEF3)" stroke="#FFFFFF" stroke-width="1.5"/>
+<text x="385.0" y="335.0" font-size="13" font-weight="700" text-anchor="middle" fill="#FFFFFF">48%</text>
+<text x="347.0" y="335.0" font-size="13" font-weight="700" text-anchor="middle" fill="var(--c6-ink, #3B28A8)">52%</text>
+</g>
+<rect x="424" y="311" width="12" height="12" rx="2" fill="var(--c5, #1CA9A6)"/>
+<text x="442" y="322" font-size="13.5" font-weight="500" fill="var(--ink-primary, #1E293B)">异质二聚体</text>
+<rect x="424" y="335" width="12" height="12" rx="2" fill="var(--c6-soft, #B5AEF3)"/>
+<text x="442" y="346" font-size="13.5" font-weight="500" fill="var(--ink-primary, #1E293B)">其他复合体</text>
+
+    <!-- ============ TOP-RIGHT: Matrix + Plus + Option 2 Plots + Internal Arrow ============ -->
+    <g data-edit="illustration">
+<rect x="648" y="96" width="102" height="152" rx="2" fill="var(--c6-ink, #3B28A8)" stroke="var(--ink-primary, #1E293B)" stroke-width="1.1"/>
+<rect x="668.4" y="96.0" width="4.7" height="4.7" fill="var(--c6, #6C5CE7)" opacity="0.55"/>
+<rect x="678.6" y="96.0" width="4.7" height="4.7" fill="var(--c5-soft, #85D4D2)" opacity="0.85"/>
+<rect x="739.8" y="96.0" width="4.7" height="4.7" fill="var(--c6, #6C5CE7)" opacity="0.55"/>
+<rect x="648.0" y="101.1" width="4.7" height="4.7" fill="var(--c6, #6C5CE7)" opacity="0.55"/>
+<rect x="668.4" y="101.1" width="4.7" height="4.7" fill="var(--c3-soft, #F8C48E)" opacity="0.95"/>
+<rect x="688.8" y="101.1" width="4.7" height="4.7" fill="var(--c6, #6C5CE7)" opacity="0.55"/>
+<rect x="699.0" y="101.1" width="4.7" height="4.7" fill="var(--c6, #6C5CE7)" opacity="0.55"/>
+<rect x="704.1" y="101.1" width="4.7" height="4.7" fill="var(--c6, #6C5CE7)" opacity="0.55"/>
+<rect x="714.3" y="101.1" width="4.7" height="4.7" fill="var(--c3-soft, #F8C48E)" opacity="0.95"/>
+<rect x="729.6" y="101.1" width="4.7" height="4.7" fill="var(--c6, #6C5CE7)" opacity="0.55"/>
+<rect x="739.8" y="101.1" width="4.7" height="4.7" fill="var(--c5-soft, #85D4D2)" opacity="0.85"/>
+<rect x="714.3" y="106.1" width="4.7" height="4.7" fill="var(--c3-soft, #F8C48E)" opacity="0.95"/>
+<rect x="734.7" y="106.1" width="4.7" height="4.7" fill="var(--c6, #6C5CE7)" opacity="0.55"/>
+<rect x="648.0" y="111.2" width="4.7" height="4.7" fill="var(--c3-soft, #F8C48E)" opacity="0.95"/>
+<rect x="668.4" y="111.2" width="4.7" height="4.7" fill="var(--c6, #6C5CE7)" opacity="0.55"/>
+<rect x="673.5" y="111.2" width="4.7" height="4.7" fill="var(--c6, #6C5CE7)" opacity="0.55"/>
+<rect x="704.1" y="111.2" width="4.7" height="4.7" fill="var(--c3-soft, #F8C48E)" opacity="0.95"/>
+<rect x="709.2" y="111.2" width="4.7" height="4.7" fill="var(--c5-soft, #85D4D2)" opacity="0.85"/>
+<rect x="729.6" y="111.2" width="4.7" height="4.7" fill="var(--c3-soft, #F8C48E)" opacity="0.95"/>
+<rect x="663.3" y="116.3" width="4.7" height="4.7" fill="var(--c5-soft, #85D4D2)" opacity="0.85"/>
+<rect x="678.6" y="116.3" width="4.7" height="4.7" fill="var(--c3-soft, #F8C48E)" opacity="0.95"/>
+<rect x="709.2" y="116.3" width="4.7" height="4.7" fill="var(--c6, #6C5CE7)" opacity="0.55"/>
+<rect x="729.6" y="116.3" width="4.7" height="4.7" fill="var(--c3-soft, #F8C48E)" opacity="0.95"/>
+<rect x="739.8" y="116.3" width="4.7" height="4.7" fill="var(--c3-soft, #F8C48E)" opacity="0.95"/>
+<rect x="744.9" y="116.3" width="4.7" height="4.7" fill="var(--c5-soft, #85D4D2)" opacity="0.85"/>
+<rect x="653.1" y="121.3" width="4.7" height="4.7" fill="var(--c6, #6C5CE7)" opacity="0.55"/>
+<rect x="693.9" y="121.3" width="4.7" height="4.7" fill="var(--c3-soft, #F8C48E)" opacity="0.95"/>
+<rect x="699.0" y="121.3" width="4.7" height="4.7" fill="var(--c5-soft, #85D4D2)" opacity="0.85"/>
+<rect x="719.4" y="121.3" width="4.7" height="4.7" fill="var(--c3-soft, #F8C48E)" opacity="0.95"/>
+<rect x="724.5" y="121.3" width="4.7" height="4.7" fill="var(--c5-soft, #85D4D2)" opacity="0.85"/>
+<rect x="648.0" y="126.4" width="4.7" height="4.7" fill="var(--c6, #6C5CE7)" opacity="0.55"/>
+<rect x="658.2" y="126.4" width="4.7" height="4.7" fill="var(--c6, #6C5CE7)" opacity="0.55"/>
+<rect x="683.7" y="126.4" width="4.7" height="4.7" fill="var(--c3-soft, #F8C48E)" opacity="0.95"/>
+<rect x="688.8" y="126.4" width="4.7" height="4.7" fill="var(--c5-soft, #85D4D2)" opacity="0.85"/>
+<rect x="693.9" y="126.4" width="4.7" height="4.7" fill="var(--c6, #6C5CE7)" opacity="0.55"/>
+<rect x="709.2" y="126.4" width="4.7" height="4.7" fill="var(--c5-soft, #85D4D2)" opacity="0.85"/>
+<rect x="714.3" y="126.4" width="4.7" height="4.7" fill="var(--c3-soft, #F8C48E)" opacity="0.95"/>
+<rect x="734.7" y="126.4" width="4.7" height="4.7" fill="var(--c6, #6C5CE7)" opacity="0.55"/>
+<rect x="739.8" y="126.4" width="4.7" height="4.7" fill="var(--c6, #6C5CE7)" opacity="0.55"/>
+<rect x="663.3" y="131.5" width="4.7" height="4.7" fill="var(--c5-soft, #85D4D2)" opacity="0.85"/>
+<rect x="683.7" y="131.5" width="4.7" height="4.7" fill="var(--c6, #6C5CE7)" opacity="0.55"/>
+<rect x="699.0" y="131.5" width="4.7" height="4.7" fill="var(--c3-soft, #F8C48E)" opacity="0.95"/>
+<rect x="663.3" y="136.5" width="4.7" height="4.7" fill="var(--c5-soft, #85D4D2)" opacity="0.85"/>
+<rect x="668.4" y="136.5" width="4.7" height="4.7" fill="var(--c5-soft, #85D4D2)" opacity="0.85"/>
+<rect x="699.0" y="136.5" width="4.7" height="4.7" fill="var(--c3-soft, #F8C48E)" opacity="0.95"/>
+<rect x="714.3" y="136.5" width="4.7" height="4.7" fill="var(--c6, #6C5CE7)" opacity="0.55"/>
+<rect x="719.4" y="136.5" width="4.7" height="4.7" fill="var(--c6, #6C5CE7)" opacity="0.55"/>
+<rect x="648.0" y="141.6" width="4.7" height="4.7" fill="var(--c6, #6C5CE7)" opacity="0.55"/>
+<rect x="658.2" y="141.6" width="4.7" height="4.7" fill="var(--c3-soft, #F8C48E)" opacity="0.95"/>
+<rect x="678.6" y="141.6" width="4.7" height="4.7" fill="var(--c5-soft, #85D4D2)" opacity="0.85"/>
+<rect x="714.3" y="141.6" width="4.7" height="4.7" fill="var(--c3-soft, #F8C48E)" opacity="0.95"/>
+<rect x="724.5" y="141.6" width="4.7" height="4.7" fill="var(--c5-soft, #85D4D2)" opacity="0.85"/>
+<rect x="739.8" y="141.6" width="4.7" height="4.7" fill="var(--c3-soft, #F8C48E)" opacity="0.95"/>
+<rect x="744.9" y="141.6" width="4.7" height="4.7" fill="var(--c6, #6C5CE7)" opacity="0.55"/>
+<rect x="648.0" y="146.7" width="4.7" height="4.7" fill="var(--c3-soft, #F8C48E)" opacity="0.95"/>
+<rect x="653.1" y="146.7" width="4.7" height="4.7" fill="var(--c3-soft, #F8C48E)" opacity="0.95"/>
+<rect x="658.2" y="146.7" width="4.7" height="4.7" fill="var(--c6, #6C5CE7)" opacity="0.55"/>
+<rect x="693.9" y="146.7" width="4.7" height="4.7" fill="var(--c3-soft, #F8C48E)" opacity="0.95"/>
+<rect x="704.1" y="146.7" width="4.7" height="4.7" fill="var(--c6, #6C5CE7)" opacity="0.55"/>
+<rect x="719.4" y="146.7" width="4.7" height="4.7" fill="var(--c3-soft, #F8C48E)" opacity="0.95"/>
+<rect x="724.5" y="146.7" width="4.7" height="4.7" fill="var(--c3-soft, #F8C48E)" opacity="0.95"/>
+<rect x="648.0" y="151.7" width="4.7" height="4.7" fill="var(--c3-soft, #F8C48E)" opacity="0.95"/>
+<rect x="663.3" y="151.7" width="4.7" height="4.7" fill="var(--c6, #6C5CE7)" opacity="0.55"/>
+<rect x="683.7" y="151.7" width="4.7" height="4.7" fill="var(--c5-soft, #85D4D2)" opacity="0.85"/>
+<rect x="693.9" y="151.7" width="4.7" height="4.7" fill="var(--c3-soft, #F8C48E)" opacity="0.95"/>
+<rect x="729.6" y="151.7" width="4.7" height="4.7" fill="var(--c5-soft, #85D4D2)" opacity="0.85"/>
+<rect x="663.3" y="156.8" width="4.7" height="4.7" fill="var(--c3-soft, #F8C48E)" opacity="0.95"/>
+<rect x="704.1" y="156.8" width="4.7" height="4.7" fill="var(--c6, #6C5CE7)" opacity="0.55"/>
+<rect x="719.4" y="156.8" width="4.7" height="4.7" fill="var(--c3-soft, #F8C48E)" opacity="0.95"/>
+<rect x="724.5" y="156.8" width="4.7" height="4.7" fill="var(--c3-soft, #F8C48E)" opacity="0.95"/>
+<rect x="744.9" y="156.8" width="4.7" height="4.7" fill="var(--c3-soft, #F8C48E)" opacity="0.95"/>
+<rect x="648.0" y="161.9" width="4.7" height="4.7" fill="var(--c5-soft, #85D4D2)" opacity="0.85"/>
+<rect x="653.1" y="161.9" width="4.7" height="4.7" fill="var(--c5-soft, #85D4D2)" opacity="0.85"/>
+<rect x="668.4" y="161.9" width="4.7" height="4.7" fill="var(--c6, #6C5CE7)" opacity="0.55"/>
+<rect x="683.7" y="161.9" width="4.7" height="4.7" fill="var(--c3-soft, #F8C48E)" opacity="0.95"/>
+<rect x="699.0" y="161.9" width="4.7" height="4.7" fill="var(--c6, #6C5CE7)" opacity="0.55"/>
+<rect x="714.3" y="161.9" width="4.7" height="4.7" fill="var(--c3-soft, #F8C48E)" opacity="0.95"/>
+<rect x="673.5" y="166.9" width="4.7" height="4.7" fill="var(--c5-soft, #85D4D2)" opacity="0.85"/>
+<rect x="678.6" y="166.9" width="4.7" height="4.7" fill="var(--c6, #6C5CE7)" opacity="0.55"/>
+<rect x="704.1" y="166.9" width="4.7" height="4.7" fill="var(--c6, #6C5CE7)" opacity="0.55"/>
+<rect x="719.4" y="166.9" width="4.7" height="4.7" fill="var(--c6, #6C5CE7)" opacity="0.55"/>
+<rect x="744.9" y="166.9" width="4.7" height="4.7" fill="var(--c5-soft, #85D4D2)" opacity="0.85"/>
+<rect x="648.0" y="172.0" width="4.7" height="4.7" fill="var(--c5-soft, #85D4D2)" opacity="0.85"/>
+<rect x="658.2" y="172.0" width="4.7" height="4.7" fill="var(--c6, #6C5CE7)" opacity="0.55"/>
+<rect x="683.7" y="172.0" width="4.7" height="4.7" fill="var(--c5-soft, #85D4D2)" opacity="0.85"/>
+<rect x="688.8" y="172.0" width="4.7" height="4.7" fill="var(--c6, #6C5CE7)" opacity="0.55"/>
+<rect x="693.9" y="172.0" width="4.7" height="4.7" fill="var(--c5-soft, #85D4D2)" opacity="0.85"/>
+<rect x="699.0" y="172.0" width="4.7" height="4.7" fill="var(--c5-soft, #85D4D2)" opacity="0.85"/>
+<rect x="719.4" y="172.0" width="4.7" height="4.7" fill="var(--c6, #6C5CE7)" opacity="0.55"/>
+<rect x="724.5" y="172.0" width="4.7" height="4.7" fill="var(--c5-soft, #85D4D2)" opacity="0.85"/>
+<rect x="744.9" y="172.0" width="4.7" height="4.7" fill="var(--c3-soft, #F8C48E)" opacity="0.95"/>
+<rect x="648.0" y="177.1" width="4.7" height="4.7" fill="var(--c5-soft, #85D4D2)" opacity="0.85"/>
+<rect x="653.1" y="177.1" width="4.7" height="4.7" fill="var(--c3-soft, #F8C48E)" opacity="0.95"/>
+<rect x="658.2" y="177.1" width="4.7" height="4.7" fill="var(--c6, #6C5CE7)" opacity="0.55"/>
+<rect x="663.3" y="177.1" width="4.7" height="4.7" fill="var(--c5-soft, #85D4D2)" opacity="0.85"/>
+<rect x="673.5" y="177.1" width="4.7" height="4.7" fill="var(--c6, #6C5CE7)" opacity="0.55"/>
+<rect x="683.7" y="177.1" width="4.7" height="4.7" fill="var(--c3-soft, #F8C48E)" opacity="0.95"/>
+<rect x="688.8" y="177.1" width="4.7" height="4.7" fill="var(--c6, #6C5CE7)" opacity="0.55"/>
+<rect x="693.9" y="177.1" width="4.7" height="4.7" fill="var(--c5-soft, #85D4D2)" opacity="0.85"/>
+<rect x="699.0" y="177.1" width="4.7" height="4.7" fill="var(--c6, #6C5CE7)" opacity="0.55"/>
+<rect x="709.2" y="177.1" width="4.7" height="4.7" fill="var(--c6, #6C5CE7)" opacity="0.55"/>
+<rect x="719.4" y="177.1" width="4.7" height="4.7" fill="var(--c5-soft, #85D4D2)" opacity="0.85"/>
+<rect x="724.5" y="177.1" width="4.7" height="4.7" fill="var(--c5-soft, #85D4D2)" opacity="0.85"/>
+<rect x="734.7" y="177.1" width="4.7" height="4.7" fill="var(--c6, #6C5CE7)" opacity="0.55"/>
+<rect x="648.0" y="182.1" width="4.7" height="4.7" fill="var(--c6, #6C5CE7)" opacity="0.55"/>
+<rect x="673.5" y="182.1" width="4.7" height="4.7" fill="var(--c5-soft, #85D4D2)" opacity="0.85"/>
+<rect x="678.6" y="182.1" width="4.7" height="4.7" fill="var(--c3-soft, #F8C48E)" opacity="0.95"/>
+<rect x="699.0" y="182.1" width="4.7" height="4.7" fill="var(--c3-soft, #F8C48E)" opacity="0.95"/>
+<rect x="709.2" y="182.1" width="4.7" height="4.7" fill="var(--c3-soft, #F8C48E)" opacity="0.95"/>
+<rect x="719.4" y="182.1" width="4.7" height="4.7" fill="var(--c3-soft, #F8C48E)" opacity="0.95"/>
+<rect x="729.6" y="182.1" width="4.7" height="4.7" fill="var(--c3-soft, #F8C48E)" opacity="0.95"/>
+<rect x="648.0" y="187.2" width="4.7" height="4.7" fill="var(--c6, #6C5CE7)" opacity="0.55"/>
+<rect x="693.9" y="187.2" width="4.7" height="4.7" fill="var(--c3-soft, #F8C48E)" opacity="0.95"/>
+<rect x="709.2" y="187.2" width="4.7" height="4.7" fill="var(--c6, #6C5CE7)" opacity="0.55"/>
+<rect x="744.9" y="187.2" width="4.7" height="4.7" fill="var(--c6, #6C5CE7)" opacity="0.55"/>
+<rect x="688.8" y="192.3" width="4.7" height="4.7" fill="var(--c3-soft, #F8C48E)" opacity="0.95"/>
+<rect x="699.0" y="192.3" width="4.7" height="4.7" fill="var(--c5-soft, #85D4D2)" opacity="0.85"/>
+<rect x="663.3" y="197.3" width="4.7" height="4.7" fill="var(--c5-soft, #85D4D2)" opacity="0.85"/>
+<rect x="668.4" y="197.3" width="4.7" height="4.7" fill="var(--c6, #6C5CE7)" opacity="0.55"/>
+<rect x="699.0" y="197.3" width="4.7" height="4.7" fill="var(--c6, #6C5CE7)" opacity="0.55"/>
+<rect x="704.1" y="197.3" width="4.7" height="4.7" fill="var(--c6, #6C5CE7)" opacity="0.55"/>
+<rect x="739.8" y="197.3" width="4.7" height="4.7" fill="var(--c6, #6C5CE7)" opacity="0.55"/>
+<rect x="688.8" y="202.4" width="4.7" height="4.7" fill="var(--c6, #6C5CE7)" opacity="0.55"/>
+<rect x="693.9" y="202.4" width="4.7" height="4.7" fill="var(--c6, #6C5CE7)" opacity="0.55"/>
+<rect x="714.3" y="202.4" width="4.7" height="4.7" fill="var(--c3-soft, #F8C48E)" opacity="0.95"/>
+<rect x="734.7" y="202.4" width="4.7" height="4.7" fill="var(--c6, #6C5CE7)" opacity="0.55"/>
+<rect x="744.9" y="202.4" width="4.7" height="4.7" fill="var(--c6, #6C5CE7)" opacity="0.55"/>
+<rect x="653.1" y="207.5" width="4.7" height="4.7" fill="var(--c3-soft, #F8C48E)" opacity="0.95"/>
+<rect x="663.3" y="207.5" width="4.7" height="4.7" fill="var(--c3-soft, #F8C48E)" opacity="0.95"/>
+<rect x="668.4" y="207.5" width="4.7" height="4.7" fill="var(--c5-soft, #85D4D2)" opacity="0.85"/>
+<rect x="688.8" y="207.5" width="4.7" height="4.7" fill="var(--c6, #6C5CE7)" opacity="0.55"/>
+<rect x="699.0" y="207.5" width="4.7" height="4.7" fill="var(--c5-soft, #85D4D2)" opacity="0.85"/>
+<rect x="704.1" y="207.5" width="4.7" height="4.7" fill="var(--c6, #6C5CE7)" opacity="0.55"/>
+<rect x="729.6" y="207.5" width="4.7" height="4.7" fill="var(--c6, #6C5CE7)" opacity="0.55"/>
+<rect x="724.5" y="212.5" width="4.7" height="4.7" fill="var(--c5-soft, #85D4D2)" opacity="0.85"/>
+<rect x="739.8" y="212.5" width="4.7" height="4.7" fill="var(--c5-soft, #85D4D2)" opacity="0.85"/>
+<rect x="744.9" y="212.5" width="4.7" height="4.7" fill="var(--c6, #6C5CE7)" opacity="0.55"/>
+<rect x="663.3" y="217.6" width="4.7" height="4.7" fill="var(--c6, #6C5CE7)" opacity="0.55"/>
+<rect x="668.4" y="217.6" width="4.7" height="4.7" fill="var(--c5-soft, #85D4D2)" opacity="0.85"/>
+<rect x="673.5" y="217.6" width="4.7" height="4.7" fill="var(--c3-soft, #F8C48E)" opacity="0.95"/>
+<rect x="683.7" y="217.6" width="4.7" height="4.7" fill="var(--c6, #6C5CE7)" opacity="0.55"/>
+<rect x="709.2" y="222.7" width="4.7" height="4.7" fill="var(--c6, #6C5CE7)" opacity="0.55"/>
+<rect x="719.4" y="222.7" width="4.7" height="4.7" fill="var(--c6, #6C5CE7)" opacity="0.55"/>
+<rect x="724.5" y="222.7" width="4.7" height="4.7" fill="var(--c6, #6C5CE7)" opacity="0.55"/>
+<rect x="648.0" y="227.7" width="4.7" height="4.7" fill="var(--c3-soft, #F8C48E)" opacity="0.95"/>
+<rect x="663.3" y="227.7" width="4.7" height="4.7" fill="var(--c6, #6C5CE7)" opacity="0.55"/>
+<rect x="673.5" y="227.7" width="4.7" height="4.7" fill="var(--c6, #6C5CE7)" opacity="0.55"/>
+<rect x="678.6" y="227.7" width="4.7" height="4.7" fill="var(--c3-soft, #F8C48E)" opacity="0.95"/>
+<rect x="724.5" y="227.7" width="4.7" height="4.7" fill="var(--c6, #6C5CE7)" opacity="0.55"/>
+<rect x="739.8" y="227.7" width="4.7" height="4.7" fill="var(--c6, #6C5CE7)" opacity="0.55"/>
+<rect x="648.0" y="232.8" width="4.7" height="4.7" fill="var(--c6, #6C5CE7)" opacity="0.55"/>
+<rect x="653.1" y="232.8" width="4.7" height="4.7" fill="var(--c3-soft, #F8C48E)" opacity="0.95"/>
+<rect x="678.6" y="232.8" width="4.7" height="4.7" fill="var(--c3-soft, #F8C48E)" opacity="0.95"/>
+<rect x="714.3" y="232.8" width="4.7" height="4.7" fill="var(--c6, #6C5CE7)" opacity="0.55"/>
+<rect x="719.4" y="232.8" width="4.7" height="4.7" fill="var(--c5-soft, #85D4D2)" opacity="0.85"/>
+<rect x="734.7" y="232.8" width="4.7" height="4.7" fill="var(--c3-soft, #F8C48E)" opacity="0.95"/>
+<rect x="739.8" y="232.8" width="4.7" height="4.7" fill="var(--c6, #6C5CE7)" opacity="0.55"/>
+<rect x="668.4" y="237.9" width="4.7" height="4.7" fill="var(--c6, #6C5CE7)" opacity="0.55"/>
+<rect x="673.5" y="237.9" width="4.7" height="4.7" fill="var(--c6, #6C5CE7)" opacity="0.55"/>
+<rect x="683.7" y="237.9" width="4.7" height="4.7" fill="var(--c3-soft, #F8C48E)" opacity="0.95"/>
+<rect x="693.9" y="237.9" width="4.7" height="4.7" fill="var(--c6, #6C5CE7)" opacity="0.55"/>
+<rect x="709.2" y="237.9" width="4.7" height="4.7" fill="var(--c6, #6C5CE7)" opacity="0.55"/>
+<rect x="714.3" y="237.9" width="4.7" height="4.7" fill="var(--c3-soft, #F8C48E)" opacity="0.95"/>
+<rect x="724.5" y="237.9" width="4.7" height="4.7" fill="var(--c6, #6C5CE7)" opacity="0.55"/>
+<rect x="744.9" y="237.9" width="4.7" height="4.7" fill="var(--c6, #6C5CE7)" opacity="0.55"/>
+<rect x="653.1" y="242.9" width="4.7" height="4.7" fill="var(--c5-soft, #85D4D2)" opacity="0.85"/>
+<rect x="658.2" y="242.9" width="4.7" height="4.7" fill="var(--c6, #6C5CE7)" opacity="0.55"/>
+<rect x="668.4" y="242.9" width="4.7" height="4.7" fill="var(--c5-soft, #85D4D2)" opacity="0.85"/>
+<rect x="699.0" y="242.9" width="4.7" height="4.7" fill="var(--c5-soft, #85D4D2)" opacity="0.85"/>
+<rect x="714.3" y="242.9" width="4.7" height="4.7" fill="var(--c6, #6C5CE7)" opacity="0.55"/>
+<rect x="724.5" y="242.9" width="4.7" height="4.7" fill="var(--c5-soft, #85D4D2)" opacity="0.85"/>
+<rect x="744.9" y="242.9" width="4.7" height="4.7" fill="var(--c3-soft, #F8C48E)" opacity="0.95"/>
+<rect x="656" y="144" width="86" height="56" rx="4" fill="var(--c6-ink, #3B28A8)" opacity="0.80"/>
+<text x="699.0" y="167" font-size="14" font-weight="600" text-anchor="middle" fill="#FFFFFF">特征×样本</text>
+<text x="699.0" y="188" font-size="14" font-weight="600" text-anchor="middle" fill="#FFFFFF">表达矩阵</text>
+<text x="699.0" y="88" font-size="14" font-weight="600" text-anchor="middle" fill="var(--ink-primary, #1E293B)">样本</text>
+<text x="637" y="172.0" font-size="14" font-weight="600" text-anchor="middle" fill="var(--ink-primary, #1E293B)" transform="rotate(-90 637 172.0)">特征</text>
+</g>
+    <text x="767" y="176" font-size="24" font-weight="800" text-anchor="middle" fill="var(--ink-primary, #1E293B)">+</text>
+    <g data-edit="illustration">
+<polyline points="942,116 942,206 1026,206" fill="none" stroke="var(--ink-primary, #1E293B)" stroke-width="1.6"/>
+<circle cx="954" cy="132" r="4.2" fill="var(--ink-secondary, #475569)" opacity="0.72"/>
+<circle cx="966" cy="128" r="4.2" fill="var(--ink-secondary, #475569)" opacity="0.72"/>
+<circle cx="958" cy="146" r="4.2" fill="var(--ink-secondary, #475569)" opacity="0.72"/>
+<circle cx="972" cy="142" r="4.2" fill="var(--ink-secondary, #475569)" opacity="0.72"/>
+<circle cx="960" cy="166" r="4.2" fill="var(--ink-secondary, #475569)" opacity="0.72"/>
+<circle cx="974" cy="160" r="4.2" fill="var(--ink-secondary, #475569)" opacity="0.72"/>
+<circle cx="965" cy="180" r="4.2" fill="var(--ink-secondary, #475569)" opacity="0.72"/>
+<circle cx="986" cy="174" r="4.2" fill="var(--ink-secondary, #475569)" opacity="0.72"/>
+<circle cx="998" cy="168" r="4.2" fill="var(--ink-secondary, #475569)" opacity="0.72"/>
+<circle cx="1006" cy="180" r="4.2" fill="var(--ink-secondary, #475569)" opacity="0.72"/>
+<circle cx="994" cy="188" r="4.2" fill="var(--ink-secondary, #475569)" opacity="0.72"/>
+<circle cx="1012" cy="190" r="4.2" fill="var(--ink-secondary, #475569)" opacity="0.72"/>
+<text x="984" y="228" font-size="14" font-weight="500" text-anchor="middle" fill="var(--ink-primary, #1E293B)">潜空间</text>
+<text x="1042" y="172" font-size="14.5" font-weight="600" text-anchor="middle" fill="var(--ink-primary, #1E293B)">或</text>
+<polyline points="1060,116 1060,206 1146,206" fill="none" stroke="var(--ink-primary, #1E293B)" stroke-width="1.6"/>
+<path d="M1068,164L1102,164L1138,128M1102,164L1138,196" fill="none" stroke="var(--c2-soft, #9BBDF5)" stroke-width="2.2" stroke-linecap="round"/>
+<circle cx="1068" cy="164" r="4.0" fill="var(--ink-secondary, #475569)" opacity="0.78"/>
+<circle cx="1079" cy="166" r="4.0" fill="var(--ink-secondary, #475569)" opacity="0.78"/>
+<circle cx="1090" cy="162" r="4.0" fill="var(--ink-secondary, #475569)" opacity="0.78"/>
+<circle cx="1101" cy="164" r="4.0" fill="var(--ink-secondary, #475569)" opacity="0.78"/>
+<circle cx="1110" cy="154" r="4.0" fill="var(--ink-secondary, #475569)" opacity="0.78"/>
+<circle cx="1119" cy="146" r="4.0" fill="var(--ink-secondary, #475569)" opacity="0.78"/>
+<circle cx="1129" cy="136" r="4.0" fill="var(--ink-secondary, #475569)" opacity="0.78"/>
+<circle cx="1138" cy="128" r="4.0" fill="var(--ink-secondary, #475569)" opacity="0.78"/>
+<circle cx="1111" cy="173" r="4.0" fill="var(--ink-secondary, #475569)" opacity="0.78"/>
+<circle cx="1120" cy="181" r="4.0" fill="var(--ink-secondary, #475569)" opacity="0.78"/>
+<circle cx="1129" cy="189" r="4.0" fill="var(--ink-secondary, #475569)" opacity="0.78"/>
+<circle cx="1138" cy="196" r="4.0" fill="var(--ink-secondary, #475569)" opacity="0.78"/>
+<circle cx="1096" cy="151" r="4.0" fill="var(--ink-secondary, #475569)" opacity="0.78"/>
+<circle cx="1123" cy="127" r="4.0" fill="var(--ink-secondary, #475569)" opacity="0.78"/>
+<circle cx="1133" cy="168" r="4.0" fill="var(--ink-secondary, #475569)" opacity="0.78"/>
+<circle cx="1122" cy="168" r="4.0" fill="var(--ink-secondary, #475569)" opacity="0.78"/>
+<text x="1103" y="228" font-size="14" font-weight="500" text-anchor="middle" fill="var(--ink-primary, #1E293B)">潜轨迹</text>
+</g>
+    <line x1="893" y1="262" x2="893" y2="310" stroke="var(--ink-primary, #1E293B)" stroke-width="1.6" marker-end="url(#arrDark)" data-edit="arrow"/>
+
+    <!-- ============ MIDDLE-LEFT: 3-Column Visualization Showcase ============ -->
+    <g data-edit="illustration">
+<text x="50" y="508" font-size="13" font-weight="600" text-anchor="middle" fill="var(--c1, #E15759)">源</text>
+<text x="91" y="508" font-size="13" font-weight="600" text-anchor="middle" fill="var(--c6-ink, #3B28A8)">目标</text>
+<text x="132" y="508" font-size="13" font-weight="600" text-anchor="middle" fill="var(--c4, #1E8449)">源</text>
+<line x1="58" y1="515" x2="78" y2="515" stroke="var(--c1, #E15759)" stroke-width="1.3"/>
+<polygon points="81,515 75,512.2 75,517.8" fill="var(--c1, #E15759)"/>
+<line x1="124" y1="515" x2="104" y2="515" stroke="var(--c4, #1E8449)" stroke-width="1.3"/>
+<polygon points="101,515 107,512.2 107,517.8" fill="var(--c4, #1E8449)"/>
+<text x="160" y="508" font-size="13" font-weight="600" text-anchor="middle" fill="var(--c1, #E15759)">源</text>
+<text x="201" y="508" font-size="13" font-weight="600" text-anchor="middle" fill="var(--c6-ink, #3B28A8)">目标</text>
+<text x="242" y="508" font-size="13" font-weight="600" text-anchor="middle" fill="var(--c4, #1E8449)">源</text>
+<line x1="168" y1="515" x2="188" y2="515" stroke="var(--c1, #E15759)" stroke-width="1.3"/>
+<polygon points="191,515 185,512.2 185,517.8" fill="var(--c1, #E15759)"/>
+<line x1="234" y1="515" x2="214" y2="515" stroke="var(--c4, #1E8449)" stroke-width="1.3"/>
+<polygon points="211,515 217,512.2 217,517.8" fill="var(--c4, #1E8449)"/>
+<line x1="50" y1="528" x2="91" y2="545" stroke="var(--c1, #E15759)" stroke-width="2.2" opacity="0.62"/>
+<line x1="50" y1="528" x2="91" y2="562" stroke="var(--c1, #E15759)" stroke-width="1.5" opacity="0.62"/>
+<line x1="50" y1="528" x2="91" y2="579" stroke="var(--c1, #E15759)" stroke-width="2.8" opacity="0.62"/>
+<line x1="50" y1="528" x2="91" y2="596" stroke="var(--c1, #E15759)" stroke-width="1.6" opacity="0.62"/>
+<line x1="50" y1="545" x2="91" y2="562" stroke="var(--c3, #F28E2B)" stroke-width="1.2" opacity="0.62"/>
+<line x1="50" y1="545" x2="91" y2="596" stroke="var(--c3, #F28E2B)" stroke-width="1.5" opacity="0.62"/>
+<line x1="50" y1="562" x2="91" y2="579" stroke="var(--c4, #1E8449)" stroke-width="1.1" opacity="0.62"/>
+<line x1="50" y1="579" x2="91" y2="545" stroke="var(--c5, #1CA9A6)" stroke-width="1.1" opacity="0.62"/>
+<line x1="50" y1="596" x2="91" y2="562" stroke="var(--c2, #4E89E8)" stroke-width="1.1" opacity="0.62"/>
+<line x1="50" y1="613" x2="91" y2="579" stroke="var(--c6, #6C5CE7)" stroke-width="1.1" opacity="0.62"/>
+<line x1="50" y1="528" x2="91" y2="528" stroke="var(--c1, #E15759)" stroke-width="1.3" opacity="0.62"/>
+<line x1="50" y1="528" x2="91" y2="613" stroke="var(--c1, #E15759)" stroke-width="1.1" opacity="0.62"/>
+<line x1="132" y1="528" x2="91" y2="545" stroke="var(--c2, #4E89E8)" stroke-width="1.1" opacity="0.55"/>
+<line x1="132" y1="545" x2="91" y2="579" stroke="var(--c2, #4E89E8)" stroke-width="1.3" opacity="0.55"/>
+<line x1="132" y1="562" x2="91" y2="562" stroke="var(--c4, #1E8449)" stroke-width="1.1" opacity="0.55"/>
+<line x1="132" y1="596" x2="91" y2="596" stroke="var(--c5, #1CA9A6)" stroke-width="1.2" opacity="0.55"/>
+<line x1="160" y1="528" x2="201" y2="528" stroke="var(--c1, #E15759)" stroke-width="1.4" opacity="0.60"/>
+<line x1="160" y1="528" x2="201" y2="562" stroke="var(--c1, #E15759)" stroke-width="1.8" opacity="0.60"/>
+<line x1="160" y1="528" x2="201" y2="579" stroke="var(--c1, #E15759)" stroke-width="1.3" opacity="0.60"/>
+<line x1="160" y1="545" x2="201" y2="579" stroke="var(--c3, #F28E2B)" stroke-width="1.2" opacity="0.60"/>
+<line x1="160" y1="562" x2="201" y2="545" stroke="var(--c4, #1E8449)" stroke-width="1.1" opacity="0.60"/>
+<line x1="160" y1="596" x2="201" y2="579" stroke="var(--c2, #4E89E8)" stroke-width="1.1" opacity="0.60"/>
+<line x1="242" y1="545" x2="201" y2="579" stroke="var(--c4, #1E8449)" stroke-width="1.1" opacity="0.52"/>
+<line x1="242" y1="562" x2="201" y2="562" stroke="var(--c5, #1CA9A6)" stroke-width="1.2" opacity="0.52"/>
+<line x1="242" y1="579" x2="201" y2="545" stroke="var(--c2, #4E89E8)" stroke-width="1.1" opacity="0.52"/>
+<circle cx="50" cy="528" r="4.0" fill="var(--c1, #E15759)"/>
+<circle cx="91" cy="528" r="3.6" fill="var(--canvas-bg, #FFFFFF)" stroke="var(--c1, #E15759)" stroke-width="2.0"/>
+<circle cx="132" cy="528" r="3.5" fill="var(--c4, #1E8449)"/>
+<circle cx="50" cy="545" r="4.5" fill="var(--c3, #F28E2B)"/>
+<circle cx="91" cy="545" r="4.2" fill="var(--canvas-bg, #FFFFFF)" stroke="var(--c3, #F28E2B)" stroke-width="2.0"/>
+<circle cx="132" cy="545" r="4.9" fill="var(--c5, #1CA9A6)"/>
+<circle cx="50" cy="562" r="3.8" fill="var(--c4, #1E8449)"/>
+<circle cx="91" cy="562" r="5.5" fill="var(--canvas-bg, #FFFFFF)" stroke="var(--c4, #1E8449)" stroke-width="2.0"/>
+<circle cx="132" cy="562" r="3.9" fill="var(--c2, #4E89E8)"/>
+<circle cx="50" cy="579" r="5.2" fill="var(--c5, #1CA9A6)"/>
+<circle cx="91" cy="579" r="6.2" fill="var(--canvas-bg, #FFFFFF)" stroke="var(--c5, #1CA9A6)" stroke-width="2.0"/>
+<circle cx="132" cy="579" r="3.3" fill="var(--c6, #6C5CE7)"/>
+<circle cx="50" cy="596" r="4.2" fill="var(--c2, #4E89E8)"/>
+<circle cx="91" cy="596" r="4.2" fill="var(--canvas-bg, #FFFFFF)" stroke="var(--c2, #4E89E8)" stroke-width="2.0"/>
+<circle cx="132" cy="596" r="3.7" fill="var(--c1, #E15759)"/>
+<circle cx="50" cy="613" r="3.6" fill="var(--c6, #6C5CE7)"/>
+<circle cx="91" cy="613" r="3.6" fill="var(--canvas-bg, #FFFFFF)" stroke="var(--c6, #6C5CE7)" stroke-width="2.0"/>
+<circle cx="132" cy="613" r="4.2" fill="var(--c3, #F28E2B)"/>
+<circle cx="160" cy="528" r="4.0" fill="var(--c1, #E15759)"/>
+<circle cx="201" cy="528" r="3.6" fill="var(--canvas-bg, #FFFFFF)" stroke="var(--c1, #E15759)" stroke-width="2.0"/>
+<circle cx="242" cy="528" r="3.5" fill="var(--c4, #1E8449)"/>
+<circle cx="160" cy="545" r="4.5" fill="var(--c3, #F28E2B)"/>
+<circle cx="201" cy="545" r="4.2" fill="var(--canvas-bg, #FFFFFF)" stroke="var(--c3, #F28E2B)" stroke-width="2.0"/>
+<circle cx="242" cy="545" r="4.9" fill="var(--c5, #1CA9A6)"/>
+<circle cx="160" cy="562" r="3.8" fill="var(--c4, #1E8449)"/>
+<circle cx="201" cy="562" r="5.5" fill="var(--canvas-bg, #FFFFFF)" stroke="var(--c4, #1E8449)" stroke-width="2.0"/>
+<circle cx="242" cy="562" r="3.9" fill="var(--c2, #4E89E8)"/>
+<circle cx="160" cy="579" r="5.2" fill="var(--c5, #1CA9A6)"/>
+<circle cx="201" cy="579" r="6.2" fill="var(--canvas-bg, #FFFFFF)" stroke="var(--c5, #1CA9A6)" stroke-width="2.0"/>
+<circle cx="242" cy="579" r="3.3" fill="var(--c6, #6C5CE7)"/>
+<circle cx="160" cy="596" r="4.2" fill="var(--c2, #4E89E8)"/>
+<circle cx="201" cy="596" r="4.2" fill="var(--canvas-bg, #FFFFFF)" stroke="var(--c2, #4E89E8)" stroke-width="2.0"/>
+<circle cx="242" cy="596" r="3.7" fill="var(--c1, #E15759)"/>
+<circle cx="160" cy="613" r="3.6" fill="var(--c6, #6C5CE7)"/>
+<circle cx="201" cy="613" r="3.6" fill="var(--canvas-bg, #FFFFFF)" stroke="var(--c6, #6C5CE7)" stroke-width="2.0"/>
+<circle cx="242" cy="613" r="4.2" fill="var(--c3, #F28E2B)"/>
+</g>
+    <g data-edit="illustration">
+<path d="M385.0,558.0C412.0,545.0 412.0,585.0 385.0,569.0" fill="none" stroke="var(--c1, #E15759)" stroke-width="4.2" stroke-linecap="round" opacity="0.88"/>
+<path d="M314.5,513.4C304.5,494.4 332.5,494.4 322.5,513.4" fill="none" stroke="var(--c6, #6C5CE7)" stroke-width="2.4" opacity="0.82"/>
+<path d="M349.5,515.4Q356.3,546.8 384.0,563.0" fill="none" stroke="var(--c1, #E15759)" stroke-width="2.8" opacity="0.65"/>
+<path d="M349.5,515.4Q334.0,563.0 318.5,610.6" fill="none" stroke="var(--c1, #E15759)" stroke-width="1.3" opacity="0.65"/>
+<path d="M349.5,515.4Q322.3,546.8 284.0,563.0" fill="none" stroke="var(--c1, #E15759)" stroke-width="1.1" opacity="0.65"/>
+<path d="M374.5,533.6Q364.8,553.0 384.0,563.0" fill="none" stroke="var(--c3, #F28E2B)" stroke-width="1.8" opacity="0.65"/>
+<path d="M374.5,533.6Q334.0,563.0 293.5,592.4" fill="none" stroke="var(--c3, #F28E2B)" stroke-width="1.2" opacity="0.65"/>
+<path d="M374.5,533.6Q353.0,569.2 349.5,610.6" fill="none" stroke="var(--c3, #F28E2B)" stroke-width="1.1" opacity="0.65"/>
+<path d="M384.0,563.0Q356.3,579.2 349.5,610.6" fill="none" stroke="var(--c1, #E15759)" stroke-width="2.2" opacity="0.65"/>
+<path d="M384.0,563.0Q337.2,573.0 293.5,592.4" fill="none" stroke="var(--c1, #E15759)" stroke-width="2.4" opacity="0.65"/>
+<path d="M384.0,563.0Q337.2,553.0 293.5,533.6" fill="none" stroke="var(--c1, #E15759)" stroke-width="1.5" opacity="0.65"/>
+<path d="M384.0,563.0Q345.7,546.8 318.5,515.4" fill="none" stroke="var(--c1, #E15759)" stroke-width="1.8" opacity="0.65"/>
+<path d="M374.5,592.4Q330.8,573.0 284.0,563.0" fill="none" stroke="var(--c5, #1CA9A6)" stroke-width="1.1" opacity="0.65"/>
+<path d="M374.5,592.4Q342.5,556.8 318.5,515.4" fill="none" stroke="var(--c5, #1CA9A6)" stroke-width="1.1" opacity="0.65"/>
+<path d="M349.5,610.6Q325.5,569.2 293.5,533.6" fill="none" stroke="var(--c2, #4E89E8)" stroke-width="1.2" opacity="0.65"/>
+<path d="M318.5,610.6Q345.7,579.2 384.0,563.0" fill="none" stroke="var(--c6, #6C5CE7)" stroke-width="1.5" opacity="0.65"/>
+<path d="M293.5,592.4Q315.0,556.8 318.5,515.4" fill="none" stroke="var(--c1-soft, #F6A8A9)" stroke-width="1.3" opacity="0.65"/>
+<path d="M284.0,563.0Q334.0,563.0 384.0,563.0" fill="none" stroke="var(--c3-ink, #A85408)" stroke-width="1.6" opacity="0.65"/>
+<path d="M293.5,533.6Q315.0,569.2 318.5,610.6" fill="none" stroke="var(--c4-soft, #7EC89B)" stroke-width="1.1" opacity="0.65"/>
+<circle cx="349.5" cy="515.4" r="4.8" fill="var(--c1, #E15759)" stroke="#FFFFFF" stroke-width="1.2"/>
+<circle cx="374.5" cy="533.6" r="4.2" fill="var(--c3, #F28E2B)" stroke="#FFFFFF" stroke-width="1.2"/>
+<circle cx="384.0" cy="563.0" r="5.8" fill="var(--c4, #1E8449)" stroke="#FFFFFF" stroke-width="1.2"/>
+<circle cx="374.5" cy="592.4" r="3.9" fill="var(--c5, #1CA9A6)" stroke="#FFFFFF" stroke-width="1.2"/>
+<circle cx="349.5" cy="610.6" r="4.6" fill="var(--c2, #4E89E8)" stroke="#FFFFFF" stroke-width="1.2"/>
+<circle cx="318.5" cy="610.6" r="3.8" fill="var(--c6, #6C5CE7)" stroke="#FFFFFF" stroke-width="1.2"/>
+<circle cx="293.5" cy="592.4" r="4.8" fill="var(--c1-soft, #F6A8A9)" stroke="#FFFFFF" stroke-width="1.2"/>
+<circle cx="284.0" cy="563.0" r="4.4" fill="var(--c3-ink, #A85408)" stroke="#FFFFFF" stroke-width="1.2"/>
+<circle cx="293.5" cy="533.6" r="4.0" fill="var(--c4-soft, #7EC89B)" stroke="#FFFFFF" stroke-width="1.2"/>
+<circle cx="318.5" cy="515.4" r="4.2" fill="var(--c2-ink, #1D4EA3)" stroke="#FFFFFF" stroke-width="1.2"/>
+</g>
+    <g data-edit="illustration">
+<rect x="446" y="504" width="104" height="100" fill="none" stroke="var(--ink-secondary, #475569)" stroke-width="1.1"/>
+<line x1="472.0" y1="504" x2="472.0" y2="604" stroke="var(--ink-secondary, #475569)" stroke-width="1.1" opacity="0.18"/>
+<line x1="498.0" y1="504" x2="498.0" y2="604" stroke="var(--ink-secondary, #475569)" stroke-width="1.1" opacity="0.18"/>
+<line x1="524.0" y1="504" x2="524.0" y2="604" stroke="var(--ink-secondary, #475569)" stroke-width="1.1" opacity="0.18"/>
+<line x1="446" y1="529.0" x2="550" y2="529.0" stroke="var(--ink-secondary, #475569)" stroke-width="1.1" opacity="0.18"/>
+<line x1="446" y1="554.0" x2="550" y2="554.0" stroke="var(--ink-secondary, #475569)" stroke-width="1.1" opacity="0.18"/>
+<line x1="446" y1="579.0" x2="550" y2="579.0" stroke="var(--ink-secondary, #475569)" stroke-width="1.1" opacity="0.18"/>
+<circle cx="459.0" cy="516.5" r="9.0" fill="var(--c6-ink, #3B28A8)" opacity="0.92"/>
+<circle cx="485.0" cy="516.5" r="7.0" fill="var(--c6-ink, #3B28A8)" opacity="0.85"/>
+<circle cx="511.0" cy="516.5" r="5.2" fill="var(--c6-soft, #B5AEF3)" opacity="0.72"/>
+<circle cx="537.0" cy="516.5" r="8.0" fill="var(--c6, #6C5CE7)" opacity="0.78"/>
+<circle cx="459.0" cy="541.5" r="8.2" fill="var(--c6-ink, #3B28A8)" opacity="0.88"/>
+<circle cx="485.0" cy="541.5" r="9.5" fill="var(--c6-ink, #3B28A8)" opacity="0.95"/>
+<circle cx="511.0" cy="541.5" r="6.2" fill="var(--c6, #6C5CE7)" opacity="0.75"/>
+<circle cx="537.0" cy="541.5" r="4.4" fill="var(--c6-soft, #B5AEF3)" opacity="0.65"/>
+<circle cx="459.0" cy="566.5" r="5.6" fill="var(--c5, #1CA9A6)" opacity="0.76"/>
+<circle cx="485.0" cy="566.5" r="7.6" fill="var(--c6, #6C5CE7)" opacity="0.84"/>
+<circle cx="511.0" cy="566.5" r="9.2" fill="var(--c6-ink, #3B28A8)" opacity="0.94"/>
+<circle cx="537.0" cy="566.5" r="6.8" fill="var(--c6-ink, #3B28A8)" opacity="0.86"/>
+<circle cx="459.0" cy="591.5" r="6.6" fill="var(--c6, #6C5CE7)" opacity="0.80"/>
+<circle cx="485.0" cy="591.5" r="4.6" fill="var(--c5-soft, #85D4D2)" opacity="0.82"/>
+<circle cx="511.0" cy="591.5" r="8.4" fill="var(--c6-ink, #3B28A8)" opacity="0.92"/>
+<circle cx="537.0" cy="591.5" r="8.8" fill="var(--c5-ink, #0F6B69)" opacity="0.90"/>
+<text x="498.0" y="623" font-size="13" font-weight="500" text-anchor="middle" fill="var(--ink-primary, #1E293B)">样本分组</text>
+<text x="434" y="554.0" font-size="13" font-weight="500" text-anchor="middle" fill="var(--ink-primary, #1E293B)" transform="rotate(-90 434 554.0)">特征交互对</text>
+</g>
+
+    <!-- ============ INTER-PANEL STRUCTURAL ARROWS ============ -->
+    <line x1="893" y1="386" x2="893" y2="424" stroke="var(--ink-primary, #1E293B)" stroke-width="1.8" marker-end="url(#arrDark)" data-edit="arrow"/>
+    <line x1="604" y1="533" x2="574" y2="533" stroke="var(--ink-primary, #1E293B)" stroke-width="1.8" marker-end="url(#arrDark)" data-edit="arrow"/>
+    <path d="M893,636L893,652L600,652L600,666" fill="none" stroke="var(--ink-primary, #1E293B)" stroke-width="1.8" marker-end="url(#arrDark)" data-edit="arrow"/>
+
+    <!-- ============ BOTTOM: 4-Column Downstream Analysis ============ -->
+    <g data-edit="illustration">
+<text x="190" y="726" font-size="14" font-weight="600" text-anchor="middle" fill="var(--ink-primary, #1E293B)">基于网络中心性的节点角色识别</text>
+<text x="68" y="746" font-size="13" font-weight="600" text-anchor="middle" fill="var(--ink-primary, #1E293B)">出度</text>
+<line x1="63.7" y1="772.6" x2="56.1" y2="766.8" stroke="var(--ink-primary, #1E293B)" stroke-width="1.2" marker-end="url(#arrSmall)"/>
+<circle cx="50" cy="762" r="3.9" fill="var(--ink-secondary, #475569)" opacity="0.72"/>
+<line x1="72.3" y1="772.6" x2="79.9" y2="766.8" stroke="var(--ink-primary, #1E293B)" stroke-width="1.2" marker-end="url(#arrSmall)"/>
+<circle cx="86" cy="762" r="3.9" fill="var(--ink-secondary, #475569)" opacity="0.72"/>
+<line x1="63.7" y1="779.4" x2="56.1" y2="785.2" stroke="var(--ink-primary, #1E293B)" stroke-width="1.2" marker-end="url(#arrSmall)"/>
+<circle cx="50" cy="790" r="3.9" fill="var(--ink-secondary, #475569)" opacity="0.72"/>
+<line x1="72.3" y1="779.4" x2="79.9" y2="785.2" stroke="var(--ink-primary, #1E293B)" stroke-width="1.2" marker-end="url(#arrSmall)"/>
+<circle cx="86" cy="790" r="3.9" fill="var(--ink-secondary, #475569)" opacity="0.72"/>
+<circle cx="68" cy="776" r="5.0" fill="var(--c6-soft, #B5AEF3)" stroke="var(--c6-ink, #3B28A8)" stroke-width="1.2"/>
+<line x1="100" y1="734" x2="100" y2="796" stroke="var(--ink-secondary, #475569)" stroke-width="1.1" stroke-dasharray="3,3" opacity="0.5"/>
+<text x="132" y="746" font-size="13" font-weight="600" text-anchor="middle" fill="var(--ink-primary, #1E293B)">入度</text>
+<line x1="118.3" y1="765.4" x2="125.5" y2="771.0" stroke="var(--ink-primary, #1E293B)" stroke-width="1.2" marker-end="url(#arrSmall)"/>
+<circle cx="114" cy="762" r="3.9" fill="var(--ink-secondary, #475569)" opacity="0.72"/>
+<line x1="145.7" y1="765.4" x2="138.5" y2="771.0" stroke="var(--ink-primary, #1E293B)" stroke-width="1.2" marker-end="url(#arrSmall)"/>
+<circle cx="150" cy="762" r="3.9" fill="var(--ink-secondary, #475569)" opacity="0.72"/>
+<line x1="118.3" y1="786.6" x2="125.5" y2="781.0" stroke="var(--ink-primary, #1E293B)" stroke-width="1.2" marker-end="url(#arrSmall)"/>
+<circle cx="114" cy="790" r="3.9" fill="var(--ink-secondary, #475569)" opacity="0.72"/>
+<line x1="145.7" y1="786.6" x2="138.5" y2="781.0" stroke="var(--ink-primary, #1E293B)" stroke-width="1.2" marker-end="url(#arrSmall)"/>
+<circle cx="150" cy="790" r="3.9" fill="var(--ink-secondary, #475569)" opacity="0.72"/>
+<circle cx="132" cy="776" r="5.0" fill="var(--c3, #F28E2B)" stroke="var(--c3-ink, #A85408)" stroke-width="1.2"/>
+<line x1="164" y1="734" x2="164" y2="796" stroke="var(--ink-secondary, #475569)" stroke-width="1.1" stroke-dasharray="3,3" opacity="0.5"/>
+<text x="208" y="746" font-size="13" font-weight="600" text-anchor="middle" fill="var(--ink-primary, #1E293B)">介数</text>
+<line x1="178" y1="762" x2="190" y2="776" stroke="var(--ink-primary, #1E293B)" stroke-width="1.2" opacity="0.8"/>
+<line x1="178" y1="790" x2="190" y2="776" stroke="var(--ink-primary, #1E293B)" stroke-width="1.2" opacity="0.8"/>
+<line x1="190" y1="776" x2="208" y2="776" stroke="var(--ink-primary, #1E293B)" stroke-width="1.2" opacity="0.8"/>
+<line x1="208" y1="776" x2="226" y2="776" stroke="var(--ink-primary, #1E293B)" stroke-width="1.2" opacity="0.8"/>
+<line x1="226" y1="776" x2="238" y2="762" stroke="var(--ink-primary, #1E293B)" stroke-width="1.2" opacity="0.8"/>
+<line x1="226" y1="776" x2="238" y2="790" stroke="var(--ink-primary, #1E293B)" stroke-width="1.2" opacity="0.8"/>
+<line x1="178" y1="762" x2="208" y2="776" stroke="var(--ink-primary, #1E293B)" stroke-width="1.2" opacity="0.8"/>
+<line x1="208" y1="776" x2="238" y2="790" stroke="var(--ink-primary, #1E293B)" stroke-width="1.2" opacity="0.8"/>
+<circle cx="178" cy="762" r="3.8" fill="var(--ink-secondary, #475569)" opacity="0.72"/>
+<circle cx="178" cy="790" r="3.8" fill="var(--ink-secondary, #475569)" opacity="0.72"/>
+<circle cx="190" cy="776" r="3.8" fill="var(--ink-secondary, #475569)" opacity="0.72"/>
+<circle cx="226" cy="776" r="3.8" fill="var(--ink-secondary, #475569)" opacity="0.72"/>
+<circle cx="238" cy="762" r="3.8" fill="var(--ink-secondary, #475569)" opacity="0.72"/>
+<circle cx="238" cy="790" r="3.8" fill="var(--ink-secondary, #475569)" opacity="0.72"/>
+<circle cx="208" cy="776" r="5.0" fill="var(--c1-soft, #F6A8A9)" stroke="var(--c1-ink, #A62D30)" stroke-width="1.2"/>
+<line x1="252" y1="734" x2="252" y2="796" stroke="var(--ink-secondary, #475569)" stroke-width="1.1" stroke-dasharray="3,3" opacity="0.5"/>
+<text x="298" y="746" font-size="13" font-weight="600" text-anchor="middle" fill="var(--ink-primary, #1E293B)">信息流</text>
+<line x1="266" y1="776" x2="282" y2="762" stroke="var(--ink-primary, #1E293B)" stroke-width="1.2" opacity="0.8"/>
+<line x1="266" y1="776" x2="282" y2="790" stroke="var(--ink-primary, #1E293B)" stroke-width="1.2" opacity="0.8"/>
+<line x1="282" y1="762" x2="298" y2="776" stroke="var(--ink-primary, #1E293B)" stroke-width="1.2" opacity="0.8"/>
+<line x1="282" y1="790" x2="298" y2="776" stroke="var(--ink-primary, #1E293B)" stroke-width="1.2" opacity="0.8"/>
+<line x1="298" y1="776" x2="314" y2="762" stroke="var(--ink-primary, #1E293B)" stroke-width="1.2" opacity="0.8"/>
+<line x1="298" y1="776" x2="314" y2="790" stroke="var(--ink-primary, #1E293B)" stroke-width="1.2" opacity="0.8"/>
+<line x1="314" y1="762" x2="330" y2="776" stroke="var(--ink-primary, #1E293B)" stroke-width="1.2" opacity="0.8"/>
+<line x1="314" y1="790" x2="330" y2="776" stroke="var(--ink-primary, #1E293B)" stroke-width="1.2" opacity="0.8"/>
+<circle cx="266" cy="776" r="3.8" fill="var(--ink-secondary, #475569)" opacity="0.72"/>
+<circle cx="282" cy="762" r="3.8" fill="var(--ink-secondary, #475569)" opacity="0.72"/>
+<circle cx="282" cy="790" r="3.8" fill="var(--ink-secondary, #475569)" opacity="0.72"/>
+<circle cx="314" cy="762" r="3.8" fill="var(--ink-secondary, #475569)" opacity="0.72"/>
+<circle cx="314" cy="790" r="3.8" fill="var(--ink-secondary, #475569)" opacity="0.72"/>
+<circle cx="330" cy="776" r="3.8" fill="var(--ink-secondary, #475569)" opacity="0.72"/>
+<circle cx="298" cy="776" r="5.0" fill="var(--c3-soft, #F8C48E)" stroke="var(--c3-ink, #A85408)" stroke-width="1.2"/>
+<text x="84" y="818.0" font-size="13" font-weight="600" text-anchor="end" fill="var(--c6, #6C5CE7)">发送端</text>
+<rect x="92.0" y="806.0" width="23.0" height="14.5" fill="var(--c4-tint, #E6F4EC)" opacity="0.25"/>
+<rect x="116.0" y="806.0" width="23.0" height="14.5" fill="var(--c4-tint, #E6F4EC)" opacity="0.25"/>
+<rect x="140.0" y="806.0" width="23.0" height="14.5" fill="var(--c4-tint, #E6F4EC)" opacity="0.25"/>
+<rect x="164.0" y="806.0" width="23.0" height="14.5" fill="var(--c4-tint, #E6F4EC)" opacity="0.25"/>
+<rect x="188.0" y="806.0" width="23.0" height="14.5" fill="var(--c4-tint, #E6F4EC)" opacity="0.25"/>
+<rect x="212.0" y="806.0" width="23.0" height="14.5" fill="var(--c4-soft, #7EC89B)" opacity="1.0"/>
+<rect x="236.0" y="806.0" width="23.0" height="14.5" fill="var(--c4-ink, #0F5132)" opacity="1.0"/>
+<rect x="260.0" y="806.0" width="23.0" height="14.5" fill="var(--c4-tint, #E6F4EC)" opacity="0.25"/>
+<rect x="284.0" y="806.0" width="23.0" height="14.5" fill="var(--c4-tint, #E6F4EC)" opacity="0.25"/>
+<rect x="308.0" y="806.0" width="23.0" height="14.5" fill="var(--c4, #1E8449)" opacity="1.0"/>
+<text x="84" y="833.5" font-size="13" font-weight="600" text-anchor="end" fill="var(--c3, #F28E2B)">接收端</text>
+<rect x="92.0" y="821.5" width="23.0" height="14.5" fill="var(--c4-tint, #E6F4EC)" opacity="0.25"/>
+<rect x="116.0" y="821.5" width="23.0" height="14.5" fill="var(--c4-tint, #E6F4EC)" opacity="0.25"/>
+<rect x="140.0" y="821.5" width="23.0" height="14.5" fill="var(--c4-tint, #E6F4EC)" opacity="0.25"/>
+<rect x="164.0" y="821.5" width="23.0" height="14.5" fill="var(--c4-tint, #E6F4EC)" opacity="0.25"/>
+<rect x="188.0" y="821.5" width="23.0" height="14.5" fill="var(--c4, #1E8449)" opacity="1.0"/>
+<rect x="212.0" y="821.5" width="23.0" height="14.5" fill="var(--c4-tint, #E6F4EC)" opacity="0.25"/>
+<rect x="236.0" y="821.5" width="23.0" height="14.5" fill="var(--c4-tint, #E6F4EC)" opacity="0.25"/>
+<rect x="260.0" y="821.5" width="23.0" height="14.5" fill="var(--c4-tint, #E6F4EC)" opacity="0.25"/>
+<rect x="284.0" y="821.5" width="23.0" height="14.5" fill="var(--c4-tint, #E6F4EC)" opacity="0.25"/>
+<rect x="308.0" y="821.5" width="23.0" height="14.5" fill="var(--c4-tint, #E6F4EC)" opacity="0.25"/>
+<text x="84" y="849.0" font-size="13" font-weight="600" text-anchor="end" fill="var(--c1, #E15759)">中介者</text>
+<rect x="92.0" y="837.0" width="23.0" height="14.5" fill="var(--c4-tint, #E6F4EC)" opacity="0.25"/>
+<rect x="116.0" y="837.0" width="23.0" height="14.5" fill="var(--c4-tint, #E6F4EC)" opacity="0.25"/>
+<rect x="140.0" y="837.0" width="23.0" height="14.5" fill="var(--c4-tint, #E6F4EC)" opacity="0.25"/>
+<rect x="164.0" y="837.0" width="23.0" height="14.5" fill="var(--c4-tint, #E6F4EC)" opacity="0.25"/>
+<rect x="188.0" y="837.0" width="23.0" height="14.5" fill="var(--c4-tint, #E6F4EC)" opacity="0.25"/>
+<rect x="212.0" y="837.0" width="23.0" height="14.5" fill="var(--c4, #1E8449)" opacity="1.0"/>
+<rect x="236.0" y="837.0" width="23.0" height="14.5" fill="var(--c4-ink, #0F5132)" opacity="1.0"/>
+<rect x="260.0" y="837.0" width="23.0" height="14.5" fill="var(--c4-tint, #E6F4EC)" opacity="0.25"/>
+<rect x="284.0" y="837.0" width="23.0" height="14.5" fill="var(--c4-tint, #E6F4EC)" opacity="0.25"/>
+<rect x="308.0" y="837.0" width="23.0" height="14.5" fill="var(--c4-tint, #E6F4EC)" opacity="0.25"/>
+<text x="84" y="864.5" font-size="13" font-weight="600" text-anchor="end" fill="var(--c3-ink, #A85408)">调控者</text>
+<rect x="92.0" y="852.5" width="23.0" height="14.5" fill="var(--c4-tint, #E6F4EC)" opacity="0.25"/>
+<rect x="116.0" y="852.5" width="23.0" height="14.5" fill="var(--c4-tint, #E6F4EC)" opacity="0.25"/>
+<rect x="140.0" y="852.5" width="23.0" height="14.5" fill="var(--c4-tint, #E6F4EC)" opacity="0.25"/>
+<rect x="164.0" y="852.5" width="23.0" height="14.5" fill="var(--c4-tint, #E6F4EC)" opacity="0.25"/>
+<rect x="188.0" y="852.5" width="23.0" height="14.5" fill="var(--c4-ink, #0F5132)" opacity="1.0"/>
+<rect x="212.0" y="852.5" width="23.0" height="14.5" fill="var(--c4, #1E8449)" opacity="1.0"/>
+<rect x="236.0" y="852.5" width="23.0" height="14.5" fill="var(--c4-soft, #7EC89B)" opacity="1.0"/>
+<rect x="260.0" y="852.5" width="23.0" height="14.5" fill="var(--c4-tint, #E6F4EC)" opacity="0.25"/>
+<rect x="284.0" y="852.5" width="23.0" height="14.5" fill="var(--c4-tint, #E6F4EC)" opacity="0.25"/>
+<rect x="308.0" y="852.5" width="23.0" height="14.5" fill="var(--c4-ink, #0F5132)" opacity="1.0"/>
+<rect x="92.0" y="871.0" width="23.0" height="8" rx="1" fill="var(--c1, #E15759)"/>
+<rect x="116.0" y="871.0" width="23.0" height="8" rx="1" fill="var(--c3, #F28E2B)"/>
+<rect x="140.0" y="871.0" width="23.0" height="8" rx="1" fill="var(--c4, #1E8449)"/>
+<rect x="164.0" y="871.0" width="23.0" height="8" rx="1" fill="var(--c5, #1CA9A6)"/>
+<rect x="188.0" y="871.0" width="23.0" height="8" rx="1" fill="var(--c2, #4E89E8)"/>
+<rect x="212.0" y="871.0" width="23.0" height="8" rx="1" fill="var(--c6, #6C5CE7)"/>
+<rect x="236.0" y="871.0" width="23.0" height="8" rx="1" fill="var(--c1-soft, #F6A8A9)"/>
+<rect x="260.0" y="871.0" width="23.0" height="8" rx="1" fill="var(--c3-soft, #F8C48E)"/>
+<rect x="284.0" y="871.0" width="23.0" height="8" rx="1" fill="var(--c4-ink, #0F5132)"/>
+<rect x="308.0" y="871.0" width="23.0" height="8" rx="1" fill="var(--c2-ink, #1D4EA3)"/>
+</g>
+    <g data-edit="illustration">
+<text x="488" y="726" font-size="14" font-weight="600" text-anchor="middle" fill="var(--ink-primary, #1E293B)">主导交互通信模式发现</text>
+<path d="M404.0,740.0C440.0,740.0 440.0,740.0 476.0,740.0L476.0,754.0C440.0,754.0 440.0,754.0 404.0,754.0Z" fill="var(--c1, #E15759)" opacity="0.48"/>
+<path d="M404.0,754.0C440.0,754.0 440.0,776.0 476.0,776.0L476.0,780.0C440.0,780.0 440.0,758.0 404.0,758.0Z" fill="var(--c1, #E15759)" opacity="0.48"/>
+<path d="M404.0,758.0C440.0,758.0 440.0,754.0 476.0,754.0L476.0,761.5C440.0,761.5 440.0,765.5 404.0,765.5Z" fill="var(--c3, #F28E2B)" opacity="0.48"/>
+<path d="M404.0,765.5C440.0,765.5 440.0,780.0 476.0,780.0L476.0,787.5C440.0,787.5 440.0,773.0 404.0,773.0Z" fill="var(--c3, #F28E2B)" opacity="0.48"/>
+<path d="M404.0,773.0C440.0,773.0 440.0,787.5 476.0,787.5L476.0,797.5C440.0,797.5 440.0,783.1 404.0,783.1Z" fill="var(--c4, #1E8449)" opacity="0.48"/>
+<path d="M404.0,783.1C440.0,783.1 440.0,806.0 476.0,806.0L476.0,809.9C440.0,809.9 440.0,787.0 404.0,787.0Z" fill="var(--c4, #1E8449)" opacity="0.48"/>
+<path d="M404.0,787.0C440.0,787.0 440.0,809.9 476.0,809.9L476.0,823.0C440.0,823.0 440.0,800.1 404.0,800.1Z" fill="var(--c5, #1CA9A6)" opacity="0.48"/>
+<path d="M404.0,800.1C440.0,800.1 440.0,834.0 476.0,834.0L476.0,836.9C440.0,836.9 440.0,803.0 404.0,803.0Z" fill="var(--c5, #1CA9A6)" opacity="0.48"/>
+<path d="M404.0,803.0C440.0,803.0 440.0,823.0 476.0,823.0L476.0,829.0C440.0,829.0 440.0,809.0 404.0,809.0Z" fill="var(--c2, #4E89E8)" opacity="0.48"/>
+<path d="M404.0,809.0C440.0,809.0 440.0,836.9 476.0,836.9L476.0,845.9C440.0,845.9 440.0,818.0 404.0,818.0Z" fill="var(--c2, #4E89E8)" opacity="0.48"/>
+<path d="M404.0,818.0C440.0,818.0 440.0,845.9 476.0,845.9L476.0,855.4C440.0,855.4 440.0,827.5 404.0,827.5Z" fill="var(--c6, #6C5CE7)" opacity="0.48"/>
+<path d="M404.0,827.5C440.0,827.5 440.0,761.5 476.0,761.5L476.0,766.0C440.0,766.0 440.0,832.0 404.0,832.0Z" fill="var(--c6, #6C5CE7)" opacity="0.48"/>
+<path d="M404.0,832.0C440.0,832.0 440.0,766.0 476.0,766.0L476.0,774.7C440.0,774.7 440.0,840.7 404.0,840.7Z" fill="var(--c1-soft, #F6A8A9)" opacity="0.48"/>
+<path d="M404.0,840.7C440.0,840.7 440.0,797.5 476.0,797.5L476.0,802.9C440.0,802.9 440.0,846.0 404.0,846.0Z" fill="var(--c1-soft, #F6A8A9)" opacity="0.48"/>
+<path d="M404.0,846.0C440.0,846.0 440.0,829.0 476.0,829.0L476.0,834.0C440.0,834.0 440.0,853.0 404.0,853.0Z" fill="var(--c4-soft, #7EC89B)" opacity="0.48"/>
+<path d="M404.0,853.0C440.0,853.0 440.0,802.9 476.0,802.9L476.0,806.0C440.0,806.0 440.0,860.0 404.0,860.0Z" fill="var(--c4-soft, #7EC89B)" opacity="0.48"/>
+<path d="M498.0,740.0C534.0,740.0 534.0,740.0 570.0,740.0L570.0,752.0C534.0,752.0 534.0,752.2 498.0,752.2Z" fill="var(--c1, #E15759)" opacity="0.48"/>
+<path d="M498.0,752.2C534.0,752.2 534.0,752.0 570.0,752.0L570.0,763.9C534.0,763.9 534.0,764.1 498.0,764.1Z" fill="var(--c1, #E15759)" opacity="0.48"/>
+<path d="M498.0,764.1C534.0,764.1 534.0,764.0 570.0,764.0L570.0,775.9C534.0,775.9 534.0,776.0 498.0,776.0Z" fill="var(--c1, #E15759)" opacity="0.48"/>
+<path d="M498.0,776.0C534.0,776.0 534.0,775.9 570.0,775.9L570.0,776.0C534.0,776.0 534.0,784.4 498.0,784.4Z" fill="var(--c3, #F28E2B)" opacity="0.48"/>
+<path d="M498.0,784.4C534.0,784.4 534.0,776.0 570.0,776.0L570.0,786.8C534.0,786.8 534.0,795.2 498.0,795.2Z" fill="var(--c3, #F28E2B)" opacity="0.48"/>
+<path d="M498.0,795.2C534.0,795.2 534.0,788.0 570.0,788.0L570.0,798.8C534.0,798.8 534.0,806.0 498.0,806.0Z" fill="var(--c3, #F28E2B)" opacity="0.48"/>
+<path d="M498.0,806.0C534.0,806.0 534.0,800.0 570.0,800.0L570.0,810.1C534.0,810.1 534.0,816.1 498.0,816.1Z" fill="var(--c5, #1CA9A6)" opacity="0.48"/>
+<path d="M498.0,816.1C534.0,816.1 534.0,812.0 570.0,812.0L570.0,822.1C534.0,822.1 534.0,826.2 498.0,826.2Z" fill="var(--c5, #1CA9A6)" opacity="0.48"/>
+<path d="M498.0,826.2C534.0,826.2 534.0,824.0 570.0,824.0L570.0,831.8C534.0,831.8 534.0,834.0 498.0,834.0Z" fill="var(--c5, #1CA9A6)" opacity="0.48"/>
+<path d="M498.0,834.0C534.0,834.0 534.0,831.8 570.0,831.8L570.0,836.0C534.0,836.0 534.0,840.8 498.0,840.8Z" fill="var(--c6, #6C5CE7)" opacity="0.48"/>
+<path d="M498.0,840.8C534.0,840.8 534.0,836.0 570.0,836.0L570.0,845.6C534.0,845.6 534.0,850.4 498.0,850.4Z" fill="var(--c6, #6C5CE7)" opacity="0.48"/>
+<path d="M498.0,850.4C534.0,850.4 534.0,848.0 570.0,848.0L570.0,857.6C534.0,857.6 534.0,860.0 498.0,860.0Z" fill="var(--c6, #6C5CE7)" opacity="0.48"/>
+<rect x="382" y="740.0" width="22" height="17.2" fill="var(--c1, #E15759)" stroke="#FFFFFF" stroke-width="1.1"/>
+<rect x="382" y="758.0" width="22" height="14.2" fill="var(--c3, #F28E2B)" stroke="#FFFFFF" stroke-width="1.1"/>
+<rect x="382" y="773.0" width="22" height="13.2" fill="var(--c4, #1E8449)" stroke="#FFFFFF" stroke-width="1.1"/>
+<rect x="382" y="787.0" width="22" height="15.2" fill="var(--c5, #1CA9A6)" stroke="#FFFFFF" stroke-width="1.1"/>
+<rect x="382" y="803.0" width="22" height="14.2" fill="var(--c2, #4E89E8)" stroke="#FFFFFF" stroke-width="1.1"/>
+<rect x="382" y="818.0" width="22" height="13.2" fill="var(--c6, #6C5CE7)" stroke="#FFFFFF" stroke-width="1.1"/>
+<rect x="382" y="832.0" width="22" height="13.2" fill="var(--c1-soft, #F6A8A9)" stroke="#FFFFFF" stroke-width="1.1"/>
+<rect x="382" y="846.0" width="22" height="13.2" fill="var(--c4-soft, #7EC89B)" stroke="#FFFFFF" stroke-width="1.1"/>
+<rect x="476" y="740.0" width="22" height="35.2" fill="var(--c1, #E15759)" stroke="#FFFFFF" stroke-width="1.1"/>
+<rect x="476" y="776.0" width="22" height="29.2" fill="var(--c3, #F28E2B)" stroke="#FFFFFF" stroke-width="1.1"/>
+<rect x="476" y="806.0" width="22" height="27.2" fill="var(--c5, #1CA9A6)" stroke="#FFFFFF" stroke-width="1.1"/>
+<rect x="476" y="834.0" width="22" height="25.2" fill="var(--c6, #6C5CE7)" stroke="#FFFFFF" stroke-width="1.1"/>
+<rect x="570" y="740.0" width="22" height="11.2" fill="var(--c6-soft, #B5AEF3)" stroke="var(--ink-secondary, #475569)" stroke-width="1.1"/>
+<rect x="570" y="752.0" width="22" height="11.2" fill="var(--c2-soft, #9BBDF5)" stroke="var(--ink-secondary, #475569)" stroke-width="1.1"/>
+<rect x="570" y="764.0" width="22" height="11.2" fill="var(--c6-soft, #B5AEF3)" stroke="var(--ink-secondary, #475569)" stroke-width="1.1"/>
+<rect x="570" y="776.0" width="22" height="11.2" fill="var(--c2-soft, #9BBDF5)" stroke="var(--ink-secondary, #475569)" stroke-width="1.1"/>
+<rect x="570" y="788.0" width="22" height="11.2" fill="var(--c6-soft, #B5AEF3)" stroke="var(--ink-secondary, #475569)" stroke-width="1.1"/>
+<rect x="570" y="800.0" width="22" height="11.2" fill="var(--c2-soft, #9BBDF5)" stroke="var(--ink-secondary, #475569)" stroke-width="1.1"/>
+<rect x="570" y="812.0" width="22" height="11.2" fill="var(--c6-soft, #B5AEF3)" stroke="var(--ink-secondary, #475569)" stroke-width="1.1"/>
+<rect x="570" y="824.0" width="22" height="11.2" fill="var(--c2-soft, #9BBDF5)" stroke="var(--ink-secondary, #475569)" stroke-width="1.1"/>
+<rect x="570" y="836.0" width="22" height="11.2" fill="var(--c6-soft, #B5AEF3)" stroke="var(--ink-secondary, #475569)" stroke-width="1.1"/>
+<rect x="570" y="848.0" width="22" height="11.2" fill="var(--c2-soft, #9BBDF5)" stroke="var(--ink-secondary, #475569)" stroke-width="1.1"/>
+<text x="393.0" y="878" font-size="13" font-weight="500" text-anchor="middle" fill="var(--ink-primary, #1E293B)">样本组</text>
+<text x="487.0" y="878" font-size="13" font-weight="500" text-anchor="middle" fill="var(--ink-primary, #1E293B)">模式</text>
+<text x="581.0" y="878" font-size="13" font-weight="500" text-anchor="middle" fill="var(--ink-primary, #1E293B)">通路</text>
+</g>
+    <g data-edit="illustration">
+<text x="748" y="726" font-size="14" font-weight="600" text-anchor="middle" fill="var(--ink-primary, #1E293B)">拓扑与功能相似性聚类</text>
+<rect x="648" y="742" width="134" height="118" fill="none" stroke="var(--ink-primary, #1E293B)" stroke-width="1.2"/>
+<circle cx="662" cy="800" r="5.2" fill="var(--c2, #4E89E8)" opacity="0.72"/>
+<circle cx="668" cy="806" r="4.4" fill="var(--c2, #4E89E8)" opacity="0.72"/>
+<circle cx="660" cy="812" r="6.0" fill="var(--c2, #4E89E8)" opacity="0.72"/>
+<circle cx="674" cy="814" r="4.0" fill="var(--c2, #4E89E8)" opacity="0.72"/>
+<circle cx="666" cy="820" r="4.8" fill="var(--c2, #4E89E8)" opacity="0.72"/>
+<circle cx="688" cy="774" r="4.2" fill="var(--c4-soft, #7EC89B)" stroke="var(--c4, #1E8449)" stroke-width="1.1" opacity="0.85"/>
+<circle cx="696" cy="780" r="5.4" fill="var(--c4-soft, #7EC89B)" stroke="var(--c4, #1E8449)" stroke-width="1.1" opacity="0.85"/>
+<circle cx="692" cy="788" r="3.8" fill="var(--c4-soft, #7EC89B)" stroke="var(--c4, #1E8449)" stroke-width="1.1" opacity="0.85"/>
+<circle cx="704" cy="784" r="4.6" fill="var(--c4-soft, #7EC89B)" stroke="var(--c4, #1E8449)" stroke-width="1.1" opacity="0.85"/>
+<circle cx="724" cy="830" r="5.6" fill="var(--c1, #E15759)" opacity="0.72"/>
+<circle cx="734" cy="836" r="4.4" fill="var(--c1, #E15759)" opacity="0.72"/>
+<circle cx="728" cy="844" r="4.0" fill="var(--c1, #E15759)" opacity="0.72"/>
+<circle cx="740" cy="826" r="3.8" fill="var(--c1, #E15759)" opacity="0.72"/>
+<text x="654" y="786" font-size="13" font-weight="600" fill="var(--c2-ink, #1D4EA3)">族 A</text>
+<text x="712" y="768" font-size="13" font-weight="600" fill="var(--c4-ink, #0F5132)">族 B</text>
+<text x="738" y="818" font-size="13" font-weight="600" fill="var(--c1-ink, #A62D30)">族 C</text>
+<text x="715.0" y="878" font-size="13" font-weight="500" text-anchor="middle" fill="var(--ink-primary, #1E293B)">维度 1</text>
+<text x="638" y="801.0" font-size="13" font-weight="500" text-anchor="middle" fill="var(--ink-primary, #1E293B)" transform="rotate(-90 638 801.0)">维度 2</text>
+<text x="796" y="756" font-size="13" font-weight="600" fill="var(--ink-primary, #1E293B)">分组</text>
+<circle cx="803" cy="770" r="4.2" fill="var(--c1, #E15759)"/>
+<text x="814" y="774" font-size="13" fill="var(--ink-primary, #1E293B)">1</text>
+<circle cx="803" cy="787" r="4.2" fill="var(--c4, #1E8449)"/>
+<text x="814" y="791" font-size="13" fill="var(--ink-primary, #1E293B)">2</text>
+<circle cx="803" cy="804" r="4.2" fill="var(--c2, #4E89E8)"/>
+<text x="814" y="808" font-size="13" fill="var(--ink-primary, #1E293B)">3</text>
+<text x="796" y="828" font-size="13" font-weight="600" fill="var(--ink-primary, #1E293B)">概率</text>
+<circle cx="806" cy="842" r="3.0" fill="none" stroke="var(--ink-primary, #1E293B)" stroke-width="1.2"/>
+<circle cx="822" cy="842" r="4.6" fill="none" stroke="var(--ink-primary, #1E293B)" stroke-width="1.2"/>
+<circle cx="841" cy="842" r="6.2" fill="none" stroke="var(--ink-primary, #1E293B)" stroke-width="1.2"/>
+</g>
+    <g data-edit="illustration">
+<text x="1028" y="726" font-size="14" font-weight="600" text-anchor="middle" fill="var(--ink-primary, #1E293B)">跨条件共有与特异关系识别</text>
+<rect x="904" y="742" width="114" height="118" fill="none" stroke="var(--ink-primary, #1E293B)" stroke-width="1.2"/>
+<circle cx="934" cy="774" r="3.3" fill="var(--c4, #1E8449)" opacity="0.82"/>
+<rect x="937" y="776" width="6" height="6" fill="none" stroke="var(--c4-ink, #0F5132)" stroke-width="1.1"/>
+<circle cx="944" cy="770" r="3.3" fill="var(--c4, #1E8449)" opacity="0.82"/>
+<rect x="947" y="772" width="6" height="6" fill="none" stroke="var(--c4-ink, #0F5132)" stroke-width="1.1"/>
+<circle cx="954" cy="778" r="3.3" fill="var(--c4, #1E8449)" opacity="0.82"/>
+<rect x="957" y="780" width="6" height="6" fill="none" stroke="var(--c4-ink, #0F5132)" stroke-width="1.1"/>
+<circle cx="966" cy="776" r="3.3" fill="var(--c4, #1E8449)" opacity="0.82"/>
+<rect x="969" y="778" width="6" height="6" fill="none" stroke="var(--c4-ink, #0F5132)" stroke-width="1.1"/>
+<text x="954" y="761" font-size="13" font-weight="600" text-anchor="middle" fill="var(--c4-ink, #0F5132)">特异 A</text>
+<rect x="914" y="804" width="6" height="6" fill="none" stroke="var(--c2, #4E89E8)" stroke-width="1.2"/>
+<rect x="924" y="808" width="6" height="6" fill="none" stroke="var(--c2, #4E89E8)" stroke-width="1.2"/>
+<rect x="918" y="820" width="6" height="6" fill="none" stroke="var(--c2, #4E89E8)" stroke-width="1.2"/>
+<rect x="928" y="816" width="6" height="6" fill="none" stroke="var(--c2, #4E89E8)" stroke-width="1.2"/>
+<text x="938" y="841" font-size="13" font-weight="600" text-anchor="middle" fill="var(--c2-ink, #1D4EA3)">特异 B</text>
+<circle cx="974" cy="838" r="3.2" fill="var(--c1, #E15759)" opacity="0.82"/>
+<rect x="968" y="840" width="6" height="6" fill="none" stroke="var(--c1-ink, #A62D30)" stroke-width="1.1"/>
+<circle cx="984" cy="832" r="3.2" fill="var(--c1, #E15759)" opacity="0.82"/>
+<rect x="978" y="834" width="6" height="6" fill="none" stroke="var(--c1-ink, #A62D30)" stroke-width="1.1"/>
+<circle cx="994" cy="840" r="3.2" fill="var(--c1, #E15759)" opacity="0.82"/>
+<rect x="988" y="842" width="6" height="6" fill="none" stroke="var(--c1-ink, #A62D30)" stroke-width="1.1"/>
+<circle cx="986" cy="846" r="3.2" fill="var(--c1, #E15759)" opacity="0.82"/>
+<rect x="980" y="848" width="6" height="6" fill="none" stroke="var(--c1-ink, #A62D30)" stroke-width="1.1"/>
+<text x="984" y="824" font-size="13" font-weight="600" text-anchor="middle" fill="var(--c1-ink, #A62D30)">共有</text>
+<text x="961.0" y="878" font-size="13" font-weight="500" text-anchor="middle" fill="var(--ink-primary, #1E293B)">维度 1</text>
+<text x="894" y="801.0" font-size="13" font-weight="500" text-anchor="middle" fill="var(--ink-primary, #1E293B)" transform="rotate(-90 894 801.0)">维度 2</text>
+<line x1="1106" y1="742" x2="1106" y2="860" stroke="var(--ink-primary, #1E293B)" stroke-width="1.2"/>
+<line x1="1054" y1="860" x2="1162" y2="860" stroke="var(--ink-primary, #1E293B)" stroke-width="1.1"/>
+<circle cx="1120" cy="750" r="3.8" fill="var(--ink-secondary, #475569)"/>
+<text x="1128" y="754" font-size="13" fill="var(--ink-primary, #1E293B)">组 1</text>
+<rect x="1116" y="762" width="7.6" height="7.6" fill="#FFFFFF" stroke="var(--ink-secondary, #475569)" stroke-width="1.1"/>
+<text x="1128" y="770" font-size="13" fill="var(--ink-primary, #1E293B)">组 2</text>
+<rect x="1074" y="746.0" width="32" height="10.5" fill="var(--ink-secondary, #475569)" opacity="0.72"/>
+<rect x="1082" y="758.6" width="24" height="10.5" fill="var(--ink-secondary, #475569)" opacity="0.72"/>
+<rect x="1064" y="771.2" width="42" height="10.5" fill="var(--ink-secondary, #475569)" opacity="0.72"/>
+<rect x="1106" y="771.2" width="22" height="10.5" fill="#FFFFFF" stroke="var(--ink-secondary, #475569)" stroke-width="1.1"/>
+<rect x="1088" y="783.8" width="18" height="10.5" fill="var(--ink-secondary, #475569)" opacity="0.72"/>
+<rect x="1106" y="783.8" width="28" height="10.5" fill="#FFFFFF" stroke="var(--ink-secondary, #475569)" stroke-width="1.1"/>
+<rect x="1094" y="796.4" width="12" height="10.5" fill="var(--ink-secondary, #475569)" opacity="0.72"/>
+<rect x="1106" y="796.4" width="24" height="10.5" fill="#FFFFFF" stroke="var(--ink-secondary, #475569)" stroke-width="1.1"/>
+<rect x="1080" y="809.0" width="26" height="10.5" fill="var(--ink-secondary, #475569)" opacity="0.72"/>
+<rect x="1106" y="809.0" width="14" height="10.5" fill="#FFFFFF" stroke="var(--ink-secondary, #475569)" stroke-width="1.1"/>
+<rect x="1090" y="821.6" width="16" height="10.5" fill="var(--ink-secondary, #475569)" opacity="0.72"/>
+<rect x="1106" y="821.6" width="18" height="10.5" fill="#FFFFFF" stroke="var(--ink-secondary, #475569)" stroke-width="1.1"/>
+<rect x="1106" y="834.2" width="30" height="10.5" fill="#FFFFFF" stroke="var(--ink-secondary, #475569)" stroke-width="1.1"/>
+<rect x="1106" y="846.8" width="38" height="10.5" fill="#FFFFFF" stroke="var(--ink-secondary, #475569)" stroke-width="1.1"/>
+<text x="1108.0" y="878" font-size="13" font-weight="500" text-anchor="middle" fill="var(--ink-primary, #1E293B)">信息流</text>
+<text x="1044" y="801.0" font-size="13" font-weight="500" text-anchor="middle" fill="var(--ink-primary, #1E293B)" transform="rotate(-90 1044 801.0)">通路</text>
+</g>
+  </svg>
+
+</div>
+</body>
+</html>

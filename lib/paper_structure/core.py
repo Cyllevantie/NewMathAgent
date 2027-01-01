@@ -16,10 +16,32 @@ import json
 import re
 from pathlib import Path
 
-TEMPLATES_REL = Path("skills/9Paper-writing/templates")
+from lib.utils.atomic_write import atomic_write_text
+
+TEMPLATES_REL = Path("templates")
+APP_TEMPLATES_DIR = Path(__file__).resolve().parents[2] / "templates"
 PROFILE_REL = Path("runtime/effective_profile.json")
 INTAKE_REL = Path("reports/INTAKE.json")
 ANALYSIS_REL = Path("reports/ANALYSIS_MODELING_REPORT.md")
+
+
+def _templates_base(root: Path) -> Path:
+    local = Path(root) / TEMPLATES_REL
+    if local.is_dir():
+        return local
+    if APP_TEMPLATES_DIR.is_dir():
+        return APP_TEMPLATES_DIR
+    return local
+
+
+def _template_pkg_dir(root: Path, template: str) -> Path:
+    return _templates_base(root) / template
+
+
+def _template_latex_dir(root: Path, template: str) -> Path:
+    pkg = _template_pkg_dir(root, template)
+    latex_sub = pkg / "latex"
+    return latex_sub if latex_sub.is_dir() else pkg
 
 PAGE_KINDS = {"cover", "summary", "abstract", "contents", "body", "references",
               "ai_statement", "appendix"}
@@ -61,9 +83,33 @@ def cn_num(n: int) -> str:
     return str(n)
 
 
+def load_paper_outline_text(root: Path) -> str | None:
+    for rel in ("paper/outline.json", "work/paper/outline.json", "outline.json"):
+        cand = Path(root) / rel
+        if cand.is_file():
+            try:
+                return cand.read_text(encoding="utf-8-sig")
+            except OSError:
+                return None
+    return None
+
+
+def load_paper_outline(root: Path):
+    from .outline import load_outline
+    return load_outline(root)
+
+
+def _is_mcm_template(template: str, roles_doc: dict | None = None) -> bool:
+    t = str(template or "").lower()
+    if t in ("mcm", "en/mcm-latex") or t.endswith("/mcm-latex"):
+        return True
+    rd = str((roles_doc or {}).get("template") or "").lower()
+    return rd == "mcm"
+
+
 def _load_json(path: Path, what: str, code: int = 2) -> dict:
     try:
-        data = json.loads(Path(path).read_text(encoding="utf-8"))
+        data = json.loads(Path(path).read_text(encoding="utf-8-sig"))
     except OSError as exc:
         raise StructureError(f"{what} 读不到：{path}（{exc}）", code) from exc
     except json.JSONDecodeError as exc:
@@ -80,16 +126,17 @@ def resolve_template(root: Path, template: str | None, profile_path: Path | None
         data = _load_json(Path(profile_path), "profile")
         if isinstance(data.get("template"), str) and data["template"]:
             return data["template"]
-    found = sorted((Path(root) / TEMPLATES_REL).glob("*/*/roles.json"))
+    base = _templates_base(root)
+    found = sorted(list(base.glob("*/roles.json")) + list(base.glob("*/*/roles.json")))
     if len(found) == 1:
-        return found[0].parent.relative_to(Path(root) / TEMPLATES_REL).as_posix()
+        return found[0].parent.relative_to(base).as_posix()
     if not found:
-        raise StructureError(f"{TEMPLATES_REL} 下没有任何 roles.json", 2)
+        raise StructureError(f"{base} 下没有任何 roles.json", 2)
     raise StructureError("有多个模板族，必须显式指定 --template", 2)
 
 
 def load_roles(root: Path, template: str):
-    path = Path(root) / TEMPLATES_REL / template / "roles.json"
+    path = _template_pkg_dir(root, template) / "roles.json"
     data = _load_json(path, "模板 roles.json", 2)
     if data.get("schema_version") != 1:
         raise StructureError("roles.json 的 schema_version 必须是 1", 2)
@@ -114,6 +161,10 @@ def load_roles(root: Path, template: str):
             raise StructureError(f"role {rid!r} 的 page_kind 未知：{role['page_kind']!r}", 3)
         if role.get("mode") not in (None, "section", "inline", "merged", "none"):
             raise StructureError(f"role {rid!r} 的 mode 非法：{role['mode']!r}", 3)
+    if template == "cumcm" or str(roles.get("template") or "") == "cumcm" or "cumcm" in str(template):
+        for rid in ("ai_statement", "appendix", "materials_list"):
+            if isinstance(roles.get(rid), dict):
+                roles[rid]["official_compliance"] = True
     return data, path
 
 
@@ -129,7 +180,7 @@ def load_profile(root: Path, template: str, profile_path: Path | None):
             # 显式给了 profile 却不存在：不静默回退（否则调用方以为读到了）
             raise StructureError(f"profile 不存在：{path}", 2)
     else:
-        path = Path(root) / TEMPLATES_REL / template / "structure.default.json"
+        path = _template_pkg_dir(root, template) / "structure.default.json"
         data = _load_json(path, "模板 structure.default.json", 2)
         source = "template-default"
     if data.get("schema_version") != 1:
@@ -138,7 +189,52 @@ def load_profile(root: Path, template: str, profile_path: Path | None):
         raise StructureError(f"profile.template={data.get('template')!r} 与 {template!r} 不一致", 2)
     if not isinstance(data.get("structure"), dict):
         raise StructureError("profile.structure 必须是对象", 2)
+    data = _apply_workspace_submission_meta(Path(root), template, dict(data))
     return data, source
+
+
+def _workspace_root_for(root: Path) -> Path:
+    """Map a work/ directory to its workspace root when called from assemble()."""
+    root = Path(root).resolve()
+    return root.parent if root.name == "work" and (root.parent / ".workspace" / "project.json").is_file() else root
+
+
+def _try_load_json(path: Path) -> dict:
+    try:
+        data = json.loads(Path(path).read_text(encoding="utf-8-sig"))
+        return data if isinstance(data, dict) else {}
+    except (OSError, ValueError):
+        return {}
+
+
+def _apply_workspace_submission_meta(work_root: Path, template: str, data: dict) -> dict:
+    """Apply workspace team_number and contest_year from project.json / TASK_CONTRACT.json."""
+    ws_root = _workspace_root_for(work_root)
+    candidates = (
+        ws_root / "runtime" / "effective_profile.json",
+        ws_root / "work" / "runtime" / "effective_profile.json",
+    )
+    for ep in candidates:
+        if ep.is_file():
+            ep_data = _try_load_json(ep)
+            if ep_data.get("template") == template:
+                if ep_data.get("team_number"):
+                    data["team_number"] = str(ep_data["team_number"])
+                if ep_data.get("contest_year"):
+                    data["contest_year"] = str(ep_data["contest_year"])
+                break
+
+    meta = _try_load_json(ws_root / ".workspace" / "project.json")
+    team = str(meta.get("team_number") or "").strip()
+    if team and template in ("mcm", "apmcm"):
+        data["team_number"] = team
+
+    if template in ("mcm", "apmcm"):
+        contract = _try_load_json(work_root / "reports" / "TASK_CONTRACT.json")
+        year = str(((contract.get("contest") or {}).get("year")) or "").strip()
+        if re.fullmatch(r"20\d{2}", year):
+            data["contest_year"] = year
+    return data
 
 
 def _counting_uncertain(intake: dict) -> bool:
@@ -183,6 +279,13 @@ def _analysis_subquestion_count(text: str) -> int | None:
 
 def resolve_problem_count(root: Path, profile: dict, roles: dict | None = None) -> dict:
     structure = profile.get("structure") or {}
+    contract_path = Path(root) / "reports/TASK_CONTRACT.json"
+    if contract_path.is_file():
+        contract = _load_json(contract_path, "TASK_CONTRACT.json")
+        problems = contract.get("problems") or contract.get("sub_problems") or contract.get("questions")
+        if isinstance(problems, list) and problems:
+            return {"problem_count": len(problems), "problem_count_source": "task_contract",
+                    "intake_subquestion_count": len(problems), "warnings": []}
     explicit = structure.get("problem_count")
     if isinstance(explicit, int) and not isinstance(explicit, bool) and explicit > 0:
         return {"problem_count": explicit, "problem_count_source": "effective_profile",
@@ -208,7 +311,7 @@ def resolve_problem_count(root: Path, profile: dict, roles: dict | None = None) 
     analysis_path = Path(root) / ANALYSIS_REL
     if analysis_path.is_file():
         try:
-            count = _analysis_subquestion_count(analysis_path.read_text(encoding="utf-8", errors="replace"))
+            count = _analysis_subquestion_count(analysis_path.read_text(encoding="utf-8-sig", errors="replace"))
         except OSError:
             count = None
         if count:
@@ -276,21 +379,19 @@ def sync_meta(root: Path, out_dir: Path, plan: dict) -> None:
     if contest_year:
         replacements["ContestYear"] = contest_year
     targets = [Path(out_dir) / "main.tex"]
-    appendix = Path(root) / "paper_appendix" / "main.tex"
-    if appendix not in targets:
-        targets.append(appendix)
     for target in targets:
         if not target.is_file():
             continue
-        text = target.read_text(encoding="utf-8", errors="replace")
+        original = target.read_text(encoding="utf-8-sig", errors="replace")
+        text = original
         for name, value in replacements.items():
             text = re.sub(
                 rf"(\\newcommand\{{\\{name}\}}\{{)[^}}]*(\}})",
                 lambda m, v=value: m.group(1) + v + m.group(2),
                 text,
             )
-        if text != target.read_text(encoding="utf-8", errors="replace"):
-            target.write_text(text, encoding="utf-8")
+        if text != original:
+            atomic_write_text(target, text)
 
 
 def _validate_structure(roles: dict, structure: dict) -> None:
@@ -314,6 +415,10 @@ def _validate_structure(roles: dict, structure: dict) -> None:
         role = roles[rid]
         if not role.get("disablable"):
             raise StructureError(f"角色 {rid!r} 不可禁用（disablable=false）", 3)
+        if rid in {"ai_statement", "appendix", "materials_list"} and (
+            role.get("official_compliance") or role.get("template") == "cumcm"
+        ):
+            raise StructureError(f"国赛官方合规角色 {rid!r} 不可禁用（官方要求 AI 声明/附录源程序/支撑材料清单）", 3)
     for rid in order:
         if rid in disabled:
             continue
@@ -373,11 +478,99 @@ def build_plan(root: Path, template: str, roles_doc: dict, profile: dict, profil
     order = list(structure["order"])
     disabled = list(structure.get("disabled") or [])
     supplement = list(structure.get("supplement") or [])
-    template_dir = Path(root) / TEMPLATES_REL / template
+    template_dir = _template_latex_dir(root, template)
 
     resolved = resolve_problem_count(root, profile, roles)
     problem_count = resolved["problem_count"]
     warnings = list(resolved.get("warnings") or [])
+
+    # CUMCM per-paper narrative contract: read paper/paper-plan.json (or work/paper/paper-plan.json)
+    is_cumcm = (template == "cumcm" or str(roles_doc.get("template") or "") == "cumcm"
+                or str(roles_doc.get("template") or "").endswith("/cumcm-latex"))
+    paper_plan = None
+    problem_titles: dict[str, str] = {}
+    problem_sections: dict[str, list[dict]] = {}
+    shared_base: dict | None = None
+    check_chapter_plan: dict | None = None
+    if is_cumcm:
+        from .plan import PAPER_PLAN_REL, load_paper_plan, validate_plan_data
+        paper_plan = load_paper_plan(root)
+        if paper_plan is not None:
+            plan_issues = validate_plan_data(paper_plan)
+            if plan_issues:
+                raise StructureError(
+                    "paper/paper-plan.json 结构契约校验失败：\n  - " + "\n  - ".join(plan_issues), 3
+                )
+            pp_list = paper_plan["problems"]
+            if len(pp_list) != problem_count:
+                # Explicit paper-plan.json takes precedence over heuristic intake counts; align problem_count.
+                problem_count = len(pp_list)
+                warnings.append(
+                    f"problem_count 已按 {PAPER_PLAN_REL} 的 problems 数对齐为 {problem_count}"
+                )
+            for p in pp_list:
+                no = int(p["no"])
+                problem_titles[str(no)] = str(p["title"]).strip()
+                problem_sections[str(no)] = [
+                    {"node": s["node"], "title": str(s["title"]).strip()} for s in p["sections"]
+                ]
+            shared_base = paper_plan.get("shared_base")
+            check_chapter_plan = paper_plan.get("global_validation")
+        else:
+            warnings.append(f"未找到 {PAPER_PLAN_REL}；U5 写作前须先编写并通过 check_skeleton 校验")
+
+    is_mcm = _is_mcm_template(template, roles_doc)
+    mcm_outline = None
+    task_files: list[str] = []
+    deliverable_docs: list[dict] = []
+    deliverable_files: list[str] = []
+    if is_mcm:
+        from .outline import load_outline, validate_outline_data
+        from lib.publication.task_documents import read_task_documents
+        mcm_outline = load_outline(root)
+        if mcm_outline is not None:
+            try:
+                contract_docs = read_task_documents(root)
+            except Exception:
+                contract_docs = None
+            o_issues = validate_outline_data(mcm_outline, contract_docs=contract_docs)
+            expected_tc = structure.get("problem_count")
+            if isinstance(expected_tc, int) and not isinstance(expected_tc, bool) and expected_tc > 0 and len(mcm_outline.get("tasks") or []) != expected_tc:
+                o_issues.append(f"outline.tasks 数量与 profile.structure.problem_count={expected_tc} 不一致")
+            if o_issues:
+                raise StructureError("paper/outline.json 契约校验失败：\n  - " + "\n  - ".join(o_issues), 3)
+            tasks_list = mcm_outline["tasks"]
+            problem_count = len(tasks_list)
+            resolved["problem_count"] = problem_count
+            resolved["problem_count_source"] = "paper/outline.json:tasks"
+            sens_cfg = mcm_outline.get("sensitivity") or {}
+            if sens_cfg.get("placement") == "separate_section":
+                if "sensitivity" in disabled:
+                    disabled.remove("sensitivity")
+            elif "sensitivity" not in disabled:
+                disabled.append("sensitivity")
+            if mcm_outline.get("requested_documents"):
+                if "letter" in disabled:
+                    disabled.remove("letter")
+            else:
+                if "letter" not in disabled:
+                    disabled.append("letter")
+            for idx, t in enumerate(tasks_list, 1):
+                rel_f = "sections/4_model.tex" if idx == 1 else f"sections/4_model_t{idx}.tex"
+                task_files.append(rel_f)
+            for d in mcm_outline.get("requested_documents") or []:
+                did = str(d["id"]).strip()
+                f_rel = f"sections/6_doc_{did}.tex"
+                deliverable_files.append(f_rel)
+                deliverable_docs.append({
+                    "id": did, "type": str(d.get("type") or d.get("role") or "memo"),
+                    "audience": str(d.get("audience") or "").strip(),
+                    "file": f_rel, "min_pages": d.get("min_pages"),
+                    "max_pages": d.get("max_pages"), "counted": d.get("counted", True),
+                })
+        else:
+            warnings.append("未找到 paper/outline.json；MCM 写作前须先生成并通过 outline_check 校验")
+
     if template.startswith("en/") or "problem_chosen" in profile:
         chosen = resolve_problem_chosen(root, profile)
         warnings.extend(chosen.get("warnings") or [])
@@ -398,7 +591,11 @@ def build_plan(root: Path, template: str, roles_doc: dict, profile: dict, profil
             supplement.append(rid) if rid not in supplement else None
         mode = role.get("mode", "section")
         modes[rid] = mode
-        if placement != "external" and mode not in {"inline", "merged", "none"}:
+        if is_mcm and mcm_outline is not None and rid == "model" and task_files:
+            files.extend(task_files)
+        elif is_mcm and mcm_outline is not None and rid == "letter" and deliverable_files:
+            files.extend(deliverable_files)
+        elif placement != "external" and mode not in {"inline", "merged", "none"}:
             role_files, role_warn = _role_files(role, problem_count, template_dir)
             files.extend(role_files)
             warnings.extend(role_warn)
@@ -418,7 +615,7 @@ def build_plan(root: Path, template: str, roles_doc: dict, profile: dict, profil
         for item in role.get("deliverables") or []:
             deliverables.add(item)
 
-    # supplement（如 appendix_pdf）不进正文 order，但它的交付物要算进来
+    # supplement（外部交付项，可选）不进正文 order，但其声明的交付物要算进来
     for rid in supplement:
         for item in (roles.get(rid) or {}).get("deliverables") or []:
             deliverables.add(item)
@@ -447,6 +644,17 @@ def build_plan(root: Path, template: str, roles_doc: dict, profile: dict, profil
                     page_markers[kind] = [f"{section_numbers[first]}、"]
         if "appendix" in page_kinds:
             page_markers["appendix"] = ["附录"]
+    if is_mcm:
+        bm = list(page_markers.get("body") or [])
+        extra_bm = ["Introduction", "1. Introduction", "1 Introduction", "Introduction: Background and Motivation"]
+        if mcm_outline is not None:
+            for t in mcm_outline.get("tasks") or []:
+                if isinstance(t, dict) and t.get("section_title"):
+                    extra_bm.append(str(t["section_title"]).strip())
+        for x in extra_bm:
+            if x and x not in bm:
+                bm.append(x)
+        page_markers["body"] = bm
     # An explicit marker map still needs a body marker when the first body role
     # is numbered; otherwise page-map binding has nothing to anchor the body.
     if "body" not in page_markers:
@@ -480,7 +688,7 @@ def build_plan(root: Path, template: str, roles_doc: dict, profile: dict, profil
         "team_number": profile.get("team_number"),
         "problem_chosen": chosen["problem_chosen"],
         "problem_chosen_source": chosen["problem_chosen_source"],
-        "template_roles_sha256": sha256_file(template_dir / "roles.json"),
+        "template_roles_sha256": sha256_file(_template_pkg_dir(root, template) / "roles.json"),
         "title": None,
         "title_source": "unset",
         "keywords": None,
@@ -501,6 +709,17 @@ def build_plan(root: Path, template: str, roles_doc: dict, profile: dict, profil
         "deliverables": sorted(deliverables),
         "warnings": warnings,
     }
+    if is_mcm:
+        plan["task_files"] = task_files
+        plan["deliverable_documents"] = deliverable_docs
+        plan["outline_file"] = "paper/outline.json"
+        _raw_o = load_paper_outline_text(root)
+        plan["outline_sha"] = sha256_text(_raw_o) if _raw_o is not None else None
+    if is_cumcm:
+        plan["problem_titles"] = problem_titles
+        plan["problem_sections"] = problem_sections
+        plan["shared_base"] = shared_base or {"enabled": False, "title": "共用建模基础", "contents": []}
+        plan["check_chapter_plan"] = check_chapter_plan
     contest_year = str(profile.get("contest_year") or "").strip()
     if contest_year:
         plan["contest_year"] = contest_year
@@ -508,6 +727,7 @@ def build_plan(root: Path, template: str, roles_doc: dict, profile: dict, profil
 
 
 def render_tex(plan: dict) -> str:
+    bs = chr(92)
     roles = plan.get("roles") or {}
     out = [
         "% generated by lib.paper_structure from <profile>; don't hand-edit",
@@ -523,17 +743,25 @@ def render_tex(plan: dict) -> str:
         if role.get("barrier_before"):
             out.append("\\FloatBarrier")
         if role.get("placement") == "block":
-            out.append(f"\\input{{{role['block'][:-4]}}}")
+            out.append(bs + f"input{{{role['block'][:-4]}}}")
+            continue
+        if rid == "model" and plan.get("task_files"):
+            for rel in plan["task_files"]:
+                out.append(bs + f"input{{{rel[:-4]}}}")
+            continue
+        if rid == "letter" and plan.get("outline_sha") and plan.get("deliverable_documents") is not None:
+            for d in plan.get("deliverable_documents") or []:
+                out.append(bs + f"input{{{d['file'][:-4]}}}")
             continue
         if role.get("file_pattern"):
             if role.get("wrapper_block"):
-                out.append(f"\\input{{{role['wrapper_block'][:-4]}}}")
+                out.append(bs + f"input{{{role['wrapper_block'][:-4]}}}")
             for i in range(1, int(plan["problem_count"]) + 1):
                 rel = role["file_pattern"].replace("{N}", str(i))
-                out.append(f"\\input{{{rel[:-4]}}}")
+                out.append(bs + f"input{{{rel[:-4]}}}")
             continue
         if role.get("file"):
-            out.append(f"\\input{{{role['file'][:-4]}}}")
+            out.append(bs + f"input{{{role['file'][:-4]}}}")
     return "\n".join(out) + "\n"
 
 
@@ -543,10 +771,49 @@ def _semantic_digest(plan: dict) -> str:
             "submission", "team_number", "problem_chosen", "problem_count", "enabled",
             "disabled", "supplement",
             "page_kinds", "page_kind_aliases", "section_numbers", "page_markers", "title")
+    if plan.get("outline_file") or plan.get("outline_sha") or plan.get("task_files"):
+        keys = keys + ("outline_sha", "task_files", "deliverable_documents")
+    if plan.get("problem_titles") or plan.get("problem_sections") or plan.get("check_chapter_plan"):
+        keys = keys + ("problem_titles", "problem_sections", "shared_base", "check_chapter_plan")
     payload = {k: plan.get(k) for k in keys}
     if plan.get("contest_year"):
         payload["contest_year"] = plan.get("contest_year")
     return sha256_text(canonical_json(payload))
+
+
+def build_deliverable_scaffold(d: dict) -> str:
+    from .outline import DOC_TYPE_LABELS
+    dtype = d.get("type") or "memo"
+    did = d["id"]
+    aud = d.get("audience") or "Decision Maker"
+    label = DOC_TYPE_LABELS.get(dtype, dtype.title())
+    heading = "Memorandum: <Action-oriented subject>" if dtype == "memo" else (f"Letter to the {aud}" if dtype == "letter" else f"{label}: <Subject>")
+    b = chr(92)
+    return (
+        b + "clearpage\n" + b + f"DocumentStart{{{did}}}\n"
+        + b + f"section*{{{heading}}}\n"
+        + b + f"addcontentsline{{toc}}{{section}}{{{heading}}}\n"
+        + b + "begin{flushleft}\n"
+        + f"To: {aud}" + b + b + "\n"
+        + "From: Team " + b + "#" + b + "TeamNumber" + b + b + "\n"
+        + "Date: <contest date>" + b + b + "\n"
+        + "Subject: <specific recommendation>\n"
+        + b + "end{flushleft}\n\n"
+        + f"<Write {dtype} body here (4-6 paragraphs, zero formulas, anonymous Team # signature).>\n"
+        + b + f"DocumentEnd{{{did}}}\n"
+    )
+
+
+def _cleanup_mcm_disabled_files(out: Path, plan: dict) -> None:
+    enabled = set(plan.get("enabled") or [])
+    if "letter" not in enabled and plan.get("outline_sha"):
+        for fname in ("6_deliverable.tex", "6_letter.tex"):
+            fp = Path(out) / "sections" / fname
+            if fp.is_file():
+                try:
+                    fp.unlink()
+                except OSError:
+                    pass
 
 
 def assemble(root, profile_path=None, template=None, out_dir=None) -> dict:
@@ -555,6 +822,10 @@ def assemble(root, profile_path=None, template=None, out_dir=None) -> dict:
     template = resolve_template(root, template, profile_path)
     roles_doc, roles_path = load_roles(root, template)
     profile, profile_source = load_profile(root, template, profile_path)
+    profile = _apply_workspace_submission_meta(root, template, dict(profile))
+    settings = _template_pkg_dir(root, template) / "profile.json"
+    if settings.is_file():
+        profile.setdefault("language", _load_json(settings, "contest profile").get("lang"))
     plan = build_plan(root, template, roles_doc, profile, profile_source)
     tex = render_tex(plan)
     plan["inputs"] = re.findall(r"\\input\{([^{}]+)\}", tex)
@@ -563,17 +834,71 @@ def assemble(root, profile_path=None, template=None, out_dir=None) -> dict:
 
     out = Path(out_dir) if out_dir else (root / "paper")
     out.mkdir(parents=True, exist_ok=True)
+    # Prune stale template starter problem files beyond problem_count (e.g. 5_problem3.tex on a 2-question problem),
+    # which would otherwise be flagged as orphan files by check_skeleton.
+    stale_secs = out / "sections"
+    if stale_secs.is_dir() and not profile.get("keep_extra_problem_templates"):
+        for f in stale_secs.glob("5_problem*.tex"):
+            m = re.fullmatch(r"5_problem(\d+)\.tex", f.name)
+            if m and int(m.group(1)) > int(plan["problem_count"]):
+                try:
+                    f.unlink()
+                except OSError:
+                    pass
+    if plan.get("task_files"):
+        template_model_src = _template_latex_dir(root, "mcm") / "sections" / "4_model.tex"
+        starter = template_model_src.read_text(encoding="utf-8") if template_model_src.is_file() else ""
+        oo = load_paper_outline(root)
+        for rel in plan["task_files"]:
+            fp = out / rel
+            if not fp.is_file():
+                scaffold = starter
+                if rel != "sections/4_model.tex" and oo:
+                    m_tn = re.search(r"_t(\d+)\.tex$", rel)
+                    tn = int(m_tn.group(1)) if m_tn else 2
+                    o_t = (oo.get("tasks") or [])[tn - 1] if len(oo.get("tasks") or []) >= tn else {}
+                    subs = o_t.get("subsections") or []
+                    st_title = o_t.get("section_title") or f"Task {tn}: <Model> for <Object>"
+                    b = chr(92)
+                    body = [b + f"section{{{st_title}}}" + "\n"]
+                    for st_sub in subs:
+                        body.append(b + f"subsection{{{st_sub}}}" + "\n% Write this subsection content.\n")
+                    scaffold = "\n".join(body) + "\n"
+                fp.parent.mkdir(parents=True, exist_ok=True)
+                fp.write_text(scaffold, encoding="utf-8")
+        for f in (out / "sections").glob("4_model_t*.tex"):
+            if f"sections/{f.name}" not in plan["task_files"]:
+                try:
+                    f.unlink()
+                except OSError:
+                    pass
+        for d in plan.get("deliverable_documents") or []:
+            fp = out / d["file"]
+            if not fp.is_file():
+                fp.write_text(build_deliverable_scaffold(d), encoding="utf-8")
+        if plan.get("outline_sha"):
+            if plan.get("deliverable_documents"):
+                for fname in ("6_deliverable.tex", "6_letter.tex"):
+                    fp = out / "sections" / fname
+                    if fp.is_file() and f"sections/{fname}" not in (plan.get("files") or []):
+                        try:
+                            fp.unlink()
+                        except OSError:
+                            pass
+            else:
+                _cleanup_mcm_disabled_files(out, plan)
+
     for name, text in (("paper-structure.tex", tex), ("structure.json", canonical_json(plan))):
-        tmp = out / (name + ".tmp")
-        tmp.write_text(text, encoding="utf-8")
-        tmp.replace(out / name)
+        atomic_write_text(out / name, text)
+    from lib.latex_packages import sync_paper_latex_package_flags
+
+    sync_paper_latex_package_flags(root, out, contest=template, project_json=root.parent / ".workspace" / "project.json")
     sync_meta(root, out, plan)
-    if template == "en/apmcm-latex":
+    from lib.paper_profile import normalize_template_id
+
+    if normalize_template_id(template) == "apmcm":
         from .code_listings import render_code_listings
         render_code_listings(root, out)
-        standalone = root / "paper_appendix"
-        if standalone.is_dir():
-            render_code_listings(root, standalone)
     contest_year = str(profile.get("contest_year") or "").strip()
     if contest_year:
         plan["contest_year"] = contest_year
@@ -591,10 +916,10 @@ def check(root, out_dir=None) -> dict:
     if not tex_path.is_file():
         return {"status": "FAIL", "issues": ["缺 paper/paper-structure.tex"]}
     try:
-        plan = json.loads(structure_path.read_text(encoding="utf-8"))
+        plan = json.loads(structure_path.read_text(encoding="utf-8-sig"))
     except (OSError, json.JSONDecodeError) as exc:
         return {"status": "FAIL", "issues": [f"structure.json 不可读：{exc}"]}
-    tex = tex_path.read_text(encoding="utf-8")
+    tex = tex_path.read_text(encoding="utf-8-sig")
     if plan.get("paper_structure_sha256") != sha256_text(tex):
         issues.append("paper-structure.tex 与 structure.json.paper_structure_sha256 不一致")
     if "inputs" in plan:
@@ -606,7 +931,7 @@ def check(root, out_dir=None) -> dict:
     for rel in plan.get("files") or []:
         if not (out / rel).is_file():
             issues.append(f"缺文件：{rel}")
-    for shell in (out / "main.tex", root / "paper_appendix" / "main.tex"):
+    for shell in (out / "main.tex",):
         if not shell.is_file():
             continue
         shell_text = shell.read_text(encoding="utf-8", errors="replace")
@@ -620,7 +945,9 @@ def check(root, out_dir=None) -> dict:
             if match and match.group(1) != str(want):
                 where = shell.relative_to(root) if shell.is_relative_to(root) else shell
                 issues.append(f"{where} 的 \\{macro} 与 structure.json 不一致")
-    if plan.get("template") == "en/apmcm-latex":
+    from lib.paper_profile import normalize_template_id
+
+    if normalize_template_id(plan.get("template")) == "apmcm":
         from .code_listings import LISTINGS_NAME, source_files
         sources = source_files(root)
         listing_path = out / LISTINGS_NAME
@@ -643,12 +970,72 @@ def check(root, out_dir=None) -> dict:
                 issues.append("A1_appendix.tex 未引入 code-listings.tex")
     problem_count = plan.get("problem_count")
     if not isinstance(problem_count, int) or problem_count < 1:
-        issues.append("problem_count 不是正整数")
+        issues.append("structure.json.problem_count 不是正整数")
     else:
         found = sorted(int(m.group(1)) for p in (out / "sections").glob("5_problem*.tex")
                        if (m := re.fullmatch(r"5_problem(\d+)\.tex", p.name)))
         if found and found != list(range(1, problem_count + 1)):
             issues.append(f"5_problemN 编号 {found} 与 problem_count={problem_count} 不一致")
+
+    is_cumcm = plan.get("language") == "zh" and "cumcm" in str(plan.get("template") or "cumcm").lower()
+    if is_cumcm or (out / "paper-plan.json").is_file():
+        from .plan import PAPER_PLAN_REL, load_paper_plan, validate_plan_data
+        pp = load_paper_plan(root)
+        if not isinstance(pp, dict):
+            issues.append(f"缺 {PAPER_PLAN_REL}（国赛第五节须按 paper-plan.json 声明的内容节点写作）")
+        else:
+            issues.extend(validate_plan_data(pp, expected_count=problem_count if isinstance(problem_count, int) else None))
+            roles_plan = {rid: (plan.get("roles") or {}).get(rid) for rid in ("ai_statement", "appendix", "materials_list")}
+            disabled_set = set(plan.get("disabled") or [])
+            for rid in ("ai_statement", "appendix", "materials_list"):
+                if rid in disabled_set or rid not in (plan.get("enabled") or []):
+                    issues.append(f"国赛官方合规角色 {rid} 未启用（不可禁用）")
+                elif roles_plan.get(rid) is None:
+                    issues.append(f"structure.json.roles 缺 {rid}（疑似被从启用角色移除）")
+    if _is_mcm_template(str(plan.get("template") or ""), plan):
+        from .outline import load_outline, validate_outline_data
+        from lib.publication.task_documents import read_task_documents
+        oo = load_outline(root)
+        if isinstance(oo, dict):
+            try:
+                _cd = read_task_documents(root)
+            except Exception:
+                _cd = None
+            issues.extend(validate_outline_data(oo, contract_docs=_cd))
+            _otxt = load_paper_outline_text(root)
+            want_osh = sha256_text(_otxt) if _otxt is not None else None
+            if plan.get("outline_sha") and plan.get("outline_sha") != want_osh:
+                issues.append("paper/outline.json 自装配后被修改（outline_sha 不一致）；请同步正文后重跑 assemble")
+        # Reverse-parse \input order and verify canonical sequence
+        inps = [x[:-4] if x.endswith(".tex") else x for x in re.findall(r"\\input\{([^{}]+)\}", tex)]
+        def _find_input(rel):
+            return next((i for i, v in enumerate(inps) if v == rel or v.endswith('/' + rel)), -1)
+        p_intro = _find_input("sections/1_introduction")
+        p_model = _find_input("sections/4_model")
+        p_eval = _find_input("sections/5_evaluation")
+        p_refs = _find_input("blocks/references")
+        if 0 <= p_model < p_intro:
+            issues.append("paper-structure.tex 顺序错误：Introduction 必须在模型章节之前")
+        if 0 <= p_eval < p_model:
+            issues.append("paper-structure.tex 顺序错误：Evaluation 必须在模型章节之后")
+        if 0 <= p_refs < p_eval and p_eval >= 0:
+            issues.append("paper-structure.tex 顺序错误：References 必须在 Evaluation 之后")
+        if p_eval >= 0 and p_refs >= 0 and p_eval > p_refs:
+            issues.append("paper-structure.tex 顺序错误：Evaluation 必须在 References 之前")
+        for d in plan.get("deliverable_documents") or []:
+            di = _find_input(str(d["file"]).removesuffix(".tex"))
+            if di < 0:
+                issues.append(f"交付文书 {d['id']} 未在 paper-structure.tex 中被 \\input")
+            elif (p_eval >= 0 and di < p_eval) or (p_refs >= 0 and di > p_refs):
+                issues.append(f"交付文书 {d['id']} 位置错误：必须在 Evaluation 之后、References 之前")
+        if "letter" not in (plan.get("enabled") or []):
+            for bad_m in ("6_deliverable", "6_letter"):
+                if any(v.endswith(bad_m) for v in inps):
+                    issues.append("题面未要求交付文书，但 paper-structure.tex 仍包含 Memo/Letter 输入（残留）")
+        from lib.validators.mcm_structure_checks import mcm_role_heading_problems
+        for _msg in mcm_role_heading_problems(root, plan, include_outline_gates=bool(plan.get("outline_sha"))):
+            if _msg not in issues:
+                issues.append(_msg)
     return {"status": "PASS" if not issues else "FAIL", "issues": issues}
 
 
@@ -661,20 +1048,20 @@ def sync_title(root, out_dir=None) -> dict:
         raise StructureError("sync-title：缺 paper/structure.json", 6)
     if not title_path.is_file():
         raise StructureError("sync-title：缺 paper/blocks/title.tex", 6)
-    text = title_path.read_text(encoding="utf-8", errors="replace")
+    text = title_path.read_text(encoding="utf-8-sig", errors="replace")
     m = re.search(r"\\papertitle\s*\{([^{}]*)\}", text)
     if not m:
         raise StructureError("sync-title：title.tex 里没有 \\papertitle{...}", 6)
     title = re.sub(r"\s+", " ", m.group(1)).strip()
     if (not title or title.startswith("<") or "论文标题" in title
             or "Paper Title" in title):
-        plan = json.loads(structure_path.read_text(encoding="utf-8"))
+        plan = json.loads(structure_path.read_text(encoding="utf-8-sig"))
         plan.setdefault("warnings", []).append("title 仍是占位符，未回填")
-        structure_path.write_text(canonical_json(plan), encoding="utf-8")
+        atomic_write_text(structure_path, canonical_json(plan))
         return plan
-    plan = json.loads(structure_path.read_text(encoding="utf-8"))
+    plan = json.loads(structure_path.read_text(encoding="utf-8-sig"))
     plan["title"] = title
     plan["title_source"] = "blocks/title.tex"
     plan["structure_sha256"] = _semantic_digest(plan)
-    structure_path.write_text(canonical_json(plan), encoding="utf-8")
+    atomic_write_text(structure_path, canonical_json(plan))
     return plan

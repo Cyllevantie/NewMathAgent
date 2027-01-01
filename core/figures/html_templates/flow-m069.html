@@ -1,0 +1,477 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>生态位群落演替模型与多情景应用研究路线图</title>
+<style>
+  :root {
+    --canvas-bg: #FFFFFF;
+    --ink-primary: #1F2937;
+    --ink-secondary: #4B5563;
+    --ink-muted: #6B7280;
+    --grid-line: #D1D5DB;
+
+    /* Blue zone: Core Ecological Niche Model (exact Office Blue #2E75B6) */
+    --c1: #2E75B6;
+    --c1-soft: #F3F7FC;
+    --c1-tint: #DAE3F3;
+    --c1-ink: #3B73A8;
+
+    /* Orange zone: Application of the Model (exact Office Orange #ED7D31) */
+    --c2: #E4762C;
+    --c2-soft: #FEF6F0;
+    --c2-tint: #FBE5D6;
+    --c2-ink: #C57B45;
+
+    /* Green zone: Evaluation & Sensitivity (exact Office Green #70AD47) */
+    --c3: #70AD47;
+    --c3-soft: #F3F9EE;
+    --c3-tint: #E2F0D9;
+    --c3-ink: #649940;
+
+    /* Botanical foliage emerald-teal */
+    --c4: #3A966C;
+    --c4-soft: #EDF8F2;
+    --c4-tint: #BCE4CE;
+    --c4-ink: #246A4A;
+
+    /* Botanical lavender wildflower */
+    --c5: #B193C9;
+    --c5-soft: #F6F1FA;
+    --c5-tint: #E2D3EE;
+    --c5-ink: #7F5F9A;
+
+    /* Botanical salmon-coral lily & cattail accent */
+    --c6: #EE967D;
+    --c6-soft: #FFF5F0;
+    --c6-tint: #FBDCD0;
+    --c6-ink: #92582B;
+  }
+
+  * {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+  }
+
+  body {
+    margin: 0;
+    padding: 0;
+    background: var(--canvas-bg);
+    font-family: "Calibri", "Arial", "Noto Sans SC", "Microsoft YaHei", "PingFang SC", sans-serif;
+    color: var(--ink-primary);
+    -webkit-font-smoothing: antialiased;
+  }
+
+  .fig {
+    position: relative;
+    width: 820px;
+    height: 536px;
+    background: var(--canvas-bg);
+    overflow: hidden;
+  }
+
+  /* Layer 1: Crisp SVG outer thick-dashed frames & left inner fine-dashed rounded boxes */
+  .frames-layer {
+    position: absolute;
+    inset: 0;
+    z-index: 1;
+    pointer-events: none;
+  }
+
+  /* Layer 2: Crisp sharp 90-degree solid boxes, plain sub-headings & botanical illustrations */
+  .box {
+    position: absolute;
+    z-index: 2;
+    background: var(--canvas-bg);
+    border-radius: 0px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    padding: 2px 8px;
+  }
+
+  .box-blue {
+    border: 1.5px solid var(--c1-ink);
+    color: var(--c1);
+    font-size: 14.8px;
+    font-weight: 500;
+    line-height: 1.28;
+  }
+
+  .box-blue-title {
+    border: 1.6px solid var(--c1-ink);
+    color: var(--c1);
+    font-size: 16.5px;
+    font-weight: 700;
+    line-height: 1.3;
+    letter-spacing: 0.2px;
+  }
+
+  .sub-title-blue {
+    position: absolute;
+    z-index: 2;
+    color: var(--c1);
+    font-size: 15px;
+    font-weight: 700;
+    line-height: 1.2;
+    text-align: center;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  .box-orange {
+    border: 1.5px solid var(--c2-ink);
+    color: var(--c2);
+    font-size: 14.8px;
+    font-weight: 500;
+    line-height: 1.28;
+  }
+
+  .box-orange-title {
+    border: 1.6px solid var(--c2-ink);
+    color: var(--c2);
+    font-size: 16.5px;
+    font-weight: 700;
+    line-height: 1.25;
+    letter-spacing: 0.2px;
+  }
+
+  .box-green {
+    border: 1.6px solid var(--c3-ink);
+    color: var(--c3);
+    font-size: 15.5px;
+    font-weight: 500;
+    line-height: 1.25;
+  }
+
+  .flora {
+    position: absolute;
+    z-index: 2;
+    pointer-events: none;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  /* Layer 3: Notched-tail block arrows cleanly bridging box/sub-box edges */
+  .arrows-layer {
+    position: absolute;
+    inset: 0;
+    z-index: 3;
+    pointer-events: none;
+  }
+</style>
+</head>
+<body>
+<div class="fig">
+
+  <!-- ===== LAYER 1: OUTER SHARP DASHED ZONES & LEFT NESTED ROUNDED DASHED SUB-BOXES ===== -->
+  <svg class="frames-layer" width="820" height="536" viewBox="0 0 820 536" xmlns="http://www.w3.org/2000/svg">
+    <!-- Left Zone: Outer sharp blue dashed frame -->
+    <rect x="13" y="13" width="396" height="424" fill="none" stroke="var(--c1)" stroke-width="2.5" stroke-dasharray="12 8.5"/>
+
+    <!-- Left Zone: 3 inner fine-dashed rounded sub-containers -->
+    <rect x="33" y="90" width="356" height="72" rx="14" ry="14" fill="none" stroke="var(--c1-ink)" stroke-width="1.35" stroke-dasharray="5.5 4"/>
+    <rect x="33" y="180" width="356" height="86" rx="14" ry="14" fill="none" stroke="var(--c1-ink)" stroke-width="1.35" stroke-dasharray="5.5 4"/>
+    <rect x="33" y="283" width="356" height="138" rx="14" ry="14" fill="none" stroke="var(--c1-ink)" stroke-width="1.35" stroke-dasharray="5.5 4"/>
+
+    <!-- Right Zone: Outer sharp orange dashed frame -->
+    <rect x="426" y="13" width="381" height="424" fill="none" stroke="var(--c2)" stroke-width="2.5" stroke-dasharray="12 8.5"/>
+
+    <!-- Bottom Zone: Outer sharp green dashed frame -->
+    <rect x="13" y="453" width="794" height="70" fill="none" stroke="var(--c3)" stroke-width="2.5" stroke-dasharray="12 8.5"/>
+  </svg>
+
+  <!-- ===== LAYER 2A: LEFT ZONE (CORE ECOLOGICAL NICHE MODEL) ===== -->
+  <div class="box box-blue-title" style="left:33px; top:27px; width:356px; height:53px;" data-edit="1">
+    基于生态位理论的<br>群落动态演替模型
+  </div>
+
+  <!-- Sub-Box 1: Initial Conditions & Species Niche Characteristics -->
+  <div class="box box-blue" style="left:46px; top:108px; width:148px; height:36px;" data-edit="1">
+    初始边界条件
+  </div>
+  <div class="box box-blue" style="left:222px; top:102px; width:154px; height:48px;" data-edit="1">
+    物种生态位<br>核心特征
+  </div>
+
+  <!-- Sub-Box 2: Internal Effects -->
+  <div class="sub-title-blue" style="left:33px; top:189px; width:356px; height:22px;" data-edit="1">
+    内部影响机制
+  </div>
+  <div class="box box-blue" style="left:53px; top:217px; width:132px; height:35px;" data-edit="1">
+    繁殖增长
+  </div>
+  <div class="box box-blue" style="left:237px; top:217px; width:132px; height:35px;" data-edit="1">
+    自然死亡
+  </div>
+
+  <!-- Sub-Box 3: External Effects -->
+  <div class="sub-title-blue" style="left:33px; top:292px; width:356px; height:22px;" data-edit="1">
+    外部环境影响
+  </div>
+  <div class="box box-blue" style="left:68px; top:318px; width:286px; height:34px;" data-edit="1">
+    非规则气候周期波动
+  </div>
+  <div class="box box-blue" style="left:68px; top:367px; width:124px; height:45px;" data-edit="1">
+    极端干旱<br>胁迫程度
+  </div>
+  <div class="box box-blue" style="left:230px; top:367px; width:124px; height:45px;" data-edit="1">
+    干旱扰动<br>持续时长
+  </div>
+
+  <!-- ===== LAYER 2B: RIGHT ZONE (APPLICATION OF THE MODEL) ===== -->
+  <div class="box box-orange-title" style="left:452px; top:27px; width:329px; height:42px;" data-edit="1">
+    模型拓展与应用
+  </div>
+
+  <div class="box box-orange" style="left:463px; top:91px; width:307px; height:48px;" data-edit="1">
+    物种数量规模对群落<br>演替动态的影响
+  </div>
+
+  <div class="box box-orange" style="left:463px; top:164px; width:307px; height:48px;" data-edit="1">
+    物种类型结构对群落<br>演化轨迹的作用
+  </div>
+
+  <div class="box box-orange" style="left:463px; top:235px; width:307px; height:48px;" data-edit="1">
+    极端干旱严重程度对<br>系统稳定性的影响
+  </div>
+
+  <!-- Symmetrical Left Pink-Coral Lily beside Box 4 -->
+  <div class="flora" style="left:432px; top:293px; width:54px; height:74px;">
+    <svg width="54" height="74" viewBox="0 0 60 82" xmlns="http://www.w3.org/2000/svg">
+      <!-- Graceful curved main stem -->
+      <path d="M35 77 C30 63, 27 46, 29 29" fill="none" stroke="var(--c4)" stroke-width="2.4" stroke-linecap="round"/>
+      <!-- Curved lance leaves -->
+      <path d="M28 43 C20 35, 13 28, 5 32 C13 31, 20 38, 28 46 Z" fill="var(--c4)" stroke="var(--c4-ink)" stroke-width="0.6" stroke-linejoin="round"/>
+      <path d="M29 48 C37 45, 42 41, 47 36 C42 43, 37 48, 29 50 Z" fill="var(--c4)" stroke="var(--c4-ink)" stroke-width="0.6" stroke-linejoin="round"/>
+      <path d="M32 69 C36 60, 42 58, 51 56 C44 62, 38 64, 33 72 Z" fill="var(--c4)" stroke="var(--c4-ink)" stroke-width="0.6" stroke-linejoin="round"/>
+      <path d="M30 63 C23 59, 18 65, 16 76 C21 68, 23 63, 31 65 Z" fill="var(--c4)" stroke="var(--c4-ink)" stroke-width="0.6" stroke-linejoin="round"/>
+      <!-- Short side pedicel -->
+      <path d="M28 54 C24 53, 21 52, 18 50" fill="none" stroke="var(--c4)" stroke-width="1.6" stroke-linecap="round"/>
+      <!-- Upper large 6-petal coral lily blossom -->
+      <g>
+        <!-- Back & upper petals -->
+        <path d="M31 23 C25 14, 21 11, 16 14 C19 19, 25 22, 30 25 Z" fill="var(--c6-soft)" stroke="var(--c6)" stroke-width="1.2" stroke-linejoin="round"/>
+        <path d="M32 22 C33 13, 37 11, 41 15 C39 19, 36 22, 33 24 Z" fill="var(--c6-soft)" stroke="var(--c6)" stroke-width="1.2" stroke-linejoin="round"/>
+        <path d="M28 24 C20 20, 14 21, 12 26 C17 26, 22 27, 28 26 Z" fill="var(--c6-soft)" stroke="var(--c6)" stroke-width="1.2" stroke-linejoin="round"/>
+        <path d="M12 26 C13 28, 15 29, 16 27 C14 26, 13 26, 12 26 Z" fill="var(--c6)" opacity="0.85"/>
+        <path d="M34 24 C42 20, 48 24, 51 31 C45 29, 39 27, 33 26 Z" fill="var(--c6-soft)" stroke="var(--c6)" stroke-width="1.2" stroke-linejoin="round"/>
+        <!-- Front lower petals -->
+        <path d="M30 25 C23 26, 21 31, 22 36 C27 34, 30 31, 32 27 Z" fill="var(--c6-soft)" stroke="var(--c6)" stroke-width="1.2" stroke-linejoin="round"/>
+        <path d="M32 26 C37 28, 41 32, 43 37 C38 35, 34 32, 31 28 Z" fill="var(--c6-soft)" stroke="var(--c6)" stroke-width="1.2" stroke-linejoin="round"/>
+        <!-- Delicate stamens -->
+        <path d="M31 25 Q32 20 34 17 M31 25 Q30 19 31 16 M31 25 Q34 21 36 19" fill="none" stroke="var(--c6-ink)" stroke-width="0.9" stroke-linecap="round"/>
+        <circle cx="34" cy="17" r="1" fill="var(--c6-ink)"/>
+        <circle cx="31" cy="16" r="1" fill="var(--c6-ink)"/>
+        <circle cx="36" cy="19" r="0.9" fill="var(--c6-ink)"/>
+      </g>
+      <!-- Lower-left secondary lily blossom -->
+      <g>
+        <path d="M19 50 C14 44, 15 38, 19 36 C20 41, 20 46, 21 49 Z" fill="var(--c6-soft)" stroke="var(--c6)" stroke-width="1.15" stroke-linejoin="round"/>
+        <path d="M20 49 C22 44, 26 42, 30 44 C26 46, 23 48, 21 51 Z" fill="var(--c6-soft)" stroke="var(--c6)" stroke-width="1.15" stroke-linejoin="round"/>
+        <path d="M19 51 C13 49, 8 51, 9 56 C13 55, 16 54, 19 52 Z" fill="var(--c6-soft)" stroke="var(--c6)" stroke-width="1.15" stroke-linejoin="round"/>
+        <path d="M21 51 C25 50, 29 51, 30 55 C26 56, 23 55, 20 53 Z" fill="var(--c6-soft)" stroke="var(--c6)" stroke-width="1.15" stroke-linejoin="round"/>
+        <path d="M19 53 C17 58, 21 63, 27 64 C24 60, 22 57, 20 53 Z" fill="var(--c6-soft)" stroke="var(--c6)" stroke-width="1.15" stroke-linejoin="round"/>
+        <path d="M18 52 C14 54, 12 58, 15 60 C17 58, 18 55, 19 53 Z" fill="var(--c6-soft)" stroke="var(--c6)" stroke-width="1.15" stroke-linejoin="round"/>
+        <path d="M19 51 Q15 51 12 50 M19 51 Q16 53 13 54" fill="none" stroke="var(--c6-ink)" stroke-width="0.85" stroke-linecap="round"/>
+        <circle cx="12" cy="50" r="0.9" fill="var(--c6-ink)"/>
+        <circle cx="13" cy="54" r="0.85" fill="var(--c6-ink)"/>
+      </g>
+    </svg>
+  </div>
+
+  <!-- Narrower Box 4: Pollution & Habitat Reduction -->
+  <div class="box box-orange" style="left:490px; top:306px; width:253px; height:49px;" data-edit="1">
+    环境污染与栖息地<br>缩减的复合影响
+  </div>
+
+  <!-- Symmetrical Right Pink-Coral Lily (exact horizontal mirror of Left Lily) -->
+  <div class="flora" style="left:747px; top:293px; width:54px; height:74px;">
+    <svg width="54" height="74" viewBox="0 0 60 82" xmlns="http://www.w3.org/2000/svg">
+      <g transform="translate(60,0) scale(-1,1)">
+        <path d="M35 77 C30 63, 27 46, 29 29" fill="none" stroke="var(--c4)" stroke-width="2.4" stroke-linecap="round"/>
+        <path d="M28 43 C20 35, 13 28, 5 32 C13 31, 20 38, 28 46 Z" fill="var(--c4)" stroke="var(--c4-ink)" stroke-width="0.6" stroke-linejoin="round"/>
+        <path d="M29 48 C37 45, 42 41, 47 36 C42 43, 37 48, 29 50 Z" fill="var(--c4)" stroke="var(--c4-ink)" stroke-width="0.6" stroke-linejoin="round"/>
+        <path d="M32 69 C36 60, 42 58, 51 56 C44 62, 38 64, 33 72 Z" fill="var(--c4)" stroke="var(--c4-ink)" stroke-width="0.6" stroke-linejoin="round"/>
+        <path d="M30 63 C23 59, 18 65, 16 76 C21 68, 23 63, 31 65 Z" fill="var(--c4)" stroke="var(--c4-ink)" stroke-width="0.6" stroke-linejoin="round"/>
+        <path d="M28 54 C24 53, 21 52, 18 50" fill="none" stroke="var(--c4)" stroke-width="1.6" stroke-linecap="round"/>
+        <g>
+          <path d="M31 23 C25 14, 21 11, 16 14 C19 19, 25 22, 30 25 Z" fill="var(--c6-soft)" stroke="var(--c6)" stroke-width="1.2" stroke-linejoin="round"/>
+          <path d="M32 22 C33 13, 37 11, 41 15 C39 19, 36 22, 33 24 Z" fill="var(--c6-soft)" stroke="var(--c6)" stroke-width="1.2" stroke-linejoin="round"/>
+          <path d="M28 24 C20 20, 14 21, 12 26 C17 26, 22 27, 28 26 Z" fill="var(--c6-soft)" stroke="var(--c6)" stroke-width="1.2" stroke-linejoin="round"/>
+          <path d="M12 26 C13 28, 15 29, 16 27 C14 26, 13 26, 12 26 Z" fill="var(--c6)" opacity="0.85"/>
+          <path d="M34 24 C42 20, 48 24, 51 31 C45 29, 39 27, 33 26 Z" fill="var(--c6-soft)" stroke="var(--c6)" stroke-width="1.2" stroke-linejoin="round"/>
+          <path d="M30 25 C23 26, 21 31, 22 36 C27 34, 30 31, 32 27 Z" fill="var(--c6-soft)" stroke="var(--c6)" stroke-width="1.2" stroke-linejoin="round"/>
+          <path d="M32 26 C37 28, 41 32, 43 37 C38 35, 34 32, 31 28 Z" fill="var(--c6-soft)" stroke="var(--c6)" stroke-width="1.2" stroke-linejoin="round"/>
+          <path d="M31 25 Q32 20 34 17 M31 25 Q30 19 31 16 M31 25 Q34 21 36 19" fill="none" stroke="var(--c6-ink)" stroke-width="0.9" stroke-linecap="round"/>
+          <circle cx="34" cy="17" r="1" fill="var(--c6-ink)"/>
+          <circle cx="31" cy="16" r="1" fill="var(--c6-ink)"/>
+          <circle cx="36" cy="19" r="0.9" fill="var(--c6-ink)"/>
+        </g>
+        <g>
+          <path d="M19 50 C14 44, 15 38, 19 36 C20 41, 20 46, 21 49 Z" fill="var(--c6-soft)" stroke="var(--c6)" stroke-width="1.15" stroke-linejoin="round"/>
+          <path d="M20 49 C22 44, 26 42, 30 44 C26 46, 23 48, 21 51 Z" fill="var(--c6-soft)" stroke="var(--c6)" stroke-width="1.15" stroke-linejoin="round"/>
+          <path d="M19 51 C13 49, 8 51, 9 56 C13 55, 16 54, 19 52 Z" fill="var(--c6-soft)" stroke="var(--c6)" stroke-width="1.15" stroke-linejoin="round"/>
+          <path d="M21 51 C25 50, 29 51, 30 55 C26 56, 23 55, 20 53 Z" fill="var(--c6-soft)" stroke="var(--c6)" stroke-width="1.15" stroke-linejoin="round"/>
+          <path d="M19 53 C17 58, 21 63, 27 64 C24 60, 22 57, 20 53 Z" fill="var(--c6-soft)" stroke="var(--c6)" stroke-width="1.15" stroke-linejoin="round"/>
+          <path d="M18 52 C14 54, 12 58, 15 60 C17 58, 18 55, 19 53 Z" fill="var(--c6-soft)" stroke="var(--c6)" stroke-width="1.15" stroke-linejoin="round"/>
+          <path d="M19 51 Q15 51 12 50 M19 51 Q16 53 13 54" fill="none" stroke="var(--c6-ink)" stroke-width="0.85" stroke-linecap="round"/>
+          <circle cx="12" cy="50" r="0.9" fill="var(--c6-ink)"/>
+          <circle cx="13" cy="54" r="0.85" fill="var(--c6-ink)"/>
+        </g>
+      </g>
+    </svg>
+  </div>
+
+  <div class="box box-orange" style="left:463px; top:378px; width:307px; height:48px;" data-edit="1">
+    维持群落长期存续的<br>生态调控措施
+  </div>
+
+  <!-- ===== LAYER 2C: BOTTOM ZONE (SENSITIVITY ANALYSIS & STRENGTHS/WEAKNESSES) ===== -->
+  <!-- Bottom-Left Flora #1: Branching lavender-blossom wildflower sprig -->
+  <div class="flora" style="left:19px; top:453px; width:49px; height:69px;">
+    <svg width="49" height="69" viewBox="0 0 56 80" xmlns="http://www.w3.org/2000/svg">
+      <!-- Forked slender stems -->
+      <path d="M23 76 Q21 56, 12 38" fill="none" stroke="var(--c3-ink)" stroke-width="1.3" stroke-linecap="round"/>
+      <path d="M31 76 Q26 52, 27 32 Q29 20, 36 10" fill="none" stroke="var(--c3-ink)" stroke-width="1.4" stroke-linecap="round"/>
+      <path d="M27 32 Q25 25, 22 20" fill="none" stroke="var(--c3-ink)" stroke-width="1.15" stroke-linecap="round"/>
+      <path d="M31 64 Q35 48, 46 34" fill="none" stroke="var(--c3-ink)" stroke-width="1.25" stroke-linecap="round"/>
+      <path d="M37 47 Q43 43, 48 42" fill="none" stroke="var(--c3-ink)" stroke-width="1.1" stroke-linecap="round"/>
+      <!-- Delicate green trefoil leaflets along stems -->
+      <g fill="var(--c4)" opacity="0.9">
+        <!-- Left stem leaves -->
+        <circle cx="19" cy="64" r="2.2"/><circle cx="24" cy="62" r="2.1"/><circle cx="22" cy="67" r="2"/>
+        <circle cx="15" cy="54" r="2.2"/><circle cx="19" cy="51" r="2"/><circle cx="13" cy="58" r="1.9"/>
+        <circle cx="13" cy="44" r="2.1"/><circle cx="17" cy="46" r="2"/><circle cx="10" cy="47" r="1.9"/>
+        <!-- Main center stem leaves -->
+        <circle cx="26" cy="52" r="2.2"/><circle cx="30" cy="50" r="2.1"/><circle cx="28" cy="55" r="2"/>
+        <circle cx="23" cy="40" r="2.2"/><circle cx="27" cy="38" r="2.1"/><circle cx="21" cy="43" r="1.9"/>
+        <circle cx="31" cy="27" r="2.1"/><circle cx="34" cy="29" r="2"/><circle cx="28" cy="29" r="1.9"/>
+        <circle cx="33" cy="18" r="2"/><circle cx="36" cy="20" r="1.9"/><circle cx="23" cy="27" r="1.9"/>
+        <!-- Right forked branch leaves -->
+        <circle cx="35" cy="56" r="2.1"/><circle cx="39" cy="58" r="2"/><circle cx="33" cy="59" r="1.9"/>
+        <circle cx="38" cy="47" r="2.1"/><circle cx="42" cy="49" r="2"/><circle cx="36" cy="50" r="1.9"/>
+        <circle cx="42" cy="39" r="2"/><circle cx="45" cy="41" r="1.9"/><circle cx="40" cy="36" r="1.8"/>
+      </g>
+      <!-- Lavender blossom clusters at branch tips -->
+      <g fill="var(--c5-tint)" stroke="var(--c5)" stroke-width="0.9">
+        <!-- Top apex blossom -->
+        <path d="M36 10 C35 5, 39 3, 42 5 C43 9, 41 13, 37 14 Z"/>
+        <path d="M36 10 C33 6, 36 3, 39 4 C39 8, 38 11, 36 13 Z" fill="var(--c5)" opacity="0.45"/>
+        <!-- Upper-left blossom -->
+        <path d="M22 20 C17 17, 16 12, 20 11 C24 12, 25 16, 23 20 Z"/>
+        <path d="M21 19 C18 16, 18 13, 21 13 C22 15, 22 17, 21 19 Z" fill="var(--c5)" opacity="0.45"/>
+        <!-- Mid-left blossom -->
+        <path d="M12 38 C7 36, 5 31, 9 29 C13 29, 15 34, 13 38 Z"/>
+        <path d="M11 37 C8 35, 8 31, 10 31 C12 33, 12 35, 11 37 Z" fill="var(--c5)" opacity="0.45"/>
+        <!-- Right upper blossom -->
+        <path d="M46 34 C46 29, 50 28, 52 31 C52 34, 49 36, 46 35 Z"/>
+        <!-- Right lower blossom -->
+        <path d="M48 42 C50 39, 54 40, 54 43 C53 46, 50 46, 48 44 Z"/>
+      </g>
+    </svg>
+  </div>
+
+  <!-- Bottom-Left Flora #2: Cattail & reed clump -->
+  <div class="flora" style="left:69px; top:460px; width:44px; height:61px;">
+    <svg width="44" height="61" viewBox="0 0 50 70" xmlns="http://www.w3.org/2000/svg">
+      <!-- Slender cattail stalks -->
+      <path d="M28 65 Q25 42, 18 16" fill="none" stroke="#5A96A6" stroke-width="1.8" stroke-linecap="round"/>
+      <path d="M29 65 Q30 46, 34 22" fill="none" stroke="#5A96A6" stroke-width="1.6" stroke-linecap="round"/>
+      <!-- Brown cylindrical cattail spikes -->
+      <path d="M18 16 L16.2 10" stroke="#9DBCC5" stroke-width="1" stroke-linecap="round"/>
+      <rect x="15.5" y="12.5" width="4.4" height="14" rx="2.1" transform="rotate(-17 17.7 19.5)" fill="var(--c6-ink)"/>
+      <path d="M34 22 L35 16.5" stroke="#9DBCC5" stroke-width="0.9" stroke-linecap="round"/>
+      <rect x="31.5" y="19" width="3.8" height="11.5" rx="1.8" transform="rotate(10 33.4 24.7)" fill="var(--c6-ink)"/>
+      <!-- Sweeping reed blades -->
+      <path d="M21 66 Q18 52, 6 44 Q19 47, 23 66 Z" fill="var(--c3)"/>
+      <path d="M23 66 Q19 46, 10 32 Q22 42, 25 66 Z" fill="var(--c3)"/>
+      <path d="M25 66 Q21 40, 17 22 Q25 38, 27 66 Z" fill="var(--c4)"/>
+      <path d="M28 66 Q27 44, 33 27 Q30 46, 30 66 Z" fill="var(--c4-ink)"/>
+      <path d="M30 66 Q38 42, 40 20 Q41 44, 32 66 Z" fill="var(--c4)"/>
+      <path d="M31 66 Q39 50, 46 42 Q40 54, 33 66 Z" fill="var(--c3)"/>
+    </svg>
+  </div>
+
+  <!-- Bottom Box 1: Sensitivity Analysis -->
+  <div class="box box-green" style="left:121px; top:466px; width:202px; height:43px;" data-edit="1">
+    模型灵敏度分析
+  </div>
+
+  <!-- Bottom Box 2: Strengths and Weaknesses -->
+  <div class="box box-green" style="left:402px; top:466px; width:328px; height:43px;" data-edit="1">
+    模型优缺点评价
+  </div>
+
+  <!-- Bottom-Right Flora #3: Flowering sedge / grass tuft with pale chartreuse spikes -->
+  <div class="flora" style="left:737px; top:455px; width:64px; height:67px;">
+    <svg width="64" height="67" viewBox="0 0 72 74" xmlns="http://www.w3.org/2000/svg">
+      <!-- 3 slender pale stalks with chartreuse tapered seed heads -->
+      <path d="M34 69 Q30 40, 21 12" fill="none" stroke="#8EBCC6" stroke-width="1.4" stroke-linecap="round"/>
+      <ellipse cx="20.5" cy="11.5" rx="2.6" ry="7.2" transform="rotate(-18 20.5 11.5)" fill="#D8E552" stroke="#BDCB3D" stroke-width="0.6"/>
+
+      <path d="M37 69 Q37 46, 40 24" fill="none" stroke="#8EBCC6" stroke-width="1.35" stroke-linecap="round"/>
+      <ellipse cx="40.5" cy="23.5" rx="2.4" ry="6.8" transform="rotate(9 40.5 23.5)" fill="#D8E552" stroke="#BDCB3D" stroke-width="0.6"/>
+
+      <path d="M39 69 Q42 42, 47 16" fill="none" stroke="#8EBCC6" stroke-width="1.4" stroke-linecap="round"/>
+      <ellipse cx="47.8" cy="15.5" rx="2.6" ry="7.6" transform="rotate(15 47.8 15.5)" fill="#D8E552" stroke="#BDCB3D" stroke-width="0.6"/>
+
+      <!-- Arching lush grass blades (back lime & yellow-green, front deep emerald) -->
+      <path d="M33 70 Q24 54, 10 50 Q24 50, 35 70 Z" fill="var(--c3)"/>
+      <path d="M34 70 Q20 44, 5 39 Q23 41, 36 70 Z" fill="var(--c3)"/>
+      <path d="M35 70 Q28 38, 18 20 Q31 35, 37 70 Z" fill="var(--c4)"/>
+      <path d="M36 70 Q34 36, 26 14 Q36 34, 38 70 Z" fill="var(--c4-ink)"/>
+      <path d="M38 70 Q46 42, 57 25 Q47 45, 40 70 Z" fill="var(--c4-ink)"/>
+      <path d="M39 70 Q51 45, 67 35 Q52 49, 41 70 Z" fill="#C9DC4A"/>
+      <path d="M40 70 Q48 53, 55 46 Q49 56, 42 70 Z" fill="var(--c3)"/>
+      <path d="M42 70 Q47 58, 52 55 Q48 61, 44 70 Z" fill="var(--c3)"/>
+    </svg>
+  </div>
+
+  <!-- ===== LAYER 3: NOTCHED-TAIL BLOCK ARROWS (EXACT POWERPOINT CHEVRON-TAIL GEOMETRY) ===== -->
+  <svg class="arrows-layer" width="820" height="536" viewBox="0 0 820 536" xmlns="http://www.w3.org/2000/svg">
+    <!-- Left Column Arrow #1: Sub-box 1 -> Sub-box 2 -->
+    <g transform="translate(197, 154)">
+      <path d="M7 1 L14 6.5 L21 1 V18 H27 L14 32 L1 18 H7 Z" fill="var(--c1-tint)" stroke="#8BA0BE" stroke-width="1.15" stroke-linejoin="round"/>
+    </g>
+
+    <!-- Left Column Arrow #2: Sub-box 2 -> Sub-box 3 -->
+    <g transform="translate(197, 257)">
+      <path d="M7 1 L14 6.5 L21 1 V18 H27 L14 32 L1 18 H7 Z" fill="var(--c1-tint)" stroke="#8BA0BE" stroke-width="1.15" stroke-linejoin="round"/>
+    </g>
+
+    <!-- Left Column Sub-Box 3: Twin angled notched arrows -->
+    <g transform="translate(152, 359) rotate(22)">
+      <path d="M-5 -11 L0 -7 L5 -11 V2 H10 L0 12 L-10 2 H-5 Z" fill="var(--c1-tint)" stroke="#8BA0BE" stroke-width="1.1" stroke-linejoin="round"/>
+    </g>
+    <g transform="translate(270, 359) rotate(-22)">
+      <path d="M-5 -11 L0 -7 L5 -11 V2 H10 L0 12 L-10 2 H-5 Z" fill="var(--c1-tint)" stroke="#8BA0BE" stroke-width="1.1" stroke-linejoin="round"/>
+    </g>
+
+    <!-- Right Column Arrows #1..#4 (centered at x=616.5) -->
+    <g transform="translate(603.5, 137)">
+      <path d="M7 1 L13 5.8 L19 1 V14 H25 L13 26.5 L1 14 H7 Z" fill="var(--c2-tint)" stroke="#D49B74" stroke-width="1.15" stroke-linejoin="round"/>
+    </g>
+    <g transform="translate(603.5, 210)">
+      <path d="M7 1 L13 5.5 L19 1 V13 H25 L13 24.5 L1 13 H7 Z" fill="var(--c2-tint)" stroke="#D49B74" stroke-width="1.15" stroke-linejoin="round"/>
+    </g>
+    <g transform="translate(603.5, 281)">
+      <path d="M7 1 L13 5.5 L19 1 V13 H25 L13 24.5 L1 13 H7 Z" fill="var(--c2-tint)" stroke="#D49B74" stroke-width="1.15" stroke-linejoin="round"/>
+    </g>
+    <g transform="translate(603.5, 353)">
+      <path d="M7 1 L13 5.5 L19 1 V13 H25 L13 24.5 L1 13 H7 Z" fill="var(--c2-tint)" stroke="#D49B74" stroke-width="1.15" stroke-linejoin="round"/>
+    </g>
+
+    <!-- Bottom Zone Arrow: Sensitivity Analysis -> Strengths and Weaknesses -->
+    <g transform="translate(347, 476.5)">
+      <path d="M1 5.5 H17 V1 L29.5 11 L17 21 V16.5 H1 L6.5 11 Z" fill="var(--c3-tint)" stroke="#9BB888" stroke-width="1.15" stroke-linejoin="round"/>
+    </g>
+  </svg>
+
+</div>
+</body>
+</html>

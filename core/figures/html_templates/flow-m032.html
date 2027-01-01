@@ -1,0 +1,1937 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>多模型基础设施冲击评估与韧性优化架构</title>
+<style>
+:root {
+  --canvas-bg: #ffffff;
+  --ink-primary: #1a1a1a;
+  --ink-secondary: #383e4a;
+  --ink-muted: #666c7a;
+  --grid-line: #cfd6e0;
+
+  /* Model 1: Deep Plum Banner + Vibrant Rose-Pink Subheaders + Warm Cream Interiors */
+  --c1: #a33c73;
+  --c1-soft: #fbf8ec;
+  --c1-tint: #fbdcec;
+  --c1-ink: #6d1f49;
+  --c1-bright: color-mix(in srgb, var(--c1) 60%, #ffffff);
+  --c1-med: color-mix(in srgb, var(--c1) 48%, #ffffff);
+  --c1-chip: #fae6f1;
+  --c1-dash: color-mix(in srgb, var(--c1) 60%, #ffffff);
+
+  /* Model 2: Sage-Forest Banner + Soft Sage Subheaders + Pale Mint Dashed Panels */
+  --c2: #5c9057;
+  --c2-soft: #e4eee3;
+  --c2-tint: #dfe5db;
+  --c2-ink: #2a4927;
+  --c2-bright: color-mix(in srgb, var(--c2) 64%, #ffffff);
+  --c2-line: #b2c1ae;
+
+  /* Model 3: Ochre-Gold Banner + Peach Body + Golden-Orange Bars + Cream-Yellow Boxes */
+  --c3: #ca9223;
+  --c3-soft: #f9ddd6;
+  --c3-tint: #fdf8db;
+  --c3-ink: #6a4607;
+  --c3-orange: color-mix(in srgb, var(--c3) 72%, #ffffff);
+  --c3-orange-b: var(--c3);
+  --c3-peach: color-mix(in srgb, var(--c3) 44%, #ffffff);
+  --c3-yellow: color-mix(in srgb, var(--c3) 36%, #ffffff);
+  --c3-arrow: color-mix(in srgb, var(--c3) 24%, #ffffff);
+
+  /* Model 2 Left Sub-panel & Big Downward Arrow: Ice-Blue / Sky-Slate */
+  --c4: #5d9ec4;
+  --c4-soft: #e1eff5;
+  --c4-tint: #8ebed5;
+  --c4-ink: #215776;
+
+  /* Outer Lavender Frame + Stakeholders Hub + Bottom Title + Memo Card */
+  --c5: #4c5aa1;
+  --c5-soft: #eee6f3;
+  --c5-tint: #a5aef3;
+  --c5-ink: #36458d;
+  --c5-dash: color-mix(in srgb, var(--c5) 84%, #ffffff);
+
+  /* Bottom Application Panel & 4 Stacked Module Bars */
+  --c6: #6d83e6;
+  --c6-soft: #d0d6f7;
+  --c6-tint: #b8c2f4;
+  --c6-ink: #2d4aa8;
+}
+
+* {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+body {
+  background: var(--canvas-bg);
+  font-family: "Times New Roman", "Roboto Serif", "Noto Serif SC", "Source Han Serif SC", "STSong", "SimSun", Georgia, serif;
+  color: var(--ink-primary);
+  -webkit-font-smoothing: antialiased;
+}
+
+.fig {
+  position: relative;
+  width: 760px;
+  height: 756px;
+  background: var(--canvas-bg);
+  overflow: hidden;
+  padding: 8px 10px 8px 10px;
+}
+
+/* Outer Lavender Dashed Container */
+.main-wrap {
+  position: relative;
+  width: 740px;
+  height: 556px;
+  background: var(--c5-soft);
+  border: 1.3px dashed var(--c5-dash);
+  border-radius: 0;
+  padding: 8px 10px 8px 10px;
+  display: flex;
+  flex-direction: column;
+}
+
+/* Model 1 Full-Width Banner */
+.m1-banner {
+  width: 100%;
+  height: 27px;
+  background: var(--c1);
+  color: var(--canvas-bg);
+  border: 1px solid color-mix(in srgb, var(--c1) 60%, #ffffff);
+  border-radius: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 16px;
+  font-weight: 700;
+  letter-spacing: 0.4px;
+  box-shadow: 0 2px 4px rgba(100, 30, 68, 0.22);
+  flex-shrink: 0;
+}
+
+/* Row 1A: Network Establishment + Impact Quantification */
+.r1a {
+  margin-top: 6px;
+  width: 100%;
+  height: 132px;
+  background: var(--c1-soft);
+  border: 1.4px dashed var(--c1);
+  border-radius: 0;
+  padding: 4px 5px;
+  display: flex;
+  gap: 5px;
+  align-items: stretch;
+  flex-shrink: 0;
+}
+
+.r1a-left {
+  width: 186px;
+  background: var(--c1-soft);
+  border: 1px dashed var(--c1-dash);
+  border-radius: 0;
+  padding: 3px;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  flex-shrink: 0;
+}
+
+.bar-c1-bright {
+  background: var(--c1-bright);
+  color: var(--canvas-bg);
+  border-radius: 0;
+  font-size: 13.5px;
+  font-weight: 700;
+  text-align: center;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 21px;
+  line-height: 1;
+  flex-shrink: 0;
+}
+
+.r1a-left-body {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1px;
+}
+
+.mini-pink-card {
+  width: 66px;
+  height: 92px;
+  background: var(--c1-tint);
+  border: 1px solid var(--c1-dash);
+  border-radius: 0;
+  padding: 3px 1px 2px 1px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.mini-card-lbl {
+  font-size: 13.5px;
+  font-weight: 600;
+  color: var(--ink-primary);
+  line-height: 1.05;
+  text-align: center;
+  white-space: nowrap;
+}
+
+.vis-arrow-col {
+  width: 44px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+}
+
+.vis-arrow-txt {
+  font-size: 13.5px;
+  font-weight: 700;
+  color: var(--ink-primary);
+  line-height: 1;
+  text-align: center;
+  white-space: nowrap;
+}
+
+.r1a-right {
+  flex: 1;
+  background: var(--c1-soft);
+  border: 1px dashed var(--c1-dash);
+  border-radius: 0;
+  padding: 3px;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+}
+
+.r1a-right-body {
+  flex: 1;
+  background: #fdf4f8;
+  border: 1px dashed var(--c1-dash);
+  padding: 3px;
+  display: flex;
+  align-items: stretch;
+  gap: 3px;
+}
+
+/* 1. Common Impact Indicators */
+.common-box {
+  width: 106px;
+  background: #fcebf4;
+  border: 1px dashed var(--c1-dash);
+  padding: 3px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 3px;
+  flex-shrink: 0;
+}
+
+.common-head {
+  background: var(--c1-med);
+  color: var(--canvas-bg);
+  font-size: 13.5px;
+  font-weight: 700;
+  height: 23px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  line-height: 1;
+  white-space: nowrap;
+}
+
+.common-chip {
+  flex: 1;
+  background: #fff6fa;
+  border: 1px dashed var(--c1-dash);
+  font-size: 13.5px;
+  font-weight: 600;
+  color: var(--ink-primary);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  line-height: 1;
+  white-space: nowrap;
+}
+
+/* 2. Accessibility */
+.access-box {
+  width: 52px;
+  background: var(--c1-med);
+  border: 1.2px dashed var(--c1);
+  color: var(--canvas-bg);
+  font-size: 13.5px;
+  font-weight: 700;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  line-height: 1.22;
+  padding: 2px;
+  flex-shrink: 0;
+}
+
+/* 3. A* & Genetic Algorithms */
+.algo-col {
+  width: 64px;
+  background: #fff6fa;
+  border: 1px solid color-mix(in srgb, var(--c1) 40%, #ffffff);
+  display: flex;
+  flex-direction: column;
+  flex-shrink: 0;
+}
+
+.algo-item {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  font-size: 13.5px;
+  font-weight: 700;
+  color: var(--ink-primary);
+  line-height: 1.15;
+  white-space: nowrap;
+}
+
+.algo-item + .algo-item {
+  border-top: 1px dashed color-mix(in srgb, var(--c1) 40%, #ffffff);
+}
+
+/* 4. Tall Pink Block Arrow */
+.arrow-wrap-v {
+  width: 16px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+/* 5. Personal Influence Panel */
+.personal-wrap {
+  flex: 1;
+  background: #fdf4f8;
+  border: 1px dashed var(--c1-dash);
+  padding: 2px 3px;
+  display: flex;
+  gap: 3px;
+  align-items: stretch;
+  min-width: 0;
+}
+
+.personal-tag {
+  width: 36px;
+  background: var(--c1-med);
+  color: var(--canvas-bg);
+  font-size: 13.5px;
+  font-weight: 700;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  line-height: 1.16;
+  flex-shrink: 0;
+}
+
+.personal-rows {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+}
+
+.p-row-1 {
+  flex: 1.05;
+  display: flex;
+  gap: 3px;
+  align-items: stretch;
+}
+
+.p-row-2 {
+  flex: 1;
+  display: flex;
+  gap: 3px;
+  align-items: stretch;
+}
+
+.p-chip {
+  background: var(--c1-chip);
+  border: 1px solid color-mix(in srgb, var(--c1) 44%, #ffffff);
+  font-size: 13.5px;
+  font-weight: 600;
+  color: var(--ink-primary);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  line-height: 1.1;
+  padding: 1px 1px;
+}
+
+.p-split-col {
+  width: 38px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  flex-shrink: 0;
+}
+
+.p-subchip {
+  flex: 1;
+  background: #fff6fa;
+  border: 1px solid color-mix(in srgb, var(--c1) 44%, #ffffff);
+  font-size: 13.5px;
+  font-weight: 600;
+  color: var(--ink-primary);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  line-height: 1;
+  white-space: nowrap;
+}
+
+/* Middle Split: Left (Trans + Row 1B + Model 2) & Right (Model 3 + Stakeholders) */
+.mid-split {
+  margin-top: 5px;
+  flex: 1;
+  display: flex;
+  gap: 20px;
+  min-height: 0;
+}
+
+.mid-left {
+  width: 450px;
+  display: flex;
+  flex-direction: column;
+  flex-shrink: 0;
+}
+
+/* Transition Strip: Wide Cream Down Arrow + Borderless Incident Processing Graphic */
+.trans-strip {
+  height: 33px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
+  flex-shrink: 0;
+}
+
+.wide-down-arrow {
+  width: 256px;
+  height: 30px;
+  flex-shrink: 0;
+}
+
+.incident-free {
+  flex: 1;
+  height: 33px;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 4px;
+}
+
+.incident-txt {
+  font-size: 13.5px;
+  font-weight: 700;
+  color: var(--ink-primary);
+  line-height: 1.14;
+  text-align: center;
+  white-space: nowrap;
+}
+
+/* Row 1B: 3 Analysis Cards */
+.r1b {
+  margin-top: 2px;
+  height: 122px;
+  background: var(--c1-soft);
+  border: 1.4px dashed var(--c1);
+  border-radius: 0;
+  padding: 4px 5px;
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 5px;
+  flex-shrink: 0;
+}
+
+.r1b-card {
+  background: var(--c1-soft);
+  border: 1px dashed var(--c1-dash);
+  border-radius: 0;
+  padding: 3px;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.r1b-head {
+  height: 21px;
+  background: var(--c1-bright);
+  color: var(--canvas-bg);
+  font-size: 13.5px;
+  font-weight: 700;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  line-height: 1;
+  flex-shrink: 0;
+  white-space: nowrap;
+}
+
+.r1b-plot {
+  flex: 1;
+  background: var(--canvas-bg);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  padding: 1px 2px;
+}
+
+.sim-lbl-row {
+  width: 100%;
+  display: flex;
+  justify-content: space-around;
+  align-items: center;
+  height: 17px;
+}
+
+.sim-lbl {
+  font-size: 13.5px;
+  font-weight: 600;
+  color: var(--ink-primary);
+  line-height: 1;
+  white-space: nowrap;
+}
+
+/* Model 2 Banner */
+.m2-banner {
+  margin-top: 6px;
+  height: 29px;
+  background: var(--c2);
+  color: var(--canvas-bg);
+  border-radius: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 15px;
+  font-weight: 700;
+  letter-spacing: 0.3px;
+  box-shadow: 0 2px 4px rgba(42, 73, 39, 0.22);
+  flex-shrink: 0;
+}
+
+/* Model 2 Body */
+.m2-body {
+  margin-top: 6px;
+  flex: 1;
+  display: flex;
+  gap: 4px;
+  align-items: stretch;
+  min-height: 0;
+}
+
+.m2-left {
+  width: 210px;
+  background: var(--c4-soft);
+  border: 1.4px dashed var(--c4);
+  border-radius: 0;
+  padding: 5px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  flex-shrink: 0;
+}
+
+.bar-c2-sage {
+  height: 22px;
+  background: var(--c2-bright);
+  color: var(--canvas-bg);
+  border-radius: 0;
+  font-size: 13.5px;
+  font-weight: 700;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  line-height: 1;
+  flex-shrink: 0;
+  white-space: nowrap;
+}
+
+.m2-mid-row {
+  height: 68px;
+  display: flex;
+  gap: 5px;
+  align-items: stretch;
+}
+
+.m2-cent-col {
+  width: 80px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 5px;
+  flex-shrink: 0;
+}
+
+.m2-gray-box {
+  flex: 1;
+  background: var(--c2-tint);
+  border: 1px solid var(--c2-line);
+  border-radius: 0;
+  font-size: 13.5px;
+  font-weight: 600;
+  color: var(--ink-primary);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  white-space: nowrap;
+}
+
+.m2-map-box {
+  flex: 1;
+  background: var(--canvas-bg);
+  border: 1px solid color-mix(in srgb, var(--c4) 40%, #ffffff);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 2px;
+}
+
+.m2-nlp-box {
+  height: 27px;
+  background: var(--c2-tint);
+  border: 1px solid var(--c2-line);
+  border-radius: 0;
+  font-size: 13.5px;
+  font-weight: 600;
+  color: var(--ink-primary);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  white-space: nowrap;
+}
+
+.m2-arrow-col {
+  width: 26px;
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+  padding-top: 20px;
+  flex-shrink: 0;
+}
+
+.m2-right {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  min-width: 0;
+}
+
+.m2-heat-wrap {
+  height: 75px;
+  background: #eaf2e9;
+  border: 1.4px dashed var(--c2);
+  padding: 3px;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 4px;
+  flex-shrink: 0;
+}
+
+.m2-heat-card {
+  background: var(--canvas-bg);
+  border: 0.7px solid #d4ddd3;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+}
+
+.m2-radar-wrap {
+  flex: 1;
+  background: var(--c2-soft);
+  border: 1.4px dashed var(--c2);
+  padding: 2px 3px;
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 2px;
+  align-items: center;
+}
+
+/* Right Column: Model 3 + Stakeholders */
+.mid-right {
+  width: 247px;
+  display: flex;
+  flex-direction: column;
+  flex-shrink: 0;
+}
+
+.m3-banner {
+  height: 46px;
+  background: var(--c3);
+  color: var(--canvas-bg);
+  border-radius: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  font-size: 14.5px;
+  font-weight: 700;
+  line-height: 1.24;
+  padding: 2px 6px;
+  box-shadow: 0 2px 4px rgba(106, 70, 7, 0.22);
+  flex-shrink: 0;
+}
+
+.m3-body {
+  margin-top: 3px;
+  height: 274px;
+  background: var(--c3-soft);
+  border: 1.4px dashed var(--c3);
+  border-radius: 0;
+  padding: 5px 14px 5px 6px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  position: relative;
+  flex-shrink: 0;
+}
+
+.m3-osm {
+  width: 144px;
+  height: 23px;
+  background: var(--c3-tint);
+  border: 1.2px dashed var(--c3);
+  border-radius: 0;
+  font-size: 13.5px;
+  font-weight: 600;
+  color: var(--ink-primary);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  white-space: nowrap;
+}
+
+.m3-avail-wrap {
+  background: var(--c3-peach);
+  border: 1.2px dashed color-mix(in srgb, var(--c3) 92%, #0f172a);
+  padding: 4px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.bar-c3-orange {
+  height: 22px;
+  background: var(--c3-orange);
+  border: 1.2px solid var(--c3-orange-b);
+  border-radius: 0;
+  color: var(--canvas-bg);
+  font-size: 13.5px;
+  font-weight: 700;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  white-space: nowrap;
+}
+
+.m3-avail-row {
+  display: flex;
+  gap: 5px;
+  align-items: stretch;
+}
+
+.m3-idx-col {
+  width: 108px;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  flex-shrink: 0;
+}
+
+.m3-idx-item {
+  height: 21px;
+  background: var(--c3-tint);
+  border: 1px dashed var(--c3);
+  font-size: 13.5px;
+  font-weight: 600;
+  color: var(--ink-primary);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  white-space: nowrap;
+}
+
+.m3-select-box {
+  flex: 1;
+  background: var(--c3-yellow);
+  border: 1.2px dashed var(--c3);
+  font-size: 13.5px;
+  font-weight: 600;
+  color: var(--ink-primary);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  line-height: 1.2;
+  padding: 2px 3px;
+}
+
+.m3-down-wrap {
+  height: 13px;
+  padding-left: 16px;
+  display: flex;
+  align-items: center;
+}
+
+.m3-bottom-row {
+  height: 92px;
+  display: flex;
+  gap: 4px;
+  align-items: stretch;
+  margin-right: -8px;
+}
+
+.m3-path-box {
+  width: 64px;
+  background: var(--c3-tint);
+  border: 1.2px dashed var(--c3);
+  font-size: 13.5px;
+  font-weight: 600;
+  color: var(--ink-primary);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  line-height: 1.22;
+  flex-shrink: 0;
+}
+
+.m3-sim-card {
+  flex: 1;
+  background: var(--c3-tint);
+  border: 1.2px dashed var(--c3);
+  padding: 4px 4px 2px 4px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.m3-sim-lbl {
+  font-size: 13.5px;
+  font-weight: 700;
+  color: var(--ink-primary);
+  line-height: 1;
+  white-space: nowrap;
+}
+
+/* Stakeholders Hub */
+.stake-hub {
+  margin-top: 8px;
+  margin-left: 22px;
+  width: 136px;
+  height: 38px;
+  background: var(--c5);
+  color: var(--canvas-bg);
+  border-radius: 1px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  font-size: 14.5px;
+  font-weight: 700;
+  letter-spacing: 0.4px;
+  box-shadow: 0 2px 5px rgba(38, 48, 100, 0.28);
+  flex-shrink: 0;
+}
+
+/* Transition Strip between Top Container and Bottom Application Panels */
+.app-arrow-strip {
+  position: relative;
+  width: 740px;
+  height: 48px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.app-arrow-title {
+  position: absolute;
+  right: 46px;
+  top: 12px;
+  font-size: 14.5px;
+  font-weight: 700;
+  color: var(--c5-ink);
+  letter-spacing: 0.3px;
+}
+
+/* Bottom Row: TWO SEPARATE SIDE-BY-SIDE BOXES */
+.bottom-row {
+  width: 740px;
+  height: 136px;
+  display: flex;
+  gap: 9px;
+  align-items: stretch;
+}
+
+/* Left Main Box: Periwinkle-lavender fill + crisp dark royal-blue solid border */
+.app-main-box {
+  width: 586px;
+  height: 136px;
+  background: var(--c6-soft);
+  border: 1.8px solid var(--c6-ink);
+  border-radius: 0;
+  padding: 6px 7px;
+  display: flex;
+  gap: 8px;
+  align-items: stretch;
+  flex-shrink: 0;
+}
+
+.phones-group {
+  width: 240px;
+  display: flex;
+  gap: 2px;
+  align-items: center;
+  justify-content: space-between;
+  flex-shrink: 0;
+}
+
+.phone-frame {
+  width: 58px;
+  height: 120px;
+  background: #14171f;
+  border-radius: 7px;
+  padding: 3px 2.5px 3.5px 2.5px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  box-shadow: 0 1px 3px rgba(20, 23, 31, 0.35);
+}
+
+.phone-screen {
+  flex: 1;
+  width: 100%;
+  background: #ffffff;
+  border-radius: 4.5px;
+  overflow: hidden;
+}
+
+.modules-col {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 4px;
+}
+
+.mod-bar {
+  flex: 1;
+  background: var(--c6);
+  border: 1.4px solid var(--c6-ink);
+  border-radius: 1.5px;
+  color: var(--canvas-bg);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 13.5px;
+  font-weight: 600;
+  letter-spacing: 0.3px;
+}
+
+/* Right Separate Box: Solid Periwinkle Rectangle, NO border clutter, bold white serif text */
+.memo-box {
+  flex: 1;
+  height: 136px;
+  background: var(--c5-tint);
+  border-radius: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 8px;
+}
+
+.memo-title {
+  font-size: 14.5px;
+  font-weight: 700;
+  color: var(--canvas-bg);
+  text-align: center;
+  letter-spacing: 0.4px;
+  line-height: 1.3;
+}
+
+/* Global Cross-Zone Connector Overlay */
+.connectors {
+  position: absolute;
+  inset: 0;
+  width: 760px;
+  height: 756px;
+  pointer-events: none;
+  z-index: 20;
+}
+</style>
+</head>
+<body>
+<div class="fig">
+  <!-- Main Lavender Dashed Multi-Model Frame -->
+  <div class="main-wrap">
+    <!-- Model 1 Banner -->
+    <div class="m1-banner" data-edit="1">模型一：关键节点冲击量化评估模型</div>
+
+    <!-- Model 1 Row 1A -->
+    <div class="r1a">
+      <!-- Left: Transportation Network Establishment -->
+      <div class="r1a-left">
+        <div class="bar-c1-bright" data-edit="1">复杂网络拓扑构建</div>
+        <div class="r1a-left-body">
+          <!-- Left Blush Card: Dense Coral-Rose Complex Network -->
+          <div class="mini-pink-card">
+            <svg width="60" height="66" viewBox="0 0 60 66" xmlns="http://www.w3.org/2000/svg">
+              <!-- Lush multi-layered coral/orange/magenta hairball network -->
+              <circle cx="30" cy="33" r="19" fill="#f68868" opacity="0.22"/>
+              <circle cx="25" cy="27" r="13" fill="#ec4c76" opacity="0.24"/>
+              <circle cx="35" cy="37" r="13" fill="#f59836" opacity="0.25"/>
+              <circle cx="29" cy="33" r="10" fill="#e64848" opacity="0.28"/>
+              <g stroke="#e04e74" stroke-width="0.42" opacity="0.58">
+                <line x1="30" y1="33" x2="11" y2="17"/><line x1="30" y1="33" x2="24" y2="10"/>
+                <line x1="30" y1="33" x2="38" y2="11"/><line x1="30" y1="33" x2="49" y2="21"/>
+                <line x1="30" y1="33" x2="52" y2="35"/><line x1="30" y1="33" x2="45" y2="50"/>
+                <line x1="30" y1="33" x2="30" y2="56"/><line x1="30" y1="33" x2="15" y2="51"/>
+                <line x1="30" y1="33" x2="8" y2="37"/><line x1="30" y1="33" x2="10" y2="24"/>
+                <line x1="11" y1="17" x2="38" y2="11"/><line x1="24" y1="10" x2="49" y2="21"/>
+                <line x1="38" y1="11" x2="52" y2="35"/><line x1="49" y1="21" x2="45" y2="50"/>
+                <line x1="52" y1="35" x2="30" y2="56"/><line x1="45" y1="50" x2="15" y2="51"/>
+                <line x1="30" y1="56" x2="8" y2="37"/><line x1="15" y1="51" x2="11" y2="17"/>
+                <line x1="8" y1="37" x2="24" y2="10"/><line x1="10" y1="24" x2="45" y2="50"/>
+              </g>
+              <g stroke="#ef7232" stroke-width="0.48" opacity="0.72">
+                <line x1="18" y1="21" x2="42" y2="23"/><line x1="42" y1="23" x2="40" y2="45"/>
+                <line x1="40" y1="45" x2="17" y2="43"/><line x1="17" y1="43" x2="18" y2="21"/>
+                <line x1="18" y1="21" x2="40" y2="45"/><line x1="42" y1="23" x2="17" y2="43"/>
+                <line x1="23" y1="14" x2="36" y2="51"/><line x1="12" y1="34" x2="48" y2="28"/>
+                <line x1="21" y1="50" x2="42" y2="16"/><line x1="14" y1="25" x2="47" y2="41"/>
+                <line x1="32" y1="14" x2="24" y2="51"/><line x1="15" y1="39" x2="45" y2="22"/>
+                <line x1="27" y1="19" x2="44" y2="36"/><line x1="16" y1="31" x2="34" y2="48"/>
+              </g>
+              <g stroke="#f6a24e" stroke-width="0.45" opacity="0.78">
+                <line x1="29" y1="18" x2="43" y2="33"/><line x1="43" y1="33" x2="28" y2="47"/>
+                <line x1="28" y1="47" x2="15" y2="32"/><line x1="15" y1="32" x2="29" y2="18"/>
+                <line x1="23" y1="26" x2="37" y2="27"/><line x1="37" y1="27" x2="35" y2="40"/>
+                <line x1="35" y1="40" x2="21" y2="38"/><line x1="21" y1="38" x2="23" y2="26"/>
+                <line x1="20" y1="29" x2="39" y2="34"/><line x1="31" y1="22" x2="27" y2="44"/>
+              </g>
+              <!-- Dense multi-size community nodes -->
+              <circle cx="30" cy="33" r="2.3" fill="#d42f44"/>
+              <circle cx="24" cy="27" r="2.0" fill="#eb6226"/>
+              <circle cx="36" cy="28" r="1.9" fill="#df3870"/>
+              <circle cx="35" cy="38" r="2.1" fill="#f28a24"/>
+              <circle cx="22" cy="38" r="1.8" fill="#d6426a"/>
+              <circle cx="28" cy="22" r="1.7" fill="#f07a32"/>
+              <circle cx="31" cy="43" r="1.7" fill="#e44864"/>
+              <circle cx="17" cy="23" r="1.6" fill="#ec5c38"/>
+              <circle cx="26" cy="15" r="1.5" fill="#f49642"/>
+              <circle cx="39" cy="19" r="1.6" fill="#e25288"/>
+              <circle cx="45" cy="30" r="1.7" fill="#ea6a3a"/>
+              <circle cx="42" cy="42" r="1.6" fill="#d84476"/>
+              <circle cx="30" cy="49" r="1.5" fill="#ef8034"/>
+              <circle cx="17" cy="45" r="1.5" fill="#e44e78"/>
+              <circle cx="13" cy="33" r="1.6" fill="#f08a42"/>
+              <circle cx="20" cy="32" r="1.5" fill="#f4a84a"/>
+              <circle cx="40" cy="35" r="1.5" fill="#ec586c"/>
+              <circle cx="33" cy="23" r="1.4" fill="#e23e7c"/>
+              <circle cx="26" cy="41" r="1.4" fill="#f0923c"/>
+              <circle cx="11" cy="17" r="1.2" fill="#ec6c96"/>
+              <circle cx="24" cy="10" r="1.2" fill="#f2a25a"/>
+              <circle cx="38" cy="11" r="1.2" fill="#e6648e"/>
+              <circle cx="49" cy="21" r="1.2" fill="#ef7e52"/>
+              <circle cx="52" cy="35" r="1.2" fill="#e05c84"/>
+              <circle cx="45" cy="50" r="1.2" fill="#f0924c"/>
+              <circle cx="30" cy="56" r="1.2" fill="#e86892"/>
+              <circle cx="15" cy="51" r="1.2" fill="#ef8458"/>
+              <circle cx="8" cy="37" r="1.2" fill="#e86488"/>
+              <circle cx="10" cy="24" r="1.1" fill="#f49c54"/>
+            </svg>
+            <span class="mini-card-lbl" data-edit="1">交通网络</span>
+          </div>
+
+          <!-- Center: Visualization + Crisp Black Arrow -->
+          <div class="vis-arrow-col">
+            <span class="vis-arrow-txt" data-edit="1">可视化</span>
+            <svg width="36" height="10" viewBox="0 0 36 10" xmlns="http://www.w3.org/2000/svg">
+              <line x1="1" y1="5" x2="29" y2="5" stroke="var(--ink-primary)" stroke-width="1.3"/>
+              <polygon points="28,2 35,5 28,8" fill="var(--ink-primary)"/>
+            </svg>
+          </div>
+
+          <!-- Right Blush Card: Dark Teal GIS Street Network Map -->
+          <div class="mini-pink-card">
+            <svg width="60" height="66" viewBox="0 0 60 66" xmlns="http://www.w3.org/2000/svg">
+              <rect x="2" y="2" width="56" height="62" fill="#edeae2" stroke="#c8c4b8" stroke-width="0.7"/>
+              <!-- Authentic dark-teal urban footprint with harbor indentation -->
+              <path d="M7,9 L51,7 L53,24 L47,57 L36,54 L31,45 L34,39 L24,43 L16,37 L9,34 Z" fill="#143534"/>
+              <!-- Dense irregular GIS urban road mesh -->
+              <g stroke="#3d8e7e" stroke-width="0.55" opacity="0.88" fill="none">
+                <path d="M9,14 L50,12 M8,19 L51,18 M10,25 L51,24 M11,30 L49,31 M18,36 L48,37 M32,44 L47,45 M35,50 L46,51"/>
+                <path d="M14,9 L13,34 M20,9 L19,38 M26,8 L25,42 M32,8 L31,45 M38,8 L39,54 M44,8 L45,55"/>
+                <path d="M10,12 L28,38 M18,9 L36,42 M30,8 L48,34 M48,14 L22,39 M51,24 L33,48"/>
+              </g>
+              <!-- Glowing arterial corridors -->
+              <g stroke="#86e4cf" stroke-width="0.85" opacity="0.9" fill="none">
+                <path d="M8,22 Q26,25 51,16"/>
+                <path d="M26,8 Q30,28 45,55"/>
+                <path d="M14,33 Q32,33 50,26"/>
+                <path d="M18,9 Q26,26 40,46"/>
+              </g>
+              <circle cx="28" cy="24" r="1.4" fill="#dcfff6"/>
+              <circle cx="35" cy="33" r="1.2" fill="#dcfff6"/>
+              <circle cx="40" cy="44" r="1.1" fill="#b4f8e8"/>
+            </svg>
+            <span class="mini-card-lbl" data-edit="1">路网地图</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Right: Impact Indicators Quantification -->
+      <div class="r1a-right">
+        <div class="bar-c1-bright" data-edit="1">多维影响指标量化</div>
+        <div class="r1a-right-body">
+          <!-- 1. Common Impact Indicators -->
+          <div class="common-box">
+            <div class="common-head" data-edit="1">通用影响指标</div>
+            <div class="common-chip" data-edit="1">A. 拥堵指数</div>
+            <div class="common-chip" data-edit="1">排队论模型</div>
+          </div>
+
+          <!-- 2. Accessibility -->
+          <div class="access-box" data-edit="1">可达性<br>测度</div>
+
+          <!-- 3. Algorithms -->
+          <div class="algo-col">
+            <div class="algo-item" data-edit="1">A* 算法</div>
+            <div class="algo-item" data-edit="1">遗传算法</div>
+          </div>
+
+          <!-- 4. Tall Blush-Pink Block Arrow -->
+          <div class="arrow-wrap-v">
+            <svg width="16" height="74" viewBox="0 0 16 74" xmlns="http://www.w3.org/2000/svg">
+              <polygon points="1,18 8,18 8,2 15,37 8,72 8,56 1,56" fill="var(--c1-tint)" stroke="var(--c1)" stroke-width="0.95"/>
+            </svg>
+          </div>
+
+          <!-- 5. Personal Influence Indicators (Exact B..F + City/Suburban Split!) -->
+          <div class="personal-wrap">
+            <div class="personal-tag" data-edit="1">个体<br>影响<br>指标</div>
+            <div class="personal-rows">
+              <div class="p-row-1">
+                <div class="p-chip" style="width: 56px; flex-shrink: 0;" data-edit="1">B. 居民</div>
+                <div class="p-split-col">
+                  <div class="p-subchip" data-edit="1">城镇</div>
+                  <div class="p-subchip" data-edit="1">城郊</div>
+                </div>
+                <div class="p-chip" style="flex: 1;" data-edit="1">C. 通勤者</div>
+              </div>
+              <div class="p-row-2">
+                <div class="p-chip" style="flex: 1.18;" data-edit="1">D. 过境<br>旅客</div>
+                <div class="p-chip" style="flex: 0.82;" data-edit="1">E. 游客</div>
+                <div class="p-chip" style="flex: 1;" data-edit="1">F. 商户<br>业主</div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Middle Split -->
+    <div class="mid-split">
+      <!-- Left Column: Transition + Row 1B + Model 2 -->
+      <div class="mid-left">
+        <!-- Wide Flat Cream Downward Arrow + Borderless Incident Processing Icons -->
+        <div class="trans-strip">
+          <svg class="wide-down-arrow" viewBox="0 0 266 32" xmlns="http://www.w3.org/2000/svg">
+            <polygon points="88,2 178,2 178,15 256,15 133,30 10,15 88,15" fill="var(--c1-soft)" stroke="var(--c1)" stroke-width="1"/>
+          </svg>
+          <div class="incident-free">
+            <span class="incident-txt" data-edit="1">扰动事件<br>数据处理</span>
+            <!-- Mini Route Graph with Red Nodes & Broken Link -->
+            <svg width="36" height="32" viewBox="0 0 36 32" xmlns="http://www.w3.org/2000/svg">
+              <polygon points="9,6 22,5 30,15 24,27 10,25 6,15" fill="none" stroke="#2c3340" stroke-width="1.1"/>
+              <line x1="9" y1="6" x2="24" y2="27" stroke="#5a6578" stroke-width="0.8"/>
+              <line x1="22" y1="5" x2="10" y2="25" stroke="#3678b8" stroke-width="1.1" stroke-dasharray="2,1.5"/>
+              <circle cx="9" cy="6" r="2.1" fill="#d82c2c"/>
+              <circle cx="22" cy="5" r="2.1" fill="#d82c2c"/>
+              <circle cx="30" cy="15" r="2.1" fill="#d82c2c"/>
+              <circle cx="24" cy="27" r="2.1" fill="#d82c2c"/>
+              <circle cx="10" cy="25" r="2.1" fill="#d82c2c"/>
+              <circle cx="6" cy="15" r="1.9" fill="#d82c2c"/>
+              <circle cx="16" cy="15" r="1.8" fill="#1f2937"/>
+            </svg>
+            <!-- Mini Isometric 3D Bridge Span Graphic -->
+            <svg width="42" height="30" viewBox="0 0 42 30" xmlns="http://www.w3.org/2000/svg">
+              <ellipse cx="21" cy="18" rx="18" ry="10" fill="#a8c2d8" stroke="#7c98b2" stroke-width="0.7"/>
+              <path d="M5,14 Q21,24 37,13 L37,17 Q21,28 5,18 Z" fill="#6d7888"/>
+              <path d="M4,12 Q21,22 38,11 L35,9 Q21,18 7,10 Z" fill="#cfd6df" stroke="#556070" stroke-width="0.6"/>
+              <path d="M9,19 L9,24 M16,22 L16,27 M26,22 L26,27 M33,18 L33,23" stroke="#4d5766" stroke-width="1.2"/>
+              <path d="M13,12 Q21,5 29,12" fill="none" stroke="#4a72a8" stroke-width="1"/>
+            </svg>
+          </div>
+        </div>
+
+        <!-- Row 1B: 3 Analysis Cards -->
+        <div class="r1b">
+          <!-- Card 1: Before/After Network Comparison -->
+          <div class="r1b-card">
+            <div class="r1b-head" data-edit="1">冲击前后网络对比</div>
+            <div class="r1b-plot">
+              <svg width="134" height="82" viewBox="0 0 134 82" xmlns="http://www.w3.org/2000/svg">
+                <!-- Left dense coral-magenta hairball network -->
+                <g transform="translate(27,41)">
+                  <circle cx="0" cy="0" r="20" fill="#f68868" opacity="0.22"/>
+                  <circle cx="-5" cy="-4" r="13" fill="#e64676" opacity="0.28"/>
+                  <circle cx="6" cy="5" r="13" fill="#f4963a" opacity="0.28"/>
+                  <circle cx="0" cy="0" r="10" fill="#e44246" opacity="0.28"/>
+                  <g stroke="#e04e74" stroke-width="0.42" opacity="0.62">
+                    <line x1="0" y1="0" x2="-19" y2="-15"/><line x1="0" y1="0" x2="-4" y2="-23"/>
+                    <line x1="0" y1="0" x2="15" y2="-18"/><line x1="0" y1="0" x2="23" y2="-2"/>
+                    <line x1="0" y1="0" x2="17" y2="17"/><line x1="0" y1="0" x2="-3" y2="23"/>
+                    <line x1="0" y1="0" x2="-18" y2="16"/><line x1="0" y1="0" x2="-23" y2="-1"/>
+                    <line x1="-19" y1="-15" x2="15" y2="-18"/><line x1="15" y1="-18" x2="17" y2="17"/>
+                    <line x1="17" y1="17" x2="-18" y2="16"/><line x1="-18" y1="16" x2="-19" y2="-15"/>
+                    <line x1="-4" y1="-23" x2="23" y2="-2"/><line x1="23" y1="-2" x2="-3" y2="23"/>
+                    <line x1="-3" y1="23" x2="-23" y2="-1"/><line x1="-23" y1="-1" x2="-4" y2="-23"/>
+                  </g>
+                  <g stroke="#ef7232" stroke-width="0.48" opacity="0.76">
+                    <line x1="-13" y1="-11" x2="13" y2="11"/><line x1="13" y1="-11" x2="-13" y2="11"/>
+                    <line x1="-4" y1="-23" x2="-3" y2="23"/><line x1="-23" y1="-1" x2="23" y2="-2"/>
+                    <line x1="-15" y1="5" x2="15" y2="-8"/><line x1="-9" y1="-17" x2="10" y2="17"/>
+                    <line x1="-16" y1="-5" x2="16" y2="6"/><line x1="7" y1="-18" x2="-8" y2="18"/>
+                  </g>
+                  <circle cx="0" cy="0" r="2.2" fill="#d63242"/>
+                  <circle cx="-8" cy="-8" r="1.8" fill="#ec682a"/>
+                  <circle cx="8" cy="-7" r="1.7" fill="#e03a70"/>
+                  <circle cx="9" cy="8" r="1.8" fill="#f08a24"/>
+                  <circle cx="-9" cy="7" r="1.7" fill="#da446e"/>
+                  <circle cx="1" cy="-12" r="1.6" fill="#f27a34"/>
+                  <circle cx="12" cy="1" r="1.6" fill="#e64870"/>
+                  <circle cx="-13" cy="-1" r="1.6" fill="#f0923e"/>
+                  <circle cx="-2" cy="13" r="1.5" fill="#df4268"/>
+                  <circle cx="-19" cy="-15" r="1.3" fill="#ea648c"/>
+                  <circle cx="-4" cy="-23" r="1.3" fill="#f29244"/>
+                  <circle cx="15" cy="-18" r="1.3" fill="#e65884"/>
+                  <circle cx="23" cy="-2" r="1.3" fill="#ef7a42"/>
+                  <circle cx="17" cy="17" r="1.3" fill="#e04e7c"/>
+                  <circle cx="-3" cy="23" r="1.3" fill="#f28c42"/>
+                  <circle cx="-18" cy="16" r="1.3" fill="#e8628a"/>
+                  <circle cx="-23" cy="-1" r="1.3" fill="#ef7e48"/>
+                </g>
+
+                <!-- Top-center zoomed pink mesh snippet -->
+                <rect x="56" y="7" width="20" height="17" fill="#fdeef4" stroke="#e4a4c0" stroke-width="0.6"/>
+                <g stroke="#e882a6" stroke-width="0.45" opacity="0.8">
+                  <line x1="58" y1="10" x2="74" y2="21"/><line x1="74" y1="10" x2="58" y2="21"/>
+                  <line x1="62" y1="8" x2="68" y2="23"/><line x1="57" y1="16" x2="75" y2="15"/>
+                </g>
+
+                <!-- Middle curved golden transition arrow -->
+                <path d="M56,33 Q66,43 76,37" fill="none" stroke="#e8a422" stroke-width="2.6" stroke-linecap="round"/>
+                <polygon points="73,33 80,36 75,41" fill="#e8a422"/>
+
+                <!-- Bottom-center Blue Suspension Bridge with Red Cross X -->
+                <g transform="translate(55,50)">
+                  <line x1="1" y1="16" x2="25" y2="16" stroke="#255db0" stroke-width="1.6"/>
+                  <line x1="7" y1="4" x2="7" y2="20" stroke="#255db0" stroke-width="1.6"/>
+                  <line x1="19" y1="4" x2="19" y2="20" stroke="#255db0" stroke-width="1.6"/>
+                  <path d="M1,15 Q7,6 7,5 Q13,14 19,5 Q19,6 25,15" fill="none" stroke="#255db0" stroke-width="1"/>
+                  <line x1="10" y1="11" x2="10" y2="16" stroke="#255db0" stroke-width="0.7"/>
+                  <line x1="13" y1="12" x2="13" y2="16" stroke="#255db0" stroke-width="0.7"/>
+                  <line x1="16" y1="11" x2="16" y2="16" stroke="#255db0" stroke-width="0.7"/>
+                  <!-- Bold Red Cross X -->
+                  <line x1="4" y1="6" x2="22" y2="20" stroke="#d82020" stroke-width="2"/>
+                  <line x1="22" y1="6" x2="4" y2="20" stroke="#d82020" stroke-width="2"/>
+                </g>
+
+                <!-- Right fragmented pastel multi-color sparse node cloud -->
+                <g transform="translate(106,41)">
+                  <g stroke="#d0d8e4" stroke-width="0.45" opacity="0.65">
+                    <line x1="-14" y1="-15" x2="-6" y2="-8"/><line x1="10" y1="-14" x2="16" y2="-5"/>
+                    <line x1="-12" y1="12" x2="-3" y2="16"/><line x1="8" y1="11" x2="17" y2="6"/>
+                    <line x1="-2" y1="-18" x2="5" y2="-11"/><line x1="-17" y1="-2" x2="-10" y2="4"/>
+                  </g>
+                  <circle cx="-16" cy="-16" r="1.4" fill="#ef8a7a"/><circle cx="-6" cy="-19" r="1.4" fill="#74b8e8"/>
+                  <circle cx="5" cy="-21" r="1.3" fill="#88d084"/><circle cx="15" cy="-15" r="1.5" fill="#f2c45a"/>
+                  <circle cx="-21" cy="-5" r="1.4" fill="#b494e8"/><circle cx="-11" cy="-9" r="1.5" fill="#ec82b4"/>
+                  <circle cx="-1" cy="-10" r="1.4" fill="#6cc8d0"/><circle cx="10" cy="-9" r="1.5" fill="#f09c5a"/>
+                  <circle cx="20" cy="-4" r="1.4" fill="#82c4ec"/><circle cx="-17" cy="4" r="1.4" fill="#92d478"/>
+                  <circle cx="-8" cy="2" r="1.5" fill="#f4b868"/><circle cx="2" cy="1" r="1.4" fill="#e87a98"/>
+                  <circle cx="13" cy="2" r="1.5" fill="#74c8c0"/><circle cx="21" cy="7" r="1.3" fill="#b898e8"/>
+                  <circle cx="-15" cy="15" r="1.4" fill="#78b4e8"/><circle cx="-5" cy="11" r="1.5" fill="#ef8e74"/>
+                  <circle cx="5" cy="12" r="1.4" fill="#8ad288"/><circle cx="15" cy="14" r="1.4" fill="#f2c054"/>
+                  <circle cx="-4" cy="21" r="1.3" fill="#e682b2"/><circle cx="7" cy="20" r="1.4" fill="#72c2d8"/>
+                  <circle cx="-19" cy="-11" r="1.2" fill="#f2c664"/><circle cx="19" cy="-10" r="1.2" fill="#ec88a4"/>
+                  <circle cx="-20" cy="10" r="1.2" fill="#7ac8d4"/><circle cx="18" cy="18" r="1.2" fill="#96d482"/>
+                  <circle cx="0" cy="-2" r="1.3" fill="#c29ce8"/><circle cx="-12" cy="-2" r="1.3" fill="#f29864"/>
+                </g>
+              </svg>
+            </div>
+          </div>
+
+          <!-- Card 2: Congestion Index Change (High-frequency Matplotlib Spiky Multi-Series) -->
+          <div class="r1b-card">
+            <div class="r1b-head" data-edit="1">拥堵指数动态变化</div>
+            <div class="r1b-plot">
+              <svg width="134" height="82" viewBox="0 0 134 82" xmlns="http://www.w3.org/2000/svg">
+                <rect x="8" y="6" width="104" height="66" fill="#ffffff" stroke="#7a828e" stroke-width="0.7"/>
+                <g stroke="#e4e8ee" stroke-width="0.5">
+                  <line x1="8" y1="22" x2="112" y2="22"/><line x1="8" y1="39" x2="112" y2="39"/>
+                  <line x1="8" y1="56" x2="112" y2="56"/>
+                  <line x1="34" y1="6" x2="34" y2="72"/><line x1="60" y1="6" x2="60" y2="72"/>
+                  <line x1="86" y1="6" x2="86" y2="72"/>
+                </g>
+                <!-- Dense spiky series 1 (rust-brown, organic bursts) -->
+                <polyline fill="none" stroke="#a63c24" stroke-width="0.82"
+                  points="9,67 12,18 14,62 17,36 19,68 22,12 25,58 28,28 31,66 34,44 37,65 40,15 43,61 46,24 49,68 52,10 55,64 58,31 61,67 64,19 67,56 70,38 73,66 76,14 79,63 82,25 85,68 88,12 91,62 94,35 97,66 100,20 103,60 106,33 109,65 111,48"/>
+                <!-- Dense spiky series 2 (ochre-gold, organic bursts) -->
+                <polyline fill="none" stroke="#d89226" stroke-width="0.82"
+                  points="9,64 11,40 14,68 18,16 21,62 24,33 27,67 30,20 33,60 36,13 39,67 42,38 45,63 48,19 51,68 54,28 57,61 60,15 63,66 66,42 69,67 72,17 75,61 78,31 81,68 84,22 87,64 90,14 93,67 96,29 99,61 102,16 105,66 108,28 111,54"/>
+                <!-- Dense spiky series 3 (olive-green) -->
+                <polyline fill="none" stroke="#6c8c38" stroke-width="0.78" opacity="0.9"
+                  points="9,69 12,48 15,67 18,32 20,66 23,51 26,69 29,29 32,65 35,44 38,68 41,26 44,64 47,47 50,69 53,36 56,66 59,24 62,68 65,45 68,65 71,33 74,69 77,49 80,66 83,31 86,68 89,44 92,65 95,28 98,68 101,46 104,64 107,35 111,66"/>
+                <!-- Dense spiky series 4 (slate-teal) -->
+                <polyline fill="none" stroke="#3f7a8c" stroke-width="0.72" opacity="0.85"
+                  points="9,65 13,52 17,68 22,38 26,66 31,49 35,69 40,35 44,65 49,53 53,68 58,41 62,66 67,48 71,69 76,37 80,66 85,51 89,68 94,39 98,65 103,47 108,67 111,56"/>
+                <!-- Axis ticks -->
+                <g stroke="#555" stroke-width="0.7">
+                  <line x1="6" y1="22" x2="8" y2="22"/><line x1="6" y1="39" x2="8" y2="39"/><line x1="6" y1="56" x2="8" y2="56"/>
+                  <line x1="34" y1="72" x2="34" y2="74"/><line x1="60" y1="72" x2="60" y2="74"/><line x1="86" y1="72" x2="86" y2="74"/>
+                </g>
+                <!-- Tiny right legend box (vector swatches only, no tiny text) -->
+                <rect x="114" y="8" width="18" height="28" fill="#ffffff" stroke="#9aa2ae" stroke-width="0.6"/>
+                <line x1="116" y1="13" x2="122" y2="13" stroke="#a63c24" stroke-width="1.2"/>
+                <line x1="124" y1="13" x2="130" y2="13" stroke="#888" stroke-width="0.8"/>
+                <line x1="116" y1="19" x2="122" y2="19" stroke="#d89226" stroke-width="1.2"/>
+                <line x1="124" y1="19" x2="130" y2="19" stroke="#888" stroke-width="0.8"/>
+                <line x1="116" y1="25" x2="122" y2="25" stroke="#6c8c38" stroke-width="1.2"/>
+                <line x1="124" y1="25" x2="130" y2="25" stroke="#888" stroke-width="0.8"/>
+                <line x1="116" y1="31" x2="122" y2="31" stroke="#3f7a8c" stroke-width="1.2"/>
+                <line x1="124" y1="31" x2="130" y2="31" stroke="#888" stroke-width="0.8"/>
+              </svg>
+            </div>
+          </div>
+
+          <!-- Card 3: Simulation Modeling -->
+          <div class="r1b-card">
+            <div class="r1b-head" data-edit="1">仿真推演建模</div>
+            <div class="r1b-plot">
+              <svg width="134" height="64" viewBox="0 0 134 64" xmlns="http://www.w3.org/2000/svg">
+                <defs>
+                  <linearGradient id="pinkArrGrad" x1="0" y1="0" x2="1" y2="0">
+                    <stop offset="0%" stop-color="#f6aed2"/>
+                    <stop offset="100%" stop-color="#e85aa4"/>
+                  </linearGradient>
+                </defs>
+                <!-- Left jet-black glowing curved trajectory fan -->
+                <rect x="2" y="2" width="54" height="58" fill="#0b0d10"/>
+                <g fill="none" stroke-linecap="round">
+                  <path d="M8,56 Q22,10 53,24" stroke="#ff7a28" stroke-width="1.1" opacity="0.9"/>
+                  <path d="M12,56 Q28,6 52,32" stroke="#ffd24c" stroke-width="1.0" opacity="0.9"/>
+                  <path d="M6,46 Q26,12 52,14" stroke="#ff4868" stroke-width="1.0" opacity="0.85"/>
+                  <path d="M16,56 Q32,16 54,42" stroke="#42d8e8" stroke-width="0.95" opacity="0.85"/>
+                  <path d="M6,36 Q28,16 48,54" stroke="#88e658" stroke-width="0.9" opacity="0.8"/>
+                  <path d="M22,56 Q34,12 54,20" stroke="#ff9c42" stroke-width="0.85" opacity="0.85"/>
+                  <path d="M10,54 Q30,22 50,48" stroke="#f46aa8" stroke-width="0.85" opacity="0.8"/>
+                  <path d="M18,56 Q38,24 53,36" stroke="#ffeb7a" stroke-width="0.8" opacity="0.8"/>
+                  <path d="M5,28 Q26,20 44,56" stroke="#62b4f6" stroke-width="0.8" opacity="0.75"/>
+                  <path d="M26,56 Q36,20 52,12" stroke="#ff6238" stroke-width="0.85" opacity="0.85"/>
+                  <path d="M14,56 Q24,28 53,50" stroke="#c884f8" stroke-width="0.75" opacity="0.75"/>
+                  <path d="M8,50 Q34,14 48,28" stroke="#ffffff" stroke-width="0.6" opacity="0.55"/>
+                </g>
+
+                <!-- Pink Gradient Block Arrow -->
+                <polygon points="58,24 67,24 67,17 76,31 67,45 67,38 58,38" fill="url(#pinkArrGrad)"/>
+
+                <!-- Right Crisp Pentagonal Radar Chart -->
+                <g transform="translate(105,34)">
+                  <!-- Tiny top legend bar indicators -->
+                  <line x1="-22" y1="-28" x2="-15" y2="-28" stroke="#5cc4d4" stroke-width="1.4"/>
+                  <line x1="-13" y1="-28" x2="-4" y2="-28" stroke="#999" stroke-width="0.8"/>
+                  <line x1="2" y1="-28" x2="9" y2="-28" stroke="#f0c844" stroke-width="1.4"/>
+                  <line x1="11" y1="-28" x2="21" y2="-28" stroke="#999" stroke-width="0.8"/>
+                  <!-- Concentric pentagons -->
+                  <polygon points="0,-22 21,-7 13,18 -13,18 -21,-7" fill="#ffffff" stroke="#d4dae2" stroke-width="0.75"/>
+                  <polygon points="0,-16 15,-5 9,13 -9,13 -15,-5" fill="none" stroke="#dce1e8" stroke-width="0.65"/>
+                  <polygon points="0,-10 10,-3 6,8 -6,8 -10,-3" fill="none" stroke="#e2e6ec" stroke-width="0.6"/>
+                  <polygon points="0,-5 5,-1.5 3,4 -3,4 -5,-1.5" fill="none" stroke="#e8ecf2" stroke-width="0.55"/>
+                  <!-- Spokes -->
+                  <g stroke="#d6dce4" stroke-width="0.55">
+                    <line x1="0" y1="0" x2="0" y2="-22"/><line x1="0" y1="0" x2="21" y2="-7"/>
+                    <line x1="0" y1="0" x2="13" y2="18"/><line x1="0" y1="0" x2="-13" y2="18"/>
+                    <line x1="0" y1="0" x2="-21" y2="-7"/>
+                  </g>
+                  <!-- Before (cyan) & After (yellow) polygons -->
+                  <polygon points="0,-18 17,-5 10,14 -11,15 -16,-5" fill="#64cbd8" fill-opacity="0.22" stroke="#4cb8c8" stroke-width="1.15"/>
+                  <polygon points="0,-11 11,-3 9,13 -8,11 -11,-4" fill="#f4cf4a" fill-opacity="0.32" stroke="#e6b828" stroke-width="1.15"/>
+                </g>
+              </svg>
+              <div class="sim-lbl-row">
+                <span class="sim-lbl" data-edit="1">数据筛选</span>
+                <span class="sim-lbl" data-edit="1">仿真结果</span>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Model 2 Banner -->
+        <div class="m2-banner" data-edit="1">模型二：公共交通网络优化模型</div>
+
+        <!-- Model 2 Content -->
+        <div class="m2-body">
+          <!-- Left Ice-Blue Dashed Panel -->
+          <div class="m2-left">
+            <div class="bar-c2-sage" data-edit="1">城市公交网络可视化</div>
+            <div class="m2-mid-row">
+              <div class="m2-cent-col">
+                <div class="m2-gray-box" data-edit="1">介数中心性</div>
+                <div class="m2-gray-box" data-edit="1">度中心性</div>
+              </div>
+              <!-- Dual GIS Bus Network Map (Blue Street Grid + Zoomed Tan Corridor Map) -->
+              <div class="m2-map-box">
+                <svg width="108" height="62" viewBox="0 0 108 62" xmlns="http://www.w3.org/2000/svg">
+                  <!-- Left half: Dense blue urban bus street network -->
+                  <rect x="1" y="2" width="51" height="58" fill="#f6f9fb" stroke="#ccd8e2" stroke-width="0.6"/>
+                  <path d="M1,44 Q18,38 28,44 T52,35 L52,60 L1,60 Z" fill="#cde6f4" opacity="0.72"/>
+                  <g stroke="#3482c4" stroke-width="0.58" opacity="0.88" fill="none">
+                    <path d="M4,10 Q22,12 49,9 M3,17 Q24,18 50,15 M5,24 Q26,23 48,22 M4,31 Q24,32 47,28 M6,38 Q24,37 45,35 M8,45 Q22,44 36,42"/>
+                    <path d="M9,5 Q11,26 10,48 M16,4 Q18,28 17,52 M23,4 Q25,28 24,54 M30,5 Q31,30 32,53 M37,5 Q38,26 37,46 M44,6 Q43,22 44,38"/>
+                    <path d="M6,14 Q22,26 42,42 M46,10 Q28,28 12,48 M10,28 Q26,18 48,14 M18,6 Q28,26 40,46" stroke="#1c64a4" stroke-width="0.78"/>
+                  </g>
+                  <!-- Orange callout zoom square -->
+                  <rect x="30" y="36" width="12" height="10" fill="none" stroke="#e86a24" stroke-width="1.2"/>
+                  <!-- Zoom connector lines -->
+                  <line x1="42" y1="36" x2="56" y2="2" stroke="#e86a24" stroke-width="0.65" stroke-dasharray="2,1"/>
+                  <line x1="42" y1="46" x2="56" y2="60" stroke="#e86a24" stroke-width="0.65" stroke-dasharray="2,1"/>
+                  <!-- Right half: Zoomed light-tan corridor map -->
+                  <rect x="56" y="2" width="51" height="58" fill="#f5f0e2" stroke="#d8cfc0" stroke-width="0.6"/>
+                  <path d="M57,48 Q75,40 88,45 T106,33 L106,59 L57,59 Z" fill="#d8eaf2"/>
+                  <g stroke="#d4c8b4" stroke-width="0.62" fill="none">
+                    <line x1="58" y1="11" x2="105" y2="15"/><line x1="58" y1="22" x2="105" y2="20"/>
+                    <line x1="58" y1="33" x2="105" y2="30"/><line x1="58" y1="42" x2="105" y2="41"/>
+                    <line x1="66" y1="3" x2="68" y2="57"/><line x1="78" y1="3" x2="77" y2="57"/>
+                    <line x1="89" y1="3" x2="88" y2="57"/><line x1="98" y1="3" x2="97" y2="57"/>
+                  </g>
+                  <path d="M60,9 L75,27 L93,47" fill="none" stroke="#e45a4a" stroke-width="1.4"/>
+                  <path d="M62,33 L82,25 L103,13" fill="none" stroke="#48a878" stroke-width="1.3"/>
+                  <path d="M73,7 L82,25 L86,54" fill="none" stroke="#e6a428" stroke-width="1.2"/>
+                  <!-- Mini colorbar legend -->
+                  <rect x="100" y="6" width="4" height="5" fill="#e45a4a"/>
+                  <rect x="100" y="11" width="4" height="6" fill="#f2c844"/>
+                  <rect x="100" y="17" width="4" height="5" fill="#4aa8c8"/>
+                </svg>
+              </div>
+            </div>
+            <div class="bar-c2-sage" data-edit="1">单目标优化模型</div>
+            <div class="m2-nlp-box" data-edit="1">非线性规划模型</div>
+          </div>
+
+          <!-- Wide Pale Mint-Green Right Block Arrow -->
+          <div class="m2-arrow-col">
+            <svg width="24" height="68" viewBox="0 0 24 68" xmlns="http://www.w3.org/2000/svg">
+              <polygon points="1,20 12,20 12,4 23,34 12,64 12,48 1,48" fill="var(--c2-soft)" stroke="#8bb987" stroke-width="1"/>
+            </svg>
+          </div>
+
+          <!-- Right Column: Dual KDE Jointplots + 4 Dark-Navy Circular Radar Vignettes -->
+          <div class="m2-right">
+            <!-- Dual Seaborn KDE Jointplot Heatmaps inside ONE Green Dashed Frame -->
+            <div class="m2-heat-wrap">
+              <!-- Heatmap 1 -->
+              <div class="m2-heat-card">
+                <svg width="96" height="66" viewBox="0 0 96 66" xmlns="http://www.w3.org/2000/svg">
+                  <!-- Top marginal density curve -->
+                  <path d="M12,13 L18,13 Q26,12 31,4 Q37,10 44,6 Q52,11 62,8 Q70,12 78,13 L78,13 Z" fill="#8cb0cc" stroke="#3c6282" stroke-width="0.7"/>
+                  <!-- Right marginal density curve -->
+                  <path d="M81,15 L81,20 Q88,26 83,32 Q92,40 84,48 Q88,54 81,58 L81,58 Z" fill="#8cb0cc" stroke="#3c6282" stroke-width="0.7"/>
+                  <!-- Main KDE plot box -->
+                  <rect x="12" y="15" width="66" height="44" fill="#d7e4ec" stroke="#7c8c9c" stroke-width="0.7"/>
+                  <!-- Blue -> Cyan -> Lime -> Yellow -> Red KDE Contours -->
+                  <path d="M22,22 Q36,16 54,28 T68,52 Q50,56 40,42 T22,22 Z" fill="#2c58b6" opacity="0.82"/>
+                  <ellipse cx="42" cy="30" rx="15" ry="10" fill="#32b8d4" opacity="0.85"/>
+                  <ellipse cx="58" cy="43" rx="12" ry="9" fill="#32b8d4" opacity="0.85"/>
+                  <ellipse cx="41" cy="29" rx="10" ry="7" fill="#7be058" opacity="0.88"/>
+                  <ellipse cx="58" cy="43" rx="8" ry="6" fill="#7be058" opacity="0.88"/>
+                  <ellipse cx="40" cy="28" rx="6" ry="4.5" fill="#fce234" opacity="0.92"/>
+                  <ellipse cx="59" cy="43" rx="5" ry="3.8" fill="#fce234" opacity="0.92"/>
+                  <circle cx="39" cy="28" r="2.6" fill="#ee4220"/>
+                  <circle cx="59" cy="43" r="2.2" fill="#ee4220"/>
+                  <!-- Tiny axis tick marks -->
+                  <g stroke="#55606e" stroke-width="0.6">
+                    <line x1="9" y1="22" x2="12" y2="22"/><line x1="9" y1="35" x2="12" y2="35"/><line x1="9" y1="48" x2="12" y2="48"/>
+                    <line x1="26" y1="59" x2="26" y2="62"/><line x1="45" y1="59" x2="45" y2="62"/><line x1="64" y1="59" x2="64" y2="62"/>
+                  </g>
+                </svg>
+              </div>
+              <!-- Heatmap 2 -->
+              <div class="m2-heat-card">
+                <svg width="96" height="66" viewBox="0 0 96 66" xmlns="http://www.w3.org/2000/svg">
+                  <!-- Top marginal density curve -->
+                  <path d="M12,13 L18,13 Q28,11 35,3 Q42,10 50,5 Q60,11 68,7 Q74,12 78,13 Z" fill="#8cb0cc" stroke="#3c6282" stroke-width="0.7"/>
+                  <!-- Right marginal density curve -->
+                  <path d="M81,15 L81,19 Q90,25 84,33 Q93,42 85,50 Q89,55 81,58 Z" fill="#8cb0cc" stroke="#3c6282" stroke-width="0.7"/>
+                  <!-- Main KDE plot box -->
+                  <rect x="12" y="15" width="66" height="44" fill="#d7e4ec" stroke="#7c8c9c" stroke-width="0.7"/>
+                  <!-- Expanded hotspots after optimization -->
+                  <path d="M20,24 Q38,14 58,28 T70,53 Q48,57 38,44 T20,24 Z" fill="#2c58b6" opacity="0.82"/>
+                  <ellipse cx="45" cy="31" rx="18" ry="11" fill="#32b8d4" opacity="0.85"/>
+                  <ellipse cx="60" cy="44" rx="13" ry="9.5" fill="#32b8d4" opacity="0.85"/>
+                  <ellipse cx="44" cy="30" rx="12" ry="7.5" fill="#7be058" opacity="0.88"/>
+                  <ellipse cx="60" cy="44" rx="9" ry="6.5" fill="#7be058" opacity="0.88"/>
+                  <ellipse cx="43" cy="29" rx="7" ry="4.8" fill="#fce234" opacity="0.92"/>
+                  <ellipse cx="61" cy="44" rx="5.5" ry="4" fill="#fce234" opacity="0.92"/>
+                  <circle cx="42" cy="29" r="3.0" fill="#ee4220"/>
+                  <circle cx="61" cy="44" r="2.6" fill="#ee4220"/>
+                  <circle cx="52" cy="36" r="2.0" fill="#f48424"/>
+                  <!-- Tiny axis tick marks -->
+                  <g stroke="#55606e" stroke-width="0.6">
+                    <line x1="9" y1="22" x2="12" y2="22"/><line x1="9" y1="35" x2="12" y2="35"/><line x1="9" y1="48" x2="12" y2="48"/>
+                    <line x1="26" y1="59" x2="26" y2="62"/><line x1="45" y1="59" x2="45" y2="62"/><line x1="64" y1="59" x2="64" y2="62"/>
+                  </g>
+                </svg>
+              </div>
+            </div>
+
+            <!-- 4 Dark-Navy Circular Radar Vignettes inside ONE Green Dashed Frame (NO invented bottom label bar!) -->
+            <div class="m2-radar-wrap">
+              <!-- Vignette 1 -->
+              <svg width="48" height="80" viewBox="0 0 48 80" xmlns="http://www.w3.org/2000/svg">
+                <circle cx="24" cy="32" r="18" fill="#171f30" stroke="#364664" stroke-width="1"/>
+                <polygon points="24,18 37,27 32,42 16,42 11,27" fill="none" stroke="#647c9c" stroke-width="0.65"/>
+                <polygon points="24,23 32,29 29,38 19,38 16,29" fill="none" stroke="#506480" stroke-width="0.55"/>
+                <polygon points="24,20 35,28 30,39 18,37 14,27" fill="#52c8d8" fill-opacity="0.38" stroke="#6ae4f4" stroke-width="1.1"/>
+                <!-- Surrounding circular thumbnail medallions -->
+                <circle cx="10" cy="20" r="5.5" fill="#4e8a62" stroke="#ffffff" stroke-width="0.9"/>
+                <circle cx="38" cy="18" r="5" fill="#d8824a" stroke="#ffffff" stroke-width="0.9"/>
+                <circle cx="9" cy="40" r="5.5" fill="#4c7cb8" stroke="#ffffff" stroke-width="0.9"/>
+                <circle cx="39" cy="40" r="5.5" fill="#c85c78" stroke="#ffffff" stroke-width="0.9"/>
+                <!-- Bottom miniature architectural summary card -->
+                <rect x="4" y="52" width="40" height="24" rx="2" fill="#f2efe8" stroke="#a6b8a4" stroke-width="0.7"/>
+                <rect x="7" y="55" width="34" height="10" fill="#8298b2"/>
+                <rect x="11" y="57" width="8" height="8" fill="#d4c6b2"/>
+                <rect x="23" y="56" width="12" height="9" fill="#c4a684"/>
+                <rect x="7" y="68" width="24" height="2.4" rx="1" fill="#5c8e56"/>
+                <rect x="7" y="72" width="30" height="2" rx="1" fill="#9aa4b2"/>
+              </svg>
+              <!-- Vignette 2 -->
+              <svg width="48" height="80" viewBox="0 0 48 80" xmlns="http://www.w3.org/2000/svg">
+                <circle cx="24" cy="32" r="18" fill="#171f30" stroke="#364664" stroke-width="1"/>
+                <polygon points="24,18 37,27 32,42 16,42 11,27" fill="none" stroke="#647c9c" stroke-width="0.65"/>
+                <polygon points="24,23 32,29 29,38 19,38 16,29" fill="none" stroke="#506480" stroke-width="0.55"/>
+                <polygon points="24,19 33,26 33,40 17,39 13,28" fill="#ec82b4" fill-opacity="0.38" stroke="#f89ec8" stroke-width="1.1"/>
+                <circle cx="11" cy="18" r="5" fill="#7c68b8" stroke="#ffffff" stroke-width="0.9"/>
+                <circle cx="38" cy="20" r="5.5" fill="#e2a838" stroke="#ffffff" stroke-width="0.9"/>
+                <circle cx="10" cy="41" r="5.5" fill="#529888" stroke="#ffffff" stroke-width="0.9"/>
+                <circle cx="38" cy="42" r="5" fill="#5882c8" stroke="#ffffff" stroke-width="0.9"/>
+                <rect x="4" y="52" width="40" height="24" rx="2" fill="#f2efe8" stroke="#a6b8a4" stroke-width="0.7"/>
+                <rect x="7" y="55" width="34" height="10" fill="#7492a6"/>
+                <polygon points="10,65 18,56 26,65" fill="#b89476"/>
+                <rect x="27" y="58" width="11" height="7" fill="#d8cbb8"/>
+                <rect x="7" y="68" width="26" height="2.4" rx="1" fill="#4c7cb8"/>
+                <rect x="7" y="72" width="28" height="2" rx="1" fill="#9aa4b2"/>
+              </svg>
+              <!-- Vignette 3 -->
+              <svg width="48" height="80" viewBox="0 0 48 80" xmlns="http://www.w3.org/2000/svg">
+                <circle cx="24" cy="32" r="18" fill="#171f30" stroke="#364664" stroke-width="1"/>
+                <polygon points="24,18 37,27 32,42 16,42 11,27" fill="none" stroke="#647c9c" stroke-width="0.65"/>
+                <polygon points="24,23 32,29 29,38 19,38 16,29" fill="none" stroke="#506480" stroke-width="0.55"/>
+                <polygon points="24,21 36,28 28,41 16,38 15,26" fill="#f2c448" fill-opacity="0.38" stroke="#ffe072" stroke-width="1.1"/>
+                <circle cx="10" cy="19" r="5.5" fill="#d86452" stroke="#ffffff" stroke-width="0.9"/>
+                <circle cx="38" cy="18" r="5" fill="#529664" stroke="#ffffff" stroke-width="0.9"/>
+                <circle cx="9" cy="40" r="5" fill="#d49638" stroke="#ffffff" stroke-width="0.9"/>
+                <circle cx="39" cy="41" r="5.5" fill="#8268b8" stroke="#ffffff" stroke-width="0.9"/>
+                <rect x="4" y="52" width="40" height="24" rx="2" fill="#f2efe8" stroke="#a6b8a4" stroke-width="0.7"/>
+                <rect x="7" y="55" width="34" height="10" fill="#687a6c"/>
+                <rect x="10" y="57" width="14" height="8" fill="#c89e76"/>
+                <rect x="26" y="56" width="11" height="9" fill="#8e6c54"/>
+                <rect x="7" y="68" width="22" height="2.4" rx="1" fill="#ca9223"/>
+                <rect x="7" y="72" width="31" height="2" rx="1" fill="#9aa4b2"/>
+              </svg>
+              <!-- Vignette 4 -->
+              <svg width="48" height="80" viewBox="0 0 48 80" xmlns="http://www.w3.org/2000/svg">
+                <circle cx="24" cy="32" r="18" fill="#171f30" stroke="#364664" stroke-width="1"/>
+                <polygon points="24,18 37,27 32,42 16,42 11,27" fill="none" stroke="#647c9c" stroke-width="0.65"/>
+                <polygon points="24,23 32,29 29,38 19,38 16,29" fill="none" stroke="#506480" stroke-width="0.55"/>
+                <polygon points="24,19 34,27 31,39 18,40 13,26" fill="#7ad874" fill-opacity="0.38" stroke="#9ef298" stroke-width="1.1"/>
+                <circle cx="11" cy="18" r="5" fill="#4e82b4" stroke="#ffffff" stroke-width="0.9"/>
+                <circle cx="38" cy="19" r="5.5" fill="#b45864" stroke="#ffffff" stroke-width="0.9"/>
+                <circle cx="10" cy="41" r="5.5" fill="#649852" stroke="#ffffff" stroke-width="0.9"/>
+                <circle cx="38" cy="40" r="5" fill="#d88e42" stroke="#ffffff" stroke-width="0.9"/>
+                <rect x="4" y="52" width="40" height="24" rx="2" fill="#f2efe8" stroke="#a6b8a4" stroke-width="0.7"/>
+                <rect x="7" y="55" width="34" height="10" fill="#7e94a8"/>
+                <rect x="9" y="58" width="20" height="7" fill="#b86452"/>
+                <rect x="30" y="56" width="8" height="9" fill="#d2b898"/>
+                <rect x="7" y="68" width="28" height="2.4" rx="1" fill="#a33c73"/>
+                <rect x="7" y="72" width="26" height="2" rx="1" fill="#9aa4b2"/>
+              </svg>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Right Column: Model 3 + Stakeholders -->
+      <div class="mid-right">
+        <div class="m3-banner" data-edit="1">模型三：社区道路<br>可用性优化模型</div>
+
+        <div class="m3-body">
+          <!-- Top Left-Aligned OSM Input -->
+          <div class="m3-osm" data-edit="1">OSM 空间路网</div>
+
+          <!-- Road Availability Composite Peach Panel -->
+          <div class="m3-avail-wrap">
+            <div class="bar-c3-orange" data-edit="1">道路可用性评价</div>
+            <div class="m3-avail-row">
+              <div class="m3-idx-col">
+                <div class="m3-idx-item" data-edit="1">连通度指数</div>
+                <div class="m3-idx-item" data-edit="1">拥堵指数</div>
+                <div class="m3-idx-item" data-edit="1">混合度指数</div>
+              </div>
+              <div class="m3-select-box" data-edit="1">筛选评分<br>较低的<br>薄弱区域</div>
+            </div>
+          </div>
+
+          <!-- ADP Golden-Orange Bar -->
+          <div class="bar-c3-orange" data-edit="1">近似动态规划</div>
+
+          <!-- Left-Aligned Pale Yellow Downward Arrow pointing into Path Optimization -->
+          <div class="m3-down-wrap">
+            <svg width="36" height="13" viewBox="0 0 36 13" xmlns="http://www.w3.org/2000/svg">
+              <polygon points="10,0 26,0 26,5.5 34,5.5 18,12 2,5.5 10,5.5" fill="var(--c3-arrow)" stroke="#d9a43b" stroke-width="0.9"/>
+            </svg>
+          </div>
+
+          <!-- Bottom Row: Path Optimization + Right Arrow + Aerial GIS Simulation Modeling -->
+          <div class="m3-bottom-row">
+            <div class="m3-path-box" data-edit="1">路径<br>优化</div>
+            <div class="arrow-wrap-v" style="width: 14px;">
+              <svg width="13" height="36" viewBox="0 0 13 36" xmlns="http://www.w3.org/2000/svg">
+                <polygon points="1,12 6.5,12 6.5,4 12,18 6.5,32 6.5,24 1,24" fill="var(--c3-arrow)" stroke="#d9a43b" stroke-width="0.85"/>
+              </svg>
+            </div>
+            <div class="m3-sim-card">
+              <!-- Realistic Aerial GIS Urban Street-Grid Map Trio -->
+              <svg width="136" height="66" viewBox="0 0 136 66" xmlns="http://www.w3.org/2000/svg">
+                <!-- Left main aerial map tile (angled urban street mesh) -->
+                <rect x="2" y="2" width="76" height="62" fill="#b8b4aa" stroke="#969288" stroke-width="0.7"/>
+                <polygon points="4,4 28,4 22,22 4,18" fill="#8b9684"/>
+                <polygon points="30,4 58,4 53,24 25,22" fill="#9a958b"/>
+                <polygon points="60,4 76,4 76,26 56,24" fill="#7c8c72"/>
+                <polygon points="4,21 22,25 17,44 4,41" fill="#a29e94"/>
+                <polygon points="25,25 53,27 48,46 20,44" fill="#8e948c"/>
+                <polygon points="56,27 76,29 76,47 51,46" fill="#a8a296"/>
+                <polygon points="4,44 18,47 14,62 4,62" fill="#82927a"/>
+                <polygon points="21,47 48,49 44,62 17,62" fill="#9c988e"/>
+                <polygon points="51,49 76,50 76,62 47,62" fill="#8c8a84"/>
+                <!-- Crisp diagonal/angled street network -->
+                <g stroke="#e6e4de" stroke-width="1.15">
+                  <line x1="2" y1="19" x2="78" y2="27"/><line x1="2" y1="42" x2="78" y2="48"/>
+                  <line x1="29" y1="2" x2="15" y2="64"/><line x1="59" y1="2" x2="46" y2="64"/>
+                  <line x1="12" y1="2" x2="4" y2="34" stroke-width="0.7"/><line x1="44" y1="2" x2="31" y2="64" stroke-width="0.7"/>
+                </g>
+                <!-- Highlighted optimized colored routes -->
+                <path d="M4,54 L20,45 L51,26 L76,12" fill="none" stroke="#3ea868" stroke-width="2.0"/>
+                <path d="M12,4 L24,22 L42,46 L74,56" fill="none" stroke="#e47238" stroke-width="1.7"/>
+                <path d="M4,28 L52,46 L76,34" fill="none" stroke="#4292d8" stroke-width="1.4"/>
+
+                <!-- Top-right aerial street tile -->
+                <rect x="82" y="2" width="52" height="29" fill="#b4b0a6" stroke="#969288" stroke-width="0.7"/>
+                <polygon points="84,4 104,4 100,16 84,14" fill="#8b9486"/>
+                <polygon points="106,4 132,4 132,17 103,16" fill="#9e9a90"/>
+                <polygon points="84,17 100,18 96,29 84,29" fill="#98948c"/>
+                <polygon points="103,18 132,19 132,29 99,29" fill="#7c8c74"/>
+                <g stroke="#e4e2dc" stroke-width="0.95">
+                  <line x1="82" y1="15" x2="134" y2="18"/><line x1="105" y1="2" x2="98" y2="31"/>
+                  <line x1="120" y1="2" x2="115" y2="31" stroke-width="0.65"/>
+                </g>
+                <path d="M84,25 L102,16 L132,7" fill="none" stroke="#4696d8" stroke-width="1.55"/>
+                <path d="M90,4 L114,27" fill="none" stroke="#e46848" stroke-width="1.25"/>
+
+                <!-- Bottom-right aerial street tile -->
+                <rect x="82" y="35" width="52" height="29" fill="#bab6ac" stroke="#969288" stroke-width="0.7"/>
+                <polygon points="84,37 106,37 102,49 84,47" fill="#949088"/>
+                <polygon points="108,37 132,37 132,50 105,49" fill="#7e8e76"/>
+                <polygon points="84,50 102,51 99,62 84,62" fill="#8c9288"/>
+                <polygon points="105,51 132,52 132,62 102,62" fill="#a29e94"/>
+                <g stroke="#e4e2dc" stroke-width="0.95">
+                  <line x1="82" y1="48" x2="134" y2="51"/><line x1="107" y1="35" x2="101" y2="64"/>
+                  <line x1="122" y1="35" x2="118" y2="64" stroke-width="0.65"/>
+                </g>
+                <path d="M84,43 L104,49 L132,59" fill="none" stroke="#3ea868" stroke-width="1.55"/>
+                <path d="M92,62 L124,37" fill="none" stroke="#e6a032" stroke-width="1.25"/>
+              </svg>
+              <span class="m3-sim-lbl" data-edit="1">仿真建模</span>
+            </div>
+          </div>
+
+          <!-- Internal Golden-Amber Elbow Arrow: OSM right edge -> Select lower-score right edge (dead-center!) -->
+          <svg style="position:absolute; left:150px; top:16px; width:95px; height:96px; pointer-events:none;" viewBox="0 0 95 96" xmlns="http://www.w3.org/2000/svg">
+            <path d="M0,2 L90,2 L90,77 L81,77" fill="none" stroke="#c8861e" stroke-width="1.7" stroke-linejoin="round"/>
+            <polygon points="83,72.5 76,77 83,81.5" fill="#c8861e"/>
+          </svg>
+        </div>
+
+        <!-- Stakeholders Hub (Left-shifted under Model 3 so Amber arrow enters its RIGHT edge!) -->
+        <div class="stake-hub">
+          <!-- Colorful Circular Community/Stakeholders Emblem -->
+          <svg width="28" height="28" viewBox="0 0 28 28" xmlns="http://www.w3.org/2000/svg">
+            <circle cx="14" cy="14" r="13" fill="#e6f4fa" stroke="#a6cbe2" stroke-width="0.8"/>
+            <!-- Mini house top-left -->
+            <polygon points="5,11 9,7 13,11" fill="#e87442"/>
+            <rect x="6.5" y="11" width="5" height="4" fill="#f6c458"/>
+            <!-- Mini green tree top-right -->
+            <circle cx="20" cy="9.5" r="3" fill="#5ca858"/>
+            <rect x="19.3" y="12" width="1.4" height="3" fill="#7c5634"/>
+            <!-- Mini blue bus bottom-left -->
+            <rect x="5" y="17" width="8.5" height="5" rx="1" fill="#3a82c8"/>
+            <rect x="6" y="18" width="2.2" height="2" fill="#e6f4fa"/>
+            <rect x="9.2" y="18" width="3" height="2" fill="#e6f4fa"/>
+            <circle cx="7" cy="22.3" r="1" fill="#222"/>
+            <circle cx="11.5" cy="22.3" r="1" fill="#222"/>
+            <!-- Mini stakeholder figures bottom-right -->
+            <circle cx="18" cy="17.2" r="1.7" fill="#d84e82"/>
+            <path d="M15.5,22.5 C15.5,19.8 20.5,19.8 20.5,22.5" fill="#d84e82"/>
+            <circle cx="22.2" cy="17.8" r="1.5" fill="#469688"/>
+            <path d="M20.2,22.5 C20.2,20.2 24.2,20.2 24.2,22.5" fill="#469688"/>
+          </svg>
+          <span data-edit="1">利益相关方</span>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Big Borderless Sky-Slate Downward Transition Arrow + Bold Indigo-Navy Title -->
+  <div class="app-arrow-strip">
+    <svg width="310" height="44" viewBox="0 0 310 44" xmlns="http://www.w3.org/2000/svg" style="margin-right: 36px;">
+      <defs>
+        <linearGradient id="bigBlueArr" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" stop-color="#87b8d2"/>
+          <stop offset="100%" stop-color="#a2cee2"/>
+        </linearGradient>
+      </defs>
+      <polygon points="104,0 206,0 206,20 294,20 155,42 16,20 104,20" fill="url(#bigBlueArr)"/>
+    </svg>
+    <div class="app-arrow-title" data-edit="1">关于安全：模型落地应用</div>
+  </div>
+
+  <!-- Bottom Row: TWO SEPARATE SIDE-BY-SIDE BOXES -->
+  <div class="bottom-row">
+    <!-- Left Box: Soft Periwinkle Fill + Crisp Dark Royal-Blue Border -->
+    <div class="app-main-box">
+      <!-- 4 Detailed Mobile App Mockups -->
+      <div class="phones-group">
+        <!-- Phone 1: Bridge Health & Sensor Status -->
+        <div class="phone-frame">
+          <div class="phone-screen">
+            <svg width="53" height="114" viewBox="0 0 53 114" xmlns="http://www.w3.org/2000/svg">
+              <rect width="53" height="114" fill="#eef4fc"/>
+              <!-- Top status header -->
+              <rect width="53" height="11" fill="#2d5cb8"/>
+              <rect x="12" y="4" width="29" height="3" rx="1" fill="#ffffff" opacity="0.9"/>
+              <!-- Waveform card -->
+              <rect x="3" y="14" width="47" height="19" rx="2" fill="#ffffff" stroke="#b8cde8" stroke-width="0.7"/>
+              <polyline points="5,26 9,20 13,27 17,18 21,28 25,21 29,26 33,19 37,27 41,22 45,25 48,20" fill="none" stroke="#3674b8" stroke-width="1"/>
+              <!-- Calendar + 37 metric card -->
+              <rect x="3" y="36" width="20" height="22" rx="2" fill="#ffffff" stroke="#b8cde8" stroke-width="0.7"/>
+              <rect x="3" y="36" width="20" height="5" fill="#4c84d4"/>
+              <g fill="#a6bcd8">
+                <rect x="5" y="43" width="3" height="2.5"/><rect x="10" y="43" width="3" height="2.5"/><rect x="15" y="43" width="3" height="2.5"/>
+                <rect x="5" y="48" width="3" height="2.5"/><rect x="10" y="48" width="3" height="2.5"/><rect x="15" y="48" width="3" height="2.5"/>
+                <rect x="5" y="53" width="3" height="2.5"/><rect x="10" y="53" width="3" height="2.5"/>
+              </g>
+              <rect x="25" y="36" width="25" height="22" rx="2" fill="#ffffff" stroke="#b8cde8" stroke-width="0.7"/>
+              <rect x="28" y="41" width="14" height="11" rx="1.5" fill="#3a7ad4"/>
+              <rect x="30" y="44" width="4" height="5" fill="#ffffff"/>
+              <rect x="36" y="44" width="4" height="5" fill="#ffffff"/>
+              <rect x="44" y="48" width="4" height="4" fill="#d8e4f4"/>
+              <!-- Blue action prompt bar -->
+              <rect x="3" y="61" width="47" height="11" rx="2" fill="#2d64c4"/>
+              <rect x="9" y="65" width="35" height="3" rx="1" fill="#ffffff"/>
+              <!-- Bottom form preview -->
+              <rect x="3" y="75" width="47" height="26" rx="2" fill="#ffffff" stroke="#b8cde8" stroke-width="0.7"/>
+              <rect x="6" y="79" width="28" height="3" rx="1" fill="#92b2dc"/>
+              <rect x="6" y="85" width="41" height="4" rx="1" fill="#dbe6f6"/>
+              <rect x="6" y="92" width="36" height="4" rx="1" fill="#dbe6f6"/>
+              <!-- Bottom blue nav bar -->
+              <rect y="104" width="53" height="10" fill="#52a4e8"/>
+              <circle cx="9" cy="109" r="2.2" fill="#ffffff"/>
+              <circle cx="20" cy="109" r="2.2" fill="#ffffff"/>
+              <circle cx="32" cy="109" r="2.2" fill="#ffffff"/>
+              <circle cx="44" cy="109" r="2.2" fill="#ffffff"/>
+            </svg>
+          </div>
+        </div>
+
+        <!-- Phone 2: Aerial Traffic Map & Real-time Alert Waveform -->
+        <div class="phone-frame">
+          <div class="phone-screen">
+            <svg width="53" height="114" viewBox="0 0 53 114" xmlns="http://www.w3.org/2000/svg">
+              <rect width="53" height="114" fill="#e8eef6"/>
+              <!-- Top satellite traffic map -->
+              <rect x="2" y="2" width="49" height="50" fill="#9aa498"/>
+              <rect x="5" y="6" width="14" height="12" fill="#7c867a"/>
+              <rect x="23" y="6" width="15" height="14" fill="#b4b0a2"/>
+              <rect x="40" y="6" width="9" height="16" fill="#7c8a72"/>
+              <rect x="5" y="22" width="18" height="14" fill="#a8a498"/>
+              <rect x="26" y="24" width="22" height="14" fill="#828e7e"/>
+              <rect x="5" y="39" width="20" height="11" fill="#8a9688"/>
+              <rect x="28" y="40" width="21" height="10" fill="#b2aea2"/>
+              <!-- Colored traffic corridors -->
+              <path d="M4,46 L22,22 L48,10" fill="none" stroke="#e44234" stroke-width="2"/>
+              <path d="M6,16 L28,32 L49,44" fill="none" stroke="#f0b832" stroke-width="1.8"/>
+              <path d="M22,2 L24,50" fill="none" stroke="#42b268" stroke-width="1.5"/>
+              <!-- Map alert pin -->
+              <circle cx="23" cy="22" r="4" fill="#ffffff" stroke="#d82c2c" stroke-width="1.2"/>
+              <circle cx="23" cy="22" r="1.5" fill="#d82c2c"/>
+              <!-- Middle alert waveform strip -->
+              <rect x="3" y="55" width="47" height="22" rx="2" fill="#ffffff" stroke="#c8d2e2" stroke-width="0.7"/>
+              <polygon points="8,60 12,68 4,68" fill="#e84a36"/>
+              <polyline points="15,71 19,61 23,72 27,59 31,73 35,62 39,71 43,60 47,69" fill="none" stroke="#d86828" stroke-width="1.1"/>
+              <!-- Bottom info card -->
+              <rect x="3" y="80" width="47" height="21" rx="2" fill="#ffffff" stroke="#c8d2e2" stroke-width="0.7"/>
+              <rect x="6" y="84" width="38" height="3" rx="1" fill="#4672b8"/>
+              <rect x="6" y="90" width="40" height="2.5" rx="1" fill="#b4c2d8"/>
+              <rect x="6" y="95" width="30" height="2.5" rx="1" fill="#b4c2d8"/>
+              <!-- Bottom blue nav bar -->
+              <rect y="104" width="53" height="10" fill="#52a4e8"/>
+              <circle cx="9" cy="109" r="2.2" fill="#ffffff"/>
+              <circle cx="20" cy="109" r="2.2" fill="#ffffff"/>
+              <circle cx="32" cy="109" r="2.2" fill="#ffffff"/>
+              <circle cx="44" cy="109" r="2.2" fill="#ffffff"/>
+            </svg>
+          </div>
+        </div>
+
+        <!-- Phone 3: Community Emergency Hero Banner & News -->
+        <div class="phone-frame">
+          <div class="phone-screen">
+            <svg width="53" height="114" viewBox="0 0 53 114" xmlns="http://www.w3.org/2000/svg">
+              <rect width="53" height="114" fill="#d8eeff"/>
+              <!-- Sky & Bridge Hero Illustration -->
+              <rect x="2" y="2" width="49" height="44" fill="#b2ddfa"/>
+              <ellipse cx="14" cy="12" rx="7" ry="3.5" fill="#ffffff" opacity="0.85"/>
+              <ellipse cx="40" cy="10" rx="8" ry="3.5" fill="#ffffff" opacity="0.85"/>
+              <rect x="2" y="34" width="49" height="12" fill="#74b6e4"/>
+              <!-- Suspension bridge silhouette in hero -->
+              <line x1="4" y1="32" x2="49" y2="32" stroke="#506278" stroke-width="1.5"/>
+              <line x1="15" y1="19" x2="15" y2="36" stroke="#506278" stroke-width="1.5"/>
+              <line x1="37" y1="19" x2="37" y2="36" stroke="#506278" stroke-width="1.5"/>
+              <path d="M4,31 Q15,21 15,20 Q26,30 37,20 Q37,21 49,31" fill="none" stroke="#506278" stroke-width="0.9"/>
+              <circle cx="27" cy="24" r="3.5" fill="#e85a48"/>
+              <!-- News Headline Pill -->
+              <rect x="7" y="49" width="39" height="9" rx="4.5" fill="#2d64b8"/>
+              <rect x="13" y="52.5" width="27" height="2.5" rx="1" fill="#ffffff"/>
+              <!-- News feed items -->
+              <rect x="3" y="61" width="47" height="15" rx="2" fill="#ffffff"/>
+              <rect x="6" y="64" width="11" height="9" rx="1" fill="#68a2d8"/>
+              <rect x="20" y="65" width="27" height="2.5" rx="1" fill="#3a5c94"/>
+              <rect x="20" y="70" width="22" height="2.2" rx="1" fill="#a8bed8"/>
+              <rect x="3" y="79" width="47" height="15" rx="2" fill="#ffffff"/>
+              <rect x="6" y="82" width="11" height="9" rx="1" fill="#e89448"/>
+              <rect x="20" y="83" width="26" height="2.5" rx="1" fill="#3a5c94"/>
+              <rect x="20" y="88" width="20" height="2.2" rx="1" fill="#a8bed8"/>
+              <rect x="15" y="96" width="23" height="6" rx="3" fill="#7ab8e8"/>
+              <!-- Bottom blue nav bar -->
+              <rect y="104" width="53" height="10" fill="#52a4e8"/>
+              <circle cx="9" cy="109" r="2.2" fill="#ffffff"/>
+              <circle cx="20" cy="109" r="2.2" fill="#ffffff"/>
+              <circle cx="32" cy="109" r="2.2" fill="#ffffff"/>
+              <circle cx="44" cy="109" r="2.2" fill="#ffffff"/>
+            </svg>
+          </div>
+        </div>
+
+        <!-- Phone 4: Safety Culture & Training Modules -->
+        <div class="phone-frame">
+          <div class="phone-screen">
+            <svg width="53" height="114" viewBox="0 0 53 114" xmlns="http://www.w3.org/2000/svg">
+              <rect width="53" height="114" fill="#d8eaff"/>
+              <!-- Top header banner -->
+              <rect x="2" y="2" width="49" height="19" fill="#2c5eb8"/>
+              <rect x="8" y="6" width="24" height="3.5" rx="1" fill="#ffffff"/>
+              <rect x="8" y="12" width="18" height="2.5" rx="1" fill="#98c4f4"/>
+              <circle cx="42" cy="11" r="5" fill="#e87a3a"/>
+              <!-- 4 Stacked Training Cards -->
+              <rect x="3" y="24" width="47" height="17" rx="2" fill="#ffffff"/>
+              <rect x="6" y="28" width="24" height="3" rx="1" fill="#2c5cb4"/>
+              <rect x="6" y="33" width="18" height="2.5" rx="1" fill="#9cb6d8"/>
+              <rect x="34" y="27" width="13" height="11" rx="1.5" fill="#4696d8"/>
+
+              <rect x="3" y="44" width="47" height="17" rx="2" fill="#ffffff"/>
+              <rect x="6" y="48" width="22" height="3" rx="1" fill="#2c5cb4"/>
+              <rect x="6" y="53" width="16" height="2.5" rx="1" fill="#9cb6d8"/>
+              <rect x="34" y="47" width="13" height="11" rx="1.5" fill="#e88a38"/>
+
+              <rect x="3" y="64" width="47" height="17" rx="2" fill="#ffffff"/>
+              <rect x="6" y="68" width="25" height="3" rx="1" fill="#2c5cb4"/>
+              <rect x="6" y="73" width="19" height="2.5" rx="1" fill="#9cb6d8"/>
+              <rect x="34" y="67" width="13" height="11" rx="1.5" fill="#d85442"/>
+
+              <rect x="3" y="84" width="47" height="17" rx="2" fill="#ffffff"/>
+              <rect x="6" y="88" width="24" height="3" rx="1" fill="#2c5cb4"/>
+              <rect x="6" y="93" width="17" height="2.5" rx="1" fill="#9cb6d8"/>
+              <rect x="34" y="87" width="13" height="11" rx="1.5" fill="#529a68"/>
+              <!-- Bottom blue nav bar -->
+              <rect y="104" width="53" height="10" fill="#52a4e8"/>
+              <circle cx="9" cy="109" r="2.2" fill="#ffffff"/>
+              <circle cx="20" cy="109" r="2.2" fill="#ffffff"/>
+              <circle cx="32" cy="109" r="2.2" fill="#ffffff"/>
+              <circle cx="44" cy="109" r="2.2" fill="#ffffff"/>
+            </svg>
+          </div>
+        </div>
+      </div>
+
+      <!-- 4 Stacked Periwinkle-Blue Module Bars with Dark Royal-Blue Borders -->
+      <div class="modules-col">
+        <div class="mod-bar" data-edit="1">桥梁等基础设施智能监测模块</div>
+        <div class="mod-bar" data-edit="1">实时交通监测与动态预测模块</div>
+        <div class="mod-bar" data-edit="1">智能社区衔接与应急响应模块</div>
+        <div class="mod-bar" data-edit="1">安全文化教育与宣传推广模块</div>
+      </div>
+    </div>
+
+    <!-- Right Separate Box: Solid Periwinkle-Lavender Rectangle (NO border, NO extra icons/lines!) -->
+    <div class="memo-box">
+      <div class="memo-title" data-edit="1">一页纸备忘录</div>
+    </div>
+  </div>
+
+  <!-- Routed Cross-Zone SVG Connector Overlay (Exact 1:1 Paths!) -->
+  <svg class="connectors" viewBox="0 0 760 756" xmlns="http://www.w3.org/2000/svg">
+    <!-- 1. Rose-Pink Wire: Row 1B right edge (471, 282) -> gutter x=482 -> down to y=528 -> Stakeholders upper-left (513, 528) -->
+    <path d="M471,282 L482,282 L482,528 L507,528" fill="none" stroke="var(--c1-bright)" stroke-width="2" stroke-linejoin="round"/>
+    <polygon points="505,523.5 513,528 505,532.5" fill="var(--c1-bright)"/>
+
+    <!-- 2. Forest-Green Wire: Model 2 radar box right edge (471, 543) -> straight right to Stakeholders lower-left (513, 543) -->
+    <line x1="471" y1="543" x2="507" y2="543" stroke="var(--c2)" stroke-width="2"/>
+    <polygon points="505,538.5 513,543 505,547.5" fill="var(--c2)"/>
+
+    <!-- 3. Golden-Amber Elbow Wire: Model 3 Simulation Modeling bottom (672, 504) -> straight down to y=536 -> LEFT into Stakeholders RIGHT edge (649, 536)! -->
+    <path d="M672,504 L672,536 L655,536" fill="none" stroke="#e29e2e" stroke-width="2" stroke-linejoin="round"/>
+    <polygon points="657,531.5 649,536 657,540.5" fill="#e29e2e"/>
+  </svg>
+</div>
+</body>
+</html>

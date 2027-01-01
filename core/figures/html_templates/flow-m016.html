@@ -1,0 +1,766 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<title>四象限逆问题反演与机制优化研究框架</title>
+<style>
+  :root {
+    --canvas-bg: #FFFFFF;
+    --ink-primary: #111111;
+    --ink-secondary: #333333;
+    --ink-muted: #595959;
+    --grid-line: #1A1A1A;
+
+    --c1: #D9A021;
+    --c1-soft: #FFF2CC;
+    --c1-tint: #FFD447;
+    --c1-ink: #6B3E1D;
+
+    --c2: #548235;
+    --c2-soft: #E2F0D9;
+    --c2-tint: #00A850;
+    --c2-ink: #2C521A;
+
+    --c3: #B95835;
+    --c3-soft: #FCE4D6;
+    --c3-tint: #E5A2AA;
+    --c3-ink: #C82829;
+
+    --c4: #4E6BA6;
+    --c4-soft: #DAE3F3;
+    --c4-tint: #B7C9E8;
+    --c4-ink: #283F6B;
+
+    --c5: #4DA4C8;
+    --c5-soft: #D7F0F5;
+    --c5-tint: #9CD8EA;
+    --c5-ink: #1F5B78;
+
+    --c6: #5C6682;
+    --c6-soft: #ECEFF5;
+    --c6-tint: #C7CFE0;
+    --c6-ink: #2B3347;
+  }
+
+  * {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+  }
+
+  html, body {
+    margin: 0;
+    padding: 0;
+    background: var(--canvas-bg);
+    font-family: "Calibri", "Arial", "Noto Sans SC", "Microsoft YaHei", "PingFang SC", sans-serif;
+    color: var(--ink-primary);
+    -webkit-font-smoothing: antialiased;
+  }
+
+  .fig {
+    position: relative;
+    width: 800px;
+    height: 544px;
+    background: var(--canvas-bg);
+    overflow: hidden;
+  }
+
+  /* 4 separate sharp 90-degree dashed quadrants with crisp white cross gap */
+  .quad {
+    position: absolute;
+    width: 385px;
+    height: 255px;
+    overflow: hidden;
+  }
+  .q1 { left: 10px;  top: 12px;  background: var(--c1-soft); }
+  .q2 { left: 405px; top: 12px;  background: var(--c2-soft); }
+  .q3 { left: 10px;  top: 277px; background: var(--c3-soft); }
+  .q4 { left: 405px; top: 277px; background: var(--c4-soft); }
+
+  /* Crisp SVG dashed frame for each quadrant */
+  .quad-frame {
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 385px;
+    height: 255px;
+    pointer-events: none;
+    z-index: 6;
+  }
+
+  /* Academic Bold Serif Quadrant Titles (Pure Black) */
+  .q-title {
+    position: absolute;
+    left: 8px;
+    right: 8px;
+    text-align: center;
+    font-family: "Times New Roman", "Noto Serif SC", "Source Han Serif SC", "STSong", "SimSun", Georgia, serif;
+    color: var(--ink-primary);
+    line-height: 1.24;
+    z-index: 3;
+  }
+  .q-title-main {
+    font-size: 16.5px;
+    font-weight: 700;
+    letter-spacing: 0.2px;
+  }
+  .q-title-sub {
+    font-size: 15.5px;
+    font-weight: 700;
+    margin-top: 1px;
+  }
+  .q1 .q-title { top: 8px; }
+  .q2 .q-title { top: 8px; }
+  .q3 .q-title { bottom: 7px; }
+  .q4 .q-title { bottom: 7px; }
+
+  /* Authentic Sharp 90-degree Solid Black-Bordered Transparent Boxes */
+  .box {
+    position: absolute;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: transparent;
+    border: 1px solid var(--ink-primary);
+    border-radius: 0px;
+    text-align: center;
+    line-height: 1.22;
+    font-size: 15px;
+    font-weight: 400;
+    color: var(--ink-primary);
+    z-index: 2;
+  }
+
+  .overlay-svg {
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 100%;
+    height: 100%;
+    pointer-events: none;
+    z-index: 1;
+  }
+  .overlay-svg.above {
+    z-index: 4;
+  }
+
+  /* ==================== Q1: INVERSE PROBLEM ==================== */
+  .q1-in-1 {
+    left: 43px;
+    top: 76px;
+    width: 154px;
+    height: 31px;
+    padding-left: 10px;
+    font-size: 15px;
+  }
+  .q1-in-2 {
+    left: 43px;
+    top: 121px;
+    width: 154px;
+    height: 31px;
+    padding-left: 10px;
+    font-size: 15px;
+  }
+  .q1-out {
+    left: 266px;
+    top: 66px;
+    width: 110px;
+    height: 98px;
+    padding-left: 24px;
+    padding-right: 4px;
+    font-size: 15px;
+    line-height: 1.32;
+  }
+  .q1-method {
+    left: 46px;
+    top: 185px;
+    width: 278px;
+    height: 49px;
+    font-size: 16.5px;
+  }
+
+  /* ==================== Q2: SCORING COMPARISON ==================== */
+  .q2-r1-l { left: 14px;  top: 66px;  width: 156px; height: 32px; font-size: 15.5px; }
+  .q2-r1-r { left: 215px; top: 66px;  width: 156px; height: 32px; font-size: 15.5px; }
+  .q2-or {
+    position: absolute;
+    left: 173px;
+    top: 64px;
+    width: 39px;
+    height: 36px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-family: "Georgia", "Times New Roman", "Noto Serif SC", "STSong", serif;
+    font-size: 21px;
+    font-weight: 700;
+    font-style: italic;
+    color: var(--c2);
+    z-index: 2;
+  }
+  .q2-r2-l { left: 14px;  top: 115px; width: 156px; height: 50px; font-size: 15px; line-height: 1.26; }
+  .q2-r2-r { left: 215px; top: 115px; width: 156px; height: 50px; font-size: 15px; line-height: 1.26; }
+  .q2-sim  { left: 103px; top: 178px; width: 176px; height: 31px; font-size: 15px; }
+  .q2-eval { left: 60px;  top: 216px; width: 246px; height: 31px; font-size: 15px; }
+
+  /* ==================== Q3: QUANTIFYING FACTORS ==================== */
+  .q3-feat-hdr {
+    position: absolute;
+    left: 10px;
+    top: 10px;
+    width: 148px;
+    text-align: center;
+    font-size: 15px;
+    font-weight: 400;
+    color: var(--ink-primary);
+    z-index: 3;
+  }
+  .q3-f1 { left: 46px; top: 32px;  width: 106px; height: 34px; font-size: 15px; }
+  .q3-f2 { left: 46px; top: 71px;  width: 106px; height: 40px; font-size: 15px; line-height: 1.18; }
+  .q3-f3 { left: 46px; top: 116px; width: 106px; height: 34px; font-size: 15px; }
+  .q3-f4 { left: 46px; top: 155px; width: 106px; height: 34px; font-size: 15px; }
+
+  .q3-sample {
+    left: 222px;
+    top: 12px;
+    width: 116px;
+    height: 29px;
+    font-size: 15.5px;
+  }
+  .q3-eval {
+    left: 212px;
+    top: 154px;
+    width: 136px;
+    height: 45px;
+    font-size: 15px;
+    line-height: 1.24;
+  }
+
+  /* ==================== Q4: OPTIMIZED MECHANISM ==================== */
+  .q4-top {
+    left: 36px;
+    top: 7px;
+    width: 318px;
+    height: 34px;
+    font-size: 16.5px;
+  }
+  .q4-sub {
+    left: 44px;
+    top: 60px;
+    width: 302px;
+    height: 31px;
+    border: none;
+    font-size: 15.5px;
+  }
+  .q4-dim-l {
+    left: 16px;
+    top: 101px;
+    width: 134px;
+    height: 54px;
+    font-size: 16.5px;
+  }
+  .q4-dim-r {
+    left: 235px;
+    top: 101px;
+    width: 134px;
+    height: 54px;
+    font-size: 16.5px;
+  }
+
+  /* ==================== CENTER BADGE ==================== */
+  .center-hub {
+    position: absolute;
+    left: 354px;
+    top: 215px;
+    width: 92px;
+    height: 100px;
+    pointer-events: none;
+    z-index: 10;
+  }
+</style>
+</head>
+<body>
+<div class="fig">
+
+  <!-- ==================== QUADRANT 1: INVERSE PROBLEM ==================== -->
+  <div class="quad q1">
+    <svg class="quad-frame" viewBox="0 0 385 255" xmlns="http://www.w3.org/2000/svg">
+      <rect x="0.8" y="0.8" width="383.4" height="253.4" fill="none" stroke="var(--grid-line)" stroke-width="1.6" stroke-dasharray="7.5,4.5"/>
+    </svg>
+
+    <div class="q-title">
+      <div class="q-title-main" data-edit="1">任务一：隐含偏好反演重构</div>
+      <div class="q-title-sub" data-edit="1">（逆问题求解）</div>
+    </div>
+
+    <!-- Outer Callout-Right-Arrow Polygon wrapping left input boxes -->
+    <svg class="overlay-svg" viewBox="0 0 385 255" xmlns="http://www.w3.org/2000/svg">
+      <polygon points="8,62 204,62 204,99 218,99 218,83 250,115 218,147 218,131 204,131 204,168 8,168"
+               fill="none" stroke="var(--ink-primary)" stroke-width="1.1" stroke-linejoin="miter"/>
+    </svg>
+
+    <!-- Inner boxes -->
+    <div class="box q1-in-1" data-edit="1">专家评委评分</div>
+    <div class="box q1-in-2" data-edit="1">淘汰晋级结果</div>
+
+    <!-- Icon 1: Judge rating card + 5 stars + thumbs up overlapping left edge of box 1 -->
+    <svg style="position:absolute; left:10px; top:66px; z-index:4;" width="42" height="44" viewBox="0 0 42 44" xmlns="http://www.w3.org/2000/svg">
+      <!-- Light sky-blue rating card -->
+      <rect x="10" y="3" width="29" height="33" rx="2.5" fill="var(--c5-tint)" stroke="var(--ink-primary)" stroke-width="1.1"/>
+      <rect x="13" y="6" width="23" height="27" rx="1" fill="var(--c5-soft)"/>
+      <!-- Judge bust portrait -->
+      <circle cx="24.5" cy="12.5" r="3.2" fill="#F2C29B" stroke="var(--ink-primary)" stroke-width="0.9"/>
+      <path d="M18.8 21c0-3 2.4-4.8 5.7-4.8s5.7 1.8 5.7 4.8z" fill="var(--c5)" stroke="var(--ink-primary)" stroke-width="0.9"/>
+      <!-- 5 tiny rating stars -->
+      <g fill="var(--c1-tint)" stroke="var(--ink-primary)" stroke-width="0.5">
+        <polygon points="15.5,24.2 16.1,25.5 17.5,25.7 16.5,26.6 16.7,28 15.5,27.3 14.3,28 14.5,26.6 13.5,25.7 14.9,25.5"/>
+        <polygon points="20.0,24.2 20.6,25.5 22.0,25.7 21.0,26.6 21.2,28 20.0,27.3 18.8,28 19.0,26.6 18.0,25.7 19.4,25.5"/>
+        <polygon points="24.5,24.2 25.1,25.5 26.5,25.7 25.5,26.6 25.7,28 24.5,27.3 23.3,28 23.5,26.6 22.5,25.7 23.9,25.5"/>
+        <polygon points="29.0,24.2 29.6,25.5 31.0,25.7 30.0,26.6 30.2,28 29.0,27.3 27.8,28 28.0,26.6 27.0,25.7 28.4,25.5"/>
+        <polygon points="33.5,24.2 34.1,25.5 35.5,25.7 34.5,26.6 34.7,28 33.5,27.3 32.3,28 32.5,26.6 31.5,25.7 32.9,25.5"/>
+      </g>
+      <line x1="15" y1="30.5" x2="34" y2="30.5" stroke="var(--ink-secondary)" stroke-width="1"/>
+      <!-- Green sleeve cuff + Thumbs-up hand overlapping bottom-left -->
+      <rect x="2" y="29" width="5.5" height="10.5" rx="1" fill="var(--c2-soft)" stroke="var(--ink-primary)" stroke-width="1"/>
+      <path d="M7.5 30l3.8-4.5c.8-1 2.2-.5 2.1.8l-.5 3.3h4.5c1.1 0 1.8.8 1.6 1.9l-.9 5.5c-.2 1.1-1 1.8-2.1 1.8H7.5z"
+            fill="var(--c1-tint)" stroke="var(--ink-primary)" stroke-width="1" stroke-linejoin="round"/>
+    </svg>
+
+    <!-- Icon 2: Red prohibition slash over two running figures overlapping left edge of box 2 -->
+    <svg style="position:absolute; left:10px; top:114px; z-index:4;" width="42" height="42" viewBox="0 0 42 42" xmlns="http://www.w3.org/2000/svg">
+      <circle cx="21" cy="21" r="17.5" fill="var(--canvas-bg)" stroke="var(--c3-ink)" stroke-width="3.2"/>
+      <!-- Left dynamic figure -->
+      <circle cx="15" cy="14" r="2.7" fill="var(--ink-primary)"/>
+      <path d="M12 18.5l4.5-.8 2.2 5.5-2.6 2.8 1.8 5.2M15.8 22.8l-3.6 7.5M12.2 19.5l-2.8 3.2"
+            fill="none" stroke="var(--ink-primary)" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"/>
+      <!-- Right pushing/running figure -->
+      <circle cx="26.5" cy="14.8" r="2.6" fill="var(--ink-primary)"/>
+      <path d="M24 19.2l4.2.5 1 5.8-2.5 5.6M26.5 24.5l4.2 5.5M23.5 20.5l-4.2 1.5"
+            fill="none" stroke="var(--ink-primary)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+      <!-- Red diagonal slash -->
+      <line x1="9.2" y1="9.2" x2="32.8" y2="32.8" stroke="var(--c3-ink)" stroke-width="3.2" stroke-linecap="round"/>
+    </svg>
+
+    <!-- Right output box -->
+    <div class="box q1-out" data-edit="1">隐含偏好<br/>投票分布<br/>估计结果</div>
+
+    <!-- Smartphone Voting Ballot + Pointing Hand overlapping left border of right box -->
+    <svg style="position:absolute; left:236px; top:76px; z-index:4;" width="58" height="78" viewBox="0 0 58 78" xmlns="http://www.w3.org/2000/svg">
+      <!-- Phone body -->
+      <rect x="2" y="2" width="38" height="62" rx="5.5" fill="var(--c6-ink)" stroke="var(--ink-primary)" stroke-width="1.2"/>
+      <rect x="5.5" y="7.5" width="31" height="47" rx="1.8" fill="var(--c4-soft)"/>
+      <line x1="17" y1="4.8" x2="25" y2="4.8" stroke="var(--c6-tint)" stroke-width="1.4" stroke-linecap="round"/>
+      <circle cx="21" cy="59.2" r="2.2" fill="var(--c6-tint)"/>
+
+      <!-- Row 1: Purple-blue smiling face + checked box -->
+      <circle cx="14.5" cy="16.5" r="5.5" fill="#7D8EE0" stroke="var(--ink-primary)" stroke-width="0.7"/>
+      <circle cx="12.8" cy="15.3" r="0.85" fill="var(--ink-primary)"/>
+      <circle cx="16.2" cy="15.3" r="0.85" fill="var(--ink-primary)"/>
+      <path d="M12.5 17.8c1 1.4 3 1.4 4 0" fill="none" stroke="var(--ink-primary)" stroke-width="1" stroke-linecap="round"/>
+      <rect x="24" y="12.5" width="8.5" height="8.5" rx="1.4" fill="var(--canvas-bg)" stroke="var(--c4)" stroke-width="1"/>
+      <path d="M25.6 16.8l1.6 1.8 3.6-3.8" fill="none" stroke="var(--c4-ink)" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/>
+
+      <!-- Row 2: Vivid green happy face + checked box -->
+      <circle cx="14.5" cy="31" r="5.5" fill="var(--c2-tint)" stroke="var(--ink-primary)" stroke-width="0.7"/>
+      <circle cx="12.8" cy="29.8" r="0.85" fill="var(--ink-primary)"/>
+      <circle cx="16.2" cy="29.8" r="0.85" fill="var(--ink-primary)"/>
+      <path d="M12.4 32.2c1.1 1.5 3.1 1.5 4.2 0" fill="none" stroke="var(--ink-primary)" stroke-width="1" stroke-linecap="round"/>
+      <rect x="24" y="27" width="8.5" height="8.5" rx="1.4" fill="var(--canvas-bg)" stroke="var(--c2)" stroke-width="1"/>
+      <path d="M25.6 31.3l1.6 1.8 3.6-3.8" fill="none" stroke="var(--c4-ink)" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/>
+
+      <!-- Row 3: Red-pink unhappy face + box -->
+      <circle cx="14.5" cy="45.5" r="5.5" fill="#E6647B" stroke="var(--ink-primary)" stroke-width="0.7"/>
+      <circle cx="12.8" cy="44.2" r="0.85" fill="var(--ink-primary)"/>
+      <circle cx="16.2" cy="44.2" r="0.85" fill="var(--ink-primary)"/>
+      <path d="M12.5 47.6c1-1.3 3-1.3 4 0" fill="none" stroke="var(--ink-primary)" stroke-width="1" stroke-linecap="round"/>
+      <rect x="24" y="41.5" width="8.5" height="8.5" rx="1.4" fill="var(--canvas-bg)" stroke="var(--c4)" stroke-width="1"/>
+
+      <!-- Pointing hand tapping row 2 checkbox + sky-blue cuff -->
+      <path d="M30 33.5c1.1-.8 2.6-.4 3.2.8l2.2 4.3 2.8-.6c1.2-.2 2.4.5 2.7 1.6l1.7-.2c1.2-.1 2.2.7 2.4 1.9l1.8 8.8-10.2 5.2-5.4-7.2c-.8-1.1-.8-2.6-.2-3.7l1.2-2.2-3.1-5.8c-.5-1.1-.1-2.3.9-2.9z"
+            fill="#F4B08A" stroke="#B66F4D" stroke-width="0.9" stroke-linejoin="round"/>
+      <polygon points="36.2,55.2 47.5,49.5 51.2,56.8 39.8,62.5" fill="var(--c5)" stroke="var(--c5-ink)" stroke-width="0.9"/>
+    </svg>
+
+    <!-- Bottom Bayesian box (clean sharp black rectangle, transparent yellow fill) -->
+    <div class="box q1-method" data-edit="1">贝叶斯反演与 MCMC 重构</div>
+  </div>
+
+  <!-- ==================== QUADRANT 2: SCORING COMPARISON ==================== -->
+  <div class="quad q2">
+    <svg class="quad-frame" viewBox="0 0 385 255" xmlns="http://www.w3.org/2000/svg">
+      <rect x="0.8" y="0.8" width="383.4" height="253.4" fill="none" stroke="var(--grid-line)" stroke-width="1.6" stroke-dasharray="7.5,4.5"/>
+    </svg>
+
+    <div class="q-title">
+      <div class="q-title-main" data-edit="1">任务二：评分机制对比评估</div>
+      <div class="q-title-sub" data-edit="1">（仿真与评价）</div>
+    </div>
+
+    <!-- Crisp thin black connectors with open V arrowheads -->
+    <svg class="overlay-svg above" viewBox="0 0 385 255" xmlns="http://www.w3.org/2000/svg">
+      <!-- Row 1 to Row 2 left -->
+      <line x1="92" y1="98" x2="92" y2="114" stroke="var(--ink-primary)" stroke-width="1.2"/>
+      <polyline points="88,108.5 92,114.5 96,108.5" fill="none" stroke="var(--ink-primary)" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"/>
+      <!-- Row 1 to Row 2 right -->
+      <line x1="293" y1="98" x2="293" y2="114" stroke="var(--ink-primary)" stroke-width="1.2"/>
+      <polyline points="289,108.5 293,114.5 297,108.5" fill="none" stroke="var(--ink-primary)" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"/>
+      <!-- Row 2 left elbow into Simulation -->
+      <polyline points="92,165 92,193.5 102,193.5" fill="none" stroke="var(--ink-primary)" stroke-width="1.2"/>
+      <polyline points="96.5,189.5 102.5,193.5 96.5,197.5" fill="none" stroke="var(--ink-primary)" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"/>
+      <!-- Row 2 right elbow into Simulation -->
+      <polyline points="293,165 293,193.5 280,193.5" fill="none" stroke="var(--ink-primary)" stroke-width="1.2"/>
+      <polyline points="285.5,189.5 279.5,193.5 285.5,197.5" fill="none" stroke="var(--ink-primary)" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"/>
+    </svg>
+
+    <div class="box q2-r1-l" data-edit="1">排序赋分规则</div>
+    <div class="q2-or" data-edit="1">或</div>
+    <div class="box q2-r1-r" data-edit="1">比例赋分规则</div>
+
+    <div class="box q2-r2-l" data-edit="1">按排位名次<br/>固定得分</div>
+    <div class="box q2-r2-r" data-edit="1">按投票占比<br/>线性折算</div>
+
+    <div class="box q2-sim" data-edit="1">历史回测与仿真</div>
+    <div class="box q2-eval" data-edit="1">公平性与影响力综合评估</div>
+
+    <!-- Bottom-right Gavel illustration matching original orientation (head upper-left, handle down-right, dark base left-bottom) -->
+    <svg style="position:absolute; left:310px; top:185px; z-index:4;" width="68" height="68" viewBox="0 0 68 68" xmlns="http://www.w3.org/2000/svg">
+      <!-- Dark charcoal sounding block base -->
+      <rect x="4" y="59" width="32" height="5.5" rx="2" fill="var(--ink-secondary)"/>
+      <rect x="8" y="54.5" width="24" height="5" rx="1.5" fill="#4B4B4B"/>
+      <!-- Gavel rotated so head is top-left and handle extends down-right -->
+      <g transform="rotate(39 30 30)">
+        <!-- Wooden handle going right/down-right -->
+        <rect x="26" y="25.5" width="42" height="7" rx="3.5" fill="var(--c3)"/>
+        <rect x="26" y="25.5" width="12" height="7" rx="2" fill="#D47E58"/>
+        <!-- Gavel head block -->
+        <rect x="14" y="13" width="16" height="32" rx="1.5" fill="var(--c3)"/>
+        <!-- Top & bottom wider striking caps -->
+        <rect x="11.5" y="10.5" width="21" height="5" rx="1.6" fill="#9A4324"/>
+        <rect x="11.5" y="42.5" width="21" height="5" rx="1.6" fill="#9A4324"/>
+        <!-- Subtle highlight stripe -->
+        <rect x="17" y="16" width="3.2" height="26" rx="1" fill="#D8805B" opacity="0.55"/>
+      </g>
+    </svg>
+  </div>
+
+  <!-- ==================== QUADRANT 3: QUANTIFYING FACTORS ==================== -->
+  <div class="quad q3">
+    <svg class="quad-frame" viewBox="0 0 385 255" xmlns="http://www.w3.org/2000/svg">
+      <rect x="0.8" y="0.8" width="383.4" height="253.4" fill="none" stroke="var(--grid-line)" stroke-width="1.6" stroke-dasharray="7.5,4.5"/>
+    </svg>
+
+    <!-- Dashed blue-gray Callout: Right Arrow framing Features -->
+    <svg class="overlay-svg" viewBox="0 0 385 255" xmlns="http://www.w3.org/2000/svg">
+      <polygon points="10,7 158,7 158,82 173,82 173,66 190,100 173,134 173,118 158,118 158,198 10,198"
+               fill="none" stroke="var(--c4)" stroke-width="1.35" stroke-dasharray="6,3.5" stroke-linejoin="miter"/>
+    </svg>
+
+    <div class="q3-feat-hdr" data-edit="1">特征集合</div>
+
+    <!-- Feature Icon 1: Vintage round clock -->
+    <svg style="position:absolute; left:14px; top:35px; z-index:3;" width="28" height="28" viewBox="0 0 28 28" xmlns="http://www.w3.org/2000/svg">
+      <circle cx="14" cy="14" r="12.2" fill="#C9584A" stroke="var(--ink-primary)" stroke-width="1"/>
+      <circle cx="14" cy="14" r="9.2" fill="#F2B880" stroke="var(--ink-secondary)" stroke-width="0.7"/>
+      <line x1="14" y1="6.4" x2="14" y2="8.2" stroke="var(--ink-primary)" stroke-width="1"/>
+      <line x1="14" y1="19.8" x2="14" y2="21.6" stroke="var(--ink-primary)" stroke-width="1"/>
+      <line x1="6.4" y1="14" x2="8.2" y2="14" stroke="var(--ink-primary)" stroke-width="1"/>
+      <line x1="19.8" y1="14" x2="21.6" y2="14" stroke="var(--ink-primary)" stroke-width="1"/>
+      <path d="M14 8.5v5.6l3.8 2.2" fill="none" stroke="var(--ink-primary)" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/>
+      <circle cx="14" cy="14" r="1.2" fill="var(--ink-primary)"/>
+    </svg>
+    <div class="box q3-f1" data-edit="1">主体基础属性</div>
+
+    <!-- Feature Icon 2: Collaborating partner duo (dynamic dancers silhouette echoing original) -->
+    <svg style="position:absolute; left:13px; top:74px; z-index:3;" width="30" height="34" viewBox="0 0 30 34" xmlns="http://www.w3.org/2000/svg">
+      <!-- Left female partner in flowing blue dress -->
+      <circle cx="11.5" cy="7.5" r="2.6" fill="#F2B892" stroke="var(--ink-secondary)" stroke-width="0.6"/>
+      <path d="M10 5.5c1.5-1.2 3.4-.5 3.6 1.2" fill="#C94A38"/>
+      <path d="M11 10.5l-2.5 5.5L3 24.5c3.5 1.8 7.5 1.6 11.2 0l-1.6-8.5z" fill="var(--c4)"/>
+      <path d="M9.5 13l-5 1.5M12.5 12.2l5-1.2" stroke="#F2B892" stroke-width="1.6" stroke-linecap="round"/>
+      <line x1="9" y1="25" x2="7.5" y2="31.5" stroke="#D99B78" stroke-width="1.5" stroke-linecap="round"/>
+      <line x1="12.5" y1="25" x2="14.5" y2="31.5" stroke="#D99B78" stroke-width="1.5" stroke-linecap="round"/>
+      <!-- Right male partner in dark navy suit -->
+      <circle cx="20" cy="6.2" r="2.7" fill="#F2B892" stroke="var(--ink-secondary)" stroke-width="0.6"/>
+      <path d="M17.8 4.8c1-1.5 3.6-1.5 4.4.4" fill="var(--ink-primary)"/>
+      <path d="M16.8 9.8h6.2l.8 9.2h-7.2z" fill="var(--c6-ink)"/>
+      <path d="M18 19l-1.2 12.2M22.2 19l2.4 12.2" stroke="var(--ink-primary)" stroke-width="2.1" stroke-linecap="round"/>
+      <path d="M23 11.5l4.2-3.2" stroke="var(--c6-ink)" stroke-width="1.8" stroke-linecap="round"/>
+    </svg>
+    <div class="box q3-f2" data-edit="1">协同团队<br/>能力水平</div>
+
+    <!-- Feature Icon 3: Blue map location pin with house inside -->
+    <svg style="position:absolute; left:14px; top:117px; z-index:3;" width="28" height="32" viewBox="0 0 28 32" xmlns="http://www.w3.org/2000/svg">
+      <path d="M14 2C7.9 2 3 6.8 3 12.8c0 7.6 11 17.2 11 17.2s11-9.6 11-17.2C25 6.8 20.1 2 14 2z"
+            fill="#5B8FF9" stroke="var(--c4-ink)" stroke-width="1.1"/>
+      <circle cx="14" cy="12.5" r="7.2" fill="var(--c5-soft)" stroke="var(--c4-ink)" stroke-width="0.7"/>
+      <polygon points="14,7.4 8.8,11.8 19.2,11.8" fill="var(--c1)" stroke="var(--ink-primary)" stroke-width="0.7"/>
+      <rect x="10.2" y="11.8" width="7.6" height="5.4" fill="#FFE6A3" stroke="var(--ink-primary)" stroke-width="0.7"/>
+      <rect x="12.8" y="13.8" width="2.4" height="3.4" fill="var(--c1-ink)"/>
+    </svg>
+    <div class="box q3-f3" data-edit="1">区域环境特征</div>
+
+    <!-- Feature Icon 4: Light-blue circular portrait badge (industry/occupation) -->
+    <svg style="position:absolute; left:14px; top:158px; z-index:3;" width="28" height="28" viewBox="0 0 28 28" xmlns="http://www.w3.org/2000/svg">
+      <circle cx="14" cy="14" r="12.5" fill="var(--c5-tint)"/>
+      <!-- Uniformed professional bust -->
+      <path d="M5.8 23.8c1-4.8 4-7 8.2-7s7.2 2.2 8.2 7z" fill="var(--c4-ink)"/>
+      <polygon points="14,17.2 12.2,23.5 15.8,23.5" fill="var(--c5-soft)"/>
+      <circle cx="14" cy="12.2" r="4" fill="#F2B892"/>
+      <!-- Cap -->
+      <path d="M9.6 10.6c.4-2.8 2.1-4.4 4.4-4.4s4 1.6 4.4 4.4z" fill="var(--c4-ink)"/>
+      <rect x="8.8" y="9.8" width="10.4" height="1.8" rx="0.8" fill="var(--ink-primary)"/>
+      <circle cx="14" cy="8.2" r="1" fill="var(--c1-tint)"/>
+    </svg>
+    <div class="box q3-f4" data-edit="1">行业背景类别</div>
+
+    <!-- Right side: Sample -> Random Forest (3 trees) -> Rose block arrow -> Differential evaluation -->
+    <div class="box q3-sample" data-edit="1">样本集</div>
+
+    <svg class="overlay-svg above" viewBox="0 0 385 255" xmlns="http://www.w3.org/2000/svg">
+      <!-- Root slate circle below Sample -->
+      <circle cx="280" cy="57" r="8.2" fill="var(--c6)"/>
+
+      <!-- 3 crisp black fan-out arrows with open V arrowheads -->
+      <line x1="272.5" y1="60.5" x2="219" y2="87.5" stroke="var(--ink-primary)" stroke-width="1.2"/>
+      <polyline points="225.5,87.8 218.5,87.8 222.2,82.2" fill="none" stroke="var(--ink-primary)" stroke-width="1.15" stroke-linecap="round" stroke-linejoin="round"/>
+
+      <line x1="280" y1="65.2" x2="280" y2="86" stroke="var(--ink-primary)" stroke-width="1.2"/>
+      <polyline points="276.5,80.5 280,86.5 283.5,80.5" fill="none" stroke="var(--ink-primary)" stroke-width="1.15" stroke-linecap="round" stroke-linejoin="round"/>
+
+      <line x1="287.5" y1="60.5" x2="341" y2="87.5" stroke="var(--ink-primary)" stroke-width="1.2"/>
+      <polyline points="337.8,82.2 341.5,87.8 334.5,87.8" fill="none" stroke="var(--ink-primary)" stroke-width="1.15" stroke-linecap="round" stroke-linejoin="round"/>
+
+      <!-- Tree 1 (cx=216) -->
+      <g stroke="var(--ink-muted)" stroke-width="1">
+        <line x1="216" y1="94" x2="203" y2="111"/>
+        <line x1="216" y1="94" x2="229" y2="111"/>
+        <line x1="203" y1="111" x2="196" y2="127"/>
+        <line x1="203" y1="111" x2="210" y2="127"/>
+        <line x1="229" y1="111" x2="222" y2="127"/>
+        <line x1="229" y1="111" x2="236" y2="127"/>
+      </g>
+      <circle cx="216" cy="94" r="4.6" fill="var(--c2-tint)"/>
+      <circle cx="203" cy="111" r="4.6" fill="var(--c2-tint)"/>
+      <circle cx="229" cy="111" r="4.6" fill="var(--ink-muted)"/>
+      <circle cx="196" cy="127" r="4.4" fill="var(--ink-muted)"/>
+      <circle cx="210" cy="127" r="4.4" fill="var(--c2-tint)"/>
+      <circle cx="222" cy="127" r="4.4" fill="var(--ink-muted)"/>
+      <circle cx="236" cy="127" r="4.4" fill="var(--ink-muted)"/>
+
+      <!-- Tree 2 (cx=280) -->
+      <g stroke="var(--ink-muted)" stroke-width="1">
+        <line x1="280" y1="94" x2="267" y2="111"/>
+        <line x1="280" y1="94" x2="293" y2="111"/>
+        <line x1="267" y1="111" x2="260" y2="127"/>
+        <line x1="267" y1="111" x2="274" y2="127"/>
+        <line x1="293" y1="111" x2="286" y2="127"/>
+        <line x1="293" y1="111" x2="300" y2="127"/>
+      </g>
+      <circle cx="280" cy="94" r="4.6" fill="var(--c2-tint)"/>
+      <circle cx="267" cy="111" r="4.6" fill="var(--ink-muted)"/>
+      <circle cx="293" cy="111" r="4.6" fill="var(--c2-tint)"/>
+      <circle cx="260" cy="127" r="4.4" fill="var(--ink-muted)"/>
+      <circle cx="274" cy="127" r="4.4" fill="var(--ink-muted)"/>
+      <circle cx="286" cy="127" r="4.4" fill="var(--ink-muted)"/>
+      <circle cx="300" cy="127" r="4.4" fill="var(--c2-tint)"/>
+
+      <!-- Tree 3 (cx=344) -->
+      <g stroke="var(--ink-muted)" stroke-width="1">
+        <line x1="344" y1="94" x2="331" y2="111"/>
+        <line x1="344" y1="94" x2="357" y2="111"/>
+        <line x1="331" y1="111" x2="324" y2="127"/>
+        <line x1="331" y1="111" x2="338" y2="127"/>
+        <line x1="357" y1="111" x2="350" y2="127"/>
+        <line x1="357" y1="111" x2="364" y2="127"/>
+      </g>
+      <circle cx="344" cy="94" r="4.6" fill="var(--c2-tint)"/>
+      <circle cx="331" cy="111" r="4.6" fill="var(--c2-tint)"/>
+      <circle cx="357" cy="111" r="4.6" fill="var(--ink-muted)"/>
+      <circle cx="324" cy="127" r="4.4" fill="var(--ink-muted)"/>
+      <circle cx="338" cy="127" r="4.4" fill="var(--ink-muted)"/>
+      <circle cx="350" cy="127" r="4.4" fill="var(--ink-muted)"/>
+      <circle cx="364" cy="127" r="4.4" fill="var(--ink-muted)"/>
+
+      <!-- Soft rose-pink downward block arrow -->
+      <polygon points="272,133 288,133 288,143 296,143 280,153 264,143 272,143" fill="var(--c3-tint)"/>
+    </svg>
+
+    <div class="box q3-eval" data-edit="1">差异化<br/>归因评估</div>
+
+    <div class="q-title">
+      <div class="q-title-main" data-edit="1">任务三：影响因素量化归因</div>
+      <div class="q-title-sub" data-edit="1">（随机森林回归 + SHAP）</div>
+    </div>
+  </div>
+
+  <!-- ==================== QUADRANT 4: MECHANISM OPTIMIZATION ==================== -->
+  <div class="quad q4">
+    <svg class="quad-frame" viewBox="0 0 385 255" xmlns="http://www.w3.org/2000/svg">
+      <rect x="0.8" y="0.8" width="383.4" height="253.4" fill="none" stroke="var(--grid-line)" stroke-width="1.6" stroke-dasharray="7.5,4.5"/>
+    </svg>
+
+    <div class="box q4-top" data-edit="1">多目标动态均衡融合机制</div>
+
+    <!-- Crisp black-outlined hollow downward block arrow + crisp dashed rectangle for subtitle -->
+    <svg class="overlay-svg above" viewBox="0 0 385 255" xmlns="http://www.w3.org/2000/svg">
+      <polygon points="188,42 202,42 202,50 209,50 195,59 181,50 188,50"
+               fill="var(--c4-soft)" stroke="var(--ink-primary)" stroke-width="1.15" stroke-linejoin="miter"/>
+      <rect x="44" y="60" width="302" height="31" fill="none"
+            stroke="var(--ink-primary)" stroke-width="1.1" stroke-dasharray="6,3.5"/>
+    </svg>
+
+    <div class="box q4-sub" data-edit="1">抑制系统偏差 · 保持竞争悬念</div>
+
+    <div class="box q4-dim-l" data-edit="1">专业性维度</div>
+    <div class="box q4-dim-r" data-edit="1">参与度维度</div>
+
+    <!-- Central Balance Scale matching original curved dark-bronze yoke & golden pans -->
+    <svg style="position:absolute; left:152px; top:94px; z-index:3;" width="81" height="72" viewBox="0 0 81 72" xmlns="http://www.w3.org/2000/svg">
+      <!-- Top finial ring -->
+      <circle cx="40.5" cy="6.5" r="3" fill="none" stroke="var(--c1-ink)" stroke-width="1.6"/>
+      <!-- Arched bronze balance beam -->
+      <path d="M12 19.5 Q40.5 7 69 19.5" fill="none" stroke="var(--c1-ink)" stroke-width="3.2" stroke-linecap="round"/>
+      <circle cx="12" cy="19.5" r="2.2" fill="var(--c1-ink)"/>
+      <circle cx="69" cy="19.5" r="2.2" fill="var(--c1-ink)"/>
+      <!-- Tapered central column -->
+      <path d="M38.8 12.5 L42.2 12.5 L43.4 55 L37.6 55 Z" fill="var(--c1-ink)"/>
+      <!-- Stepped bronze pedestal base -->
+      <path d="M30 56 Q40.5 52 51 56 L54 63 L27 63 Z" fill="var(--c1-ink)"/>
+      <rect x="24" y="63" width="33" height="4.5" rx="1.2" fill="#4A2912"/>
+      <!-- Left suspension cords & golden pan -->
+      <line x1="12" y1="19.5" x2="3.5" y2="47" stroke="var(--c1-ink)" stroke-width="1.2"/>
+      <line x1="12" y1="19.5" x2="20.5" y2="47" stroke="var(--c1-ink)" stroke-width="1.2"/>
+      <path d="M1.5 47 H22.5 C21.5 53 17.5 56 12 56 C6.5 56 2.5 53 1.5 47 Z"
+            fill="var(--c1)" stroke="var(--c1-ink)" stroke-width="1.2"/>
+      <line x1="1.5" y1="47" x2="22.5" y2="47" stroke="var(--c1-ink)" stroke-width="1.5"/>
+      <!-- Right suspension cords & golden pan -->
+      <line x1="69" y1="19.5" x2="60.5" y2="47" stroke="var(--c1-ink)" stroke-width="1.2"/>
+      <line x1="69" y1="19.5" x2="77.5" y2="47" stroke="var(--c1-ink)" stroke-width="1.2"/>
+      <path d="M58.5 47 H79.5 C78.5 53 74.5 56 69 56 C63.5 56 59.5 53 58.5 47 Z"
+            fill="var(--c1)" stroke="var(--c1-ink)" stroke-width="1.2"/>
+      <line x1="58.5" y1="47" x2="79.5" y2="47" stroke="var(--c1-ink)" stroke-width="1.5"/>
+    </svg>
+
+    <!-- Left illustration: 3 judges holding round numbered paddles (3, 5, 4 drawn as vector paths) -->
+    <svg style="position:absolute; left:22px; top:146px; z-index:4;" width="124" height="58" viewBox="0 0 124 58" xmlns="http://www.w3.org/2000/svg">
+      <!-- Judge 1 (Left, blonde hair, warm ochre jacket, paddle '3') -->
+      <line x1="11" y1="26" x2="11" y2="39" stroke="#C58B43" stroke-width="2"/>
+      <circle cx="11" cy="20" r="6.5" fill="#FFF7D6" stroke="var(--c1)" stroke-width="1.4"/>
+      <!-- Vector numeral '3' -->
+      <path d="M9.2 17.5h3.4l-1.9 2.2c1.4.1 2.2.9 2.2 2s-.9 1.9-2.2 1.9c-.8 0-1.5-.3-1.9-.9" fill="none" stroke="var(--c1-ink)" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/>
+      <!-- Woman hair, head, outfit -->
+      <path d="M21 29c0-4.2 3.2-6.8 7-6.8s7 2.6 7 6.8v7H21z" fill="#E6B966"/>
+      <circle cx="28" cy="30" r="5" fill="#F5C39C"/>
+      <path d="M18 56l2-14c.4-2.5 3.4-4 8-4s7.6 1.5 8 4l2 14z" fill="#E5A248"/>
+      <path d="M18 46l-6.5-6.5" stroke="#E5A248" stroke-width="3.2" stroke-linecap="round"/>
+
+      <!-- Judge 2 (Middle, dark hair, light-blue shirt & dark tie, raised paddle '5') -->
+      <line x1="47" y1="16" x2="47" y2="34" stroke="#C58B43" stroke-width="2"/>
+      <circle cx="47" cy="10" r="6.8" fill="#FFF7D6" stroke="var(--c1)" stroke-width="1.4"/>
+      <!-- Vector numeral '5' -->
+      <path d="M49.2 7.3h-3.6l-.3 2.5c.6-.4 1.3-.5 2-.4 1.2.2 2 1 2 2.2s-1 2.1-2.3 2.1c-.9 0-1.6-.4-2-1" fill="none" stroke="var(--c1-ink)" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/>
+      <!-- Man head, dark hair, blue shirt -->
+      <circle cx="63" cy="29" r="5.3" fill="#F5C39C"/>
+      <path d="M57.8 27.8c.5-3.4 2.8-5.1 5.4-5.1 2.8 0 4.8 1.8 5.1 4.6-2-.8-4.2-1.1-6.5-.8-1.4.2-2.7.7-4 1.3z" fill="#2A2A2E"/>
+      <path d="M53 56l1.5-14.5c.4-2.8 3.6-4.5 8.5-4.5s8.1 1.7 8.5 4.5L73 56z" fill="#639CE2"/>
+      <polygon points="63,37.5 61.2,48 63,51.5 64.8,48" fill="#243554"/>
+      <path d="M54 44l-6.5-10" stroke="#639CE2" stroke-width="3.6" stroke-linecap="round"/>
+
+      <!-- Judge 3 (Right, brown hair, dark jacket & red tie, paddle '4') -->
+      <line x1="81" y1="20" x2="81" y2="36" stroke="#C58B43" stroke-width="2"/>
+      <circle cx="81" cy="14" r="6.8" fill="#FFF7D6" stroke="var(--c1)" stroke-width="1.4"/>
+      <!-- Vector numeral '4' -->
+      <path d="M82.4 17.4v-6.4l-3.4 4.4h4.5" fill="none" stroke="var(--c1-ink)" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/>
+      <!-- Man head, suit, red tie -->
+      <circle cx="99" cy="29.5" r="5.2" fill="#F5C39C"/>
+      <path d="M93.8 28.5c.4-3.3 2.5-5 5.2-5s4.8 1.7 5.2 5c-1.8-.9-3.6-1.2-5.2-1.2s-3.4.3-5.2 1.2z" fill="#6A4532"/>
+      <path d="M88.5 56l1.8-14.5c.5-2.6 3.6-4.2 8.7-4.2s8.2 1.6 8.7 4.2l1.8 14.5z" fill="#525D70"/>
+      <polygon points="99,37.5 96,46 102,46" fill="var(--canvas-bg)"/>
+      <polygon points="99,38 97.6,47.5 99,50 100.4,47.5" fill="var(--c3-ink)"/>
+      <path d="M90 44l-8.5-8" stroke="#525D70" stroke-width="3.6" stroke-linecap="round"/>
+      <!-- Desk surface edge -->
+      <rect x="14" y="53" width="98" height="4" rx="1.5" fill="#D5734E" opacity="0.85"/>
+    </svg>
+
+    <!-- Right illustration: Cheering crowd with raised clapping hands & colorful confetti streamers -->
+    <svg style="position:absolute; left:236px; top:149px; z-index:4;" width="132" height="55" viewBox="0 0 132 55" xmlns="http://www.w3.org/2000/svg">
+      <!-- Confetti dots & wavy streamers -->
+      <path d="M12 14q4-5 8-2" fill="none" stroke="var(--c5)" stroke-width="1.6" stroke-linecap="round"/>
+      <path d="M34 6q5-4 8 2" fill="none" stroke="#E56B6F" stroke-width="1.6" stroke-linecap="round"/>
+      <path d="M62 4q4 5 9 1" fill="none" stroke="var(--c1)" stroke-width="1.6" stroke-linecap="round"/>
+      <path d="M89 8q5-5 8 1" fill="none" stroke="#8C6FD1" stroke-width="1.6" stroke-linecap="round"/>
+      <path d="M112 11q4-4 8 1" fill="none" stroke="var(--c2-tint)" stroke-width="1.6" stroke-linecap="round"/>
+      <circle cx="24" cy="18" r="1.9" fill="var(--c1)"/>
+      <circle cx="48" cy="12" r="2" fill="var(--c5)"/>
+      <circle cx="78" cy="11" r="1.9" fill="#E55B65"/>
+      <circle cx="104" cy="17" r="2" fill="var(--c1)"/>
+      <rect x="55" y="16" width="4" height="4" transform="rotate(24 57 18)" fill="#9370DB"/>
+      <rect x="28" y="9" width="3.8" height="3.8" transform="rotate(-18 30 11)" fill="var(--c2-tint)"/>
+      <rect x="94" y="15" width="3.8" height="3.8" transform="rotate(18 96 17)" fill="var(--c5)"/>
+
+      <!-- Left cheering figure (coral-peach raised clapping hands + teal shirt) -->
+      <path d="M17 37L11 24c-.5-1.2.4-2.5 1.7-2.2l3.8 1.2L22 35" fill="#F4B694"/>
+      <path d="M32 37L38 24c.5-1.2-.4-2.5-1.7-2.2l-3.8 1.2L27 35" fill="#F4B694"/>
+      <path d="M14 54l3-15c.6-2.5 3.4-4 7.5-4s6.9 1.5 7.5 4l3 15z" fill="#2A9AB0"/>
+      <circle cx="24.5" cy="30" r="4.8" fill="#F4B694"/>
+
+      <!-- Center cheering figure (bright coral-red shirt + joyful clapping hands) -->
+      <path d="M56 33L48 18c-.7-1.4.4-2.9 1.9-2.5l4.6 1.5L62 31" fill="#F7C2A2"/>
+      <path d="M74 33L82 18c.7-1.4-.4-2.9-1.9-2.5l-4.6 1.5L68 31" fill="#F7C2A2"/>
+      <path d="M50 54l3.5-17c.8-3 4.2-4.8 11.5-4.8s10.7 1.8 11.5 4.8L80 54z" fill="#E34C56"/>
+      <circle cx="65" cy="27" r="5.4" fill="#F7C2A2"/>
+
+      <!-- Right cheering figure (warm amber-gold shirt + raised cheering hands) -->
+      <path d="M97 37L91 24c-.5-1.2.4-2.5 1.7-2.2l3.8 1.2L102 35" fill="#F4B694"/>
+      <path d="M112 37L118 24c.5-1.2-.4-2.5-1.7-2.2l-3.8 1.2L107 35" fill="#F4B694"/>
+      <path d="M94 54l3-15c.6-2.5 3.4-4 7.5-4s6.9 1.5 7.5 4l3 15z" fill="#F0AA3E"/>
+      <circle cx="104.5" cy="30" r="4.8" fill="#F4B694"/>
+    </svg>
+
+    <div class="q-title">
+      <div class="q-title-main" data-edit="1">任务四：优化机制设计与平衡</div>
+      <div class="q-title-sub" data-edit="1">（综合优化方案）</div>
+    </div>
+  </div>
+
+  <!-- ==================== CENTER OVERLAPPING BADGE (Borderless pale-cyan circle + protruding golden star) ==================== -->
+  <div class="center-hub">
+    <svg width="92" height="100" viewBox="0 0 92 100" xmlns="http://www.w3.org/2000/svg">
+      <!-- Borderless soft pale-cyan circle centered on grid intersection -->
+      <circle cx="46" cy="57" r="37" fill="var(--c5-soft)"/>
+
+      <!-- Left dynamic celebrating figure (gold tunic + navy legs reaching up-right) -->
+      <circle cx="29" cy="48" r="3.4" fill="#F2BE96"/>
+      <path d="M26.5 46.2c1-1.6 3.5-1.6 4.5 0" fill="#5D3A24"/>
+      <!-- Raised arms toward star -->
+      <path d="M32 52l10.5-13.5M27 54l-5.5-5.5" stroke="#F2BE96" stroke-width="2.3" stroke-linecap="round"/>
+      <!-- Golden tunic/dress -->
+      <path d="M29 52.5l5.5 2.5-3.2 12.5-8-2.5z" fill="var(--c1-tint)" stroke="var(--c1)" stroke-width="0.6"/>
+      <!-- Dynamic blue legs -->
+      <path d="M25 65l-8 14.5M29.5 66.5l1.5 14.5" stroke="var(--c4-ink)" stroke-width="2.7" stroke-linecap="round"/>
+
+      <!-- Right dynamic celebrating figure (light-blue top + dark navy trousers reaching up-left) -->
+      <circle cx="62" cy="47" r="3.5" fill="#F2BE96"/>
+      <path d="M59.5 45c1-1.7 3.8-1.7 4.8.2" fill="#2A2F42"/>
+      <!-- Raised arms toward star -->
+      <path d="M58 51l-9.5-12.5M64 53l5 4" stroke="var(--c4-tint)" stroke-width="2.6" stroke-linecap="round"/>
+      <!-- Shirt torso -->
+      <path d="M56.5 51l7 1.5-2.5 13-6.8-1.5z" fill="#8FB8E8" stroke="var(--c4)" stroke-width="0.6"/>
+      <!-- Dynamic navy trousers -->
+      <path d="M56 64.5l-4.5 16M60.5 65l9.5 14.5" stroke="var(--c4-ink)" stroke-width="3" stroke-linecap="round"/>
+
+      <!-- Pedestal handle held by both figures -->
+      <rect x="41" y="36" width="10" height="3.2" rx="1" fill="var(--c1)" stroke="var(--c1-ink)" stroke-width="0.75"/>
+      <rect x="44.5" y="31" width="3" height="5.5" fill="var(--c1)" stroke="var(--c1-ink)" stroke-width="0.7"/>
+
+      <!-- Big bright golden 5-pointed star protruding above the cyan circle -->
+      <polygon points="46,3 51.2,15.2 64.5,16.2 54.2,24.8 57.4,37.8 46,30.8 34.6,37.8 37.8,24.8 27.5,16.2 40.8,15.2"
+               fill="var(--c1-tint)" stroke="var(--c1-ink)" stroke-width="1" stroke-linejoin="round"/>
+      <!-- Subtle golden shine facet inside star -->
+      <polygon points="46,8 49.4,16 58.2,16.8 51.4,22.6 53.5,31.2 46,26.6" fill="#FFE680" opacity="0.52"/>
+    </svg>
+  </div>
+
+</div>
+</body>
+</html>

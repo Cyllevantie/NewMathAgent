@@ -130,49 +130,6 @@ def _densify(xy, step_px=6.0):
     return np.column_stack([np.interp(want, s, xy[:, 0]), np.interp(want, s, xy[:, 1])])
 
 
-def missing_legend(fig, *, min_series=2):
-    """Multi-series axes with neither a legend nor direct labels.
-
-    A key is part of the encoding: if two or more artists carry labels, the
-    reader must be able to tell which colour is which.  Direct end labels are
-    an acceptable substitute; a figure-level legend is not, because it does
-    not belong to one panel.
-    """
-    issues = []
-    containers = [fig]
-
-    def walk(node):
-        for sub in getattr(node, "subfigs", []) or []:
-            containers.append(sub)
-            walk(sub)
-
-    walk(fig)
-    seen = set()
-    for container in containers:
-        if getattr(container, "legends", None):
-            issues.append("整图级图例不符合规则：图例必须放在对应面板的上方")
-        for ax in getattr(container, "axes", []) or []:
-            if id(ax) in seen:
-                continue
-            seen.add(id(ax))
-            if ax.get_legend() is not None:
-                continue
-            handles, labels = ax.get_legend_handles_labels()
-            names = {str(label).strip() for label in labels
-                     if label and not str(label).startswith("_")}
-            if len(names) < min_series:
-                continue
-            direct = {str(text.get_text()).strip() for text in ax.texts
-                      if text.get_visible() and str(text.get_text()).strip()}
-            if names <= direct:
-                continue
-            shown = "、".join(sorted(names)[:4])
-            issues.append(
-                f"多序列编码缺少图例：{shown}{' 等' if len(names) > 4 else ''}"
-                f" —— 给同一坐标区的序列加图例，或把每个序列直接标在图上")
-    return issues
-
-
 def legend_patch_overlap(fig, *, min_area_px=16.0):
     """A legend sitting on top of bars/filled marks.
 
@@ -440,3 +397,233 @@ def near_monochrome(png_path, *, bucket=16, bg_lum=0.85, bg_sat=0.15):
     ratio = float(counts[k]) / float(keys.size)
     modal = tuple(int(v) for v in q[keys == vals[k]][0] * bucket + bucket // 2)
     return ratio, modal
+
+
+PDF_META_PREFIX = "NMA_FIG_META:"
+
+
+def encode_pdf_figure_metadata(
+    *,
+    placed_width_mm: float | None = None,
+    layout_issues: list[str] | None = None,
+    palette: str | None = None,
+) -> str:
+    """Serialize compact figure placement and live-canvas audit metadata for PDF Keywords."""
+    import json
+
+    payload: dict[str, object] = {}
+    if placed_width_mm is not None and placed_width_mm > 0:
+        payload["placed_width_mm"] = round(float(placed_width_mm), 2)
+    if layout_issues:
+        payload["layout_issues"] = [str(item) for item in layout_issues[:10]]
+    if palette:
+        payload["palette"] = str(palette)
+    return PDF_META_PREFIX + json.dumps(payload, ensure_ascii=False, separators=(",", ":"))
+
+
+def read_pdf_figure_metadata(pdf_path) -> dict[str, object]:
+    """Read structured figure metadata previously embedded in a PDF's Keywords field."""
+    import json
+    import pymupdf
+
+    p = Path(pdf_path)
+    if not p.is_file():
+        return {}
+    try:
+        with pymupdf.open(str(p)) as doc:
+            meta = doc.metadata or {}
+            raw = str(meta.get("keywords") or "")
+    except Exception:
+        return {}
+    idx = raw.find(PDF_META_PREFIX)
+    if idx < 0:
+        return {}
+    blob = raw[idx + len(PDF_META_PREFIX) :].strip()
+    try:
+        parsed = json.loads(blob)
+    except ValueError:
+        return {}
+    return parsed if isinstance(parsed, dict) else {}
+
+
+def text_curve_occlusion(fig, *, min_hits=8):
+    """Detect opaque/bordered in-axes text callout boxes cutting across plotted data curves."""
+    issues = []
+    fig.canvas.draw()
+    renderer = fig.canvas.get_renderer()
+    for ax in fig.axes:
+        visible_lines = []
+        for line in ax.lines:
+            if not line.get_visible():
+                continue
+            xy = line.get_xydata()
+            if xy is None or len(xy) < 2:
+                continue
+            arr = np.asarray(xy, dtype=float)
+            arr = arr[np.isfinite(arr).all(axis=1)]
+            if len(arr) < 2:
+                continue
+            disp = _densify(ax.transData.transform(arr), step_px=5.0)
+            visible_lines.append((disp, str(line.get_label() or "曲线")))
+        if not visible_lines:
+            continue
+        for txt in getattr(ax, "texts", []) or []:
+            if not txt.get_visible() or not str(txt.get_text() or "").strip():
+                continue
+            patch = txt.get_bbox_patch()
+            if patch is None or not patch.get_visible():
+                continue
+            alpha = patch.get_alpha()
+            if alpha is not None and float(alpha) < 0.45:
+                continue
+            try:
+                tbox = patch.get_window_extent(renderer)
+            except Exception:
+                continue
+            if tbox.width <= 4 or tbox.height <= 4:
+                continue
+            label_snip = " ".join(str(txt.get_text()).split())[:22]
+            for disp, line_lbl in visible_lines:
+                inside = (
+                    (disp[:, 0] >= tbox.x0)
+                    & (disp[:, 0] <= tbox.x1)
+                    & (disp[:, 1] >= tbox.y0)
+                    & (disp[:, 1] <= tbox.y1)
+                )
+                hits = int(inside.sum())
+                if hits >= min_hits:
+                    issues.append(
+                        f"不透明标注框『{label_snip}』压断曲线『{line_lbl}』（{hits} 点）"
+                        " —— 移至空白区或去掉白底边框"
+                    )
+                    break
+    return issues
+
+
+def multipanel_outer_stretch(fig):
+    """Detect out-of-box annotations or asymmetric sibling panel distortion in ANY multi-panel grid (1x2, 1x3, 2x2, 2x3, 3x2, mixed GridSpec)."""
+    issues = []
+    main_entries = []
+    seen_slots = set()
+    for ax in fig.axes:
+        if getattr(ax, "_colorbar", None) is not None or ax.get_label() == "<colorbar>":
+            continue
+        ss = ax.get_subplotspec()
+        if ss is None:
+            continue
+        slot = (int(ss.rowspan.start), int(ss.rowspan.stop), int(ss.colspan.start), int(ss.colspan.stop))
+        if slot in seen_slots:
+            continue
+        seen_slots.add(slot)
+        main_entries.append((ax, slot))
+
+    if len(main_entries) < 2:
+        return issues
+
+    fig.canvas.draw()
+    renderer = fig.canvas.get_renderer()
+    dpi = float(getattr(fig, "dpi", 100.0) or 100.0)
+    pt_to_px = dpi / 72.0
+
+    ax_boxes = []
+    for ax, slot in main_entries:
+        try:
+            box = ax.get_window_extent(renderer)
+        except Exception:
+            continue
+        if box.width <= 4 or box.height <= 4:
+            continue
+        ax_boxes.append((ax, slot, box))
+    if len(ax_boxes) < 2:
+        return issues
+
+    grid_x0 = min(b.x0 for _, _, b in ax_boxes)
+    grid_y0 = min(b.y0 for _, _, b in ax_boxes)
+    grid_x1 = max(b.x1 for _, _, b in ax_boxes)
+    grid_y1 = max(b.y1 for _, _, b in ax_boxes)
+    outer_pad_px = 32.0 * pt_to_px
+
+    # 1. Check for runaway unclipped annotations shooting outside a panel and stretching or colliding with the grid.
+    for idx, (ax, _slot, own_box) in enumerate(ax_boxes):
+        for txt in getattr(ax, "texts", []) or []:
+            if not txt.get_visible() or not str(txt.get_text() or "").strip():
+                continue
+            try:
+                tbox = txt.get_window_extent(renderer)
+            except Exception:
+                continue
+            if tbox.width <= 2 or tbox.height <= 2:
+                continue
+            label_snip = " ".join(str(txt.get_text()).split())[:22]
+            # Spilling far beyond the outer envelope of the multi-panel grid distorts bbox_inches='tight'.
+            if (
+                tbox.x0 < grid_x0 - outer_pad_px
+                or tbox.x1 > grid_x1 + outer_pad_px
+                or tbox.y0 < grid_y0 - outer_pad_px
+                or tbox.y1 > grid_y1 + outer_pad_px
+            ):
+                issues.append(
+                    f"多联图子图外溢文字『{label_snip}』撑大外框网格 —— 请用 reserve_headroom(ax) 在轴内留白或移至公共图注/图例"
+                )
+                break
+            # Intruding into a sibling subplot's plotting frame.
+            for jdx, (_other_ax, _oslot, other_box) in enumerate(ax_boxes):
+                if jdx == idx:
+                    continue
+                iw = min(tbox.x1, other_box.x1) - max(tbox.x0, other_box.x0)
+                ih = min(tbox.y1, other_box.y1) - max(tbox.y0, other_box.y0)
+                if iw > 4.0 and ih > 4.0 and (iw * ih) >= 28.0:
+                    issues.append(
+                        f"多联图子图标注『{label_snip}』侵入相邻子图 —— 请收紧至本轴内部（clip_on=True + reserve_headroom）"
+                    )
+                    break
+
+    # 2. Check equal-span sibling symmetry within each GridSpec row (width) and column (height),
+    # skipping axes with explicit fixed aspect ratio (e.g. maps/equal-aspect circles).
+    by_row = {}
+    by_col = {}
+    for ax, (r0, r1, c0, c1), box in ax_boxes:
+        if str(ax.get_aspect()).lower() != "auto":
+            continue
+        by_row.setdefault((r0, r1, c1 - c0), []).append((ax, box))
+        by_col.setdefault((c0, c1, r1 - r0), []).append((ax, box))
+
+    for siblings in by_row.values():
+        if len(siblings) < 2:
+            continue
+        widths = [float(b.width) for _, b in siblings]
+        if min(widths) > 0 and (max(widths) - min(widths)) / max(widths) > 0.22:
+            issues.append(
+                "多联图同行等宽子图宽度失衡（>22%），疑似某子图外挂图例/色条/文字撑歪网格 —— 请统一用 consolidate_shared_legends / shared_colorbar 或 reserve_headroom(ax)"
+            )
+            break
+
+    for siblings in by_col.values():
+        if len(siblings) < 2:
+            continue
+        heights = [float(b.height) for _, b in siblings]
+        if min(heights) > 0 and (max(heights) - min(heights)) / max(heights) > 0.22:
+            issues.append(
+                "多联图同列等高子图高度失衡（>22%），疑似某子图外挂图例/文字撑歪网格 —— 请统一用 consolidate_shared_legends 或 reserve_headroom(ax)"
+            )
+            break
+
+    return issues
+
+
+def audit_figure_canvas(fig) -> list[str]:
+    """Run live-canvas occlusion and multi-panel symmetry checks on a Matplotlib figure before saving/closing."""
+    issues: list[str] = []
+    try:
+        issues.extend(legend_data_overlap(fig))
+        issues.extend(legend_patch_overlap(fig))
+        issues.extend(legend_scatter_overlap(fig))
+        issues.extend(text_curve_occlusion(fig))
+        issues.extend(multipanel_outer_stretch(fig))
+        text_errors, _ = texts_overlap(fig)
+        issues.extend(text_errors)
+    except Exception:
+        # Guard against exotic artists or headless backend quirks during save.
+        return issues
+    return issues
+

@@ -1,0 +1,451 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>总体技术流程图</title>
+<style>
+html, body { margin: 0; padding: 0; background: var(--canvas-bg, #ffffff); }
+body { -webkit-font-smoothing: antialiased; text-rendering: geometricPrecision; }
+.fig { position: relative; overflow: hidden; background: var(--canvas-bg, #ffffff); box-sizing: border-box; line-height: 1.22; color: var(--ink-primary, #1e293b); font-family: "Lexend", "Microsoft YaHei", "PingFang SC", "Noto Sans CJK SC", sans-serif; }
+.fig *, .fig *::before, .fig *::after { box-sizing: border-box; }
+.fig img { display: block; }
+.fig .svg-layer { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; overflow: visible; }
+.slot { display: inline; }
+.katex { font-size: 1em; }
+.katex-display { margin: 0; }
+</style>
+<link rel="stylesheet" href="/api/figures/html-assets/katex/katex.min.css">
+<style>
+  
+  .fig {
+    width: 1266px;
+    height: 1268px;
+    display: grid;
+    grid-template-columns: 27px 1px 3px 5px 26px 31px 3px 1px 3px 2px 2px 3px 4px 2px 4px 2px 27px 2px 8px 24px 10px 12px 1px 4px 13px 3px 1px 5px 5px 3px 8px 16px 20px 6px 12px 1px 5px 1px 10px 5px 11px 8px 1px 3px 8px 1px 7px 5px 16px 19px 7px 5px 11px 6px 5px 5px 8px 2px 4px 3px 5px 1px 2px 1px 2px 4px 3px 4px 2px 1px 4px 3px 24px 7px 13px 8px 13px 20px 2px 4px 4px 1px 5px 1px 49px 3px 1px 17px 34px 5px 3px 5px 8px 1px 2px 4px 3px 4px 1px 1px 5px 15px 2px 8px 13px 10px 11px 3px 4px 4px 2px 6px 3px 3px 16px 1px 1px 3px 25px 1px 5px 2px 12px 11px 7px 4px 5px 30px 3px 1px 1px 14px 1px 1px 8px 11px 10px 1px 9px 1px 16px 3px 7px 11px 11px 1px 6px 4px 7px 2px 2px 12px 9px 13px 7px 8px 12px 4px 11px 39px 31px 1px 10px 2px 2px 1px 3px 27px;
+    grid-template-rows: 15px 33px 16px 24px 7px 6px 2px 34px 1px 10px 11px 15px 11px 10px 1px 7px 8px 21px 9px 2px 6px 29px 1px 1px 30px 32px 19px 26px 18px 1px 1px 1px 3px 53px 1px 1px 1px 5px 20px 10px 5px 1px 18px 7px 2px 18px 24px 3px 4px 1px 2px 6px 24px 2px 4px 4px 1px 4px 1px 3px 67px 6px 1px 1px 7px 6px 9px 1px 11px 4px 3px 2px 41px 2px 3px 2px 1px 4px 2px 22px 25px 1px 8px 1px 1px 5px 2px 1px 3px 34px 2px 19px 3px 1px 5px 33px 1px 2px 2px 1px 11px 6px 5px 6px 33px 1px 1px 1px 6px 4px 3px 11px 2px 1px 15px 3px 3px 9px 6px 7px 47px 6px 12px 3px 2px 1px 33px 7px 4px 15px 5px 5px 13px;
+    background: var(--canvas-bg, #ffffff);
+    font-family: "Microsoft YaHei", "SimHei", "DengXian", sans-serif;
+    color: var(--ink-primary, #1e293b);
+  }
+  .fig > div { position: relative; z-index: 1; }
+
+  .nd {
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    text-align: center; white-space: nowrap;
+    border-radius: 5px;
+    font-weight: 700; line-height: 1.2;
+    box-sizing: border-box;
+    padding: 0 2px;
+  }
+  .nd .slot { display: inline; }
+  .ln { display: block; white-space: nowrap; }
+  .math { display: inline; white-space: nowrap; }
+  .katex { font-weight: 400; }
+
+  /* title bars */
+  .tbar {
+    display: flex; align-items: center; justify-content: center;
+    background: var(--c1-ink, #071E5C); color: #ffffff; font-weight: 700; white-space: nowrap;
+    border-radius: 4px;
+  }
+  .main-title { font-size: 26px; letter-spacing: 0.3px; }
+  .q1t { font-size: 16.6px; }
+  .q2t { font-size: 16.85px; }
+  .q3t { font-size: 17.6px; }
+  .q4t { font-size: 17.4px; }
+
+  /* top headings */
+  .hd { display: flex; align-items: center; justify-content: center; font-weight: 700; white-space: nowrap; }
+  .hd1 { color: var(--c1-ink, #14236E); font-size: 14px; }
+  .hd2 { color: var(--c2, #B04F0A); font-size: 13.6px; }
+  .hd3 { color: var(--c4-ink, #0E4A18); font-size: 13.8px; }
+  .hd4 { color: var(--c1-ink, #2E1A78); font-size: 14.3px; }
+  .hd5 { color: var(--c1-ink, #0A1A78); font-size: 14px; }
+
+  /* top box styles */
+  .green-top  { background: var(--c3-soft, #EEF4E6); border: 1.8px solid var(--c3, #A0B788); }
+  .orange-top { background: var(--c2-soft, #FCEEE0); border: 1.8px solid var(--c2-tint, #EDB787); }
+  .purple-top { background: var(--c5-soft, #F1E9F5); border: 1.8px solid var(--c5, #9783B2); }
+  .blue-top   { background: var(--c1-soft, #E8EAF6); border: 1.8px solid var(--c1, #8E9DBF); }
+  .tbox { font-size: 11.8px; line-height: 17.5px; padding-top: 2px; }
+  .p1b1 { font-size: 10.9px; padding-top: 0; line-height: 17.5px; }
+  .p1b1 .ln3 { letter-spacing: -0.3px; }
+  .p1b2, .p1b3, .p1b4 { font-size: 12px; padding-top: 3px; }
+  .p3b1 { font-size: 11.05px; padding-left: 8px; }
+  .p2b3 { padding-left: 6px; }
+  .p3b2 { font-size: 11.3px; }
+  .p4b1 { padding-left: 8px; }
+  .p4b2 { font-size: 11.1px; padding-left: 8px; }
+  .p4b3 { padding-left: 11px; }
+
+  /* result bar */
+  .resbar {
+    background: var(--c1-soft, #D9E4F8); border: 1.8px solid var(--c1, #7B96CA); border-radius: 6px;
+    color: var(--c1-ink, #0A2074); font-size: 14.6px; letter-spacing: 0; padding-right: 20px; padding-top: 4px;
+  }
+
+  /* lower common node styles */
+  .green { background: var(--c3-soft, #EFF5E9); border: 1.8px solid var(--c3, #A6BB8E); }
+  .lav   { background: var(--c1-soft, #F3F1FA); border: 1.8px solid var(--c1-tint, #B2ACCC); }
+  .shap  { background: var(--c1-soft, #F3F1FA); border: 1.8px solid var(--c1-tint, #B0ABD1); }
+  .blue  { background: var(--c1-soft, #ECF0FA); border: 1.8px solid var(--c1-tint, #A2B4DA); }
+  .blue2 { background: var(--c1-soft, #ECF2FA); border: 1.8px solid var(--c1, #95A8D0); }
+  .blue3 { background: var(--c1-soft, #ECF0FA); border: 1.8px solid var(--c1-tint, #9CAED6); }
+  .pur   { background: var(--c1-soft, #F3F1FA); border: 1.8px solid var(--c1-tint, #C0B8D6); }
+  .pur2  { background: var(--c1-soft, #F2F0F9); border: 1.8px solid var(--c1-tint, #C2BBD8); }
+  .amber { background: var(--c2-soft, #FCF4E2); border: 1.8px solid var(--c2-tint, #EFCF96); }
+  .dashb { background: var(--c1-soft, #F0F4FC); border: 1.8px dashed var(--c1, #8EA5CE); }
+  .eqbox { background: var(--c1-soft, #ECF0FA); border: 1.8px solid var(--c1-tint, #A8BCE0); }
+
+  /* labels */
+  .lbl { border-radius: 6px; }
+  .lg { background: var(--c3-soft, #F0F6EA); border: 1.8px solid var(--c3, #B3C69C); color: var(--c4-ink, #1D521A); font-size: 13px; }
+  .lv { background: var(--c1-soft, #F2F0F8); border: 1.8px solid var(--c1-tint, #B2ACCC); color: var(--c1, #27357E); font-size: 10.8px; }
+  .lb { background: var(--c1-soft, #ECF0FA); border: 1.8px solid var(--c1-tint, #A2B4DA); color: var(--c1, #1B3A86); font-size: 10.8px; }
+  .lp { background: var(--c1-soft, #F2F0F8); border: 1.8px solid var(--c1-tint, #C0B8D6); color: var(--c5, #4E3673); font-size: 10.8px; }
+  .ly { background: var(--c2-soft, #FCF4E2); border: 1.8px solid var(--c2-tint, #EFCF96); color: var(--c2, #B35C0C); font-size: 14.5px; }
+
+  /* Q1 */
+  .q1l1 { line-height: 16.5px; font-size: 10.9px; padding-top: 4px; }
+  .q1l2 { line-height: 18px; font-size: 10.8px; padding-top: 3px; }
+  .q1l4 { line-height: 17.5px; font-size: 10.7px; padding-top: 4px; }
+  .q1r1 { font-size: 10.0px; line-height: 18.5px; padding-top: 1px; }
+  .q1r2 { font-size: 10.2px; padding-top: 2px; }
+  .q1r2b { font-size: 11.2px; }
+  .q1r2d { font-size: 11.3px; }
+  .q1r2e { flex-direction: row; font-size: 11.9px; gap: 0; padding: 0; padding-top: 2px; padding-left: 13px; }
+  .q1r2e .gap { display: inline-block; width: 32px; }
+  .q1shap { font-size: 11.6px; line-height: 16.5px; padding-right: 26px; }
+  .q1shap .s1 { font-size: 11.2px; }
+  .q1r3 { font-size: 11.4px; line-height: 16.4px; }
+  .q1c4 { line-height: 17.2px; padding-top: 3px; }
+  .q1c3 .lat2 { letter-spacing: -0.5px; }
+  .q1r3 .hd { color: var(--c1, #1D3A8C); display: inline; }
+  .q1r4 { font-size: 11.4px; line-height: 17.2px; padding-top: 3px; }
+  .q1d1 .ln2 { letter-spacing: -0.5px; }
+  .q1d1 { padding-top: 0; }
+
+  /* Q2 */
+  .q2lbl { font-size: 15.3px; line-height: 22px; }
+  .q2l3 { padding-bottom: 2px; }
+  .q2a { font-size: 11.0px; line-height: 17px; padding-top: 2px; }
+  .q2a3 { font-size: 11.6px; padding-top: 4px; line-height: 19px; }
+  .q2a4 { font-size: 11.3px; padding-top: 3px; line-height: 19px; }
+  .q2dash { font-size: 11.6px; line-height: 17.2px; padding-top: 4px; }
+  .q2comp { font-size: 11.1px; line-height: 18px; }
+  .q2comp .katex { font-size: 1.14em; }
+  .q2boot { font-size: 11.7px; line-height: 17px; padding-bottom: 2px; }
+  .q2arimax { font-size: 11.1px; line-height: 16.4px; }
+  .q2e1 { padding-right: 8px; padding-bottom: 2px; }
+  .q2e1 .lat2 { letter-spacing: -0.65px; }
+  .q2e1 .l6 { transform: translateX(5px); }
+  .q2e2 { font-size: 11.6px; line-height: 17.2px; padding-top: 6px; padding-right: 6px; }
+  .q2e3 { font-size: 11.6px; line-height: 19px; }
+  .q2f { font-size: 11.6px; line-height: 17px; }
+  .q2f2 { padding-bottom: 6px; }
+
+  /* Q3 */
+  .q3l1 { font-size: 13.0px; line-height: 20px; padding-bottom: 9px; }
+  .q3l2 { font-size: 14.0px; line-height: 21.5px; padding-bottom: 5px; }
+  .q3l3 { font-size: 13.0px; line-height: 21px; }
+  .q3a1 { font-size: 11.4px; line-height: 20.5px; }
+  .q3a1 .katex { font-size: 0.98em; }
+  .q3a2 { padding-left: 1px; padding-top: 4px; line-height: 18.5px; }
+  .q3a2 .ln2 { transform: translateX(4.5px); }
+  .q3a3 .lat1 { letter-spacing: -0.5px; }
+  .q3a3 { line-height: 17.5px; padding-top: 2px; }
+  .q3b1 { font-size: 11.2px; line-height: 18px; padding-bottom: 9px; }
+  .q3b1 .ln1 { transform: translateX(-19px); }
+  .q3b1 .katex { font-size: 1.06em; }
+  .q3b2 { font-size: 11.1px; line-height: 17.5px; padding-right: 11px; }
+  .q3c1 { font-size: 11.5px; line-height: 17.5px; }
+  .q3c2 { font-size: 11.2px; line-height: 16.5px; padding-top: 3px; }
+  .q3c2 .lat1 { letter-spacing: -0.25px; }
+  .q3c1a { padding-right: 32px; }
+  .q3c3 { font-size: 11.2px; line-height: 16.4px; padding-top: 2px; }
+  .q3c3 .ln1 { transform: translateX(-3.5px); }
+  .q3c3 .katex { font-size: 0.93em; }
+  .q3eq { font-size: 12px; padding-right: 6px; padding-top: 0; }
+  .q3eq .katex { font-size: 1.08em; }
+  .q3d { font-size: 11.4px; line-height: 17.6px; }
+  .q3d1 { padding-left: 0; padding-bottom: 4px; }
+  .q3d1 .ln2 { transform: translateX(4.5px); }
+  .q3d2 { padding-bottom: 4px; }
+  .q3d3 { padding-bottom: 4px; line-height: 18.2px; }
+  .q3d4 { font-size: 11.8px; line-height: 17px; }
+
+  /* Q4 */
+  .q4l1 { font-size: 12.0px; line-height: 22px; padding-bottom: 18px; }
+  .q4l3 { font-size: 13.7px; line-height: 21px; padding-bottom: 4px; }
+  .q4l2 { font-size: 13.0px; padding-bottom: 3px; }
+  .q4a1 { font-size: 10.5px; line-height: 19px; }
+  .q4a1 .katex { font-size: 1.03em; }
+  .q4a2 { font-size: 10.6px; padding-top: 2px; }
+  .q4a3 { font-size: 11.2px; }
+  .q4a4 { font-size: 11.4px; line-height: 18.5px; color: var(--c1, #1B3A86); padding-top: 9px; }
+  .q4m { font-size: 11.4px; line-height: 19px; }
+  .q4m1 { padding-bottom: 6px; }
+  .q4m3 { padding-bottom: 4px; padding-left: 4px; line-height: 17.5px; }
+  .q4m2 { font-size: 10.8px; line-height: 19.5px; padding-top: 4px; }
+  .q4m2 .katex { font-size: 0.98em; }
+  .q4m4 { font-size: 11.5px; line-height: 17.5px; }
+  .q4o { font-size: 11.6px; line-height: 20.5px; padding-top: 6px; }
+  .q4o2 { line-height: 21px; padding-top: 4px; }
+  .q4o1 { font-size: 11.7px; line-height: 19.5px; padding-top: 3px; }
+  .q4o5 { font-size: 11.4px; line-height: 18.7px; padding-top: 3px; }
+
+  /* legend */
+  .legbox { background: var(--canvas-bg, #ffffff); border: 1.5px solid var(--c1, #8D97B9); border-radius: 8px; }
+  .legtxt { display: flex; align-items: center; justify-content: center; font-size: 12.4px; font-weight: 700; color: var(--c1-ink, #15204F); white-space: nowrap; }
+  .legt0 { padding-left: 5px; }
+  .sw { border-radius: 1px; }
+  .sw1 { background: var(--c3, #AEC38E); }
+  .sw2 { background: var(--c1-tint, #A6BFEA); }
+  .sw3 { background: var(--c1-tint, #BDB0D8); }
+  .sw4 { background: var(--c2-tint, #F8D189); }
+
+  .bg { position: absolute; left: 0; top: 0; width: 1266px; height: 1268px; pointer-events: none; z-index: 0; }
+  .wires { position: absolute; left: 0; top: 0; width: 1266px; height: 1268px; pointer-events: none; z-index: 3; }
+
+  /* semantic palette bindings */
+  .p1h { color: var(--c1-ink, #14236E); }
+.p2h { color: var(--c2-ink, #7A2E00); }
+.p3h { color: var(--c3-ink, #0E4A18); }
+.p4h { color: var(--c4-ink, #2E1A78); }
+.p5h { color: var(--c5-ink, #0A1A78); }
+.p1b1, .p1b2, .p1b3, .p1b4 { background: var(--c1-soft, #EEF4E6); border-color: var(--c1, #A0B788); color: var(--c1-ink, #14236E); }
+.p2b1, .p2b2, .p2b3, .p2b4 { background: var(--c2-soft, #FCEEE0); border-color: var(--c2, #EDB787); color: var(--c2-ink, #7A2E00); }
+.p3b1, .p3b2, .p3b3, .p3b4 { background: var(--c3-soft, #EEF4E6); border-color: var(--c3, #A0B788); color: var(--c3-ink, #0E4A18); }
+.p4b1, .p4b2, .p4b3, .p4b4 { background: var(--c4-soft, #F1E9F5); border-color: var(--c4, #9783B2); color: var(--c4-ink, #2E1A78); }
+.p5b1, .p5b2, .p5b3, .p5b4 { background: var(--c5-soft, #E8EAF6); border-color: var(--c5, #8E9DBF); color: var(--c5-ink, #0A1A78); }
+.q1t { background: var(--c1-ink, #071E5C); }
+.q2t { background: var(--c2-ink, #7A2E00); }
+.q3t { background: var(--c3-ink, #0E4A18); }
+.q4t { background: var(--c4-ink, #2E1A78); }
+.q1b1, .q1b2, .q1b3, .q1b4 { background: var(--c1-soft, #EFF5E9); border-color: var(--c1, #A6BB8E); color: var(--c1-ink, #14236E); }
+.q1r2a, .q1r2b, .q1r2c, .q1r2d { background: var(--c1-soft, #F3F1FA); border-color: var(--c1, #B2ACCC); color: var(--c1-ink, #14236E); }
+.q1shap { background: var(--c1-soft, #F3F1FA); border-color: var(--c1, #B0ABD1); color: var(--c1-ink, #14236E); }
+.q1l1, .q1l2 { background: var(--c1-soft, #F0F6EA); border-color: var(--c1, #B3C69C); color: var(--c1-ink, #1D521A); }
+.q2lbl { background: var(--c2-soft, #FCF4E2); border-color: var(--c2, #EFCF96); color: var(--c2-ink, #7A2E00); }
+.q2a, .q2a3, .q2a4, .q2dash, .q2comp, .q2boot, .q2arimax, .q2e1, .q2e2, .q2e3, .q2f, .q2f2 { background: var(--c2-soft, #FCF4E2); border-color: var(--c2, #EFCF96); color: var(--c2-ink, #7A2E00); }
+.q3l1, .q3l2, .q3l3 { background: var(--c3-soft, #F0F6EA); border-color: var(--c3, #B3C69C); color: var(--c3-ink, #0E4A18); }
+.q3a1, .q3a2, .q3a3, .q3b1, .q3b2, .q3c1, .q3c2, .q3c3, .q3eq, .q3d, .q3d1, .q3d2, .q3d3, .q3d4 { background: var(--c3-soft, #EFF5E9); border-color: var(--c3, #A6BB8E); color: var(--c3-ink, #0E4A18); }
+.q4l1, .q4l2, .q4l3 { background: var(--c4-soft, #F2F0F9); border-color: var(--c4, #C2BBD8); color: var(--c4-ink, #2E1A78); }
+.q4a1, .q4a2, .q4a3, .q4a4, .q4m, .q4m1, .q4m2, .q4m3, .q4m4, .q4o, .q4o1, .q4o2, .q4o5 { background: var(--c4-soft, #F2F0F9); border-color: var(--c4, #C2BBD8); color: var(--c4-ink, #2E1A78); }
+.resbar { background: var(--c1-soft, #D9E4F8); border-color: var(--c1, #7B96CA); color: var(--c1-ink, #0A2074); }
+.legtxt { color: var(--c1-ink, #15204F); }
+.sw1 { background: var(--c3, #AEC38E); }
+.sw2 { background: var(--c1-tint, #A6BFEA); }
+.sw3 { background: var(--c4-tint, #BDB0D8); }
+.sw4 { background: var(--c2-tint, #F8D189); }
+</style>
+</head>
+<body>
+<div class="fig" data-template-id="fig_00242" data-source-fig="fig_00242" data-width="1266" data-height="1268" data-category="flowchart">
+  <svg data-edit="illustration" class="bg" viewBox="0 0 1266 1268" xmlns="http://www.w3.org/2000/svg">
+    <!-- top band outer frame -->
+    <rect x="12.5" y="10.5" width="1243" height="339" rx="9" fill="none" stroke="var(--c1, #566184)" stroke-width="1.7"/>
+    <!-- top five dashed panels -->
+    <rect x="21.5" y="57" width="216" height="232" rx="10" fill="none" stroke="var(--c1, #727FAE)" stroke-width="1.7" stroke-dasharray="4.6 3.8"/>
+    <rect x="264.5" y="57" width="226" height="232" rx="10" fill="none" stroke="var(--c2, #CE996B)" stroke-width="1.7" stroke-dasharray="4.6 3.8"/>
+    <rect x="519" y="57" width="232" height="232" rx="10" fill="none" stroke="var(--c4, #7A9671)" stroke-width="1.7" stroke-dasharray="4.6 3.8"/>
+    <rect x="781" y="57" width="231" height="232" rx="10" fill="none" stroke="var(--c1, #675E87)" stroke-width="1.7" stroke-dasharray="4.6 3.8"/>
+    <rect x="1041" y="57" width="203" height="232" rx="10" fill="none" stroke="var(--c1, #586799)" stroke-width="1.7" stroke-dasharray="4.6 3.8"/>
+    <!-- lower four dashed panels -->
+    <rect x="21" y="360.5" width="588.5" height="458.5" rx="12" fill="none" stroke="var(--c1, #7F89B6)" stroke-width="1.7" stroke-dasharray="4.6 3.8"/>
+    <rect x="632.5" y="360.5" width="619.5" height="463.5" rx="12" fill="none" stroke="var(--c1, #7F89B6)" stroke-width="1.7" stroke-dasharray="4.6 3.8"/>
+    <rect x="20.5" y="830.5" width="587.5" height="371.5" rx="12" fill="none" stroke="var(--c1, #7F89B6)" stroke-width="1.7" stroke-dasharray="4.6 3.8"/>
+    <rect x="631.5" y="830.5" width="620.5" height="370.5" rx="12" fill="none" stroke="var(--c1, #7F89B6)" stroke-width="1.7" stroke-dasharray="4.6 3.8"/>
+  </svg>
+  <div class="tbar main-title title" data-slot="s01" style="grid-area: 2 / 66 / 3 / 106;" data-edit="card"><span class="slot" spellcheck="false">总体技术流程图</span></div>
+  <div class="hd hd1 p1h" data-slot="s02" style="grid-area: 4 / 6 / 5 / 22;"><span class="slot" spellcheck="false">数据来源与预处理</span></div>
+  <div class="hd hd2 p2h" data-slot="s03" style="grid-area: 4 / 34 / 5 / 70;"><span class="slot" spellcheck="false">问题一：特征筛选 + NTU预测</span></div>
+  <div class="hd hd3 p3h" data-slot="s04" style="grid-area: 4 / 76 / 5 / 103;"><span class="slot" spellcheck="false">问题二：动态时滞模型(FILT.NTU)</span></div>
+  <div class="hd hd4 p4h" data-slot="s05" style="grid-area: 4 / 109 / 5 / 139;"><span class="slot" spellcheck="false">问题三：机理-数据混合模型</span></div>
+  <div class="hd hd5 p5h" data-slot="s06" style="grid-area: 4 / 149 / 5 / 162;"><span class="slot" spellcheck="false">问题四：水质风险评价</span></div>
+  <div class="nd green-top tbox p1b1 p1b1" data-slot="s07" style="grid-area: 6 / 4 / 12 / 29;"><span class="ln"><span class="slot" spellcheck="false">原水水质、工艺运行数据</span></span><span class="ln"><span class="slot" spellcheck="false">(进水、混凝、沉淀、过滤、清水池等)</span></span><span class="ln ln3"><span class="slot" spellcheck="false">1小时分辨率，2025年1-3月</span></span></div>
+  <div class="nd green-top tbox p1b2" data-slot="s08" style="grid-area: 13 / 4 / 17 / 29;"><span class="slot" spellcheck="false">数据清洗与异常识别</span></div>
+  <div class="nd green-top tbox p1b3" data-slot="s09" style="grid-area: 18 / 4 / 20 / 29;"><span class="slot" spellcheck="false">因果对齐与滞后构造</span></div>
+  <div class="nd green-top tbox p1b4" data-slot="s10" style="grid-area: 22 / 4 / 24 / 29;"><span class="slot" spellcheck="false">VIF检验与特征集确定</span></div>
+  <div class="nd orange-top tbox p2b1" data-slot="s11" style="grid-area: 7 / 35 / 10 / 67;"><span class="slot" spellcheck="false">特征筛选（四层递进）</span></div>
+  <div class="nd orange-top tbox p2b2" data-slot="s12" style="grid-area: 11 / 35 / 14 / 67;"><span class="slot" spellcheck="false">多模型预测与交叉验证</span></div>
+  <div class="nd orange-top tbox p2b3" data-slot="s13" style="grid-area: 16 / 35 / 19 / 67;"><span class="slot" spellcheck="false">模型解释（SHAP）</span></div>
+  <div class="nd orange-top tbox p2b4" data-slot="s14" style="grid-area: 21 / 35 / 25 / 67;"><span class="slot" spellcheck="false">滚动验证与结果输出</span></div>
+  <div class="nd green-top tbox p3b1" data-slot="s15" style="grid-area: 7 / 77 / 9 / 100;"><span class="slot" spellcheck="false">时滞识别（预白化+CCF+MI）</span></div>
+  <div class="nd green-top tbox p3b2" data-slot="s16" style="grid-area: 11 / 77 / 14 / 99;"><span class="slot" spellcheck="false">ARIMAX动态建模</span></div>
+  <div class="nd green-top tbox p3b3" data-slot="s17" style="grid-area: 16 / 77 / 19 / 100;"><span class="slot" spellcheck="false">因果检验与模型验证</span></div>
+  <div class="nd green-top tbox p3b4" data-slot="s18" style="grid-area: 21 / 77 / 25 / 99;"><span class="slot" spellcheck="false">时滞置信区间与工艺校验</span></div>
+  <div class="nd purple-top tbox p4b1" data-slot="s19" style="grid-area: 7 / 110 / 9 / 138;"><span class="slot" spellcheck="false">物理模型（质量守恒→RTD）</span></div>
+  <div class="nd purple-top tbox p4b2" data-slot="s20" style="grid-area: 11 / 110 / 14 / 138;"><span class="slot" spellcheck="false">残差修正（BiLSTM+Attention）</span></div>
+  <div class="nd purple-top tbox p4b3" data-slot="s21" style="grid-area: 16 / 110 / 19 / 138;"><span class="slot" spellcheck="false">多步预测（1–12h）</span></div>
+  <div class="nd purple-top tbox p4b4" data-slot="s22" style="grid-area: 21 / 110 / 25 / 138;"><span class="slot" spellcheck="false">消融实验与敏感度分析</span></div>
+  <div class="nd blue-top tbox p5b1" data-slot="s23" style="grid-area: 8 / 147 / 10 / 166;"><span class="slot" spellcheck="false">小时级 → 日级聚合</span></div>
+  <div class="nd blue-top tbox p5b2" data-slot="s24" style="grid-area: 11 / 146 / 14 / 166;"><span class="slot" spellcheck="false">模糊综合评价与一票否决</span></div>
+  <div class="nd blue-top tbox p5b3" data-slot="s25" style="grid-area: 15 / 146 / 19 / 166;"><span class="slot" spellcheck="false">风险输出与演化分析</span></div>
+  <div class="nd blue-top tbox p5b4" data-slot="s26" style="grid-area: 21 / 146 / 23 / 166;"><span class="slot" spellcheck="false">常识性校验与归因分析</span></div>
+  <div class="nd resbar bar" data-slot="s27" style="grid-area: 26 / 16 / 27 / 160;"><span class="slot" spellcheck="false">结果输出与应用：NTU预测结果、时滞特征、关键影响因素、风险等级与演化规律、决策建议（Excel/图表报告）</span></div>
+  <div class="tbar q1t q1t" data-slot="s28" style="grid-area: 28 / 20 / 29 / 59;"><span class="slot" spellcheck="false">问题一：特征筛选 + NTU预测流程图</span></div>
+  <div class="nd lbl lg q1l1" data-slot="s29" style="grid-area: 31 / 5 / 39 / 9;"><span class="slot" spellcheck="false">数据<br>预处理</span></div>
+  <div class="nd green q1r1 q1b1" data-slot="s30" style="grid-area: 33 / 12 / 39 / 27;"><span class="slot" spellcheck="false">异常值区分<br>设备故障(插值)<br>vs 真实水质异常(保留)</span></div>
+  <div class="nd green q1r1 q1b2" data-slot="s31" style="grid-area: 32 / 31 / 39 / 47;"><span class="slot" spellcheck="false">因果对齐<br>输入特征时间窗<br>≤ 预测时刻 - HRT(4h)</span></div>
+  <div class="nd green q1r1 q1b3" data-slot="s32" style="grid-area: 32 / 49 / 39 / 62;"><span class="slot" spellcheck="false">滞后特征构造<br>lag-1/2(2-4h)<br>加入特征集</span></div>
+  <div class="nd green q1r1 q1b4" data-slot="s33" style="grid-area: 33 / 69 / 39 / 81;"><span class="slot" spellcheck="false">VIF检验<br>剔除VIF&gt;10变量后<br>再进行线性回归</span></div>
+  <div class="nd lbl lv q1l2" data-slot="s34" style="grid-area: 41 / 5 / 52 / 9;"><span class="slot" spellcheck="false">特征筛选<br>(四层递进)</span></div>
+  <div class="nd lav q1r2 q1r2a" data-slot="s35" style="grid-area: 42 / 15 / 45 / 24;"><span class="slot" spellcheck="false">Spearman相关</span></div>
+  <div class="nd lav q1r2 q1r2b" data-slot="s36" style="grid-area: 42 / 31 / 45 / 42;"><span class="slot" spellcheck="false">互信息MI</span></div>
+  <div class="nd lav q1r2 q1r2c" data-slot="s37" style="grid-area: 43 / 48 / 45 / 58;"><span class="slot" spellcheck="false">RF–MDI</span></div>
+  <div class="nd lav q1r2 q1r2d" data-slot="s38" style="grid-area: 43 / 71 / 46 / 80;"><span class="slot" spellcheck="false">SHAP值</span></div>
+  <div class="nd shap q1shap q1shap" data-slot="s39" style="grid-area: 51 / 21 / 56 / 73;"><span class="ln s1"><span class="slot" spellcheck="false">SHAP Dependence Plot</span></span><span class="ln s2"><span class="slot" spellcheck="false">一张图同时给方向 + 程度 + 非线性 + 交互</span></span></div>
+  <div class="nd lbl lb q1l3 q1l3" data-slot="s40" style="grid-area: 58 / 5 / 64 / 8;"><span class="slot" spellcheck="false">预测模型</span></div>
+  <div class="nd blue q1r3 q1c1 q1c1" data-slot="s41" style="grid-area: 59 / 14 / 63 / 25;"><span class="slot" spellcheck="false"><span class="hd">XGBoost<br>(主力)</span><br>带lag特征 +<br>时间序列分割</span></div>
+  <div class="nd blue q1r3 q1c2 q1c2" data-slot="s42" style="grid-area: 59 / 28 / 63 / 41;"><span class="slot" spellcheck="false"><span class="hd">随机森林<br>(验证)</span><br>带lag特征 +<br>时间序列分割</span></div>
+  <div class="nd blue q1r3 q1c3 q1c3" data-slot="s43" style="grid-area: 60 / 44 / 65 / 65;"><span class="ln"><span class="hd"><span class="slot" spellcheck="false">线性回归</span></span></span><span class="ln lat2"><span class="hd"><span class="slot" spellcheck="false">(baseline)</span></span></span><span class="ln"><span class="slot" spellcheck="false">显式函数，VIF筛选后</span></span><span class="ln"><span class="slot" spellcheck="false">建模</span></span></div>
+  <div class="nd blue q1r3 q1c4 q1c4" data-slot="s44" style="grid-area: 59 / 72 / 65 / 84;"><span class="slot" spellcheck="false"><span class="hd">交叉验证</span><br>线性回归系数符号<br>↔ SHAP方向<br>一致性检验</span></div>
+  <div class="nd lbl lp q1l4 q1l4" data-slot="s45" style="grid-area: 69 / 5 / 75 / 9;"><span class="slot" spellcheck="false">模型验证<br>与结果输出</span></div>
+  <div class="nd pur q1r4 q1d1 q1d1" data-slot="s46" style="grid-area: 68 / 17 / 74 / 29;"><span class="ln"><span class="slot" spellcheck="false">波动窗口（3组）</span></span><span class="ln ln2"><span class="slot" spellcheck="false">→ 平均RMSE / R²</span></span></div>
+  <div class="nd pur q1r4 q1d2" data-slot="s47" style="grid-area: 68 / 32 / 75 / 51;"><span class="slot" spellcheck="false">SHAP蜂群图（全局）<br>+ 依赖图（局部）<br>= 完整分析链</span></div>
+  <div class="nd pur q1r4 q1d3" data-slot="s48" style="grid-area: 69 / 54 / 75 / 85;"><span class="slot" spellcheck="false">Excel输出<br>RF预测值 | XGBoost预测值<br>两模型均值</span></div>
+  <div class="tbar q2t q2t" data-slot="s49" style="grid-area: 28 / 104 / 29 / 155;"><span class="slot" spellcheck="false">问题二：动态时滞模型 （FILT.NTU） 流程图</span></div>
+  <div class="nd lbl lg q2lbl q2l1" data-slot="s50" style="grid-area: 30 / 88 / 53 / 91;"><span class="slot" spellcheck="false">时滞<br>识别<br>(核心)</span></div>
+  <div class="nd green q2a q2a1" data-slot="s51" style="grid-area: 33 / 94 / 35 / 113;"><span class="ln"><span class="slot" spellcheck="false">ADF平稳性检验</span></span><span class="ln"><span class="slot" spellcheck="false">确定差分阶数 </span><span class="math">\(d\)</span></span></div>
+  <div class="nd green q2a q2a2" data-slot="s52" style="grid-area: 33 / 117 / 36 / 132;"><span class="slot" spellcheck="false">AR(p)预白化<br>(AIC定阶)<br>消除自相关污染</span></div>
+  <div class="nd green q2a q2a3" data-slot="s53" style="grid-area: 34 / 136 / 37 / 153;"><span class="ln"><span class="slot" spellcheck="false">CCF(预白化残差)</span></span><span class="ln"><span class="slot" spellcheck="false">识别线性时滞 </span><span class="math">\(\tau_{\mathrm{lin}}\)</span></span></div>
+  <div class="nd green q2a q2a4" data-slot="s54" style="grid-area: 34 / 155 / 38 / 168;"><span class="ln"><span class="slot" spellcheck="false">滞后互信息MI</span></span><span class="ln"><span class="slot" spellcheck="false">识别非线性时滞 </span><span class="math">\(\tau_{\mathrm{nlin}}\)</span></span></div>
+  <div class="nd dashb q2dash q2dash" data-slot="s55" style="grid-area: 40 / 105 / 48 / 128;"><span class="slot" spellcheck="false">对输入序列拟合AR(p)<br>→ 滤波算子<br>用同一算子滤波输出序列<br>→ 得残差</span></div>
+  <div class="nd green q2comp q2comp" data-slot="s56" style="grid-area: 44 / 131 / 49 / 147;"><span class="ln"><span class="slot" spellcheck="false">综合确定统一时滞</span></span><span class="ln"><span class="math">\(\tau_1 \sim \tau_4\)</span></span></div>
+  <div class="nd green q2boot q2boot" data-slot="s57" style="grid-area: 44 / 150 / 50 / 167;"><span class="slot" spellcheck="false">Bootstrap<br>95%置信区间<br>+ 与 2–6h 工艺先验校验</span></div>
+  <div class="nd lbl lb q2lbl q2l2" data-slot="s58" style="grid-area: 55 / 88 / 66 / 91;"><span class="slot" spellcheck="false">动态<br>模型</span></div>
+  <div class="nd blue2 q2arimax q2e1" data-slot="s59" style="grid-area: 54 / 101 / 67 / 122;"><span class="ln"><span class="slot" spellcheck="false">ARIMAX</span></span><span class="ln lat2"><span class="slot" spellcheck="false">(lagged exogenous)</span></span><span class="ln"><span class="slot" spellcheck="false">用统一时滞 </span><span class="math">\(	au\)</span><span class="slot" spellcheck="false"> 构造</span></span><span class="ln"><span class="slot" spellcheck="false">滞后输入</span></span><span class="ln"><span class="slot" spellcheck="false">“AR项捕捉0.90自相关</span></span><span class="ln l6"><span class="slot" spellcheck="false">+ 外生项提供边界修正”</span></span></div>
+  <div class="nd blue2 q2e2 q2e2" data-slot="s60" style="grid-area: 57 / 127 / 63 / 144;"><span class="slot" spellcheck="false">线性CCF不显著？<br>如实汇报，<br>MI验证非线性<br>时滞存在</span></div>
+  <div class="nd blue2 q2e3 q2e3" data-slot="s61" style="grid-area: 61 / 148 / 62 / 161;"><span class="slot" spellcheck="false">格兰杰因果检验<br>辅助验证</span></div>
+  <div class="nd lbl lp q2lbl q2l3" data-slot="s62" style="grid-area: 70 / 87 / 80 / 91;"><span class="slot" spellcheck="false">模型<br>验证</span></div>
+  <div class="nd pur2 q2f q2f1" data-slot="s63" style="grid-area: 72 / 96 / 77 / 115;"><span class="slot" spellcheck="false">RMSE / R²评估</span></div>
+  <div class="nd pur2 q2f q2f2" data-slot="s64" style="grid-area: 72 / 118 / 78 / 129;"><span class="slot" spellcheck="false">残差白噪声检验<br>(Ljung–Box)</span></div>
+  <div class="nd pur2 q2f q2f3" data-slot="s65" style="grid-area: 73 / 133 / 76 / 152;"><span class="slot" spellcheck="false">残差 ACF / PACF<br>分析</span></div>
+  <div class="nd pur2 q2f q2f4" data-slot="s66" style="grid-area: 71 / 154 / 79 / 163;"><span class="slot" spellcheck="false">预白化前/后 CCF<br>对比图<br>展示预白化价值</span></div>
+  <div class="tbar q3t q3t" data-slot="s67" style="grid-area: 81 / 18 / 82 / 57;"><span class="slot" spellcheck="false">问题三：机理-数据混合模型流程图</span></div>
+  <div class="nd lbl lg q3l1 q3l1" data-slot="s68" style="grid-area: 86 / 2 / 101 / 10;"><span class="slot" spellcheck="false">物理模型<br>(质量守恒<br>→ RTD)</span></div>
+  <div class="nd green q3a1 q3a1" data-slot="s69" style="grid-area: 84 / 13 / 92 / 33;"><span class="ln"><span class="slot" spellcheck="false">质量守恒方程</span></span><span class="ln"><span class="math">\(V \cdot dC/dt = Q_{\mathrm{in}}C_{\mathrm{in}} - Q_{\mathrm{out}}C_{\mathrm{out}}\)</span></span></div>
+  <div class="nd green q3a1 q3a2" data-slot="s70" style="grid-area: 85 / 35 / 91 / 55;"><span class="ln"><span class="slot" spellcheck="false">n级串联CSTR</span></span><span class="ln ln2"><span class="slot" spellcheck="false">→ 停留时间分布 </span><span class="math">\(E(t)\)</span></span></div>
+  <div class="nd green q3a1 q3a3" data-slot="s71" style="grid-area: 86 / 60 / 92 / 83;"><span class="ln lat1"><span class="slot" spellcheck="false">HRT = V/Q</span></span><span class="ln"><span class="slot" spellcheck="false">(动态HRT可选)</span></span></div>
+  <div class="nd green q3b1 q3b1" data-slot="s72" style="grid-area: 93 / 13 / 100 / 40;"><span class="ln ln1"><span class="slot" spellcheck="false">卷积计算</span></span><span class="ln"><span class="math">\(NTU_{\mathrm{physical}}(t+h) = FILT(t) \otimes E(t)\)</span></span></div>
+  <div class="nd green q3b2 q3b2" data-slot="s73" style="grid-area: 93 / 43 / 101 / 83;"><span class="slot" spellcheck="false">机理边界声明：RTD仅作用于清水池，<br>前端非线性由LSTM处理</span></div>
+  <div class="nd lbl lb q3l2 q3l2" data-slot="s74" style="grid-area: 102 / 2 / 114 / 11;"><span class="slot" spellcheck="false">残差修正<br>(LSTM)</span></div>
+  <div class="nd blue q3c1 q3c1a q3c1" data-slot="s75" style="grid-area: 104 / 13 / 112 / 36;"><span class="slot" spellcheck="false">输入边界：仅 t 时刻及之前的<br>可观测变量，无未来信息</span></div>
+  <div class="nd blue q3c2 q3c2" data-slot="s76" style="grid-area: 105 / 38 / 111 / 56;"><span class="ln lat1"><span class="slot" spellcheck="false">BiLSTM + Attention</span></span><span class="ln"><span class="slot" spellcheck="false">预测 t+h 时刻残差</span></span></div>
+  <div class="nd blue q3c3 q3c3" data-slot="s77" style="grid-area: 103 / 64 / 113 / 79;"><span class="ln ln1"><span class="slot" spellcheck="false">直接多步预测</span></span><span class="ln"><span class="slot" spellcheck="false">（12个独立模型）</span></span><span class="ln"><span class="math">\(h = 1,2,\ldots,12\)</span></span><span class="ln"><span class="slot" spellcheck="false">（对应 2–24h）</span></span></div>
+  <div class="nd eqbox q3eq q3eq" data-slot="s78" style="grid-area: 115 / 19 / 119 / 75;"><span class="ln"><span class="math">\(NTU_{\mathrm{final}}(t+h) = NTU_{\mathrm{physical}}(t+h) + \Delta NTU_{\mathrm{LSTM}}(t+h)\)</span></span></div>
+  <div class="nd lbl lp q3l3 q3l3" data-slot="s79" style="grid-area: 120 / 3 / 125 / 7;"><span class="slot" spellcheck="false">模型验证<br>与输出</span></div>
+  <div class="nd pur q3d q3d1" data-slot="s80" style="grid-area: 121 / 11 / 126 / 26;"><span class="ln"><span class="slot" spellcheck="false">消融实验</span></span><span class="ln ln2"><span class="slot" spellcheck="false">纯RTD vs 纯LSTM</span></span><span class="ln"><span class="slot" spellcheck="false">vs 混合</span></span></div>
+  <div class="nd pur q3d q3d2" data-slot="s81" style="grid-area: 121 / 30 / 127 / 45;"><span class="slot" spellcheck="false">突变场景案例<br>原水骤升时段<br>并排对比曲线</span></div>
+  <div class="nd pur q3d q3d3" data-slot="s82" style="grid-area: 121 / 47 / 127 / 63;"><span class="ln"><span class="slot" spellcheck="false">控制变量扰动法</span></span><span class="ln"><span class="slot" spellcheck="false">敏感度系数</span></span><span class="ln"><span class="math">\(S = \Delta y/\Delta x\)</span><span class="slot" spellcheck="false"> → 排序</span></span></div>
+  <div class="nd pur q3d4 q3d4" data-slot="s83" style="grid-area: 121 / 68 / 127 / 82;"><span class="slot" spellcheck="false">Excel输出<br>2月1/10/20日<br>7:00-19:00<br>NTU预测</span></div>
+  <div class="tbar q4t q4t" data-slot="s84" style="grid-area: 81 / 107 / 83 / 145;"><span class="slot" spellcheck="false">问题四：水质风险评价流程图</span></div>
+  <div class="nd lbl lg q4l1 q4l1" data-slot="s85" style="grid-area: 87 / 86 / 96 / 95;"><span class="slot" spellcheck="false">小时级→日级<br>聚合</span></div>
+  <div class="nd green q4a1 q4a1" data-slot="s86" style="grid-area: 88 / 99 / 95 / 120;"><span class="ln"><span class="slot" spellcheck="false">每小时：计算超标幅度</span></span><span class="ln"><span class="math">\(\eta = (\mathrm{NTU} - 1)/1 \times 100\%\)</span></span></div>
+  <div class="nd green q4a1 q4a2" data-slot="s87" style="grid-area: 89 / 124 / 95 / 140;"><span class="slot" spellcheck="false">每天：统计超标小时数<br>（持续时长）</span></div>
+  <div class="nd green q4a1 q4a3" data-slot="s88" style="grid-area: 89 / 142 / 94 / 157;"><span class="slot" spellcheck="false">每天：平均超标幅度</span></div>
+  <div class="nd blue3 q4a4 q4a4" data-slot="s89" style="grid-area: 90 / 159 / 95 / 164;"><span class="slot" spellcheck="false">双维输入<br>模糊综合评价</span></div>
+  <div class="nd lbl ly q4l2" data-slot="s90" style="grid-area: 98 / 86 / 109 / 92;"><span class="slot" spellcheck="false">模糊评价</span></div>
+  <div class="nd amber q4m q4m1" data-slot="s91" style="grid-area: 100 / 97 / 106 / 114;"><span class="slot" spellcheck="false">梯形隶属度函数<br>(4级)</span></div>
+  <div class="nd amber q4m2 q4m2" data-slot="s92" style="grid-area: 97 / 116 / 108 / 134;"><span class="ln"><span class="slot" spellcheck="false">组合赋权</span></span><span class="ln"><span class="math">\(\lambda \cdot \mathrm{AHP} + (1-\lambda)\cdot\)</span><span class="slot" spellcheck="false">熵权</span></span><span class="ln"><span class="slot" spellcheck="false">(λ = 0.5 或博弈论求解)</span></span></div>
+  <div class="nd amber q4m q4m3" data-slot="s93" style="grid-area: 99 / 137 / 107 / 151;"><span class="slot" spellcheck="false">min算子合成<br>（保守原则）</span></div>
+  <div class="nd amber q4m4 q4m4" data-slot="s94" style="grid-area: 98 / 154 / 110 / 162;"><span class="slot" spellcheck="false">一票否决规则<br>NTU&gt;1.5 或<br>连续超标≥8h<br>→ 直接高风险</span></div>
+  <div class="nd lbl lp q4l3 q4l3" data-slot="s95" style="grid-area: 116 / 86 / 122 / 90;"><span class="slot" spellcheck="false">输出<br>与分析</span></div>
+  <div class="nd pur q4o1 q4o1" data-slot="s96" style="grid-area: 118 / 93 / 123 / 108;"><span class="slot" spellcheck="false">1–3月各等级<br>天数占比</span></div>
+  <div class="nd pur q4o q4o2" data-slot="s97" style="grid-area: 118 / 111 / 123 / 125;"><span class="slot" spellcheck="false">3月份每日分类<br>→ Excel</span></div>
+  <div class="nd pur q4o q4o3" data-slot="s98" style="grid-area: 118 / 126 / 123 / 141;"><span class="slot" spellcheck="false">马尔可夫转移<br>概率矩阵<br>→ 风险演化规律</span></div>
+  <div class="nd pur q4o q4o4" data-slot="s99" style="grid-area: 118 / 143 / 123 / 156;"><span class="slot" spellcheck="false">风险归因分析<br>与原水水质<br>波动关联</span></div>
+  <div class="nd pur q4o5 q4o5" data-slot="s100" style="grid-area: 117 / 158 / 124 / 165;"><span class="slot" spellcheck="false">常识性校验<br>原水越差/暴雨<br>标注日期应<br>中高风险</span></div>
+  <div class="nd legbox legbox" style="grid-area: 128 / 37 / 133 / 135;"></div>
+  <div class="nd legtxt legt0" data-slot="s101" style="grid-area: 129 / 39 / 132 / 46;"><span class="slot" spellcheck="false">图例:</span></div>
+  <div class="nd sw sw1 legs1" style="grid-area: 130 / 50 / 131 / 52;"></div>
+  <div class="nd legtxt legt1" data-slot="s102" style="grid-area: 129 / 53 / 132 / 74;"><span class="slot" spellcheck="false">数据预处理/输入</span></div>
+  <div class="nd sw sw2 legs2" style="grid-area: 130 / 78 / 131 / 81;"></div>
+  <div class="nd legtxt legt2" data-slot="s103" style="grid-area: 129 / 85 / 132 / 89;"><span class="slot" spellcheck="false">方法与建模</span></div>
+  <div class="nd sw sw3 legs3" style="grid-area: 130 / 91 / 131 / 98;"></div>
+  <div class="nd legtxt legt3" data-slot="s104" style="grid-area: 129 / 102 / 132 / 112;"><span class="slot" spellcheck="false">验证与分析</span></div>
+  <div class="nd sw sw4 legs4" style="grid-area: 130 / 119 / 131 / 121;"></div>
+  <div class="nd legtxt legt4" data-slot="s105" style="grid-area: 129 / 123 / 132 / 130;"><span class="slot" spellcheck="false">输出与决策</span></div>
+  <div class="nd lav q1r2e q1r2e" style="grid-area: 47 / 23 / 48 / 61;">
+    <span class="slotwrap" data-slot="s106"><span class="slot" spellcheck="false">取三种方法交集</span></span>
+    <span class="gap"></span>
+    <span class="slotwrap" data-slot="s107"><span class="slot" spellcheck="false">确定“主要因素”</span></span>
+  </div>
+  <svg data-edit="illustration" class="wires" viewBox="0 0 1266 1268" xmlns="http://www.w3.org/2000/svg">
+    <!-- top band arrows -->
+    <g fill="none" stroke="var(--c1-ink, #0A2376)" stroke-width="1.5" stroke-linecap="butt" stroke-linejoin="miter">
+      <path d="M130.5 158 V166.5"/><path d="M130.5 203 V204.0"/><path d="M130.5 241 V242.0"/><path d="M633.5 137 V144"/><path d="M633.5 185 V192"/><path d="M633.5 232 V239"/><path d="M1144.5 138 V144"/><path d="M1144.5 185 V191"/><path d="M1144.5 232 V239"/>
+    </g>
+    <g fill="var(--c1-ink, #0A2376)" stroke="none">
+      <polygon points="130.5,173 127.2,166.5 133.8,166.5"/><polygon points="130.5,210.5 127.2,204.0 133.8,204.0"/><polygon points="130.5,248.5 127.2,242.0 133.8,242.0"/><polygon points="633.5,150 630.3,144 636.7,144"/><polygon points="633.5,198 630.3,192 636.7,192"/><polygon points="633.5,245 630.3,239 636.7,239"/><polygon points="1144.5,150 1141.3,144 1147.7,144"/><polygon points="1144.5,197 1141.3,191 1147.7,191"/><polygon points="1144.5,245 1141.3,239 1147.7,239"/>
+    </g>
+    <g fill="none" stroke="var(--c2, #953A0C)" stroke-width="1.5" stroke-linecap="butt" stroke-linejoin="miter">
+      <path d="M380.5 138 V142"/><path d="M380.5 185 V190"/><path d="M380.5 232 V237"/>
+    </g>
+    <g fill="var(--c2, #953A0C)" stroke="none">
+      <polygon points="380.5,148 377.3,142 383.7,142"/><polygon points="380.5,196 377.3,190 383.7,190"/><polygon points="380.5,243 377.3,237 383.7,237"/>
+    </g>
+    <g fill="none" stroke="var(--c1, #4C3579)" stroke-width="1.5" stroke-linecap="butt" stroke-linejoin="miter">
+      <path d="M898 137 V144"/><path d="M898 185 V192"/><path d="M898 232 V239"/>
+    </g>
+    <g fill="var(--c1, #4C3579)" stroke="none">
+      <polygon points="898,150 894.8,144 901.2,144"/><polygon points="898,198 894.8,192 901.2,192"/><polygon points="898,245 894.8,239 901.2,239"/>
+    </g>
+    <!-- thick right arrows + big arrows to result bar -->
+    <g fill="var(--c1-ink, #0A2264)" stroke="none">
+      <polygon points="237,176.2 253.5,176.2 253.5,172.5 262.5,179.5 253.5,186.5 253.5,182.8 237,182.8"/><polygon points="493,176.2 508.5,176.2 508.5,172.5 517.5,179.5 508.5,186.5 508.5,182.8 493,182.8"/><polygon points="754,176.2 772.5,176.2 772.5,172.5 781.5,179.5 772.5,186.5 772.5,182.8 754,182.8"/><polygon points="1013,176.2 1031.5,176.2 1031.5,172.5 1040.5,179.5 1031.5,186.5 1031.5,182.8 1013,182.8"/><polygon points="378,310 372.5,301.5 383.5,301.5"/><polygon points="632.5,310 627.0,301.5 638.0,301.5"/><polygon points="894,310 888.5,301.5 899.5,301.5"/><polygon points="1143,310 1137.5,301.5 1148.5,301.5"/>
+    </g>
+    <g fill="none" stroke="var(--c1-ink, #0A2264)" stroke-width="2.2">
+      <path d="M378 290 V301.5"/><path d="M632.5 290 V301.5"/><path d="M894 290 V301.5"/><path d="M1143 290 V301.5"/>
+    </g>
+    <!-- Q1 connectors -->
+    <g fill="none" stroke="var(--c1, #1F3390)" stroke-width="1.7" stroke-linecap="butt" stroke-linejoin="miter">
+      <path d="M159 472 V488.5 H529 V472"/><path d="M333 488.5 V499.5"/><path d="M170 533 V542.5 H530 V533"/><path d="M333 542.5 V545.5"/><path d="M333 577 V578"/><path d="M158.5 711 V722.5 H544 V711"/><path d="M326.5 722.5 V726.5"/><path d="M223 439 H229"/><path d="M353 439 H357"/><path d="M461 439 H470"/><path d="M203 521 H229"/><path d="M332 521 H352"/><path d="M447 521 H473"/><path d="M207 670.5 H216"/><path d="M321 670.5 H333"/><path d="M465 670.5 H477"/><path d="M229 766 H237"/><path d="M400 766 H415"/>
+    </g>
+    <g fill="var(--c1, #1F3390)" stroke="none">
+      <polygon points="333,507 329.3,499.5 336.7,499.5"/><polygon points="333,553 329.3,545.5 336.7,545.5"/><polygon points="333,585 329.4,578 336.6,578"/><polygon points="326.5,734 322.8,726.5 330.2,726.5"/><polygon points="237,439 229,435.4 229,442.6"/><polygon points="365,439 357,435.4 357,442.6"/><polygon points="478,439 470,435.4 470,442.6"/><polygon points="237,521 229,517.4 229,524.6"/><polygon points="360,521 352,517.4 352,524.6"/><polygon points="481,521 473,517.4 473,524.6"/><polygon points="224,670.5 216,666.9 216,674.1"/><polygon points="341,670.5 333,666.9 333,674.1"/><polygon points="485,670.5 477,666.9 477,674.1"/><polygon points="245,766 237,762.4 237,769.6"/><polygon points="423,766 415,762.4 415,769.6"/>
+    </g>
+    <!-- Q1 r2b inner arrow -->
+    <path d="M326 565 H331" fill="none" stroke="var(--c1, #1F3390)" stroke-width="1.5"/><polygon points="337,565 331.5,561.5 331.5,568.5" fill="var(--c1, #1F3390)"/>
+    <!-- Q2 connectors -->
+    <g fill="none" stroke="var(--c1, #1F3390)" stroke-width="1.7" stroke-linecap="butt" stroke-linejoin="miter">
+      <path d="M814 436 H829"/><path d="M948 436 H964"/><path d="M1086 436 H1100"/><path d="M893 465 V474.5 H813.5 V486"/><path d="M813.5 474.5 V485.5"/><path d="M1159.5 467 V518"/><path d="M1053 551.5 H1062"/><path d="M1145 584 V601.5 H813.5 V610"/><path d="M813.5 601.5 V610.0"/><path d="M872 666 H900"/><path d="M1030 666 H1051"/><path d="M820 775.5 H830"/><path d="M943 775.5 H954"/><path d="M1074 776 H1087"/>
+    </g>
+    <g fill="var(--c1, #1F3390)" stroke="none">
+      <polygon points="837,436 829,432.4 829,439.6"/><polygon points="972,436 964,432.4 964,439.6"/><polygon points="1108,436 1100,432.4 1100,439.6"/><polygon points="813.5,493 809.8,485.5 817.2,485.5"/><polygon points="1159.5,526 1155.7,518 1163.3,518"/><polygon points="1070,551.5 1062,547.9 1062,555.1"/><polygon points="813.5,617.5 809.8,610.0 817.2,610.0"/><polygon points="908,666 900,662.4 900,669.6"/><polygon points="1059,666 1051,662.4 1051,669.6"/><polygon points="838,775.5 830,771.9 830,779.1"/><polygon points="962,775.5 954,771.9 954,779.1"/><polygon points="1095,776 1087,772.4 1087,779.6"/>
+    </g>
+    <!-- Q3 connectors -->
+    <g fill="none" stroke="var(--c1, #2A3F96)" stroke-width="1.7" stroke-linecap="butt" stroke-linejoin="miter">
+      <path d="M261 886.5 H279"/><path d="M429 886.5 H445"/><path d="M193.5 914 V925.5"/><path d="M509.5 914 V925.5"/><path d="M340 956 H324"/><path d="M244.5 981 V988.5 H488.5 V981"/><path d="M370.5 988.5 V1001.5"/><path d="M299 1031 H300"/><path d="M434 1031.5 H456"/><path d="M209.5 1058 V1066"/><path d="M159.5 1102 V1107.5 H281.5 M281.5 1102 V1108"/><path d="M159.5 1107.5 V1108.5"/><path d="M281.5 1102 V1108.5"/>
+    </g>
+    <g fill="var(--c1, #2A3F96)" stroke="none">
+      <polygon points="287,886.5 279,882.9 279,890.1"/><polygon points="453,886.5 445,882.9 445,890.1"/><polygon points="193.5,933 189.8,925.5 197.2,925.5"/><polygon points="509.5,933 505.8,925.5 513.2,925.5"/><polygon points="316,956 324,952.3 324,959.7"/><polygon points="370.5,1009 366.8,1001.5 374.2,1001.5"/><polygon points="305,1031 300,1027.8 300,1034.2"/><polygon points="464,1031.5 456,1027.9 456,1035.1"/><polygon points="209.5,1072 206.0,1066 213.0,1066"/><polygon points="159.5,1116 155.8,1108.5 163.2,1108.5"/><polygon points="281.5,1116 277.8,1108.5 285.2,1108.5"/>
+    </g>
+    <path d="M393.5 1099 V1110.5 H409.5 V1099" fill="none" stroke="var(--c1, #2A3F96)" stroke-width="1.7"/>
+    <!-- Q4 connectors -->
+    <g fill="none" stroke="var(--c1, #2A3F96)" stroke-width="1.7" stroke-linecap="butt" stroke-linejoin="miter">
+      <path d="M866 906.5 H878"/><path d="M1003 906.5 H1012"/><path d="M1123 906.5 H1131"/><path d="M1182.5 937 V957.5 H774.5 V973"/><path d="M774.5 957.5 V972.5"/><path d="M817 1010 H828"/><path d="M963 1010 H975"/><path d="M1072 1010 H1087"/><path d="M1157.5 1051 V1071.5 H759"/><path d="M759 1071.5 V1085.0"/><path d="M850.5 1071.5 V1085.0"/><path d="M953.5 1071.5 V1085.0"/><path d="M1071.5 1071.5 V1085.0"/>
+    </g>
+    <g fill="var(--c1, #2A3F96)" stroke="none">
+      <polygon points="886,906.5 878,902.9 878,910.1"/><polygon points="1020,906.5 1012,902.9 1012,910.1"/><polygon points="1139,906.5 1131,902.9 1131,910.1"/><polygon points="774.5,980 770.8,972.5 778.2,972.5"/><polygon points="836,1010 828,1006.4 828,1013.6"/><polygon points="983,1010 975,1006.4 975,1013.6"/><polygon points="1095,1010 1087,1006.4 1087,1013.6"/><polygon points="759,1092.5 755.3,1085.0 762.7,1085.0"/><polygon points="850.5,1092.5 846.8,1085.0 854.2,1085.0"/><polygon points="953.5,1092.5 949.8,1085.0 957.2,1085.0"/><polygon points="1071.5,1092.5 1067.8,1085.0 1075.2,1085.0"/>
+    </g>
+  </svg>
+</div>
+<script src="/api/figures/html-assets/katex/katex.min.js"></script>
+<script src="/api/figures/html-assets/katex/contrib/auto-render.min.js"></script>
+<script>
+  document.addEventListener("DOMContentLoaded", function () {
+    if (window.renderMathInElement) {
+      renderMathInElement(document.querySelector(".fig"), {
+        delimiters: [
+          {left: "\\(", right: "\\)", display: false},
+          {left: "$$", right: "$$", display: true}
+        ],
+        throwOnError: false
+      });
+    }
+  });
+</script>
+</body>
+</html>

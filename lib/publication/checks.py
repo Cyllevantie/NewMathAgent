@@ -2,16 +2,18 @@
 
 No automatic deletion, equation rewriting, or guessed appendix boundaries.
 """
+from collections import Counter
 import json
 import re
 from pathlib import Path
 
 from lib.publication.task_documents import read_task_documents
-from lib.visualization.evidence import path_in, sha, write_json
+from lib.publication.formula_pages import locate_formula_pages
+from lib.utils.workspace_io import path_in, sha, write_json
 
 KINDS = {"cover", "summary", "abstract", "contents", "body", "references",
          "ai_statement", "appendix"}
-# 纸面尺寸容差（mm）：主 PDF 与附录 PDF 用**同一把尺子**，别让两处各写一个数再漂移。
+# 纸面尺寸容差（mm）：主 PDF（正文与附录同一 PDF）统一使用同一把尺子。
 A4_TOLERANCE_MM = 0.5
 
 
@@ -52,10 +54,10 @@ def classify(total, mapping, policy):
         max_kind = {}
     elif not isinstance(max_kind, dict):
         raise ValueError("分类页数上限配置无效")
-    if "references" not in max_kind and counts["references"] > 1:
+    if "references" not in max_kind and policy.get("enforce_references_one_page") and counts["references"] > 1:
         raise ValueError(
-            f"References 最多 1 页（当前 {counts['references']} 页）——"
-            "请先收紧条目间距；仍超时删低价值条目后再重绑页面映射")
+            f"project policy: References ≤1 页（当前 {counts['references']} 页，非官方硬规则）——"
+            "写后 PDF 预检（preflight）应已提前发现：请优先删去低价值/重复文献、合并 AI 工具条目并收紧条目间距（严禁缩字号或改行距），再重编论文并更新页码映射")
     forbidden = policy.get("forbidden_kinds", [])
     if not isinstance(forbidden, list) or not set(forbidden) <= KINDS:
         raise ValueError("禁止页面类别配置无效")
@@ -72,9 +74,16 @@ def classify(total, mapping, policy):
         if type(maximum) is not int or maximum < 1:
             raise ValueError("分类页数上限无效")
         if counts[kind] > maximum:
-            raise ValueError(f"{kind} 超过 {maximum} 页")
+            if kind == "references":
+                raise ValueError(
+                    f"project policy: References ≤{maximum} 页（当前 {counts['references']} 页；这是本项目自设排版门槛而非 COMAP 官方规则）——"
+                    f"修复步骤：1) 在写后 PDF 预检（lib/publication/preflight.py）阶段即核对文献页数；"
+                    f"2) 保留高相关度期刊/专著条目，删除低价值、重复或弱相关引用以压缩至 {maximum} 页内；"
+                    f"3) 严禁缩小正文字号、页边距或改行距；调整后在 outline.page_budget.references 与本文同步并重编译"
+                )
+            raise ValueError(f"{kind} 超过 {maximum} 页（当前 {counts[kind]} 页，上限 {maximum} 页）")
     # 合计上限：有些类别是**一起**受约束的，单独看每类都合格、合起来超页也算超。
-    # 本项目的实例：模板要求「八、AI 工具使用说明」与「九、参考文献」加起来不超过 1 页
+    # 本项目的实例：模板要求「八、AI工具使用声明」与「九、参考文献」加起来不超过 1 页
     # （模板条文「九写在8下面，加起来不超过1页」）—— 用 max_kind_pages 表达不了这层约束。
     # 循环变量**不能**叫 limit/kinds —— 上面 `limit` 是正文页数上限，覆盖它会
     # 静默把 30 页额度改成 1 页（counted_pages=30 却被判超限 29 页）。
@@ -335,7 +344,11 @@ def _task_document_page_issues(root, pdf, mapping):
         start = names.get(f"fma-doc-{requirement_id}-start", {}).get("page")
         end = names.get(f"fma-doc-{requirement_id}-end", {}).get("page")
         if type(start) is not int or type(end) is not int or not 0 <= start <= end < len(pdf):
-            issues.append(f"{label} 缺有效的 PDF 起止锚点，核对 TeX 后重编译")
+            issues.append(
+                f"{label} 缺有效的 PDF 起止锚点（fma-doc-{requirement_id}-start/end）——"
+                f"修复：在该文书 .tex 文件首尾调用 \\DocumentStart{{{requirement_id}}} 与 \\DocumentEnd{{{requirement_id}}}（模板 macros.tex 已内置），"
+                f"确保该段以 \\clearpage 独立成页且包含在 \\input 序列中，然后重编译 XeLaTeX 并重新运行页码预检"
+            )
             continue
         first, last = start + 1, end + 1
         pages = set(range(first, last + 1))
@@ -371,29 +384,56 @@ def _task_document_page_issues(root, pdf, mapping):
     return issues
 
 
+_DISPLAY_MATH_BEGIN_RE = re.compile(
+    r"\\begin\{(?:equation\*?|align\*?|gather\*?|multline\*?|flalign\*?|alignat\*?|eqnarray\*?|split|cases|dcases)\}"
+)
+_DISPLAY_MATH_END_RE = re.compile(
+    r"\\end\{(?:equation\*?|align\*?|gather\*?|multline\*?|flalign\*?|alignat\*?|eqnarray\*?|split|cases|dcases)\}"
+)
+
+
 def formula_hints(root):
     """Heuristic review candidates only; never silently alter mathematical meaning."""
     hints = []
     for p in sorted((Path(root) / "paper").rglob("*")):
         if p.suffix != ".tex":
             continue
+        math_env_depth = 0
+        in_bracket_math = False
         for n, line in enumerate(p.read_text(encoding="utf-8-sig").splitlines(), 1):
-            text = line.split("%", 1)[0]
+            text = re.split(r"(?<!\\)%", line, maxsplit=1)[0]
+            opens = len(_DISPLAY_MATH_BEGIN_RE.findall(text))
+            closes = len(_DISPLAY_MATH_END_RE.findall(text))
+            has_open_bracket = r"\[" in text
+            has_close_bracket = r"\]" in text
+            has_double_dollar = "$$" in text
+            is_math_line = (
+                math_env_depth > 0
+                or in_bracket_math
+                or opens > 0
+                or has_open_bracket
+                or has_double_dollar
+            )
             checks = []
-            if "$$" in text:
+            if has_double_dollar:
                 checks.append("用标准展示公式环境替代双美元写法")
-            if re.search(r"\\(?:resizebox|scalebox)\b", text):
+            if re.search(r"\\(?:resizebox|scalebox)\b", text) and (is_math_line or "$" in text):
                 checks.append("检查是否缩放公式；优先按关系符换行，不缩小数学文字")
             if "\\begin{eqnarray}" in text:
                 checks.append("用 gather（每行一条）替代 eqnarray；**不要 equation 套 aligned** —— 实测公式后净空 −8.4pt 会压正文")
-            if text.count("&") >= 3 and re.search(r"(?:=|\\le|\\ge|\\in)", text):
+            if is_math_line and text.count("&") >= 3 and re.search(r"(?:=|\\le|\\ge|\\in)", text):
                 checks.append("同一行存在多组对齐关系；独立约束各占一行，保留原索引和不等号")
-            if text.count(r"\qquad") >= 2 and re.search(r"(?:=|\\le|\\ge)", text):
+            if is_math_line and text.count(r"\qquad") >= 2 and re.search(r"(?:=|\\le|\\ge)", text):
                 checks.append("多条关系横向拼接；检查是否应拆为约束组")
-            if len(text) > 180 and ("=" in text or "\\frac" in text):
+            if is_math_line and len(text) > 180 and ("=" in text or "\\frac" in text):
                 checks.append("检查长公式是否混合定义、推导和数值代入；必要时分组")
             for message in checks:
                 hints.append(dict(file=p.relative_to(root).as_posix(), line=n, message=message))
+            math_env_depth = max(0, math_env_depth + opens - closes)
+            if has_open_bracket and not has_close_bracket:
+                in_bracket_math = True
+            elif has_close_bracket:
+                in_bracket_math = False
     return hints
 
 
@@ -451,7 +491,9 @@ def _mask_nonprose(text):
     条数一样是巧合：吃的和漏的正好抵消）。所以：某个 env 在本文件里
     `\\begin` 与 `\\end` 数目不等 ⇒ **整个 env 都不掩** —— 宁可有噪声，不吃真句子。
     """
-    lines = [l.split("%", 1)[0] for l in text.splitlines()]
+    from lib.utils.tex import strip_tex_comment
+
+    lines = [strip_tex_comment(l) for l in text.splitlines()]
     for env in MASK_ENVS:
         beg = re.compile(r"\\begin\{" + env + r"\*?\}")
         end = re.compile(r"\\end\{" + env + r"\*?\}")
@@ -553,6 +595,9 @@ def _is_en_bare_pointer(sentence: str) -> bool:
 def style_hints(root):
     """文字层面的两条检查 —— 只给定位线索，不改任何东西。
 
+    硬性写作规则（公式标点/解释段、摘要段数与纯度、内部话语、禁用表达、图表引用）
+    由 ``lib/validators/prose_lint.py`` 在 U5 写后门禁中强制；这里保留主观提示。
+
     · **纯指引句**：一份真稿里有 18 处（`...路线如图 1 所示。` 这类，删掉后全文信息量为零）。
       判据只按「。」切句、**不按逗号/分号切** —— 否则 `…；结果如图 X 所示。` 会被切成裸指针，
       每一处尾部引用都成假阳性。**尾部引用不算缺陷。**
@@ -576,19 +621,19 @@ def style_hints(root):
                 if _is_bare_pointer(sent + "。"):
                     hints.append({"file": rel, "line": start, "message":
                                   "整句只在指路（如图/见表 X 所示）：把图要支撑的结论/机制/量级写进正文，"
-                                  "指针只作句尾出处（见 docs/WRITING_QUALITY.md 的「图表引用」一节）"})
+                                  "指针只作句尾出处（见 skills/_references/writing_craft.md 的「图表规范」一节）"})
         for start, sent in _iter_en_sentences(_mask_nonprose(raw)):
             if _is_en_bare_pointer(sent):
                 hints.append({"file": rel, "line": start, "message":
                               "整句只在指路（shown in / see Figure/Table X）：把图要支撑的结论/机制/量级写进正文，"
-                              "指针只作句尾出处（见 docs/WRITING_QUALITY.md 的「图表引用」一节）"})
+                              "指针只作句尾出处（见 skills/_references/writing_craft.md 的「图表规范」一节）"})
     bold = [m.group(1) for p in sorted((Path(root) / "paper").rglob("*.tex"))
             for m in BOLD_RE.finditer(p.read_text(encoding="utf-8-sig"))]
     numbered = [b for b in bold if _has_result_number(b)]
     if bold and not numbered:
         hints.append({"file": "paper/", "line": 0, "message":
                       f"加粗 {len(bold)} 处**全是结构标签**，没有任何一处包住结果数字 ⇒ "
-                      "关键结论数字要加粗，让读者一眼看到（见 docs/WRITING_QUALITY.md）"})
+                      "关键结论数字要加粗，让读者一眼看到（见 skills/_references/writing_craft.md）"})
     # **按小问**核加粗：关键的比较、重要词汇与结果数字要让评委一眼看到。
     # 只要求"全文至少有一处含数字的加粗"不够 —— 某个小问一处都没有照样过。
     # 判据：每个 `5_problemN.tex` 至少 1 处；摘要（`\\abstractcn` 那段）至少 N 处
@@ -626,32 +671,50 @@ def style_hints(root):
     return hints
 
 
-def formula_review_issues(root, hints, pdf_hash):
+def formula_review_issues(root, hints, pdf_hash, *, total_pages=None, review=None):
     """Bind explicit editorial decisions to current source and rendered PDF."""
     if not hints:
         return []
     root = Path(root)
     try:
-        review = json.loads((root / "paper/formula-review.json").read_text(encoding="utf-8-sig"))
+        if review is None:
+            review = json.loads(path_in(root, "paper/formula-review.json").read_text(encoding="utf-8-sig"))
         if review.get("pdf_sha256") != pdf_hash:
             return ["公式复核记录未绑定当前PDF，需编译后逐项复核"]
+        if not isinstance(review.get("items"), list):
+            raise ValueError("复核项必须是数组")
         expected = {(h["file"], h["line"], h["message"]) for h in hints}
+        locations = locate_formula_pages(root, hints)
         seen = set()
         for item in review["items"]:
             key = (item["file"], item["line"], item["message"])
-            if key in seen or key not in expected:
+            if type(item["line"]) is not int or key in seen or key not in expected:
                 raise ValueError("重复或过期的公式复核项")
             if item["source_sha256"] != sha(path_in(root, item["file"])):
                 raise ValueError("公式源文件已变化")
-            if item["decision"] not in {"retain", "reformatted"} or not str(item.get("reason", "")).strip():
+            if (item["decision"] not in {"retain", "reformatted"}
+                    or not isinstance(item.get("reason"), str)
+                    or item["reason"].strip().casefold() in {"", "ok", "pass", "通过", "无", "已检查", "具体复核依据"}):
                 raise ValueError("缺少逐项保留或整理理由")
             if type(item.get("page")) is not int or item["page"] < 1:
                 raise ValueError("缺少实际PDF物理页码")
+            end = item.get("end_page", item["page"])
+            if type(end) is not int or end < item["page"]:
+                raise ValueError("公式复核页码范围无效")
+            if total_pages is not None and end > total_pages:
+                raise ValueError(f"复核页码 {end} 超出 PDF 总页数 {total_pages}")
+            located = locations[item["file"], item["line"]]
+            if not located:
+                raise ValueError(f"{item['file']}:{item['line']} 未能在 PDF 中定位，需核对源文与页面")
+            if located[0] != item["page"] or located[-1] != end:
+                raise ValueError(f"{item['file']}:{item['line']} 复核范围与 PDF 定位页 {located} 不一致")
             seen.add(key)
         if seen != expected:
             raise ValueError("公式复核未覆盖全部排版提示")
+    except FileNotFoundError:
+        return [f"缺少公式复核记录，共 {len(hints)} 项待核对"]
     except (OSError, ValueError, KeyError, TypeError, AttributeError) as exc:
-        return ["公式排版待复核: " + str(exc)]
+        return ["公式排版待复核，" + str(exc)]
     return []
 
 
@@ -714,7 +777,9 @@ def chinese_abstract_binding_issues(root) -> list[str]:
         raw = abs_path.read_text(encoding="utf-8-sig")
     except (OSError, UnicodeError):
         return []
-    stripped = "\n".join(line.split("%", 1)[0] for line in raw.splitlines())
+    from lib.utils.tex import strip_tex_comments
+
+    stripped = strip_tex_comments(raw)
     m = re.search(r"\\abstractcn\{(.*)", stripped, re.S)
     body = m.group(1) if m else stripped
     norm_body = " ".join(body.split())
@@ -810,6 +875,19 @@ _EQNUM_RE = re.compile(r"^\([A-Za-z]?\d+(?:\.\d+)*\)$")
 _MATH_FONT_RE = re.compile(r"cmmi|cmsy|cmex|msam|msbm|math|symbol|mtmi|mtsy|courier|cmtt|mono", re.I)
 
 
+def _detect_dominant_cjk_font(pages_rows: list[tuple[int, list[dict]]]) -> str | None:
+    """Detect the dominant non-math CJK body font across all pages."""
+    counts: Counter[str] = Counter()
+    for _, rows in pages_rows:
+        for row in rows:
+            if row["eqnum"]:
+                continue
+            for font_name, ch in row["font_chars"]:
+                if "\u4e00" <= ch <= "\u9fff" and not _MATH_FONT_RE.search(font_name):
+                    counts[font_name] += 1
+    return counts.most_common(1)[0][0] if counts else None
+
+
 def formula_clearance_issues(pdf):
     """编号 display 公式的**下净空**：紧随其后的**正文行**顶 − 公式块底，< 3pt 即失败。
 
@@ -818,11 +896,11 @@ def formula_clearance_issues(pdf):
     `aligned` —— `aligned` 把整块包成**一个**盒子，公式后的净空不再落回常规档
     （同内容改 `gather` 就是 +13.78pt）。**「aligned 一律坏」不成立**：
     三行的 aligned 是 +11.09/+13.32pt ⇒ 判据只能量净空。
-    **必须靠右边的公式编号 `(N)` 认定公式块**：只按"非 SimSun 行"切块会把
-    表格里的数字行、代码/文件名行误判成公式（5 条假阳性，还漏掉真的 (8)）。
-    加上「块内要有 `(N)`」之后：本稿正文 20 条全认出、命中 1 条 = (8)、附录 0 条。
+    **必须靠右边的公式编号 `(N)` 认定公式块**：动态识别文档主正文字体（兼容 SimSun 及其他
+    CJK/英文字体），加上「块内要有 `(N)`」之后即可避免把表格/代码行误判成公式。
     """
     problems = []
+    pages_rows: list[tuple[int, list[dict]]] = []
     for pno, page in enumerate(pdf, 1):
         rows = []
         for block in page.get_text("rawdict")["blocks"]:
@@ -875,14 +953,42 @@ def formula_clearance_issues(pdf):
                     en_prose = False
                 rows.append({"y0": min(b[1] for _, b, _ in chars),
                              "y1": max(b[3] for _, b, _ in chars),
-                             "nsun": sum(1 for f, _, _ in chars if f == "SimSun"),
+                             "font_chars": [(f, ch) for f, _, ch in chars],
                              "en_prose": en_prose,
                              "eqnum": eqnum,
                              "txt": txt})
         rows.sort(key=lambda r: r["y0"])
-        if any(r["nsun"] >= 4 for r in rows):
-            body = [r for r in rows if r["nsun"] >= 4]
-            non_body = [r for r in rows if r["nsun"] < 4]
+        pages_rows.append((pno, rows))
+
+    dominant_cjk_font = _detect_dominant_cjk_font(pages_rows)
+    for pno, rows in pages_rows:
+        page_cjk_counts: Counter[str] = Counter()
+        for r in rows:
+            if r["eqnum"]:
+                continue
+            for f, ch in r["font_chars"]:
+                if "\u4e00" <= ch <= "\u9fff" and not _MATH_FONT_RE.search(f):
+                    page_cjk_counts[f] += 1
+        body_font = (
+            dominant_cjk_font
+            if dominant_cjk_font and any(
+                not r["eqnum"] and sum(1 for f, _ in r["font_chars"] if f == dominant_cjk_font) >= 4
+                for r in rows
+            )
+            else (page_cjk_counts.most_common(1)[0][0] if page_cjk_counts else None)
+        )
+        if body_font and any(
+            not r["eqnum"] and sum(1 for f, _ in r["font_chars"] if f == body_font) >= 4
+            for r in rows
+        ):
+            body = [
+                r for r in rows
+                if not r["eqnum"] and sum(1 for f, _ in r["font_chars"] if f == body_font) >= 4
+            ]
+            non_body = [
+                r for r in rows
+                if r["eqnum"] or sum(1 for f, _ in r["font_chars"] if f == body_font) < 4
+            ]
         else:
             body = [r for r in rows if r["en_prose"]]
             non_body = [r for r in rows if not r["en_prose"]]
@@ -910,7 +1016,7 @@ def formula_clearance_issues(pdf):
                     f"第 {pno} 页公式 {nline['eqnum']}「{label}」的下净空只有 {gap:.2f}pt"
                     f"（正常档 11.7–19.0pt）—— 压到下一行正文上了。多行公式多因写成 `equation` 套 "
                     f"`aligned`（净空被右侧盒子吃掉），或末行带 `\\frac`；改成 `gather` + 逐行 "
-                    f"`\\notag\\\\[-12pt]`、末行改平（配方见 docs/WRITING_QUALITY.md）")
+                    f"`\\notag\\\\[-12pt]`、末行改平（配方见 skills/_references/writing_craft.md）")
     return problems
 
 
@@ -1023,66 +1129,6 @@ def effective_policy(root, policy):
     return out
 
 
-def appendix_pdf_issues(root):
-    """附录 PDF（`paper_appendix/main.pdf`）的纸面与大小 —— 主 PDF 的那两条判据这里也要有。
-
-    为什么单列：`inspect()` 只打开 `paper/main.pdf`。附录是**另一个工程、另一个 PDF**
-    （CUMCM 的提交件；APMCM 的可选支撑件），它的 A4 与 `max_pdf_bytes` 上限需要独立
-    机械判据 —— 排成 Letter / 超限会一路绿到交付。容差与主 PDF 共用
-    `A4_TOLERANCE_MM`，大小上限读当前模板的 publication policy。
-
-    PyMuPDF 不可用（或附录还没产出）时**跳过**：环境缺库不该变成"附录不合格"。
-    PDF 打不开也跳过 —— "文件坏了"不由这条判据回答（它只量纸面与大小）。
-    """
-    root = Path(root).resolve()
-    pdf_path = root / "paper_appendix/main.pdf"
-    if not pdf_path.is_file():
-        return []
-    try:
-        import pymupdf as fitz
-    except ImportError:
-        return []
-    try:
-        policy = load_policy(root)
-    except (OSError, ValueError):
-        policy = {}
-    if not isinstance(policy, dict):
-        policy = {}
-    issues = []
-    expected = policy.get("paper_size_mm")
-    has_size = (
-        isinstance(expected, (list, tuple)) and len(expected) == 2
-        and all(isinstance(v, (int, float)) and not isinstance(v, bool) for v in expected)
-    )
-    try:
-        with fitz.open(pdf_path) as pdf:
-            if len(pdf) == 0:
-                issues.append("附录 PDF 为空（0 页）")
-            for n, page in enumerate(pdf, 1):
-                if has_size:
-                    width = page.rect.width * 25.4 / 72
-                    height = page.rect.height * 25.4 / 72
-                    if (abs(width - expected[0]) > A4_TOLERANCE_MM
-                            or abs(height - expected[1]) > A4_TOLERANCE_MM):
-                        issues.append(f"附录 PDF 第{n}页不是规范要求的 A4 纸面"
-                                      f"（{width:.1f}×{height:.1f} mm）")
-                for block in page.get_text("blocks"):
-                    if (block[0] < -1 or block[1] < -1
-                            or block[2] > page.rect.width + 1
-                            or block[3] > page.rect.height + 1):
-                        issues.append(f"附录 PDF 第{n}页存在超出纸面的内容，需检查裁切")
-                        break
-    except (OSError, RuntimeError, ValueError):
-        pass                             # 打不开：不是这条判据能回答的（见 docstring）
-    maximum = policy.get("max_pdf_bytes")
-    if type(maximum) is int and maximum > 0:
-        size = pdf_path.stat().st_size
-        if size > maximum:
-            issues.append(f"附录 PDF 文件大小 {size / 1024 / 1024:.1f} MB 超过提交上限 "
-                          f"{maximum / 1024 / 1024:.1f} MB；应优化图片编码，保留文字和核心证据")
-    return issues
-
-
 def inspect(root):
     root = Path(root).resolve()
     result = {"schema_version": 1, "status": "UNVERIFIED", "issues": [], "warnings": [],
@@ -1091,6 +1137,14 @@ def inspect(root):
         import pymupdf as fitz
         mapping_path = path_in(root, "paper/page-map.json")
         pdf_path = path_in(root, "paper/main.pdf")
+        if not mapping_path.is_file():
+            result["status"] = "NEEDS_INPUT"
+            result["issues"].append("缺少 paper/page-map.json；请先运行 publication prepare 或 map 绑定物理页范围")
+            return result
+        if not pdf_path.is_file():
+            result["status"] = "NEEDS_INPUT"
+            result["issues"].append("缺少 paper/main.pdf；请先编译论文")
+            return result
         policy = effective_policy(root, load_policy(root))
         mapping = json.loads(mapping_path.read_text(encoding="utf-8-sig"))
         pdf_hash = sha(pdf_path)
@@ -1187,15 +1241,15 @@ def inspect(root):
         result["formula_hints"] = formula_hints(root)
         result["style_hints"] = style_hints(root)
         if result["style_hints"]:
-            # 只提示、不进 issues：指引句与加粗都是**论文措辞**层面的活，回退目标写死成 ⑭ 会打转
-            # （与上面 `min_kind_chars` 同一条理由）。修法：⑫评分标判词 → ⑬就地改，或 ⑨ 下一轮。
+            # 只提示、不进 issues：指引句与加粗都是**论文措辞**层面的活；硬性写作规则由
+            # prose_lint 在 U5 write 门禁中检查，这里只保留主观提示。
             result["warnings"].append(
                 f"文字层提示 {len(result['style_hints'])} 条（纯指引句 / 结果型加粗）；"
-                "见 style_hints，逐条按 docs/WRITING_QUALITY.md 处理")
+                "硬性写作规则见 U5 prose_lint，其余逐条按 skills/_references/writing_craft.md 处理")
         # 公式复核也是**文字/阅读**层面的活：逐条读公式、翻到物理页核对、再签这份记录。
         # 只有 ⑨ 做得了（⑭ 既不能读公式语义、也无权重签），故一并打 `prose_issues` 标记 ——
         # 否则它被判给 ⑭排版 ⇒ ⑭ 下一轮照样报同一条 ⇒ `_mechanical_floor` 死循环。
-        _formula = formula_review_issues(root, result["formula_hints"], pdf_hash)
+        _formula = formula_review_issues(root, result["formula_hints"], pdf_hash, total_pages=count["total_pages"])
         _zh_abs = chinese_abstract_binding_issues(root)
         result["issues"].extend(_formula)
         result["prose_issues"].extend(_formula)
@@ -1226,7 +1280,7 @@ def bind_map(root, spec):
     root = Path(root).resolve()
     import pymupdf as fitz
     pdf = root / "paper/main.pdf"
-    data = json.loads(Path(spec).read_text(encoding="utf-8-sig"))
+    data = dict(spec) if isinstance(spec, dict) else json.loads(Path(spec).read_text(encoding="utf-8-sig"))
     policy = effective_policy(root, load_policy(root))
     with fitz.open(pdf) as document:
         classify(len(document), data, policy)

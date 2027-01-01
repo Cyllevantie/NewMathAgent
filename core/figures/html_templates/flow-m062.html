@@ -1,0 +1,478 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>flow-m062 四象限多任务耦合建模与滚动优化控制框架</title>
+<style>
+:root {
+  --canvas-bg: #ffffff;
+  --ink-primary: #191919;
+  --ink-secondary: #101843;
+  --ink-muted: #5a6478;
+  --grid-line: #cbd5e1;
+
+  /* Task 1: Periwinkle / Cornflower Blue */
+  --c1: #6a7fe1;
+  --c1-soft: #eef4ff;
+  --c1-tint: #cfd7ff;
+  --c1-ink: #4155c6;
+
+  /* Task 3: Mint / Seafoam Teal */
+  --c2: #44bdad;
+  --c2-soft: #e9f8f5;
+  --c2-tint: #b2e8df;
+  --c2-ink: #379e90;
+
+  /* Task 2: Warm Peach / Apricot */
+  --c3: #feb67e;
+  --c3-soft: #fff6e9;
+  --c3-tint: #ffecd1;
+  --c3-ink: #d9823c;
+
+  /* Task 4: Sky / Cornflower Blue */
+  --c4: #7ba9e1;
+  --c4-soft: #eef4ff;
+  --c4-tint: #c5dcff;
+  --c4-ink: #4677b8;
+
+  /* Supporting palette tokens for full recolorability */
+  --c5: #8b7be8;
+  --c5-soft: #f4f2ff;
+  --c5-tint: #dfd9ff;
+  --c5-ink: #4c3b9e;
+
+  --c6: #e06c75;
+  --c6-soft: #fdf2f3;
+  --c6-tint: #f8d4d7;
+  --c6-ink: #8f2d36;
+}
+
+* {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+body {
+  background: var(--canvas-bg);
+  font-family: "Microsoft YaHei", "Noto Sans SC", "Segoe UI", "PingFang SC", Arial, sans-serif;
+  color: var(--ink-primary);
+  -webkit-font-smoothing: antialiased;
+}
+
+.fig {
+  position: relative;
+  width: 800px;
+  height: 500px;
+  background: var(--canvas-bg);
+  overflow: hidden;
+  box-sizing: border-box;
+}
+
+/* Four long-dash quadrants */
+.quad {
+  position: absolute;
+  width: 382px;
+  height: 232px;
+}
+
+.q1 { left: 12px; top: 12px; }
+.q3 { left: 406px; top: 12px; }
+.q2 { left: 12px; top: 256px; }
+.q4 { left: 406px; top: 256px; }
+
+.quad-frame {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  z-index: 0;
+}
+
+/* Crisp flat 90-degree inner white panels */
+.panel {
+  position: absolute;
+  background: var(--canvas-bg);
+  border-radius: 0px;
+  z-index: 1;
+}
+
+.panel-framed {
+  border: 1px solid var(--ink-secondary);
+}
+
+/* Sharp 90-degree pastel sub-boxes */
+.subbox {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  border-radius: 0px;
+  font-size: 14.3px;
+  line-height: 1.2;
+  font-weight: 400;
+  color: var(--ink-primary);
+}
+
+.sub-c1 { background: var(--c1-tint); }
+.sub-c2 { background: var(--c2-tint); }
+.sub-c3 { background: var(--c3-tint); }
+.sub-c4 { background: var(--c4-tint); }
+
+/* Sharp 90-degree pastel output blocks */
+.output-block {
+  position: absolute;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  border-radius: 0px;
+  font-size: 16.5px;
+  font-weight: 700;
+  line-height: 1.38;
+  color: var(--ink-primary);
+  z-index: 1;
+}
+
+.out-c1 { background: var(--c1-tint); }
+.out-c2 { background: var(--c2-tint); }
+.out-c3 { background: var(--c3-tint); }
+.out-c4 { background: var(--c4-tint); }
+
+/* Panel titles */
+.col-title {
+  position: absolute;
+  left: 0;
+  right: 0;
+  text-align: center;
+  font-size: 14.5px;
+  font-weight: 700;
+  line-height: 1.28;
+  color: var(--ink-primary);
+}
+
+/* Task icon + bold black title */
+.task-badge {
+  position: absolute;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  z-index: 2;
+}
+
+.task-label {
+  font-size: 18.5px;
+  font-weight: 700;
+  letter-spacing: 0.2px;
+  line-height: 1.15;
+  color: var(--ink-primary);
+}
+
+/* Q1 asymmetric staggered chip layout matching original */
+.chip-abs {
+  position: absolute;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  border-radius: 0px;
+  font-size: 14.3px;
+  line-height: 1.15;
+  font-weight: 400;
+  color: var(--ink-primary);
+  background: var(--c1-tint);
+}
+
+/* Stacked boxes inside vertical panels */
+.stack-col {
+  position: absolute;
+  left: 9px;
+  right: 9px;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+}
+
+/* Q4 horizontal correction rows */
+.corr-title {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 7px;
+  text-align: center;
+  font-size: 14.5px;
+  font-weight: 700;
+  color: var(--ink-primary);
+  line-height: 1.2;
+}
+
+.corr-row {
+  position: absolute;
+  left: 8px;
+  right: 8px;
+  top: 32px;
+  height: 48px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.corr-box {
+  width: 64px;
+  height: 47px;
+  border-radius: 0px;
+  font-size: 14.3px;
+  font-weight: 400;
+  line-height: 1.22;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  color: var(--ink-primary);
+  background: var(--c4-tint);
+}
+
+/* Overlay SVG layer for chunky PowerPoint-style block arrows */
+.arrow-layer {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  z-index: 3;
+}
+</style>
+</head>
+<body>
+<div class="fig">
+
+  <!-- ==================== QUADRANT 1: TASK 1 (Top-Left) ==================== -->
+  <section class="quad q1">
+    <svg class="quad-frame" viewBox="0 0 382 232" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+      <rect x="1.5" y="1.5" width="379" height="229" rx="4" fill="var(--c1-soft)" stroke="var(--c1)" stroke-width="2.3" stroke-dasharray="23 9"/>
+    </svg>
+
+    <!-- Col 1: Data Collecting (borderless sharp white panel) -->
+    <div class="panel" style="left: 6px; top: 15px; width: 117px; height: 194px;">
+      <!-- Asymmetric 2-col staggered chips matching original Humidity/Level/WindSpeed/Cloud Cover/Flow/.../Temperature -->
+      <div class="chip-abs" style="left: 5px; top: 11px; width: 54px; height: 22px;" data-edit="1">环境量</div>
+      <div class="chip-abs" style="right: 5px; top: 11px; width: 48px; height: 22px;" data-edit="1">状态量</div>
+
+      <div class="chip-abs" style="left: 5px; top: 38px; width: 54px; height: 25px;" data-edit="1">波动率</div>
+      <div class="chip-abs" style="right: 5px; top: 38px; width: 48px; height: 37px;" data-edit="1">空间<br>覆盖</div>
+
+      <div class="chip-abs" style="left: 5px; top: 69px; width: 54px; height: 26px;" data-edit="1">通量</div>
+      <div class="chip-abs" style="right: 5px; top: 79px; width: 48px; height: 16px;" data-edit="1">⋯</div>
+
+      <div class="chip-abs" style="left: 5px; right: 5px; top: 101px; height: 25px;" data-edit="1">多维时序特征</div>
+
+      <div class="col-title" style="bottom: 13px;" data-edit="1">多源数据<br>采集</div>
+    </div>
+
+    <!-- Col 2: Submodels Building (borderless sharp white panel) -->
+    <div class="panel" style="left: 134px; top: 15px; width: 112px; height: 194px;">
+      <div class="stack-col" style="top: 7px; gap: 9px;">
+        <div class="subbox sub-c1" style="height: 39px;" data-edit="1">驱动响应<br>子模型</div>
+        <div class="subbox sub-c1" style="height: 39px;" data-edit="1">动态演化<br>子模型</div>
+        <div class="subbox sub-c1" style="height: 39px;" data-edit="1">耗散平衡<br>子模型</div>
+      </div>
+      <div class="col-title" style="bottom: 13px;" data-edit="1">子模型<br>构建</div>
+    </div>
+
+    <!-- Task 1 Icon & Label -->
+    <div class="task-badge" style="left: 258px; top: 14px; width: 112px; height: 82px;">
+      <svg width="60" height="47" viewBox="0 0 64 50" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+        <!-- Symmetrical fluffy cloud with flat bottom -->
+        <path d="M9 27 H55 C55 20.4 50.8 15.5 45.2 15.2 C43.4 9.2 38.2 5 32 5 C25.8 5 20.6 9.2 18.8 15.2 C13.2 15.5 9 20.4 9 27 Z" fill="var(--c1-ink)"/>
+        <!-- Two thick sinusoidal waves -->
+        <path d="M9.5 34.5 Q15.5 29.5 21.5 34.5 T33.5 34.5 T45.5 34.5 T54.5 34.5" fill="none" stroke="var(--c1-ink)" stroke-width="3.6" stroke-linecap="round"/>
+        <path d="M11.5 42.5 Q17 37.8 22.5 42.5 T33.5 42.5 T44.5 42.5 T52.5 42.5" fill="none" stroke="var(--c1-ink)" stroke-width="3.6" stroke-linecap="round"/>
+      </svg>
+      <div class="task-label" data-edit="1">任务 1</div>
+    </div>
+
+    <!-- Col 3: Output Block -->
+    <div class="output-block out-c1" style="left: 258px; top: 102px; width: 112px; height: 107px;" data-edit="1">耦合网络<br>动力学<br>模型</div>
+
+    <!-- Chunky Flat Block Arrows -->
+    <svg class="arrow-layer" viewBox="0 0 382 232" xmlns="http://www.w3.org/2000/svg">
+      <polygon points="118,104 132,104 132,94.5 149,112.5 132,130.5 132,121 118,121" fill="var(--c1)"/>
+      <polygon points="237,104 252,104 252,94.5 269,112.5 252,130.5 252,121 237,121" fill="var(--c1)"/>
+    </svg>
+  </section>
+
+  <!-- ==================== QUADRANT 3: TASK 3 (Top-Right) ==================== -->
+  <section class="quad q3">
+    <svg class="quad-frame" viewBox="0 0 382 232" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+      <rect x="1.5" y="1.5" width="379" height="229" rx="4" fill="var(--c2-soft)" stroke="var(--c2)" stroke-width="2.3" stroke-dasharray="23 9"/>
+    </svg>
+
+    <!-- Col 1: Problem Describing (1px crisp dark navy-black framed white panel) -->
+    <div class="panel panel-framed" style="left: 9px; top: 19px; width: 112px; height: 193px;">
+      <div class="stack-col" style="top: 10px; gap: 10px;">
+        <div class="subbox sub-c2" style="height: 37px;" data-edit="1">目标函数</div>
+        <div class="subbox sub-c2" style="height: 37px;" data-edit="1">约束条件</div>
+        <div class="subbox sub-c2" style="height: 37px;" data-edit="1">控制输入</div>
+      </div>
+      <div class="col-title" style="bottom: 10px;" data-edit="1">优化问题<br>刻画</div>
+    </div>
+
+    <!-- Task 3 Icon & Label (exact original robot head without bottom neck bar) -->
+    <div class="task-badge" style="left: 135px; top: 9px; width: 112px; height: 83px;">
+      <svg width="58" height="49" viewBox="0 0 64 52" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+        <line x1="32" y1="7" x2="32" y2="15" stroke="var(--c2-ink)" stroke-width="3.8" stroke-linecap="round"/>
+        <circle cx="32" cy="6" r="3.6" fill="var(--c2-ink)"/>
+        <rect x="14" y="15" width="36" height="31" rx="2.5" fill="none" stroke="var(--c2-ink)" stroke-width="4"/>
+        <rect x="6" y="22.5" width="5.2" height="16" rx="1.8" fill="var(--c2-ink)"/>
+        <rect x="52.8" y="22.5" width="5.2" height="16" rx="1.8" fill="var(--c2-ink)"/>
+        <circle cx="24" cy="27.5" r="3.2" fill="var(--c2-ink)"/>
+        <circle cx="40" cy="27.5" r="3.2" fill="var(--c2-ink)"/>
+        <rect x="23" y="36.5" width="18" height="3.8" rx="1.5" fill="var(--c2-ink)"/>
+      </svg>
+      <div class="task-label" data-edit="1">任务 3</div>
+    </div>
+
+    <!-- Col 2: Performance Evaluation (1px crisp dark navy-black framed white panel) -->
+    <div class="panel panel-framed" style="left: 135px; top: 102px; width: 112px; height: 110px;">
+      <div class="stack-col" style="top: 11px; gap: 0; align-items: center;">
+        <div class="subbox sub-c2" style="width: 92px; height: 25px;" data-edit="1">滚动求解</div>
+        <svg width="14" height="13" viewBox="0 0 14 13" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+          <line x1="7" y1="0.5" x2="7" y2="8.8" stroke="var(--ink-primary)" stroke-width="1.2"/>
+          <polygon points="4.4,7.8 9.6,7.8 7,12.2" fill="var(--ink-primary)"/>
+        </svg>
+        <div class="subbox sub-c2" style="width: 92px; height: 25px;" data-edit="1">仿真评估</div>
+      </div>
+      <div class="col-title" style="bottom: 9px;" data-edit="1">性能评估</div>
+    </div>
+
+    <!-- Col 3: MPC Output Block -->
+    <div class="output-block out-c2" style="left: 268px; top: 19px; width: 94px; height: 193px;" data-edit="1">模型预测<br>控制<br>(MPC)</div>
+
+    <!-- Chunky Flat Block Arrows -->
+    <svg class="arrow-layer" viewBox="0 0 382 232" xmlns="http://www.w3.org/2000/svg">
+      <polygon points="114,107.5 129,107.5 129,98 147,116 129,134 129,124.5 114,124.5" fill="var(--c2)"/>
+      <polygon points="237,107.5 252,107.5 252,98 270,116 252,134 252,124.5 237,124.5" fill="var(--c2)"/>
+    </svg>
+  </section>
+
+  <!-- ==================== QUADRANT 2: TASK 2 (Bottom-Left) ==================== -->
+  <section class="quad q2">
+    <svg class="quad-frame" viewBox="0 0 382 232" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+      <rect x="1.5" y="1.5" width="379" height="229" rx="4" fill="var(--c3-soft)" stroke="var(--c3)" stroke-width="2.3" stroke-dasharray="23 9"/>
+    </svg>
+
+    <!-- Col 1: Background Understanding (borderless sharp white panel) -->
+    <div class="panel" style="left: 9px; top: 19px; width: 112px; height: 116px;">
+      <div class="subbox sub-c3" style="position: absolute; left: 9px; right: 9px; top: 12px; height: 47px;" data-edit="1">利益相关者<br>识别</div>
+      <div class="col-title" style="bottom: 16px;" data-edit="1">背景梳理</div>
+    </div>
+
+    <!-- Task 2 Icon & Label -->
+    <div class="task-badge" style="left: 9px; top: 141px; width: 112px; height: 78px;">
+      <svg width="50" height="50" viewBox="0 0 56 56" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+        <circle cx="28" cy="28" r="22" fill="none" stroke="var(--c3)" stroke-width="4.2"/>
+        <path d="M16 23.5c1.8-3.5 5.4-3.5 7.2 0" fill="none" stroke="var(--c3)" stroke-width="3.6" stroke-linecap="round"/>
+        <path d="M32.8 23.5c1.8-3.5 5.4-3.5 7.2 0" fill="none" stroke="var(--c3)" stroke-width="3.6" stroke-linecap="round"/>
+        <path d="M16 31h24a12 12 0 0 1-24 0Z" fill="none" stroke="var(--c3)" stroke-width="3.6" stroke-linejoin="round"/>
+      </svg>
+      <div class="task-label" data-edit="1">任务 2</div>
+    </div>
+
+    <!-- Col 2: Evaluation Model Building (borderless sharp white panel) -->
+    <div class="panel" style="left: 135px; top: 19px; width: 112px; height: 193px;">
+      <div class="stack-col" style="top: 8px; gap: 0; align-items: center;">
+        <div class="subbox sub-c3" style="width: 94px; height: 53px;" data-edit="1">满意度<br>函数</div>
+        <svg width="14" height="14" viewBox="0 0 14 14" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+          <line x1="7" y1="1" x2="7" y2="9.5" stroke="var(--ink-primary)" stroke-width="1.2"/>
+          <polygon points="4.4,8.5 9.6,8.5 7,13" fill="var(--ink-primary)"/>
+        </svg>
+        <div class="subbox sub-c3" style="width: 94px; height: 53px;" data-edit="1">权重<br>分配</div>
+      </div>
+      <div class="col-title" style="bottom: 13px;" data-edit="1">评价模型<br>构建</div>
+    </div>
+
+    <!-- Col 3: Optimal Target Block -->
+    <div class="output-block out-c3" style="left: 266px; top: 19px; width: 95px; height: 193px;" data-edit="1">最优<br>决策<br>目标值</div>
+
+    <!-- Chunky Flat Block Arrows -->
+    <svg class="arrow-layer" viewBox="0 0 382 232" xmlns="http://www.w3.org/2000/svg">
+      <polygon points="114,111.5 129,111.5 129,102 147,120 129,138 129,128.5 114,128.5" fill="var(--c3)"/>
+      <polygon points="236,111.5 251,111.5 251,102 269,120 251,138 251,128.5 236,128.5" fill="var(--c3)"/>
+    </svg>
+  </section>
+
+  <!-- ==================== QUADRANT 4: TASK 4 (Bottom-Right) ==================== -->
+  <section class="quad q4">
+    <svg class="quad-frame" viewBox="0 0 382 232" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+      <rect x="1.5" y="1.5" width="379" height="229" rx="4" fill="var(--c4-soft)" stroke="var(--c4)" stroke-width="2.3" stroke-dasharray="23 9"/>
+    </svg>
+
+    <!-- Top Left Panel: Base Model Correction (1px crisp dark navy-black frame) -->
+    <div class="panel panel-framed" style="left: 10px; top: 17px; width: 232px; height: 92px;">
+      <div class="corr-title" data-edit="1">基准模型修正</div>
+      <div class="corr-row">
+        <div class="corr-box" data-edit="1">机制<br>分析</div>
+        <svg width="13" height="12" viewBox="0 0 13 12" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+          <line x1="0.5" y1="6" x2="8.5" y2="6" stroke="var(--ink-primary)" stroke-width="1.2"/>
+          <polygon points="7.5,3.5 12,6 7.5,8.5" fill="var(--ink-primary)"/>
+        </svg>
+        <div class="corr-box" data-edit="1">参数<br>修正</div>
+        <svg width="13" height="12" viewBox="0 0 13 12" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+          <line x1="0.5" y1="6" x2="8.5" y2="6" stroke="var(--ink-primary)" stroke-width="1.2"/>
+          <polygon points="7.5,3.5 12,6 7.5,8.5" fill="var(--ink-primary)"/>
+        </svg>
+        <div class="corr-box" data-edit="1">修正后<br>模型</div>
+      </div>
+    </div>
+
+    <!-- Bottom Left Panel: MPC Model Correction (1px crisp dark navy-black frame) -->
+    <div class="panel panel-framed" style="left: 10px; top: 123px; width: 232px; height: 92px;">
+      <div class="corr-title" data-edit="1">MPC 模型修正</div>
+      <div class="corr-row">
+        <div class="corr-box" data-edit="1">误差<br>分析</div>
+        <svg width="13" height="12" viewBox="0 0 13 12" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+          <line x1="0.5" y1="6" x2="8.5" y2="6" stroke="var(--ink-primary)" stroke-width="1.2"/>
+          <polygon points="7.5,3.5 12,6 7.5,8.5" fill="var(--ink-primary)"/>
+        </svg>
+        <div class="corr-box" data-edit="1">权重<br>修正</div>
+        <svg width="13" height="12" viewBox="0 0 13 12" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+          <line x1="0.5" y1="6" x2="8.5" y2="6" stroke="var(--ink-primary)" stroke-width="1.2"/>
+          <polygon points="7.5,3.5 12,6 7.5,8.5" fill="var(--ink-primary)"/>
+        </svg>
+        <div class="corr-box" data-edit="1">修正后<br>MPC</div>
+      </div>
+    </div>
+
+    <!-- Right Top Output Block: Application & Sensitivity -->
+    <div class="output-block out-c4" style="left: 259px; top: 17px; width: 112px; height: 102px; font-size: 16px;" data-edit="1">模型应用<br>与灵敏度<br>分析</div>
+
+    <!-- Task 4 Icon & Label (line-art crossed screwdriver & open wrench matching original) -->
+    <div class="task-badge" style="left: 294px; top: 134px; width: 78px; height: 80px;">
+      <svg width="46" height="46" viewBox="0 0 56 56" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+        <!-- Screwdriver (back layer: flathead tip top-left -> shaft -> capsule handle bottom-right) -->
+        <polygon points="7.5,7.5 15.5,10 10,15.5" fill="var(--c4-soft)" stroke="var(--c4)" stroke-width="2.7" stroke-linejoin="round"/>
+        <line x1="12.8" y1="12.8" x2="29.5" y2="29.5" stroke="var(--c4)" stroke-width="3.1" stroke-linecap="round"/>
+        <path d="M31.5 26.5 L45.8 40.8 A4.2 4.2 0 0 1 39.8 46.8 L25.5 32.5 Z" fill="var(--c4-soft)" stroke="var(--c4)" stroke-width="2.9" stroke-linejoin="round"/>
+        <!-- Open-jaw Wrench (front layer: handle bottom-left -> open C-jaw top-right) -->
+        <path d="M13.5 47.5 A3.8 3.8 0 0 1 8.1 42.1 L30.2 20 A9.2 9.2 0 0 1 42.5 9.2 L36.8 14.9 L40.9 19 L46.6 13.3 A9.2 9.2 0 0 1 35.8 25.6 L13.5 47.5 Z" fill="var(--c4-soft)" stroke="var(--c4)" stroke-width="2.9" stroke-linejoin="round"/>
+      </svg>
+      <div class="task-label" data-edit="1">任务 4</div>
+    </div>
+
+    <!-- Chunky Straight + L-Elbow Block Arrows -->
+    <svg class="arrow-layer" viewBox="0 0 382 232" xmlns="http://www.w3.org/2000/svg">
+      <!-- Top horizontal block arrow -->
+      <polygon points="236,47.5 251,47.5 251,38 269,56 251,74 251,64.5 236,64.5" fill="var(--c4)"/>
+      <!-- Bottom L-shaped block arrow -->
+      <path d="M236,163 H268 V136 H258 L276.5,118 L295,136 H285 V180 H236 Z" fill="var(--c4)"/>
+    </svg>
+  </section>
+
+</div>
+</body>
+</html>

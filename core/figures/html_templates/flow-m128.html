@@ -1,0 +1,886 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>flow-m128 五模块识别仿真与动态评估路线图</title>
+<style>
+  :root {
+    --canvas-bg: #ffffff;
+    --ink-primary: #141414;
+    --ink-secondary: #2b2b2b;
+    --ink-muted: #525252;
+    --grid-line: #d4d4d4;
+
+    /* Panel 1: Soft Rose Pink */
+    --c1: #d96b70;
+    --c1-soft: #fdecec;
+    --c1-tint: #f4b4b4;
+    --c1-ink: #7a2228;
+
+    /* Panel 2: Pale Cream & Warm Brown */
+    --c2: #a16635;
+    --c2-soft: #fff9e6;
+    --c2-tint: #f5e6c4;
+    --c2-ink: #5c3718;
+
+    /* Panel 3: Pale Ice Blue & Steel Blue */
+    --c3: #2c74b4;
+    --c3-soft: #eef5fb;
+    --c3-tint: #dce8f4;
+    --c3-ink: #1a4b78;
+
+    /* Panel 5: Pale Mint & Sage Green */
+    --c4: #70ad47;
+    --c4-soft: #f0f8ed;
+    --c4-tint: #e2f0d9;
+    --c4-ink: #385723;
+
+    /* Panel 4: Pale Lavender & Deep Purple */
+    --c5: #7030a0;
+    --c5-soft: #f4ecfb;
+    --c5-tint: #dcc8ec;
+    --c5-ink: #4a1e6b;
+
+    /* Neutral Slate (Encoder / Backprop dashed lines) */
+    --c6: #5b6472;
+    --c6-soft: #f1f3f6;
+    --c6-tint: #d8dee6;
+    --c6-ink: #1f2937;
+  }
+
+  * {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+  }
+
+  html, body {
+    background: var(--canvas-bg);
+    font-family: "Calibri", "Arial", "Noto Sans SC", "Microsoft YaHei", "PingFang SC", sans-serif;
+    color: var(--ink-primary);
+    -webkit-font-smoothing: antialiased;
+  }
+
+  .fig {
+    position: relative;
+    width: 840px;
+    height: 412px;
+    background: var(--canvas-bg);
+    overflow: hidden;
+  }
+
+  .math {
+    font-family: "Cambria Math", "Times New Roman", "Noto Serif SC", Georgia, serif;
+    font-style: italic;
+    font-weight: 500;
+  }
+
+  .math-sub {
+    font-family: "Cambria Math", "Times New Roman", Georgia, serif;
+    font-style: italic;
+    font-size: 12.8px;
+    vertical-align: -2px;
+    line-height: 1;
+  }
+
+  /* Global SVG layer for inter-panel arrows and crisp PowerPoint-style dashed panel frames */
+  .wires-global {
+    position: absolute;
+    inset: 0;
+    width: 840px;
+    height: 412px;
+    pointer-events: none;
+    z-index: 20;
+  }
+
+  /* Plain black bold-italic panel titles directly above each dashed panel */
+  .panel-title {
+    position: absolute;
+    font-size: 13.8px;
+    font-weight: 700;
+    font-style: italic;
+    color: var(--ink-primary);
+    text-align: center;
+    line-height: 1.1;
+    white-space: nowrap;
+    z-index: 22;
+    letter-spacing: 0.1px;
+  }
+
+  /* Sharp 90-degree flat pastel panel containers (dashed black outline drawn in SVG for exact dash cadence) */
+  .panel {
+    position: absolute;
+    border-radius: 0;
+    z-index: 2;
+  }
+
+  .p1 { left: 274px; top: 19px;  width: 280px; height: 146px; background: var(--c1-soft); }
+  .p2 { left: 4px;   top: 190px; width: 246px; height: 130px; background: var(--c2-soft); }
+  .p3 { left: 274px; top: 185px; width: 280px; height: 97px;  background: var(--c3-soft); }
+  .p4 { left: 274px; top: 302px; width: 280px; height: 106px; background: var(--c5-soft); }
+  .p5 { left: 596px; top: 84px;  width: 240px; height: 168px; background: var(--c4-soft); }
+
+  .inner-svg {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    pointer-events: none;
+    z-index: 4;
+  }
+
+  /* ==================== PANEL 1: PROPAGATION SIMULATION ==================== */
+  .p1-node {
+    position: absolute;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: var(--c1-tint);
+    border: none;
+    border-radius: 0;
+    color: var(--ink-primary);
+    font-size: 13px;
+    line-height: 1;
+    z-index: 6;
+  }
+  .p1-group {
+    position: absolute;
+    border: 1px dashed var(--ink-primary);
+    border-radius: 0;
+    background: transparent;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: space-between;
+    padding: 1px 3px 2px;
+    z-index: 5;
+  }
+  .p1-glabel {
+    font-size: 12.8px;
+    font-style: italic;
+    font-weight: 500;
+    color: var(--ink-primary);
+    line-height: 1;
+    white-space: nowrap;
+  }
+  .p1-chips {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 3px;
+    width: 100%;
+  }
+  .p1-chip {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    height: 15px;
+    min-width: 21px;
+    padding: 0 3px;
+    background: var(--c1-tint);
+    border: none;
+    border-radius: 0;
+    color: var(--ink-primary);
+    font-size: 12.8px;
+    line-height: 1;
+    white-space: nowrap;
+  }
+  .p1-tag {
+    position: absolute;
+    font-size: 12.8px;
+    font-weight: 700;
+    color: var(--ink-primary);
+    text-align: center;
+    line-height: 1;
+    z-index: 6;
+    white-space: nowrap;
+  }
+
+  /* ==================== PANEL 2: IMAGE RECOGNITION MODEL ==================== */
+  .p2-top-label {
+    position: absolute;
+    top: 2px;
+    left: 0;
+    width: 246px;
+    text-align: center;
+    font-size: 12.8px;
+    font-weight: 600;
+    color: var(--ink-primary);
+    line-height: 1.05;
+    white-space: nowrap;
+    z-index: 6;
+  }
+  .p2-block {
+    position: absolute;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 0;
+    border: none;
+    color: #ffffff;
+    font-size: 12.8px;
+    font-weight: 700;
+    font-style: italic;
+    text-decoration: underline;
+    text-underline-offset: 2px;
+    line-height: 1.05;
+    text-align: center;
+    z-index: 6;
+  }
+  .p2-enc { background: var(--c6); }
+  .p2-cnn { background: color-mix(in srgb, var(--c4) 55%, #693f3c 45%); }
+  .p2-dec { background: var(--c2); }
+
+  .p2-loss {
+    position: absolute;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    background: transparent;
+    border: none;
+    color: var(--ink-primary);
+    font-size: 12.8px;
+    font-weight: 600;
+    line-height: 1.08;
+    text-align: center;
+    white-space: nowrap;
+    z-index: 6;
+  }
+  .p2-wire-tag {
+    position: absolute;
+    font-size: 12.8px;
+    font-weight: 500;
+    color: var(--ink-secondary);
+    line-height: 1;
+    white-space: nowrap;
+    z-index: 6;
+  }
+  .p2-legend {
+    position: absolute;
+    right: 6px;
+    bottom: 8px;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    background: transparent;
+    border: none;
+    font-size: 12.8px;
+    color: var(--ink-primary);
+    z-index: 6;
+  }
+  .p2-leg-row {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    line-height: 1;
+  }
+
+  /* ==================== PANEL 3: PRIORITY COMPUTATION MODEL ==================== */
+  .p3-icon {
+    position: absolute;
+    left: 6px;
+    width: 18px;
+    height: 18px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    z-index: 6;
+  }
+  .p3-input {
+    position: absolute;
+    left: 27px;
+    width: 78px;
+    height: 21px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: var(--c3-tint);
+    border: none;
+    border-radius: 0;
+    color: var(--ink-primary);
+    font-size: 12.8px;
+    font-weight: 500;
+    line-height: 1;
+    white-space: nowrap;
+    z-index: 6;
+  }
+  .p3-model {
+    position: absolute;
+    left: 124px;
+    width: 72px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    background: var(--c3);
+    border: none;
+    border-radius: 0;
+    color: #ffffff;
+    font-size: 12.8px;
+    font-weight: 700;
+    font-style: italic;
+    line-height: 1.1;
+    text-align: center;
+    z-index: 6;
+  }
+  .p3-out {
+    position: absolute;
+    left: 212px;
+    width: 61px;
+    height: 21px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: var(--c3-tint);
+    border: none;
+    border-radius: 0;
+    color: var(--ink-primary);
+    font-size: 12.8px;
+    font-weight: 500;
+    line-height: 1;
+    white-space: nowrap;
+    z-index: 6;
+  }
+
+  /* ==================== PANEL 4: MODEL UPDATING STRATEGY ==================== */
+  .p4-win {
+    position: absolute;
+    border: 1px dashed var(--ink-primary);
+    border-radius: 0;
+    z-index: 3;
+    pointer-events: none;
+  }
+  .p4-step {
+    position: absolute;
+    top: 8px;
+    width: 24px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 5px;
+    z-index: 6;
+  }
+  .p4-t {
+    font-size: 12.8px;
+    color: var(--ink-primary);
+    line-height: 1;
+  }
+  .p4-model-bar {
+    position: absolute;
+    left: 10px;
+    top: 61px;
+    width: 260px;
+    height: 18px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: var(--c5);
+    color: #ffffff;
+    border-radius: 1px;
+    font-size: 12.8px;
+    font-weight: 700;
+    font-style: italic;
+    letter-spacing: 0.2px;
+    z-index: 6;
+  }
+  .p4-loss-bar {
+    position: absolute;
+    left: 10px;
+    top: 87px;
+    width: 184px;
+    height: 16px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 0 8px 0 6px;
+    background: var(--c5-tint);
+    border: none;
+    border-radius: 0;
+    color: var(--ink-primary);
+    font-size: 12.8px;
+    line-height: 1;
+    z-index: 6;
+  }
+  .p4-loss-title {
+    font-weight: 700;
+    font-style: italic;
+  }
+  .p4-interval {
+    position: absolute;
+    left: 210px;
+    top: 87px;
+    width: 60px;
+    height: 16px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: var(--c5-tint);
+    border: none;
+    border-radius: 0;
+    color: var(--ink-primary);
+    font-size: 12.8px;
+    font-weight: 700;
+    line-height: 1;
+    white-space: nowrap;
+    z-index: 6;
+  }
+
+  /* ==================== PANEL 5: ERADICATION ASSESSMENT ==================== */
+  .p5-coeff {
+    position: absolute;
+    left: 5px;
+    top: 66px;
+    width: 64px;
+    height: 36px;
+    padding: 2px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    background: color-mix(in srgb, var(--c4) 58%, #ffffff);
+    color: var(--ink-primary);
+    border: none;
+    border-radius: 1px;
+    font-size: 12.8px;
+    font-weight: 600;
+    line-height: 1.15;
+    z-index: 6;
+  }
+  .p5-metric {
+    position: absolute;
+    left: 88px;
+    width: 147px;
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    z-index: 6;
+  }
+  .p5-icon {
+    width: 22px;
+    height: 22px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+  }
+  .p5-card {
+    flex: 1;
+    min-width: 0;
+    border-radius: 0;
+    border: none;
+    overflow: hidden;
+  }
+  .p5-card-head {
+    background: color-mix(in srgb, var(--c4) 58%, #ffffff);
+    color: var(--ink-primary);
+    font-size: 12.8px;
+    font-weight: 700;
+    font-style: italic;
+    padding: 1px 4px;
+    height: 17px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    line-height: 1;
+    white-space: nowrap;
+  }
+  .p5-card-desc {
+    background: var(--c4-tint);
+    color: var(--ink-primary);
+    font-size: 12.8px;
+    font-weight: 400;
+    padding: 2px 3px;
+    height: 19px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    line-height: 1;
+    white-space: nowrap;
+  }
+</style>
+</head>
+<body>
+<div class="fig">
+
+  <!-- ==================== GLOBAL PANEL TITLES (BOLD ITALIC ABOVE EACH BOX) ==================== -->
+  <div class="panel-title" style="left:274px; top:2px;   width:280px;" data-edit="1">问题 1：传播演化仿真</div>
+  <div class="panel-title" style="left:4px;   top:173px; width:246px;" data-edit="1">问题 2：图像识别模型</div>
+  <div class="panel-title" style="left:274px; top:168px; width:280px;" data-edit="1">问题 3：优先级计算模型</div>
+  <div class="panel-title" style="left:274px; top:285px; width:280px;" data-edit="1">问题 4：模型更新策略</div>
+  <div class="panel-title" style="left:596px; top:67px;  width:240px;" data-edit="1">问题 5：处置成效评估</div>
+
+  <!-- ==================== GLOBAL INTER-PANEL ARROWS & CRISP DASHED FRAMES ==================== -->
+  <svg class="wires-global" viewBox="0 0 840 412" xmlns="http://www.w3.org/2000/svg">
+    <defs>
+      <marker id="arr-k" viewBox="0 0 10 10" refX="8.2" refY="5" markerWidth="5.8" markerHeight="5.8" orient="auto-start-reverse">
+        <path d="M 0 1.4 L 9 5 L 0 8.6 z" fill="var(--ink-primary)"/>
+      </marker>
+      <marker id="arr-ks" viewBox="0 0 10 10" refX="8.2" refY="5" markerWidth="4.8" markerHeight="4.8" orient="auto-start-reverse">
+        <path d="M 0 1.6 L 9 5 L 0 8.4 z" fill="var(--ink-primary)"/>
+      </marker>
+      <marker id="arr-bp" viewBox="0 0 10 10" refX="8.2" refY="5" markerWidth="4.8" markerHeight="4.8" orient="auto-start-reverse">
+        <path d="M 0 1.6 L 9 5 L 0 8.4 z" fill="var(--c6)"/>
+      </marker>
+    </defs>
+
+    <!-- 5 Sharp 90-degree black dashed panel outlines matching exact PowerPoint dash cadence -->
+    <rect x="274" y="19"  width="280" height="146" fill="none" stroke="var(--ink-primary)" stroke-width="1.6" stroke-dasharray="7,3.5"/>
+    <rect x="4"   y="190" width="246" height="130" fill="none" stroke="var(--ink-primary)" stroke-width="1.6" stroke-dasharray="7,3.5"/>
+    <rect x="274" y="185" width="280" height="97"  fill="none" stroke="var(--ink-primary)" stroke-width="1.6" stroke-dasharray="7,3.5"/>
+    <rect x="274" y="302" width="280" height="106" fill="none" stroke="var(--ink-primary)" stroke-width="1.6" stroke-dasharray="7,3.5"/>
+    <rect x="596" y="84"  width="240" height="168" fill="none" stroke="var(--ink-primary)" stroke-width="1.6" stroke-dasharray="7,3.5"/>
+
+    <!-- Left Fork: Panel 2 (y=256) -> Panel 3 (upper-left y=202) and Panel 4 (mid-left y=354) -->
+    <path d="M 250 256 H 262" fill="none" stroke="var(--ink-primary)" stroke-width="1.6"/>
+    <path d="M 262 256 V 202 H 272" fill="none" stroke="var(--ink-primary)" stroke-width="1.6" marker-end="url(#arr-k)"/>
+    <path d="M 262 256 V 354 H 272" fill="none" stroke="var(--ink-primary)" stroke-width="1.6" marker-end="url(#arr-k)"/>
+
+    <!-- Right Two-Stage Collector Bracket (exact 1:1 from original):
+         Stage 1: P3 (y=202) and P4 (y=354) merge at x=568;
+         Stage 2: P1 (y=90) and P3+P4 stem (y=256) merge at x=580 -> arrow into P5 (y=168) -->
+    <path d="M 554 202 H 568 V 354 H 554" fill="none" stroke="var(--ink-primary)" stroke-width="1.6"/>
+    <path d="M 568 256 H 580" fill="none" stroke="var(--ink-primary)" stroke-width="1.6"/>
+    <path d="M 554 90 H 580 V 256" fill="none" stroke="var(--ink-primary)" stroke-width="1.6"/>
+    <path d="M 580 168 H 594" fill="none" stroke="var(--ink-primary)" stroke-width="1.6" marker-end="url(#arr-k)"/>
+  </svg>
+
+  <!-- ==================== PANEL 1: PROPAGATION SIMULATION ==================== -->
+  <div class="panel p1">
+    <svg class="inner-svg" viewBox="0 0 280 146" xmlns="http://www.w3.org/2000/svg">
+      <!-- Crisp black 90-degree tree lines: Nₜ -> Qᵢ, Pᵢⱼ -->
+      <path d="M 29 73 H 36 V 38 H 43" fill="none" stroke="var(--ink-primary)" stroke-width="1.1"/>
+      <path d="M 36 73 V 108 H 43" fill="none" stroke="var(--ink-primary)" stroke-width="1.1"/>
+      <!-- Qᵢ -> Row 1, Row 2 -->
+      <path d="M 67 38 H 75 V 20 H 83" fill="none" stroke="var(--ink-primary)" stroke-width="1.1"/>
+      <path d="M 75 38 V 55 H 83" fill="none" stroke="var(--ink-primary)" stroke-width="1.1"/>
+      <!-- Pᵢⱼ -> Row 3, Row 4 -->
+      <path d="M 67 108 H 75 V 90 H 83" fill="none" stroke="var(--ink-primary)" stroke-width="1.1"/>
+      <path d="M 75 108 V 125 H 83" fill="none" stroke="var(--ink-primary)" stroke-width="1.1"/>
+
+      <!-- Inference arrows: Statistics -> Parameter/Hyperparameter -->
+      <line x1="184" y1="22" x2="141" y2="22" stroke="var(--ink-primary)" stroke-width="1.1" marker-end="url(#arr-ks)"/>
+      <line x1="184" y1="57" x2="141" y2="57" stroke="var(--ink-primary)" stroke-width="1.1" marker-end="url(#arr-ks)"/>
+      <line x1="184" y1="92" x2="141" y2="92" stroke="var(--ink-primary)" stroke-width="1.1" marker-end="url(#arr-ks)"/>
+    </svg>
+
+    <!-- Root and branch salmon nodes -->
+    <div class="p1-node" style="left:6px;  top:64px; width:23px; height:18px;" data-edit="1"><span class="math">Nₜ</span></div>
+    <div class="p1-node" style="left:43px; top:29px; width:24px; height:18px;" data-edit="1"><span class="math">Qᵢ</span></div>
+    <div class="p1-node" style="left:43px; top:99px; width:24px; height:18px;" data-edit="1"><span class="math">Pᵢⱼ</span></div>
+
+    <!-- Row 1: Parameter <- Exp <- Statistics -->
+    <div class="p1-group" style="left:83px; top:4px; width:56px; height:32px;">
+      <span class="p1-glabel" data-edit="1">参数</span>
+      <div class="p1-chips">
+        <span class="p1-chip" data-edit="1"><span class="math">Cᵢ</span></span>
+        <span class="p1-chip" data-edit="1"><span class="math">Eᵢ</span></span>
+      </div>
+    </div>
+    <span class="p1-tag" style="left:140px; top:6px; width:44px;" data-edit="1">Exp</span>
+    <div class="p1-group" style="left:185px; top:4px; width:89px; height:32px;">
+      <span class="p1-glabel" data-edit="1">统计量</span>
+      <div class="p1-chips">
+        <span class="p1-chip" style="min-width:25px;" data-edit="1"><span class="math">Δᵢⱼ</span></span>
+        <span class="p1-chip" style="min-width:24px;" data-edit="1"><span class="math" style="font-size:13.5px;">σ</span><span class="math-sub">c</span></span>
+        <span class="p1-chip" style="min-width:23px;" data-edit="1"><span class="math">Tⱼ</span></span>
+      </div>
+    </div>
+
+    <!-- Row 2: Hyperparameter <- MCMC <- Statistics -->
+    <div class="p1-group" style="left:83px; top:39px; width:56px; height:32px;">
+      <span class="p1-glabel" data-edit="1">超参数</span>
+      <div class="p1-chips">
+        <span class="p1-chip" data-edit="1"><span class="math">r</span></span>
+        <span class="p1-chip" data-edit="1"><span class="math">γ</span></span>
+      </div>
+    </div>
+    <span class="p1-tag" style="left:139px; top:41px; width:46px;" data-edit="1">MCMC</span>
+    <div class="p1-group" style="left:185px; top:39px; width:89px; height:32px;">
+      <span class="p1-glabel" data-edit="1">统计量</span>
+      <div class="p1-chips">
+        <span class="p1-chip" style="min-width:29px; padding:0 1px;" data-edit="1"><span class="math">Nₜ₋₁</span></span>
+        <span class="p1-chip" style="min-width:29px; padding:0 1px;" data-edit="1"><span class="math">Nₜ₋₂</span></span>
+        <span class="p1-chip" style="min-width:17px; padding:0 1px;" data-edit="1">…</span>
+      </div>
+    </div>
+
+    <!-- Row 3: Hyperparameter <- Poisson <- Statistics -->
+    <div class="p1-group" style="left:83px; top:74px; width:56px; height:32px;">
+      <span class="p1-glabel" data-edit="1">超参数</span>
+      <div class="p1-chips">
+        <span class="p1-chip" style="min-width:26px;" data-edit="1"><span class="math">μ</span></span>
+      </div>
+    </div>
+    <span class="p1-tag" style="left:139px; top:76px; width:46px;" data-edit="1">Poisson</span>
+    <div class="p1-group" style="left:185px; top:74px; width:89px; height:32px;">
+      <span class="p1-glabel" data-edit="1">统计量</span>
+      <div class="p1-chips">
+        <span class="p1-chip" style="min-width:28px;" data-edit="1"><span class="math" style="font-size:13.5px;">σ</span><span class="math-sub">c</span></span>
+      </div>
+    </div>
+
+    <!-- Row 4: Statistics under Pᵢⱼ -->
+    <div class="p1-group" style="left:83px; top:109px; width:56px; height:32px;">
+      <span class="p1-glabel" data-edit="1">统计量</span>
+      <div class="p1-chips">
+        <span class="p1-chip" style="min-width:24px;" data-edit="1"><span class="math">Δᵢⱼ</span></span>
+        <span class="p1-chip" style="min-width:22px;" data-edit="1"><span class="math">Tⱼ</span></span>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== PANEL 2: IMAGE RECOGNITION MODEL ==================== -->
+  <div class="panel p2">
+    <div class="p2-top-label" data-edit="1">图像标签（正 / 负）</div>
+
+    <svg class="inner-svg" viewBox="0 0 246 130" xmlns="http://www.w3.org/2000/svg">
+      <!-- Authentic RGB 3-channel overlapping squares (Blue / Green / Red) -->
+      <rect x="7"  y="27" width="24" height="26" fill="#2c44c4"/>
+      <rect x="11" y="30" width="24" height="26" fill="#2ab838"/>
+      <rect x="15" y="33" width="24" height="26" fill="#ff3424"/>
+
+      <!-- Top supervision bracket from RGB stack over to Cross Entropy Loss -->
+      <path d="M 22 27 V 18 H 217 V 31" fill="none" stroke="var(--ink-primary)" stroke-width="1.05"/>
+
+      <!-- Forward solid black arrows -->
+      <line x1="41" y1="45" x2="64" y2="45" stroke="var(--ink-primary)" stroke-width="1.05" marker-end="url(#arr-ks)"/>
+      <line x1="115" y1="45" x2="132" y2="45" stroke="var(--ink-primary)" stroke-width="1.05" marker-end="url(#arr-ks)"/>
+      <line x1="171" y1="45" x2="188" y2="45" stroke="var(--ink-primary)" stroke-width="1.05" marker-end="url(#arr-ks)"/>
+      <!-- Encoder -> Decoder -->
+      <line x1="90" y1="57" x2="90" y2="79" stroke="var(--ink-primary)" stroke-width="1.05" marker-end="url(#arr-ks)"/>
+      <!-- Decoder -> MSE Loss -->
+      <line x1="65" y1="92" x2="46" y2="92" stroke="var(--ink-primary)" stroke-width="1.05" marker-end="url(#arr-ks)"/>
+
+      <!-- Back-propagation dashed blue-gray arrows -->
+      <!-- MSE Loss -> Encoder (diagonal) -->
+      <line x1="45" y1="82" x2="73" y2="58" stroke="var(--c6)" stroke-width="1.05" stroke-dasharray="3,2.2" marker-end="url(#arr-bp)"/>
+      <!-- MSE Loss -> Decoder (bottom loop) -->
+      <path d="M 25 107 V 124 H 90 V 107" fill="none" stroke="var(--c6)" stroke-width="1.05" stroke-dasharray="3,2.2" marker-end="url(#arr-bp)"/>
+      <!-- Cross Entropy Loss -> CNN (loop below) -->
+      <path d="M 217 60 V 76 H 152 V 59" fill="none" stroke="var(--c6)" stroke-width="1.05" stroke-dasharray="3,2.2" marker-end="url(#arr-bp)"/>
+    </svg>
+
+    <!-- Model blocks (sharp 90°, underlined italic white text) -->
+    <div class="p2-block p2-enc" style="left:66px;  top:34px; width:49px; height:22px;" data-edit="1">编码器</div>
+    <div class="p2-block p2-cnn" style="left:134px; top:34px; width:37px; height:22px;" data-edit="1">CNN</div>
+    <div class="p2-block p2-dec" style="left:66px;  top:81px; width:49px; height:22px;" data-edit="1">解码器</div>
+
+    <!-- Borderless plain text losses -->
+    <div class="p2-loss" style="left:190px; top:32px; width:53px; height:27px;" data-edit="1">交叉熵<br>损失</div>
+    <div class="p2-loss" style="left:5px;   top:79px; width:40px; height:27px;" data-edit="1">MSE<br>损失</div>
+
+    <!-- Clean Update weights labels sitting above dashed lines (zero stroke crossing) -->
+    <span class="p2-wire-tag" style="left:156px; top:61px;" data-edit="1">权重更新</span>
+    <span class="p2-wire-tag" style="left:32px;  top:109px;" data-edit="1">权重更新</span>
+
+    <!-- Borderless legend matching original bottom-right -->
+    <div class="p2-legend">
+      <div class="p2-leg-row">
+        <svg width="24" height="10" viewBox="0 0 24 10"><line x1="1" y1="5" x2="21" y2="5" stroke="var(--ink-primary)" stroke-width="1.15" marker-end="url(#arr-ks)"/></svg>
+        <span data-edit="1">前向计算</span>
+      </div>
+      <div class="p2-leg-row">
+        <svg width="24" height="10" viewBox="0 0 24 10"><line x1="1" y1="5" x2="21" y2="5" stroke="var(--c6)" stroke-width="1.15" stroke-dasharray="3,2.2" marker-end="url(#arr-bp)"/></svg>
+        <span data-edit="1">反向传播</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== PANEL 3: PRIORITY COMPUTATION MODEL ==================== -->
+  <div class="panel p3">
+    <svg class="inner-svg" viewBox="0 0 280 97" xmlns="http://www.w3.org/2000/svg">
+      <!-- Unprocessed & Unverified orthogonal merge -> Image Recognition Model -->
+      <path d="M 105 17 H 114 V 32 H 122" fill="none" stroke="var(--ink-primary)" stroke-width="1.1"/>
+      <path d="M 105 47 H 114 V 32 H 122" fill="none" stroke="var(--ink-primary)" stroke-width="1.1" marker-end="url(#arr-ks)"/>
+
+      <!-- Vertical lineage arrows from top 2 image inputs down to Latitude & Longitude -->
+      <line x1="66" y1="28" x2="66" y2="37" stroke="var(--ink-primary)" stroke-width="1.1"/>
+      <line x1="60" y1="58" x2="60" y2="69" stroke="var(--ink-primary)" stroke-width="1.1" marker-end="url(#arr-ks)"/>
+      <line x1="72" y1="58" x2="72" y2="69" stroke="var(--ink-primary)" stroke-width="1.1" marker-end="url(#arr-ks)"/>
+
+      <!-- Image Recognition Model -> Positive ratio -->
+      <line x1="196" y1="32" x2="210" y2="32" stroke="var(--ink-primary)" stroke-width="1.1" marker-end="url(#arr-ks)"/>
+      <!-- Coordinates -> Cluster analysis -> Geographic scope -->
+      <line x1="105" y1="81" x2="122" y2="81" stroke="var(--ink-primary)" stroke-width="1.1" marker-end="url(#arr-ks)"/>
+      <line x1="196" y1="81" x2="210" y2="81" stroke="var(--ink-primary)" stroke-width="1.1" marker-end="url(#arr-ks)"/>
+      <!-- Positive ratio -> Geographic scope -->
+      <line x1="242" y1="43" x2="242" y2="69" stroke="var(--ink-primary)" stroke-width="1.1" marker-end="url(#arr-ks)"/>
+    </svg>
+
+    <!-- Floating left blue line icons (outside boxes, exact 1:1 with original) -->
+    <div class="p3-icon" style="top:8px;">
+      <svg width="17" height="17" viewBox="0 0 18 18">
+        <rect x="1.5" y="2.5" width="15" height="13" rx="1.5" fill="none" stroke="var(--c3)" stroke-width="1.3"/>
+        <circle cx="5.8" cy="6.6" r="1.4" fill="none" stroke="var(--c3)" stroke-width="1.2"/>
+        <path d="M 2.5 13 L 6.8 9.2 L 9.8 11.8 L 12.6 8.5 L 15.5 13" fill="none" stroke="var(--c3)" stroke-width="1.2" stroke-linejoin="round"/>
+      </svg>
+    </div>
+    <div class="p3-icon" style="top:38px;">
+      <svg width="17" height="17" viewBox="0 0 18 18">
+        <rect x="1.5" y="2.5" width="15" height="13" rx="1.5" fill="none" stroke="var(--c3)" stroke-width="1.3"/>
+        <circle cx="5.8" cy="6.6" r="1.4" fill="none" stroke="var(--c3)" stroke-width="1.2"/>
+        <path d="M 2.5 13 L 6.8 9.2 L 9.8 11.8 L 12.6 8.5 L 15.5 13" fill="none" stroke="var(--c3)" stroke-width="1.2" stroke-linejoin="round"/>
+      </svg>
+    </div>
+    <div class="p3-icon" style="top:72px;">
+      <svg width="17" height="17" viewBox="0 0 18 18">
+        <circle cx="9" cy="9" r="7" fill="none" stroke="var(--c3)" stroke-width="1.3"/>
+        <ellipse cx="9" cy="9" rx="3.2" ry="7" fill="none" stroke="var(--c3)" stroke-width="1.05"/>
+        <line x1="2.2" y1="9" x2="15.8" y2="9" stroke="var(--c3)" stroke-width="1.05"/>
+        <line x1="3.6" y1="5.5" x2="14.4" y2="5.5" stroke="var(--c3)" stroke-width="0.9"/>
+        <line x1="3.6" y1="12.5" x2="14.4" y2="12.5" stroke="var(--c3)" stroke-width="0.9"/>
+      </svg>
+    </div>
+
+    <!-- Borderless flat light-blue inputs -->
+    <div class="p3-input" style="top:7px;"  data-edit="1">待处理图像</div>
+    <div class="p3-input" style="top:37px;" data-edit="1">待核验图像</div>
+    <div class="p3-input" style="top:71px;" data-edit="1">经纬度坐标</div>
+
+    <!-- Borderless flat blue model blocks -->
+    <div class="p3-model" style="top:15px; height:34px;" data-edit="1">图像识别<br>模型</div>
+    <div class="p3-model" style="top:71px; height:21px;" data-edit="1">聚类分析</div>
+
+    <!-- Borderless flat light-blue outputs -->
+    <div class="p3-out" style="top:22px;" data-edit="1">阳性占比</div>
+    <div class="p3-out" style="top:71px;" data-edit="1">空间范围</div>
+  </div>
+
+  <!-- ==================== PANEL 4: MODEL UPDATING STRATEGY ==================== -->
+  <div class="panel p4">
+    <!-- 3 Nested sharp black dashed sliding windows -->
+    <div class="p4-win" style="left:16px; top:8px;  width:84px;  height:39px; background:color-mix(in srgb, var(--c5-tint) 38%, transparent);"></div>
+    <div class="p4-win" style="left:13px; top:5.5px; width:168px; height:44px;"></div>
+    <div class="p4-win" style="left:10px; top:3px;  width:255px; height:49px;"></div>
+
+    <svg class="inner-svg" viewBox="0 0 280 106" xmlns="http://www.w3.org/2000/svg">
+      <!-- Horizontal black timeline axis between t₁..t₉ and icons -->
+      <line x1="6" y1="24" x2="274" y2="24" stroke="var(--ink-primary)" stroke-width="1.05" marker-end="url(#arr-ks)"/>
+
+      <!-- Tiny vertical dashed drop ticks from timeline to each of the 9 icons -->
+      <line x1="31"  y1="24" x2="31"  y2="29" stroke="var(--ink-primary)" stroke-width="0.9" stroke-dasharray="1.8,1.5"/>
+      <line x1="59"  y1="24" x2="59"  y2="29" stroke="var(--ink-primary)" stroke-width="0.9" stroke-dasharray="1.8,1.5"/>
+      <line x1="87"  y1="24" x2="87"  y2="29" stroke="var(--ink-primary)" stroke-width="0.9" stroke-dasharray="1.8,1.5"/>
+      <line x1="115" y1="24" x2="115" y2="29" stroke="var(--ink-primary)" stroke-width="0.9" stroke-dasharray="1.8,1.5"/>
+      <line x1="143" y1="24" x2="143" y2="29" stroke="var(--ink-primary)" stroke-width="0.9" stroke-dasharray="1.8,1.5"/>
+      <line x1="171" y1="24" x2="171" y2="29" stroke="var(--ink-primary)" stroke-width="0.9" stroke-dasharray="1.8,1.5"/>
+      <line x1="199" y1="24" x2="199" y2="29" stroke="var(--ink-primary)" stroke-width="0.9" stroke-dasharray="1.8,1.5"/>
+      <line x1="227" y1="24" x2="227" y2="29" stroke="var(--ink-primary)" stroke-width="0.9" stroke-dasharray="1.8,1.5"/>
+      <line x1="255" y1="24" x2="255" y2="29" stroke="var(--ink-primary)" stroke-width="0.9" stroke-dasharray="1.8,1.5"/>
+
+      <!-- 3 downward black arrows from nested dashed windows -> Image Recognition Model bar -->
+      <line x1="59"  y1="47" x2="59"  y2="59" stroke="var(--ink-primary)" stroke-width="1.05" marker-end="url(#arr-ks)"/>
+      <line x1="101" y1="49.5" x2="101" y2="59" stroke="var(--ink-primary)" stroke-width="1.05" marker-end="url(#arr-ks)"/>
+      <line x1="143" y1="52" x2="143" y2="59" stroke="var(--ink-primary)" stroke-width="1.05" marker-end="url(#arr-ks)"/>
+
+      <!-- 3 downward black arrows from Model bar -> Loss values l₁, l₂, l₃ -->
+      <line x1="65"  y1="79" x2="65"  y2="86" stroke="var(--ink-primary)" stroke-width="1.05" marker-end="url(#arr-ks)"/>
+      <line x1="103" y1="79" x2="103" y2="86" stroke="var(--ink-primary)" stroke-width="1.05" marker-end="url(#arr-ks)"/>
+      <line x1="141" y1="79" x2="141" y2="86" stroke="var(--ink-primary)" stroke-width="1.05" marker-end="url(#arr-ks)"/>
+
+      <!-- Loss bar -> Update interval -->
+      <line x1="194" y1="95" x2="208" y2="95" stroke="var(--ink-primary)" stroke-width="1.1" marker-end="url(#arr-ks)"/>
+    </svg>
+
+    <!-- 9 Time-step folded-page purple picture icons t₁..t₉ -->
+    <div class="p4-step" style="left:19px;"><span class="p4-t math">t₁</span><svg width="13" height="16" viewBox="0 0 14 17"><path d="M1 1 H9.5 L13 4.5 V16 H1 Z" fill="var(--c5-tint)" stroke="color-mix(in srgb, var(--c5) 75%, #ffffff)" stroke-width="1.1"/><path d="M9.5 1 V4.5 H13" fill="none" stroke="color-mix(in srgb, var(--c5) 75%, #ffffff)" stroke-width="1"/><circle cx="4.8" cy="7.5" r="1.2" fill="color-mix(in srgb, var(--c5) 78%, #ffffff)"/><path d="M2.2 14 L5.2 10.6 L7.5 12.6 L9.6 9.8 L11.8 14 Z" fill="color-mix(in srgb, var(--c5) 78%, #ffffff)"/></svg></div>
+    <div class="p4-step" style="left:47px;"><span class="p4-t math">t₂</span><svg width="13" height="16" viewBox="0 0 14 17"><path d="M1 1 H9.5 L13 4.5 V16 H1 Z" fill="var(--c5-tint)" stroke="color-mix(in srgb, var(--c5) 75%, #ffffff)" stroke-width="1.1"/><path d="M9.5 1 V4.5 H13" fill="none" stroke="color-mix(in srgb, var(--c5) 75%, #ffffff)" stroke-width="1"/><circle cx="4.8" cy="7.5" r="1.2" fill="color-mix(in srgb, var(--c5) 78%, #ffffff)"/><path d="M2.2 14 L5.2 10.6 L7.5 12.6 L9.6 9.8 L11.8 14 Z" fill="color-mix(in srgb, var(--c5) 78%, #ffffff)"/></svg></div>
+    <div class="p4-step" style="left:75px;"><span class="p4-t math">t₃</span><svg width="13" height="16" viewBox="0 0 14 17"><path d="M1 1 H9.5 L13 4.5 V16 H1 Z" fill="var(--c5-tint)" stroke="color-mix(in srgb, var(--c5) 75%, #ffffff)" stroke-width="1.1"/><path d="M9.5 1 V4.5 H13" fill="none" stroke="color-mix(in srgb, var(--c5) 75%, #ffffff)" stroke-width="1"/><circle cx="4.8" cy="7.5" r="1.2" fill="color-mix(in srgb, var(--c5) 78%, #ffffff)"/><path d="M2.2 14 L5.2 10.6 L7.5 12.6 L9.6 9.8 L11.8 14 Z" fill="color-mix(in srgb, var(--c5) 78%, #ffffff)"/></svg></div>
+    <div class="p4-step" style="left:103px;"><span class="p4-t math">t₄</span><svg width="13" height="16" viewBox="0 0 14 17"><path d="M1 1 H9.5 L13 4.5 V16 H1 Z" fill="var(--c5-tint)" stroke="color-mix(in srgb, var(--c5) 75%, #ffffff)" stroke-width="1.1"/><path d="M9.5 1 V4.5 H13" fill="none" stroke="color-mix(in srgb, var(--c5) 75%, #ffffff)" stroke-width="1"/><circle cx="4.8" cy="7.5" r="1.2" fill="color-mix(in srgb, var(--c5) 78%, #ffffff)"/><path d="M2.2 14 L5.2 10.6 L7.5 12.6 L9.6 9.8 L11.8 14 Z" fill="color-mix(in srgb, var(--c5) 78%, #ffffff)"/></svg></div>
+    <div class="p4-step" style="left:131px;"><span class="p4-t math">t₅</span><svg width="13" height="16" viewBox="0 0 14 17"><path d="M1 1 H9.5 L13 4.5 V16 H1 Z" fill="var(--c5-tint)" stroke="color-mix(in srgb, var(--c5) 75%, #ffffff)" stroke-width="1.1"/><path d="M9.5 1 V4.5 H13" fill="none" stroke="color-mix(in srgb, var(--c5) 75%, #ffffff)" stroke-width="1"/><circle cx="4.8" cy="7.5" r="1.2" fill="color-mix(in srgb, var(--c5) 78%, #ffffff)"/><path d="M2.2 14 L5.2 10.6 L7.5 12.6 L9.6 9.8 L11.8 14 Z" fill="color-mix(in srgb, var(--c5) 78%, #ffffff)"/></svg></div>
+    <div class="p4-step" style="left:159px;"><span class="p4-t math">t₆</span><svg width="13" height="16" viewBox="0 0 14 17"><path d="M1 1 H9.5 L13 4.5 V16 H1 Z" fill="var(--c5-tint)" stroke="color-mix(in srgb, var(--c5) 75%, #ffffff)" stroke-width="1.1"/><path d="M9.5 1 V4.5 H13" fill="none" stroke="color-mix(in srgb, var(--c5) 75%, #ffffff)" stroke-width="1"/><circle cx="4.8" cy="7.5" r="1.2" fill="color-mix(in srgb, var(--c5) 78%, #ffffff)"/><path d="M2.2 14 L5.2 10.6 L7.5 12.6 L9.6 9.8 L11.8 14 Z" fill="color-mix(in srgb, var(--c5) 78%, #ffffff)"/></svg></div>
+    <div class="p4-step" style="left:187px;"><span class="p4-t math">t₇</span><svg width="13" height="16" viewBox="0 0 14 17"><path d="M1 1 H9.5 L13 4.5 V16 H1 Z" fill="var(--c5-tint)" stroke="color-mix(in srgb, var(--c5) 75%, #ffffff)" stroke-width="1.1"/><path d="M9.5 1 V4.5 H13" fill="none" stroke="color-mix(in srgb, var(--c5) 75%, #ffffff)" stroke-width="1"/><circle cx="4.8" cy="7.5" r="1.2" fill="color-mix(in srgb, var(--c5) 78%, #ffffff)"/><path d="M2.2 14 L5.2 10.6 L7.5 12.6 L9.6 9.8 L11.8 14 Z" fill="color-mix(in srgb, var(--c5) 78%, #ffffff)"/></svg></div>
+    <div class="p4-step" style="left:215px;"><span class="p4-t math">t₈</span><svg width="13" height="16" viewBox="0 0 14 17"><path d="M1 1 H9.5 L13 4.5 V16 H1 Z" fill="var(--c5-tint)" stroke="color-mix(in srgb, var(--c5) 75%, #ffffff)" stroke-width="1.1"/><path d="M9.5 1 V4.5 H13" fill="none" stroke="color-mix(in srgb, var(--c5) 75%, #ffffff)" stroke-width="1"/><circle cx="4.8" cy="7.5" r="1.2" fill="color-mix(in srgb, var(--c5) 78%, #ffffff)"/><path d="M2.2 14 L5.2 10.6 L7.5 12.6 L9.6 9.8 L11.8 14 Z" fill="color-mix(in srgb, var(--c5) 78%, #ffffff)"/></svg></div>
+    <div class="p4-step" style="left:243px;"><span class="p4-t math">t₉</span><svg width="13" height="16" viewBox="0 0 14 17"><path d="M1 1 H9.5 L13 4.5 V16 H1 Z" fill="var(--c5-tint)" stroke="color-mix(in srgb, var(--c5) 75%, #ffffff)" stroke-width="1.1"/><path d="M9.5 1 V4.5 H13" fill="none" stroke="color-mix(in srgb, var(--c5) 75%, #ffffff)" stroke-width="1"/><circle cx="4.8" cy="7.5" r="1.2" fill="color-mix(in srgb, var(--c5) 78%, #ffffff)"/><path d="M2.2 14 L5.2 10.6 L7.5 12.6 L9.6 9.8 L11.8 14 Z" fill="color-mix(in srgb, var(--c5) 78%, #ffffff)"/></svg></div>
+
+    <div class="p4-model-bar" data-edit="1">图像识别模型</div>
+    <div class="p4-loss-bar">
+      <span class="p4-loss-title" data-edit="1">损失:</span>
+      <span class="math" data-edit="1">l₁</span>
+      <span class="math" data-edit="1">l₂</span>
+      <span class="math" data-edit="1">l₃</span>
+      <span>……</span>
+    </div>
+    <div class="p4-interval" data-edit="1">更新间隔</div>
+  </div>
+
+  <!-- ==================== PANEL 5: ERADICATION ASSESSMENT ==================== -->
+  <div class="panel p5">
+    <svg class="inner-svg" viewBox="0 0 240 168" xmlns="http://www.w3.org/2000/svg">
+      <!-- 4 crisp black fanning arrows from right-center of Evaluation coefficient Kₜ to the 4 floating green icons -->
+      <line x1="70" y1="84" x2="86" y2="24"  stroke="var(--ink-primary)" stroke-width="1.1" marker-end="url(#arr-ks)"/>
+      <line x1="70" y1="84" x2="86" y2="64"  stroke="var(--ink-primary)" stroke-width="1.1" marker-end="url(#arr-ks)"/>
+      <line x1="70" y1="84" x2="86" y2="104" stroke="var(--ink-primary)" stroke-width="1.1" marker-end="url(#arr-ks)"/>
+      <line x1="70" y1="84" x2="86" y2="144" stroke="var(--ink-primary)" stroke-width="1.1" marker-end="url(#arr-ks)"/>
+    </svg>
+
+    <div class="p5-coeff" data-edit="1">评价系数<br><span class="math">Kₜ</span></div>
+
+    <!-- Metric 1: Growth ratio -->
+    <div class="p5-metric" style="top:6px;">
+      <div class="p5-icon">
+        <svg width="20" height="20" viewBox="0 0 22 22">
+          <rect x="2"  y="13" width="3.6" height="6.5" fill="var(--c4)"/>
+          <rect x="7"  y="11" width="3.6" height="8.5" fill="var(--c4)"/>
+          <rect x="12" y="12.5" width="3.6" height="7" fill="var(--c4)"/>
+          <rect x="17" y="9"  width="3.6" height="10.5" fill="var(--c4)"/>
+          <path d="M 2.5 10.5 L 8.2 6.2 L 13 8.5 L 18.8 3.2" fill="none" stroke="var(--c4)" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/>
+          <path d="M 15.2 3.2 H 19 V 6.8" fill="none" stroke="var(--c4)" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
+        </svg>
+      </div>
+      <div class="p5-card">
+        <div class="p5-card-head" data-edit="1">增长比率&nbsp;<span class="math">gₜ</span></div>
+        <div class="p5-card-desc" data-edit="1">当期与上期种群比</div>
+      </div>
+    </div>
+
+    <!-- Metric 2: Distribution range ratio -->
+    <div class="p5-metric" style="top:46px;">
+      <div class="p5-icon">
+        <svg width="20" height="20" viewBox="0 0 22 22">
+          <path d="M 2 7 L 7.5 5.2 L 14.5 7.2 L 20 5.5 V 17.5 L 14.5 19.2 L 7.5 17.2 L 2 19 Z" fill="none" stroke="var(--c4)" stroke-width="1.6" stroke-linejoin="round"/>
+          <line x1="7.5" y1="5.2" x2="7.5" y2="17.2" stroke="var(--c4)" stroke-width="1.2"/>
+          <line x1="14.5" y1="7.2" x2="14.5" y2="19.2" stroke="var(--c4)" stroke-width="1.2"/>
+          <path d="M 11 12.2 C 11 12.2 14.2 9 14.2 6.4 A 3.2 3.2 0 1 0 7.8 6.4 C 7.8 9 11 12.2 11 12.2 Z" fill="var(--c4-soft)" stroke="var(--c4)" stroke-width="1.5"/>
+          <circle cx="11" cy="6.4" r="1.2" fill="var(--c4)"/>
+        </svg>
+      </div>
+      <div class="p5-card">
+        <div class="p5-card-head" data-edit="1">分布范围比&nbsp;<span class="math">dₜ</span></div>
+        <div class="p5-card-desc" data-edit="1">相邻年份平均距离比</div>
+      </div>
+    </div>
+
+    <!-- Metric 3: Positive probability ratio -->
+    <div class="p5-metric" style="top:86px;">
+      <div class="p5-icon">
+        <svg width="20" height="20" viewBox="0 0 22 22">
+          <path d="M 10.2 11.8 V 4 A 7.8 7.8 0 1 0 18 11.8 Z" fill="none" stroke="var(--c4)" stroke-width="1.7" stroke-linejoin="round"/>
+          <path d="M 12.2 9.8 V 2.6 A 7.2 7.2 0 0 1 19.4 9.8 Z" fill="none" stroke="var(--c4)" stroke-width="1.7" stroke-linejoin="round"/>
+        </svg>
+      </div>
+      <div class="p5-card">
+        <div class="p5-card-head" data-edit="1">阳性概率比&nbsp;<span class="math">pₜ</span></div>
+        <div class="p5-card-desc" data-edit="1">相邻年份阳性观测比</div>
+      </div>
+    </div>
+
+    <!-- Metric 4: Image recognition correct rate -->
+    <div class="p5-metric" style="top:126px;">
+      <div class="p5-icon">
+        <svg width="20" height="20" viewBox="0 0 22 22">
+          <circle cx="11" cy="11" r="8" fill="none" stroke="var(--c4)" stroke-width="1.8"/>
+          <path d="M 6.8 11.2 L 9.8 14.2 L 15.6 8" fill="none" stroke="var(--c4)" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/>
+        </svg>
+      </div>
+      <div class="p5-card">
+        <div class="p5-card-head" data-edit="1">识别正确率&nbsp;<span class="math">θ</span></div>
+        <div class="p5-card-desc" data-edit="1">测试集识别正确率</div>
+      </div>
+    </div>
+  </div>
+</div>
+</body>
+</html>

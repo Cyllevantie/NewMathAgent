@@ -1,0 +1,303 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>总体思路框架</title>
+<style>
+html, body { margin: 0; padding: 0; background: var(--canvas-bg, #ffffff); }
+body { -webkit-font-smoothing: antialiased; text-rendering: geometricPrecision; }
+.fig { position: relative; overflow: hidden; background: var(--canvas-bg, #ffffff); box-sizing: border-box; line-height: 1.22; color: var(--ink-primary, #1e293b); font-family: "Lexend", "Microsoft YaHei", "PingFang SC", "Noto Sans CJK SC", sans-serif; }
+.fig *, .fig *::before, .fig *::after { box-sizing: border-box; }
+.fig img { display: block; }
+.fig .svg-layer { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; overflow: visible; }
+.slot { display: inline; }
+.katex { font-size: 1em; }
+.katex-display { margin: 0; }
+</style>
+<link rel="stylesheet" href="/api/figures/html-assets/katex/katex.min.css">
+<style>
+  
+  .fig {
+    width: 1065px; height: 1004px;
+    display: grid;
+    grid-template-columns: 15px 510px 15px 513px 12px;
+    grid-template-rows: 12px 493px 14px 474px 11px;
+    background: #ffffff;
+    font-family: "Times New Roman", "SimSun", "Songti SC", serif;
+    font-weight: 400;
+    -webkit-text-stroke: 0.36px currentColor;
+    color: var(--ink-primary, #3a3633);
+    --ink: var(--ink-primary, #484440);
+  }
+  .q1 { grid-area: 2 / 2 / 3 / 3; --ink: var(--c1-ink, #484440); }
+  .q2 { grid-area: 2 / 4 / 3 / 5; --ink: var(--c2-ink, #5a5652); }
+  .q3 { grid-area: 4 / 2 / 5 / 3; --ink: var(--c3-ink, #44403c); }
+  .q4 { grid-area: 4 / 4 / 5 / 5; --ink: var(--c4-ink, #65605b); }
+  .quad { position: relative; }
+  .qg > div { box-sizing: border-box; }
+  .title {
+    display: flex; align-items: center; justify-content: center;
+    white-space: nowrap; line-height: 1.2;
+    letter-spacing: 0.15px;
+  }
+  .title, .bar, .orange-strip, .pink-fill-box, .green-label, .green-end, .red-end { font-weight: 700; -webkit-text-stroke: 0.1px currentColor; }
+  .orange-bar { -webkit-text-stroke: 0.1px currentColor; }
+  .frame { border: 1.6px solid var(--c1, #a3a09c); background: transparent; border-radius: 6px; }
+  .dash-orange { border: 2px dashed var(--c1, #D6A47A); }
+  .dash-blue { border: 2px dashed var(--c2, #93AEC4); }
+  .dash-green { border: 2px dashed var(--c3, #9BB08F); }
+  .dashwrap { background: transparent; }
+  .orange-box { background: var(--c1-tint, #fffdfa); border: 1.5px solid var(--c1, #DDA67F); color: var(--c1-ink, #484440); }
+  .white-dash-orange { background: var(--c1-soft, #fffaf6); border: 1.8px dashed var(--c1, #D6A47A); color: var(--c1-ink, #484440); }
+  .orange-strip { background: var(--c1, #DB7B40); color: var(--c1-soft, #FFF6EC); border: 1px solid var(--c1, #D0743A); }
+  .container.dash-orange { background: var(--c1-soft, #FDEADB); }
+  .orange-bar { background: var(--c1-tint, #ECB68E); color: var(--c1, #6F4A33); border: 1.5px solid var(--c1, #DFA47A); }
+  .blue-box { background: var(--c2-tint, #fdfeff); border: 1.8px solid var(--c2, #9CB2C4); color: var(--c2-ink, #5a5652); }
+  .blue-round { background: var(--c2-tint, #fdfeff); border: 1.8px solid var(--c2, #9FB4C6); color: var(--c2-ink, #5a5652); }
+  .blue-bar { background: var(--c2-soft, #DFEAF4); border: 1.8px solid var(--c2, #93A9BC); color: var(--c2-ink, #5a5652); }
+  .blue-strip { background: var(--c2-soft, #DBE7F1); border: 1.8px solid var(--c2, #93A9BC); color: var(--c2-ink, #5a5652); }
+  .green-panel { background: var(--c3-soft, #E0EFDA); border: 2px dashed var(--c3, #9BB08F); }
+  .green-band { background: var(--c3-soft, #DDEBD7); border: 2px dashed var(--c3, #9BB08F); }
+  .green-box { background: var(--c3-tint, #fffefd); border: 1.8px solid var(--c3, #9BB191); color: var(--c3-ink, #44403c); }
+  .green-strip { background: var(--c3-tint, #fbfdf9); border: 1.8px solid var(--c3, #A9BCA0); color: var(--c3-ink, #44403c); }
+  .green-label { color: var(--c3-ink, #3b4038); text-align: center; }
+  .green-end { color: var(--c3-ink, #44403c); text-align: center; white-space: nowrap; }
+  .pink-panel { background: var(--c1-soft, #F2D3CB); border: 2px dashed var(--c1, #C58F85); }
+  .red-box { background: var(--c1-tint, #fffdfd); border: 1.8px solid var(--c1, #C28D83); color: var(--c1-ink, #484440); }
+  .pink-fill-box { background: var(--c1-soft, #F2CFC7); border: 1.8px solid var(--c1, #BF857B); color: var(--c1-ink, #45413e); }
+  .red-end { color: var(--c1-ink, #484440); text-align: center; white-space: nowrap; }
+  .box { display: flex; align-items: center; justify-content: center; text-align: center; line-height: 1.25; }
+  .bar { display: flex; align-items: center; justify-content: center; text-align: center; line-height: 1.2; }
+  .strip { display: flex; align-items: center; justify-content: center; text-align: center; }
+  .plain { display: flex; align-items: center; justify-content: center; }
+  .ln { display: block; white-space: nowrap; }
+  .slot { display: inline-block; white-space: nowrap; }
+  .vt .slot {
+    writing-mode: vertical-rl; text-orientation: upright;
+    white-space: nowrap; line-height: 1; display: inline-block;
+  }
+  .vcol { display: flex; flex-direction: column; align-items: center; line-height: 1.1; }
+  .vc { display: block; }
+  .wires { position: absolute; left: 0; top: 0; width: 1065px; height: 1004px; pointer-events: none; z-index: 5; }
+
+  .q1 .qg {
+    display: grid; position: relative;
+    width: 510px; height: 493px;
+    grid-template-columns: 3px 40px 1px 5px 5px 8px 29px 3px 1px 1px 7px 27px 31px 3px 8px 3px 4px 29px 1px 6px 4px 2px 2px 5px 2px 11px 5px 2px 38px 9px 17px 4px 6px 4px 10px 10px 10px 5px 3px 1px 6px 8px 64px 4px 3px 2px 42px 1px 1px 3px 4px 1px 6px;
+    grid-template-rows: 6px 24px 5px 7px 1px 2px 3px 2px 16px 2px 4px 3px 11px 2px 9px 3px 6px 2px 15px 3px 6px 2px 3px 7px 1px 7px 26px 10px 26px 20px 27px 10px 4px 3px 2px 18px 21px 4px 5px 10px 1px 12px 6px 1px 22px 1px 6px 2px 24px 1px 4px 1px 21px 5px 5px 27px 6px 10px;
+  }
+  .q2 .qg {
+    display: grid; position: relative;
+    width: 513px; height: 493px;
+    grid-template-columns: 9px 7px 38px 4px 19px 41px 33px 7px 11px 5px 39px 5px 34px 3px 11px 3px 29px 3px 32px 17px 1px 12px 38px 45px 28px 6px 6px 13px 13px 1px;
+    grid-template-rows: 8px 24px 20px 5px 54px 7px 27px 34px 33px 95px 10px 41px 42px 3px 34px 10px 33px 4px 1px 6px 2px;
+  }
+  .q3 .qg {
+    display: grid; position: relative;
+    width: 510px; height: 474px;
+    grid-template-columns: 8px 3px 13px 14px 21px 26px 32px 18px 20px 23px 6px 14px 11px 24px 2px 20px 17px 18px 17px 10px 8px 25px 15px 16px 54px 14px 1px 1px 33px 11px 5px 10px;
+    grid-template-rows: 13px 24px 10px 24px 10px 5px 14px 7px 7px 7px 14px 1px 6px 16px 5px 2px 3px 8px 21px 3px 44px 27px 10px 42px 28px 7px 28px 1px 9px 35px 25px 17px 1px;
+  }
+  .q4 .qg {
+    display: grid; position: relative;
+    width: 513px; height: 474px;
+    grid-template-columns: 1px 12px 40px 33px 74px 20px 12px 27px 39px 10px 42px 31px 15px 4px 57px 18px 39px 28px 10px 1px;
+    grid-template-rows: 1px 10px 24px 4px 13px 15px 5px 13px 2px 12px 3px 3px 9px 5px 9px 5px 10px 5px 11px 4px 10px 6px 14px 15px 23px 1px 17px 44px 14px 25px 37px 26px 36px 25px 18px;
+  }
+
+  /* semantic palette bindings */
+  .q1 .title { color: var(--c1-ink, #2e2b28); }
+.q2 .title { color: var(--c2-ink, #2e2b28); }
+.q3 .title { color: var(--c3-ink, #2e2b28); }
+.q4 .title { color: var(--c4-ink, #2e2b28); }
+.q4 .frame { border-color: var(--c4, #a3a09c); }
+.q4 .dash-orange { border-color: var(--c4, #D6A47A); }
+.q4 .orange-box { background: var(--c4-tint, #fffdfa); border-color: var(--c4, #DDA67F); color: var(--c4-ink, #65605b); }
+.q4 .white-dash-orange { background: var(--c4-soft, #fffaf6); border-color: var(--c4, #D6A47A); color: var(--c4-ink, #65605b); }
+.q4 .orange-strip { background: var(--c4, #DB7B40); color: var(--c4-soft, #FFF6EC); border-color: var(--c4, #D0743A); }
+.q4 .container.dash-orange { background: var(--c4-soft, #FDEADB); }
+.q4 .orange-bar { background: var(--c4-tint, #ECB68E); color: var(--c4-ink, #6F4A33); border-color: var(--c4, #DFA47A); }
+.q4 .pink-panel { background: var(--c4-soft, #F2D3CB); border-color: var(--c4, #C58F85); }
+.q4 .red-box { background: var(--c4-tint, #fffdfd); border-color: var(--c4, #C28D83); color: var(--c4-ink, #65605b); }
+.q4 .pink-fill-box { background: var(--c4-soft, #F2CFC7); border-color: var(--c4, #BF857B); color: var(--c4-ink, #65605b); }
+.q4 .red-end { color: var(--c4-ink, #65605b); }
+</style>
+</head>
+<body>
+<div class="fig" data-template-id="fig_00053" data-source-fig="fig_00053" data-width="1065" data-height="1004" data-category="flowchart">
+  <div class="q1 quad">
+    <div class="qg">
+    <div class="frame" style="grid-area: 1 / 1 / 59 / 54;"></div>
+    <!-- title -->
+    <div class="title q1-title" data-slot="s01" style="grid-area: 2 / 1 / 3 / 54; font-size: 14.4px; color: var(--c1-ink, #2e2b28); transform: translate(-6px, -1px);" data-edit="card"><span class="slot" spellcheck="false">问题一：基于混合效应模型的Y染色体浓度与多因素关系分析</span></div>
+    <div class="container dash-orange" style="grid-area: 4 / 4 / 24 / 53;"></div>
+    <div class="container dash-orange" style="grid-area: 25 / 4 / 42 / 53;"></div>
+    <div class="container dash-orange" style="grid-area: 43 / 4 / 58 / 53;"></div>
+    <div class="strip orange-strip" data-slot="s02" style="grid-area: 4 / 2 / 23 / 3; font-size:13.5px; border-radius:5px; gap:5px"><span class="slot vcol" style="transform:translate(1px,2px)" spellcheck="false"><span class="vc">数</span><span class="vc">据</span><span class="vc">预</span><span class="vc">处</span><span class="vc">理</span></span></div>
+    <div class="strip orange-strip" data-slot="s03" style="grid-area: 26 / 2 / 41 / 3; font-size:13.5px; border-radius:5px; gap:10px"><span class="slot vcol" style="transform:translate(1px,2px)" spellcheck="false"><span class="vc">模</span><span class="vc">型</span><span class="vc">构</span><span class="vc">建</span><span class="vc">与</span><span class="vc">求</span><span class="vc">解</span></span></div>
+    <div class="strip orange-strip" data-slot="s04" style="grid-area: 43 / 2 / 58 / 3; font-size:13.5px; border-radius:5px; gap:17px"><span class="slot vcol" style="transform:translate(1px,2px)" spellcheck="false"><span class="vc">模</span><span class="vc">型</span><span class="vc">检</span><span class="vc">验</span></span></div>
+    <div class="box orange-box vt vt" data-slot="s05" style="grid-area: 5 / 7 / 21 / 8; font-size:11.5px; border-radius:6px; letter-spacing:6.5px; padding-bottom:6.5px" data-edit="card"><span class="slot" style="transform:translate(-1px,4px)" spellcheck="false">缺失值处理</span></div>
+    <div class="box orange-box vt vt" data-slot="s06" style="grid-area: 7 / 13 / 21 / 14; font-size:11.5px; border-radius:6px; letter-spacing:6.5px; padding-bottom:6.5px" data-edit="card"><span class="slot" style="transform:translate(-2px,4.5px)" spellcheck="false">变量处理</span></div>
+    <div class="dashwrap dash-orange" style="grid-area: 6 / 15 / 22 / 31;"></div>
+    <div class="box orange-box" data-slot="s07" style="grid-area: 9 / 16 / 12 / 30; font-size:13.2px; border-radius:5px" data-edit="card"><span class="slot" style="transform:translate(1px,2px)" spellcheck="false">Z-score标准化</span></div>
+    <div class="box orange-box" data-slot="s08" style="grid-area: 13 / 16 / 16 / 30; font-size:13px; border-radius:5px" data-edit="card"><span class="slot" style="transform:translate(1px,2px)" spellcheck="false">分类变量编码</span></div>
+    <div class="box orange-box" data-slot="s09" style="grid-area: 17 / 16 / 20 / 30; font-size:13px; border-radius:5px" data-edit="card"><span class="slot" style="transform:translate(1px,2px)" spellcheck="false">时间序列处理</span></div>
+    <div class="box orange-box vt vt" data-slot="s10" style="grid-area: 7 / 36 / 21 / 40; font-size:11.5px; border-radius:6px; letter-spacing:6.5px; padding-bottom:6.5px" data-edit="card"><span class="slot" style="transform:translate(-1px,4.5px)" spellcheck="false">数据分析</span></div>
+    <div class="dashwrap dash-orange" style="grid-area: 6 / 42 / 23 / 52;"></div>
+    <div class="box orange-box" data-slot="s11" style="grid-area: 8 / 43 / 10 / 49; font-size:11.2px; border-radius:2px" data-edit="card"><span class="slot" style="transform:translate(-1.5px,2px)" spellcheck="false">孕妇年龄体重</span></div>
+    <div class="box orange-box" data-slot="s12" style="grid-area: 11 / 43 / 14 / 49; font-size:11.2px; border-radius:2px" data-edit="card"><span class="slot" style="transform:translate(-1.5px,2px)" spellcheck="false">染色体Z值分布</span></div>
+    <div class="box orange-box" data-slot="s13" style="grid-area: 15 / 43 / 18 / 49; font-size:11.2px; border-radius:2px" data-edit="card"><span class="slot" style="transform:translate(-1.5px,2px)" spellcheck="false">抽血检测次数</span></div>
+    <div class="box orange-box" data-slot="s14" style="grid-area: 19 / 43 / 21 / 49; font-size:11.2px; border-radius:2px" data-edit="card"><span class="slot" style="transform:translate(1.5px,1px)" spellcheck="false">检测相关变量</span></div>
+    <div class="box white-dash-orange" data-slot="s15" style="grid-area: 27 / 10 / 28 / 27; font-size:14px; border-radius:3px" data-edit="card"><span class="slot" style="transform:translate(1px,2px)" spellcheck="false">胎儿Y染色体浓度</span></div>
+    <div class="box white-dash-orange" data-slot="s16" style="grid-area: 27 / 32 / 28 / 47; font-size:14px; border-radius:3px" data-edit="card"><span class="slot" style="transform:translate(1px,2px)" spellcheck="false">孕妇生理情况</span></div>
+    <div class="box orange-box" data-slot="s17" style="grid-area: 29 / 11 / 30 / 46; font-size:14px; border-radius:2px" data-edit="card"><span class="slot" style="transform:translate(1px,2px)" spellcheck="false">相关性分析</span></div>
+    <div class="box orange-box" data-slot="s18" style="grid-area: 31 / 11 / 32 / 46; font-size:14.5px; border-radius:2px" data-edit="card"><span class="slot" style="transform:translate(1px,2px)" spellcheck="false">基于改进的混合效应模型</span></div>
+    <div class="dashwrap dash-orange" style="grid-area: 33 / 9 / 40 / 47;"></div>
+    <div class="box orange-box" data-slot="s19" style="grid-area: 36 / 12 / 38 / 17; font-size:13.5px; border-radius:8px" data-edit="card"><span class="slot" style="transform:translate(1px,2px)" spellcheck="false">BMI</span></div>
+    <div class="box orange-box" data-slot="s20" style="grid-area: 36 / 18 / 38 / 28; font-size:12.5px; border-radius:8px" data-edit="card"><span class="slot" style="transform:translate(1px,2px)" spellcheck="false">孕周</span></div>
+    <div class="box orange-box" data-slot="s21" style="grid-area: 36 / 29 / 38 / 33; font-size:12.5px; border-radius:8px" data-edit="card"><span class="slot" style="transform:translate(1px,2px)" spellcheck="false">身高</span></div>
+    <div class="dashwrap dash-orange" style="grid-area: 34 / 34 / 39 / 45;"></div>
+    <div class="box orange-box" data-slot="s22" style="grid-area: 35 / 35 / 37 / 44; font-size:11px; border-radius:2px; color:var(--c1-ink, #6b6661)" data-edit="card"><span class="slot" style="transform:translate(1px,3px)" spellcheck="false">早孕期</span></div>
+    <div class="box orange-box" data-slot="s23" style="grid-area: 37 / 35 / 38 / 44; font-size:11px; border-radius:2px; color:var(--c1-ink, #6b6661)" data-edit="card"><span class="slot" style="transform:translate(1px,3px)" spellcheck="false">晚孕期</span></div>
+    <div class="dashwrap dash-orange" style="grid-area: 43 / 4 / 58 / 22;"></div>
+    <div class="dashwrap dash-orange" style="grid-area: 43 / 23 / 58 / 52;"></div>
+    <div class="bar orange-bar" data-slot="s24" style="grid-area: 44 / 5 / 47 / 21; font-size:13.4px; letter-spacing:0.5px"><span class="slot" style="transform:translate(1px,0px)" spellcheck="false">随机必要性检验</span></div>
+    <div class="bar orange-bar" data-slot="s25" style="grid-area: 45 / 24 / 46 / 51; font-size:13.5px; letter-spacing:1px"><span class="slot" style="transform:translate(1px,2px)" spellcheck="false">随机截距正态性检验</span></div>
+    <div class="bar orange-bar" data-slot="s26" style="grid-area: 52 / 24 / 54 / 51; font-size:13.8px; letter-spacing:0.5px"><span class="slot" style="transform:translate(1px,4px)" spellcheck="false">同方差性检验</span></div>
+    <div class="box orange-box" data-slot="s27" style="grid-area: 48 / 6 / 50 / 19; font-size:13.5px; border-radius:3px" data-edit="card"><span class="slot" style="transform:translate(1px,2px)" spellcheck="false">方差对比评估</span></div>
+    <div class="box orange-box" data-slot="s28" style="grid-area: 53 / 6 / 55 / 19; font-size:13.5px; border-radius:3px" data-edit="card"><span class="slot" style="transform:translate(1px,2px)" spellcheck="false">似然比检验</span></div>
+    <div class="box orange-box" data-slot="s29" style="grid-area: 56 / 6 / 57 / 20; font-size:13.5px; border-radius:3px" data-edit="card"><span class="slot" style="transform:translate(1px,2px)" spellcheck="false">方差成分分析</span></div>
+    <div class="box orange-box" data-slot="s30" style="grid-area: 49 / 26 / 50 / 39; font-size:13.8px; border-radius:3px" data-edit="card"><span class="slot" style="transform:translate(1px,2px)" spellcheck="false">随机截距 Q-Q 图</span></div>
+    <div class="box orange-box" data-slot="s31" style="grid-area: 49 / 41 / 51 / 48; font-size:13.5px; border-radius:3px" data-edit="card"><span class="slot" style="transform:translate(1px,2px)" spellcheck="false">分布直方图</span></div>
+    <div class="box orange-box" data-slot="s32" style="grid-area: 56 / 25 / 57 / 37; font-size:13.5px; border-radius:3px" data-edit="card"><span class="slot" style="transform:translate(1px,2px)" spellcheck="false">残差分析</span></div>
+    <div class="box orange-box" data-slot="s33" style="grid-area: 56 / 38 / 57 / 50; font-size:13.4px; border-radius:3px" data-edit="card"><span class="slot" style="transform:translate(1px,2px)" spellcheck="false">LOWESS 平滑分析</span></div>
+    </div>
+  </div>
+  <div class="q2 quad">
+    <div class="qg">
+    <div class="frame" style="grid-area: 1 / 1 / 21 / 30;"></div>
+    <!-- title -->
+    <div class="title q2-title" data-slot="s34" style="grid-area: 2 / 1 / 3 / 31; font-size: 14.1px; color: #38393b; transform: translate(1px, 0px);" data-edit="card"><span class="slot" spellcheck="false">问题二：BMI分组与NIPT时点联合优化优化模型</span></div>
+    <div class="container dash-blue" style="grid-area: 4 / 2 / 7 / 29; background:var(--c2-soft, #EDF4F9);"></div>
+    <div class="box blue-round" data-slot="s35" style="grid-area: 5 / 3 / 6 / 8; font-size:13.4px; border-radius:12px" data-edit="card"><span class="slot" style="transform:translate(1px,2px)" spellcheck="false">结果准确性</span></div>
+    <div class="box blue-box" data-slot="s36" style="grid-area: 5 / 10 / 6 / 20; font-size:13.7px; line-height:1.42; border-radius:1px" data-edit="card"><span class="slot" style="transform:translate(1px,2px)" spellcheck="false"><span class="ln">孕妇NIPT最佳</span><span class="ln">检查时间</span></span></div>
+    <div class="box blue-round" data-slot="s37" style="grid-area: 5 / 22 / 6 / 28; font-size:13.6px; border-radius:12px" data-edit="card"><span class="slot" style="transform:translate(3px,2px)" spellcheck="false">总风险最小化</span></div>
+    <div class="box blue-box" data-slot="s38" style="grid-area: 8 / 7 / 9 / 24; font-size:15.5px; border-radius:1px" data-edit="card"><span class="slot" style="transform:translate(-2px,4px)" spellcheck="false">基于BMI分层的NIPT时点</span></div>
+    <div class="box blue-round" data-slot="s39" style="grid-area: 10 / 6 / 11 / 9; font-size:13.5px; line-height:1.36; border-radius:11px" data-edit="card"><span class="slot" style="transform:translate(1px,2px)" spellcheck="false"><span class="ln">BMI分</span><span class="ln">割点有</span><span class="ln">序约束</span></span></div>
+    <div class="box blue-round" data-slot="s40" style="grid-area: 10 / 11 / 11 / 15; font-size:13.5px; line-height:1.36; border-radius:11px" data-edit="card"><span class="slot" style="transform:translate(1px,2px)" spellcheck="false"><span class="ln">NIPT时</span><span class="ln">点计算</span><span class="ln">约束</span></span></div>
+    <div class="box blue-round" data-slot="s41" style="grid-area: 10 / 17 / 11 / 21; font-size:13.5px; line-height:1.36; border-radius:11px" data-edit="card"><span class="slot" style="transform:translate(1px,2px)" spellcheck="false"><span class="ln">最小组</span><span class="ln">规模约</span><span class="ln">束</span></span></div>
+    <div class="box blue-round" data-slot="s42" style="grid-area: 10 / 23 / 11 / 25; font-size:13.5px; line-height:1.36; border-radius:11px" data-edit="card"><span class="slot" style="transform:translate(1px,2px)" spellcheck="false"><span class="ln">孕妇分</span><span class="ln">组分配</span><span class="ln">约束</span></span></div>
+    <div class="bar blue-bar" data-slot="s43" style="grid-area: 12 / 6 / 13 / 25; font-size:14.2px"><span class="slot" style="transform:translate(1px,2px)" spellcheck="false">遗传算法</span></div>
+    <div class="dashwrap dash-blue" style="grid-area: 14 / 4 / 20 / 27;"></div>
+    <div class="box blue-box" data-slot="s44" style="grid-area: 15 / 5 / 16 / 12; font-size:13.8px; border-radius:5px" data-edit="card"><span class="slot" style="transform:translate(1px,2px)" spellcheck="false">分组策略优化</span></div>
+    <div class="box blue-box" data-slot="s45" style="grid-area: 17 / 5 / 18 / 12; font-size:13.8px; border-radius:5px" data-edit="card"><span class="slot" style="transform:translate(1px,2px)" spellcheck="false">确定最优策略</span></div>
+    <div class="strip blue-strip" data-slot="s46" style="grid-area: 14 / 13 / 19 / 14; font-size:15px; border-radius:0px; gap:9px"><span class="slot vcol" style="transform:translate(1px,1px)" spellcheck="false"><span class="vc">B</span><span class="vc">M</span><span class="vc">I</span></span></div>
+    <div class="strip blue-strip vt vt" data-slot="s47" style="grid-area: 14 / 16 / 19 / 18; font-size:14px; border-radius:0px; letter-spacing:4.5px; padding-bottom:4.5px"><span class="slot" style="transform:translate(2px,5px)" spellcheck="false">推荐时点</span></div>
+    <div class="box blue-box" data-slot="s48" style="grid-area: 15 / 19 / 16 / 26; font-size:13.8px; border-radius:5px" data-edit="card"><span class="slot" style="transform:translate(1px,2px)" spellcheck="false">降低潜在风险</span></div>
+    <div class="box blue-box" data-slot="s49" style="grid-area: 17 / 19 / 18 / 26; font-size:13.8px; border-radius:5px" data-edit="card"><span class="slot" style="transform:translate(1px,2px)" spellcheck="false">提升检测精度</span></div>
+    </div>
+  </div>
+  <div class="q3 quad">
+    <div class="qg">
+    <div class="frame" style="grid-area: 1 / 1 / 33 / 33;"></div>
+    <!-- title -->
+    <div class="title q3-title" data-slot="s50" style="grid-area: 2 / 1 / 3 / 33; font-size: 13.7px; color: #2e2d2a; transform: translate(3px, 0px);" data-edit="card"><span class="slot" spellcheck="false">问题三：基于混合深度生存分析的多因素NIPT动态优化策略</span></div>
+    <div class="container green-panel" style="grid-area: 4 / 2 / 23 / 32;"></div>
+    <div class="dashwrap dash-green" style="grid-area: 5 / 5 / 17 / 16;"></div>
+    <div class="dashwrap dash-green" style="grid-area: 5 / 17 / 17 / 29;"></div>
+    <div class="box green-box" data-slot="s51" style="grid-area: 7 / 6 / 9 / 11; font-size:12.5px; border-radius:6px" data-edit="card"><span class="slot" style="transform:translate(1px,2px)" spellcheck="false">年龄</span></div>
+    <div class="box green-box" data-slot="s52" style="grid-area: 10 / 6 / 12 / 11; font-size:12.5px; border-radius:6px" data-edit="card"><span class="slot" style="transform:translate(1px,2px)" spellcheck="false">身高</span></div>
+    <div class="box green-box" data-slot="s53" style="grid-area: 14 / 6 / 16 / 11; font-size:13.5px; border-radius:6px" data-edit="card"><span class="slot" style="transform:translate(1px,2px)" spellcheck="false">BMI</span></div>
+    <div class="strip green-strip vt vt" data-slot="s54" style="grid-area: 6 / 13 / 18 / 15; font-size:13.5px; border-radius:3px; letter-spacing:4px; padding-bottom:4px"><span class="slot" style="transform:translate(0px,4px)" spellcheck="false">静态特征</span></div>
+    <div class="strip green-strip vt vt" data-slot="s55" style="grid-area: 6 / 18 / 18 / 20; font-size:13.5px; border-radius:3px; letter-spacing:4px; padding-bottom:4px"><span class="slot" style="transform:translate(-1px,5px)" spellcheck="false">时序特征</span></div>
+    <div class="box green-box" data-slot="s56" style="grid-area: 8 / 21 / 11 / 28; font-size:12.5px; border-radius:6px" data-edit="card"><span class="slot" style="transform:translate(1px,2px)" spellcheck="false">孕周</span></div>
+    <div class="box green-box" data-slot="s57" style="grid-area: 13 / 21 / 15 / 27; font-size:14px; border-radius:6px" data-edit="card"><span class="slot" style="transform:translate(1px,2px)" spellcheck="false">Y染色体浓度</span></div>
+    <div class="plain green-label" data-slot="s58" style="grid-area: 19 / 9 / 20 / 14; font-size:15.5px"><span class="slot" style="transform:translate(1px,3px)" spellcheck="false">MLP</span></div>
+    <div class="plain green-label" data-slot="s59" style="grid-area: 19 / 19 / 20 / 24; font-size:15.5px"><span class="slot" style="transform:translate(1px,2px)" spellcheck="false">LSTM</span></div>
+    <div class="box green-box" data-slot="s60" style="grid-area: 21 / 8 / 22 / 25; font-size:14.5px; border-radius:2px" data-edit="card"><span class="slot" style="transform:translate(1px,2px)" spellcheck="false">混合深度生存模型</span></div>
+    <div class="box green-box" data-slot="s61" style="grid-area: 24 / 8 / 25 / 25; font-size:14.5px; border-radius:2px" data-edit="card"><span class="slot" style="transform:translate(1px,2px)" spellcheck="false">基于代理模型的策略优化</span></div>
+    <div class="container green-band" style="grid-area: 26 / 3 / 30 / 31;"></div>
+    <div class="box green-box" data-slot="s62" style="grid-area: 27 / 4 / 29 / 10; font-size:13.5px; border-radius:6px" data-edit="card"><span class="slot" style="transform:translate(4px,3px)" spellcheck="false">一致单调</span></div>
+    <div class="box green-box" data-slot="s63" style="grid-area: 27 / 12 / 28 / 22; font-size:13.8px; border-radius:6px" data-edit="card"><span class="slot" style="transform:translate(1px,2px)" spellcheck="false">分层效应显著</span></div>
+    <div class="box green-box" data-slot="s64" style="grid-area: 27 / 23 / 28 / 30; font-size:13.5px; border-radius:6px" data-edit="card"><span class="slot" style="transform:translate(1px,2px)" spellcheck="false">非线性增长</span></div>
+    <div class="plain green-end" data-slot="s65" style="grid-area: 31 / 7 / 32 / 26; font-size:14.3px"><span class="slot" style="transform:translate(-4.5px,2px)" spellcheck="false">个性化NIPT临床决策变量支持</span></div>
+    </div>
+  </div>
+  <div class="q4 quad">
+    <div class="qg">
+    <div class="frame" style="grid-area: 2 / 2 / 36 / 20;"></div>
+    <!-- title -->
+    <div class="title q4-title" data-slot="s66" style="grid-area: 3 / 1 / 4 / 21; font-size: 14.0px; color: #3c3937; transform: translate(4.5px, 0.5px);" data-edit="card"><span class="slot" spellcheck="false">问题四：女胎儿异常染色体检测</span></div>
+    <div class="container pink-panel" style="grid-area: 5 / 3 / 26 / 19;"></div>
+    <div class="box red-box" data-slot="s67" style="grid-area: 7 / 4 / 10 / 7; font-size:13.3px; border-radius:3px" data-edit="card"><span class="slot" style="transform:translate(1px,2px)" spellcheck="false">T13专家</span></div>
+    <div class="box red-box" data-slot="s68" style="grid-area: 11 / 4 / 15 / 7; font-size:13.3px; border-radius:3px" data-edit="card"><span class="slot" style="transform:translate(1px,2px)" spellcheck="false">T18专家</span></div>
+    <div class="box red-box" data-slot="s69" style="grid-area: 16 / 4 / 19 / 7; font-size:13.3px; border-radius:3px" data-edit="card"><span class="slot" style="transform:translate(1px,2px)" spellcheck="false">T21专家</span></div>
+    <div class="box red-box" data-slot="s70" style="grid-area: 20 / 4 / 23 / 7; font-size:13px; border-radius:3px" data-edit="card"><span class="slot" style="transform:translate(1px,3px)" spellcheck="false">交互异常专家</span></div>
+    <div class="box red-box" data-slot="s71" style="grid-area: 12 / 8 / 19 / 10; font-size:13.8px; line-height:1.28; border-radius:2px" data-edit="card"><span class="slot" style="transform:translate(1px,2px)" spellcheck="false"><span class="ln">专项</span><span class="ln">模型</span></span></div>
+    <div class="box red-box" data-slot="s72" style="grid-area: 12 / 11 / 19 / 13; font-size:13.6px; line-height:1.3; border-radius:2px" data-edit="card"><span class="slot" style="transform:translate(-1px,2px)" spellcheck="false"><span class="ln">关键原</span><span class="ln">始特征</span></span></div>
+    <div class="box red-box" data-slot="s73" style="grid-area: 6 / 14 / 8 / 18; font-size:12.8px; border-radius:3px" data-edit="card"><span class="slot" style="transform:translate(1px,2px)" spellcheck="false">年龄</span></div>
+    <div class="box red-box" data-slot="s74" style="grid-area: 9 / 14 / 13 / 18; font-size:12.8px; border-radius:3px" data-edit="card"><span class="slot" style="transform:translate(2px,4px)" spellcheck="false">BMI</span></div>
+    <div class="box red-box" data-slot="s75" style="grid-area: 14 / 14 / 17 / 18; font-size:13.5px; border-radius:3px" data-edit="card"><span class="slot" style="transform:translate(1px,2px)" spellcheck="false">13号染色体Z值</span></div>
+    <div class="box red-box" data-slot="s76" style="grid-area: 18 / 14 / 21 / 18; font-size:13.5px; border-radius:3px" data-edit="card"><span class="slot" style="transform:translate(4px,1px)" spellcheck="false">18号染色体Z值</span></div>
+    <div class="box red-box" data-slot="s77" style="grid-area: 22 / 14 / 24 / 18; font-size:13.5px; border-radius:3px" data-edit="card"><span class="slot" style="transform:translate(3px,3px)" spellcheck="false">21号染色体Z值</span></div>
+    <div class="box red-box" data-slot="s78" style="grid-area: 25 / 5 / 27 / 17; font-size:13.4px; border-radius:1px" data-edit="card"><span class="slot" style="transform:translate(3px,1px)" spellcheck="false">多维综合特征向量</span></div>
+    <div class="box pink-fill-box" data-slot="s79" style="grid-area: 28 / 5 / 29 / 9; font-size:15px; line-height:1.16; border-radius:2px" data-edit="card"><span class="slot" style="transform:translate(0px,1px)" spellcheck="false"><span class="ln">LightGBM 多分</span><span class="ln">类算法</span></span></div>
+    <div class="box pink-fill-box" data-slot="s80" style="grid-area: 28 / 12 / 29 / 16; font-size:14px; border-radius:2px" data-edit="card"><span class="slot" style="transform:translate(1px,2px)" spellcheck="false">超参数优化</span></div>
+    <div class="box red-box" data-slot="s81" style="grid-area: 30 / 5 / 31 / 17; font-size:13.7px; border-radius:1px" data-edit="card"><span class="slot" style="transform:translate(1px,2px)" spellcheck="false">七状态多分类预测</span></div>
+    <div class="box red-box" data-slot="s82" style="grid-area: 32 / 5 / 33 / 17; font-size:13.6px; border-radius:1px" data-edit="card"><span class="slot" style="transform:translate(-1px,0px)" spellcheck="false">专家逻辑修正层</span></div>
+    <div class="plain red-end" data-slot="s83" style="grid-area: 34 / 6 / 35 / 15; font-size:13.7px"><span class="slot" style="transform:translate(5px,4px)" spellcheck="false">最终诊断性能</span></div>
+    </div>
+  </div>
+  <svg data-edit="illustration" class="wires" viewBox="0 0 1065 1004" xmlns="http://www.w3.org/2000/svg">
+    <g fill="none" stroke-linecap="butt" stroke-linejoin="miter">
+      <path d="M110 95.5 H131 V90 L143 100 L131 110 V104.5 H110 Z" stroke="var(--c1, #D8A47A)" stroke-width="1.4" fill="var(--c1-soft, #fffaf4)"/>
+      <path d="M317 95.5 H331 V90 L343 100 L331 110 V104.5 H317 Z" stroke="var(--c1, #D8A47A)" stroke-width="1.4" fill="var(--c1-soft, #fffaf4)"/>
+      <path d="M256 177 H327 M291 177 V200" stroke="var(--c1, #CF9366)" stroke-width="1.8" fill="none" stroke-dasharray="5 4"/>
+      <path d="M283 228 H294 V236 L300 236 L288.5 245 L277 236 L283 236 Z" stroke="var(--c1, #D8A47A)" stroke-width="1.4" fill="var(--c1-soft, #fffaf4)"/>
+    </g>
+    <g fill="none" stroke-linecap="butt" stroke-linejoin="miter">
+      <path d="M691 96 H709 M873 96 H891" stroke="var(--c2, #8BA5BB)" stroke-width="1.8" fill="none"/>
+      <path d="M794 134 H805 V142 H809.5 L799.5 152 L789.5 142 H794 Z" stroke="var(--c2, #8BA5BB)" stroke-width="1.7" fill="var(--c2-soft, #fdfeff)"/>
+      <path d="M799 191 V215 M657.5 215 H945.5 M657.5 215 V224 M754.5 215 V224 M849.5 215 V224 M945.5 215 V224" stroke="var(--c2, #8BA5BB)" stroke-width="1.8" fill="none"/>
+      <path d="M788 369 H810 V392 H819 L799 412 L780 392 H788 Z" stroke="var(--c2, #8BA5BB)" stroke-width="1.8" fill="var(--c2-soft, #fdfeff)"/>
+    </g>
+    <g fill="none" stroke-linecap="butt" stroke-linejoin="miter">
+      <path d="M255 692 H275 V704 H283 L264.5 719 L246 704 H255 Z" stroke="var(--c3, #93AA86)" stroke-width="1.8" fill="var(--c3-soft, #fffefd)"/>
+      <path d="M255 764 H275 V780 H283 L264.5 791 L246 780 H255 Z" stroke="var(--c3, #93AA86)" stroke-width="1.8" fill="var(--c3-soft, #fffefd)"/>
+      <path d="M258 843 H278 V857 H284 L266.5 873 L248 857 H258 Z" stroke="var(--c3, #93AA86)" stroke-width="1.8" fill="var(--c3-soft, #fffefd)"/>
+      <path d="M262 920 V936 M258.5 931 L262 938 L265.5 931" stroke="var(--c3, #5c6857)" stroke-width="1.7" fill="none"/>
+    </g>
+    <g fill="none" stroke-linecap="butt" stroke-linejoin="miter">
+      <path d="M720 596 H726.5 M720 628 H726.5 M720 657 H726.5 M720 688 H726.5 M726.5 595 V689 M726.5 639.5 H732" stroke="var(--c1, #B0685E)" stroke-width="1.9" fill="none"/>
+      <path d="M798 639.5 H808 M881 639.5 H886.5" stroke="var(--c1, #B0685E)" stroke-width="1.9" fill="none"/>
+      <path d="M886.5 581 V703 M886.5 581 H896 M886.5 614 H896 M886.5 642.5 H896 M886.5 672 H896 M886.5 702.5 H896" stroke="var(--c1, #B0685E)" stroke-width="1.9" fill="none"/>
+      <path d="M804.5 639.5 V716" stroke="var(--c1, #B0685E)" stroke-width="1.9" fill="none"/>
+      <path d="M798 713 H811 L804.5 728 Z" stroke="var(--c1, #B0685E)" stroke-width="1" fill="var(--c1, #B0685E)"/>
+      <path d="M795 752 H807 V795 H813 L801 811 L789 795 H795 Z" stroke="var(--c1, #B06F65)" stroke-width="1.8" fill="var(--c1-soft, #fffdfd)"/>
+      <path d="M759 789.5 H782" stroke="var(--c1, #B0685E)" stroke-width="1.9" fill="none"/>
+      <path d="M778 784 L787 789.5 L778 795 Z" stroke="var(--c1, #B0685E)" stroke-width="1" fill="var(--c1, #B0685E)"/>
+      <path d="M850 789.5 H826" stroke="var(--c1, #B0685E)" stroke-width="1.9" fill="none"/>
+      <path d="M829 784 L820 789.5 L829 795 Z" stroke="var(--c1, #B0685E)" stroke-width="1" fill="var(--c1, #B0685E)"/>
+      <path d="M804.5 851 V880" stroke="var(--c1, #B0685E)" stroke-width="1.9" fill="none"/>
+      <path d="M800.5 877 H808.5 L804.5 888 Z" stroke="var(--c1, #B0685E)" stroke-width="1" fill="var(--c1, #B0685E)"/>
+      <path d="M795 914 H808 V931 H814 L802 945 L791 931 H795 Z" stroke="var(--c1, #B06F65)" stroke-width="1.8" fill="var(--c1-soft, #fffdfd)"/>
+    </g>
+  </svg>
+</div>
+<script src="/api/figures/html-assets/katex/katex.min.js"></script>
+<script src="/api/figures/html-assets/katex/contrib/auto-render.min.js"></script>
+<script>
+  document.addEventListener("DOMContentLoaded", function () {
+    if (window.renderMathInElement) {
+      renderMathInElement(document.querySelector(".fig"), {
+        delimiters: [
+          {left: "\\(", right: "\\)", display: false},
+          {left: "$$", right: "$$", display: true}
+        ],
+        throwOnError: false
+      });
+    }
+  });
+</script>
+</body>
+</html>

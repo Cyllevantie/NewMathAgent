@@ -1,0 +1,344 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>双分支指标聚合与动态干预反馈框架</title>
+<style>
+  :root {
+    --canvas-bg: #ffffff;
+    --ink-primary: #000000;
+    --ink-secondary: #1f2937;
+    --ink-muted: #525252;
+    --grid-line: #e5e7eb;
+
+    /* c1: Sage Olive Green — Left Input & Indicator Rectangles (#d6e2be) */
+    --c1: #7b9659;
+    --c1-soft: #eef3e4;
+    --c1-tint: #d6e2be;
+    --c1-ink: #1e2a12;
+
+    /* c2: Ice Sky Blue — Core & Feedback Model Rectangles (#dbedf3) */
+    --c2: #6ba8be;
+    --c2-soft: #edf6f9;
+    --c2-tint: #dbedf3;
+    --c2-ink: #143642;
+
+    /* c3: Soft Dusty Lavender — Analytical Outcome Ovals (#ddd5e4) */
+    --c3: #8b7ba1;
+    --c3-soft: #f2eef6;
+    --c3-tint: #ddd5e4;
+    --c3-ink: #2c213a;
+
+    /* c4: Warm Butter Yellow & Neutral Hub Fill (#fde499 / #f1f2f1) */
+    --c4: #d6ae44;
+    --c4-soft: #f1f2f1;
+    --c4-tint: #fde499;
+    --c4-ink: #5c4308;
+
+    /* c5: Classic Crimson Red — Input/Merge Chevron Arrows & Brace (#c00000) */
+    --c5: #c00000;
+    --c5-soft: #fceceb;
+    --c5-tint: #f3c8c5;
+    --c5-ink: #7a0000;
+
+    /* c6: Deep Steel Teal — Grey-Verhulst & Intervention Feedback Arrows (#30859b) */
+    --c6: #30859b;
+    --c6-soft: #eaf5f8;
+    --c6-tint: #c6e3eb;
+    --c6-ink: #1a4e5c;
+  }
+
+  * {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+  }
+
+  html, body {
+    margin: 0;
+    padding: 0;
+    background: var(--canvas-bg);
+    font-family: "Times New Roman", "Noto Serif SC", "Source Han Serif SC", "STSong", "SimSun", Georgia, serif;
+    color: var(--ink-primary);
+    -webkit-font-smoothing: antialiased;
+  }
+
+  .fig {
+    position: relative;
+    width: 840px;
+    height: 456px;
+    background: var(--canvas-bg);
+    overflow: hidden;
+    box-sizing: border-box;
+  }
+
+  /* Vector layer for dotted enclosures, striped yellow arrows, red arrows, brace, and teal loop */
+  .wires {
+    position: absolute;
+    inset: 0;
+    width: 840px;
+    height: 456px;
+    pointer-events: none;
+    z-index: 2;
+  }
+
+  /* Plain black serif text captions & arrow labels (no boxes, no pills) */
+  .plain-label {
+    position: absolute;
+    z-index: 5;
+    font-size: 14px;
+    font-weight: 400;
+    color: var(--ink-primary);
+    line-height: 1.28;
+    text-align: center;
+    white-space: nowrap;
+  }
+
+  .arrow-label {
+    position: absolute;
+    z-index: 5;
+    font-size: 13.5px;
+    font-weight: 400;
+    color: var(--ink-primary);
+    line-height: 1.1;
+    text-align: center;
+  }
+
+  /* Left green sharp rectangles — borderless flat fill + classic bottom-right drop shadow */
+  .green-box {
+    position: absolute;
+    z-index: 4;
+    background: var(--c1-tint);
+    border: none;
+    border-radius: 0px;
+    box-shadow: 1.5px 2.8px 3.8px rgba(0, 0, 0, 0.30);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    font-size: 15.5px;
+    font-weight: 700;
+    color: var(--ink-primary);
+    line-height: 1.2;
+    padding: 0 6px;
+  }
+
+  .ind-box {
+    position: absolute;
+    z-index: 4;
+    background: var(--c1-tint);
+    border: none;
+    border-radius: 0px;
+    box-shadow: 1.5px 2.8px 3.8px rgba(0, 0, 0, 0.30);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    font-size: 16.5px;
+    font-weight: 700;
+    color: var(--ink-primary);
+    line-height: 1.1;
+  }
+
+  .ind-box i {
+    font-style: italic;
+    font-weight: 700;
+    padding-right: 0.5px;
+  }
+
+  .ind-box .sub {
+    font-size: 13.2px;
+    font-weight: 700;
+    vertical-align: -2.8px;
+    line-height: 1;
+  }
+
+  /* Ice sky-blue sharp rectangles (MPU, CCI, Estimated CCI, Improved CCI) */
+  .blue-box {
+    position: absolute;
+    z-index: 4;
+    background: var(--c2-tint);
+    border: none;
+    border-radius: 0px;
+    box-shadow: 1.8px 3px 4px rgba(0, 0, 0, 0.30);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    font-size: 15.5px;
+    font-weight: 700;
+    color: var(--ink-primary);
+    line-height: 1.2;
+    padding: 0 6px;
+    white-space: nowrap;
+  }
+
+  /* Soft dusty-lavender true ellipses (border-radius: 50%, borderless + drop shadow) */
+  .oval-node {
+    position: absolute;
+    z-index: 4;
+    background: var(--c3-tint);
+    border: none;
+    border-radius: 50%;
+    box-shadow: 2px 3.2px 4.5px rgba(0, 0, 0, 0.32);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    font-size: 15.5px;
+    font-weight: 700;
+    color: var(--ink-primary);
+    line-height: 1.3;
+    padding: 4px 14px;
+  }
+
+  /* Central-right light-gray sharp square hub (SRT) */
+  .hub-box {
+    position: absolute;
+    z-index: 4;
+    background: var(--c4-soft);
+    border: none;
+    border-radius: 0px;
+    box-shadow: 2px 3.2px 4.5px rgba(0, 0, 0, 0.30);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    font-size: 15.5px;
+    font-weight: 700;
+    color: var(--ink-primary);
+    line-height: 1.42;
+    padding: 6px 8px;
+  }
+</style>
+</head>
+<body>
+<div class="fig">
+  <!-- Vector Connectors, Dotted Enclosures, Striped Arrows, Curly Brace & Teal Feedback Loop -->
+  <svg class="wires" viewBox="0 0 840 456" xmlns="http://www.w3.org/2000/svg">
+    <!-- 1. Two Left Black Dotted Rounded-Rectangle Enclosures -->
+    <rect x="28" y="68" width="191" height="138" rx="16" ry="16"
+          fill="none" stroke="var(--ink-primary)" stroke-width="1.35" stroke-dasharray="2.1 2.1"/>
+    <rect x="28" y="219" width="191" height="138" rx="16" ry="16"
+          fill="none" stroke="var(--ink-primary)" stroke-width="1.35" stroke-dasharray="2.1 2.1"/>
+
+    <!-- 2. Red Open-Chevron Arrow 1: Top Dotted Zone -> MPU -->
+    <g stroke="var(--c5)" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round">
+      <line x1="224" y1="138" x2="265" y2="138"/>
+      <path d="M 255 130.5 L 266 138 L 255 145.5"/>
+    </g>
+
+    <!-- 3. Red Open-Chevron Arrow 2: Bottom Dotted Zone -> CCI (EWM/AHP) -->
+    <g stroke="var(--c5)" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round">
+      <line x1="223" y1="287" x2="267" y2="287"/>
+      <path d="M 257.5 279.5 L 268 287 L 257.5 294.5"/>
+    </g>
+
+    <!-- 4. Curly Bracket/Brace spanning MPU & CCI (terracotta-crimson) -->
+    <g stroke="var(--c5)" stroke-opacity="0.78" stroke-width="2.3" fill="none" stroke-linejoin="round">
+      <path d="M 409 139.5 C 419 142.5, 424 148.5, 424 157 L 424 268 C 424 276.5, 419 282.5, 409 285.5" stroke-linecap="round"/>
+      <line x1="424" y1="213" x2="436" y2="213" stroke-linecap="butt"/>
+    </g>
+
+    <!-- 5. Red Open-Chevron Arrow 3: Brace Center -> Hub -->
+    <g stroke="var(--c5)" stroke-width="2.3" fill="none" stroke-linejoin="round">
+      <line x1="436" y1="213" x2="477" y2="213" stroke-linecap="butt"/>
+      <path d="M 465.5 204 L 478 213 L 465.5 222" stroke-linecap="round"/>
+    </g>
+
+    <!-- 6. Yellow Borderless Striped Block Arrow UP: MPU -> Top Oval -->
+    <g fill="var(--c4-tint)">
+      <rect x="328.5" y="117.6" width="14" height="1.8"/>
+      <rect x="328.5" y="112.6" width="14" height="3.2"/>
+      <path d="M 328.5 110.3 L 328.5 90 L 321.5 90 L 335.5 76 L 349.5 90 L 342.5 90 L 342.5 110.3 Z"/>
+    </g>
+
+    <!-- 7. Yellow Borderless Striped Block Arrow DOWN: CCI -> Bottom-Left Oval -->
+    <g fill="var(--c4-tint)">
+      <rect x="276.5" y="306.5" width="14" height="1.8"/>
+      <rect x="276.5" y="310.3" width="14" height="3.2"/>
+      <path d="M 276.5 315.7 L 290.5 315.7 L 290.5 327.2 L 297.5 327.2 L 283.5 340.8 L 269.5 327.2 L 276.5 327.2 Z"/>
+    </g>
+
+    <!-- 8. Yellow Borderless Striped Block Arrow RIGHT 1: Hub -> Top-Right Oval -->
+    <g fill="var(--c4-tint)">
+      <rect x="617.2" y="170" width="1.8" height="14"/>
+      <rect x="621" y="170" width="3.2" height="14"/>
+      <path d="M 626.4 170 L 637 170 L 637 163 L 651 177 L 637 191 L 637 184 L 626.4 184 Z"/>
+    </g>
+
+    <!-- 9. Yellow Borderless Striped Block Arrow RIGHT 2: Hub -> Bottom-Right Oval -->
+    <g fill="var(--c4-tint)">
+      <rect x="617.2" y="241" width="1.8" height="14"/>
+      <rect x="621" y="241" width="3.2" height="14"/>
+      <path d="M 626.4 241 L 637 241 L 637 234 L 651 248 L 637 262 L 637 255 L 626.4 255 Z"/>
+    </g>
+
+    <!-- 10. Deep Teal Solid Block Arrow DOWN: CCI -> Estimated CCI -->
+    <path d="M 380.2 315 H 387.8 V 387 H 391.5 L 384 399 L 376.5 387 H 380.2 Z" fill="var(--c6)"/>
+
+    <!-- 11. Deep Teal Solid Block Arrow RIGHT: Estimated CCI -> Improved CCI -->
+    <path d="M 459 418.2 H 529 V 414.5 L 541 422 L 529 429.5 V 425.8 H 459 Z" fill="var(--c6)"/>
+
+    <!-- 12. Deep Teal Solid Bent Feedback Arrow UP-LEFT: Improved CCI -> CCI -->
+    <path d="M 606 391 V 297.5 H 424 V 300.8 L 408 294.5 L 424 288.2 V 291.5 H 612 V 391 Z" fill="var(--c6)"/>
+  </svg>
+
+  <!-- TOP-LEFT CAPTION -->
+  <div class="plain-label" style="left: 44px; top: 45px; width: 159px;" data-edit="1">3类核心驱动要素</div>
+
+  <!-- TOP-LEFT 3 STACKED GREEN BOXES -->
+  <div class="green-box" style="left: 36px; top: 74px; width: 175px; height: 37px;" data-edit="1">可降解替代要素</div>
+  <div class="green-box" style="left: 36px; top: 118px; width: 175px; height: 37px;" data-edit="1">可回收循环要素</div>
+  <div class="green-box" style="left: 36px; top: 162px; width: 175px; height: 37px;" data-edit="1">不可回收消耗要素</div>
+
+  <!-- BOTTOM-LEFT 3x2 GREEN INDICATOR MATRIX -->
+  <div class="ind-box" style="left: 39px; top: 229px; width: 82px; height: 33px;" data-edit="1"><span><i>C</i>CI<span class="sub">11</span></span></div>
+  <div class="ind-box" style="left: 129px; top: 229px; width: 82px; height: 33px;" data-edit="1"><span><i>C</i>CI<span class="sub">12</span></span></div>
+  <div class="ind-box" style="left: 39px; top: 270px; width: 82px; height: 33px;" data-edit="1"><span><i>C</i>CI<span class="sub">21</span></span></div>
+  <div class="ind-box" style="left: 129px; top: 270px; width: 82px; height: 33px;" data-edit="1"><span><i>C</i>CI<span class="sub">22</span></span></div>
+  <div class="ind-box" style="left: 39px; top: 311px; width: 82px; height: 33px;" data-edit="1"><span><i>C</i>CI<span class="sub">31</span></span></div>
+  <div class="ind-box" style="left: 129px; top: 311px; width: 82px; height: 33px;" data-edit="1"><span><i>C</i>CI<span class="sub">32</span></span></div>
+
+  <!-- BOTTOM-LEFT CAPTION -->
+  <div class="plain-label" style="left: 58px; top: 363px; width: 131px;" data-edit="1">6项评价指标</div>
+
+  <!-- EWM ABOVE & AHP BELOW BOTTOM-LEFT RED ARROW -->
+  <div class="arrow-label" style="left: 221px; top: 266px; width: 36px;" data-edit="1">EWM</div>
+  <div class="arrow-label" style="left: 221px; top: 292px; width: 36px;" data-edit="1">AHP</div>
+
+  <!-- TOP MIDDLE LAVENDER OVAL -->
+  <div class="oval-node" style="left: 258px; top: 10px; width: 158px; height: 62px;" data-edit="1">基准区域分析</div>
+
+  <!-- TOP MIDDLE BLUE MODEL BOX: MPU -->
+  <div class="blue-box" style="left: 273px; top: 121px; width: 125px; height: 33px;" data-edit="1">调控上限 MPU</div>
+
+  <!-- BOTTOM MIDDLE BLUE MODEL BOX: CCI -->
+  <div class="blue-box" style="left: 273px; top: 270px; width: 125px; height: 33px;" data-edit="1">治理能力 CCI</div>
+
+  <!-- BOTTOM-LEFT LAVENDER OVAL -->
+  <div class="oval-node" style="left: 197px; top: 342px; width: 164px; height: 60px;" data-edit="1">典型区域对比<br>案例分析</div>
+
+  <!-- CENTER-RIGHT LIGHT-GRAY HUB SQUARE: SRT -->
+  <div class="hub-box" style="left: 483px; top: 162px; width: 130px; height: 107px;" data-edit="1">测算建议最优<br>调控目标量<br>(SRT)</div>
+
+  <!-- TOP-RIGHT LAVENDER OVAL -->
+  <div class="oval-node" style="left: 654px; top: 146px; width: 158px; height: 62px;" data-edit="1">全局可行<br>调控目标</div>
+
+  <!-- BOTTOM-RIGHT LAVENDER OVAL -->
+  <div class="oval-node" style="left: 654px; top: 217px; width: 158px; height: 62px;" data-edit="1">标杆案例<br>策略分析</div>
+
+  <!-- GREY-VERHULST LABEL BESIDE DOWNWARD TEAL ARROW -->
+  <div class="plain-label" style="left: 398px; top: 336px; width: 96px;" data-edit="1">Grey-Verhulst<br>预测模型</div>
+
+  <!-- BOTTOM FEEDBACK BLUE BOX 1: Estimated CCI -->
+  <div class="blue-box" style="left: 321px; top: 406px; width: 125px; height: 33px;" data-edit="1">预测估计 CCI</div>
+
+  <!-- INTERVENTION LABEL BELOW HORIZONTAL TEAL ARROW -->
+  <div class="plain-label" style="left: 468px; top: 433px; width: 66px;" data-edit="1">政策干预</div>
+
+  <!-- BOTTOM FEEDBACK BLUE BOX 2: Improved CCI -->
+  <div class="blue-box" style="left: 546px; top: 406px; width: 126px; height: 33px;" data-edit="1">干预改善 CCI</div>
+</div>
+</body>
+</html>

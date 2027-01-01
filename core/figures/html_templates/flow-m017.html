@@ -1,0 +1,695 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>四阶段多源数据融合与综合效率决策指标构建图</title>
+<style>
+  :root {
+    --canvas-bg: #FFFFFF;
+    --ink-primary: #141414;
+    --ink-secondary: #222222;
+    --ink-muted: #4A4A4A;
+    --grid-line: #CBD5E1;
+
+    --c1: #60873E;
+    --c1-soft: #DAE8D0;
+    --c1-tint: #C1D5B0;
+    --c1-ink: #2A4517;
+
+    --c2: #B98D18;
+    --c2-soft: #FAECC8;
+    --c2-tint: #F4E28D;
+    --c2-ink: #5A4306;
+
+    --c3: #E3A06B;
+    --c3-soft: #F6E1D1;
+    --c3-tint: #E5A472;
+    --c3-ink: #6B3612;
+
+    --c4: #964A23;
+    --c4-soft: #F4DFD4;
+    --c4-tint: #DCA78D;
+    --c4-ink: #52230D;
+
+    --c5: #386C9F;
+    --c5-soft: #D9E4F2;
+    --c5-tint: #98BCD7;
+    --c5-ink: #1B3B5E;
+
+    --c6: #949D2B;
+    --c6-soft: #EEF0D5;
+    --c6-tint: #C7CD7D;
+    --c6-ink: #474D10;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    background: var(--canvas-bg);
+    font-family: "Times New Roman", "Noto Serif SC", "Source Han Serif SC", "STSong", "SimSun", Georgia, serif;
+    color: var(--ink-primary);
+    -webkit-font-smoothing: antialiased;
+  }
+
+  .fig {
+    position: relative;
+    width: 840px;
+    height: 404px;
+    background: var(--canvas-bg);
+    overflow: hidden;
+  }
+
+  /* ---- 4 Background Column Zones (borderless flat panels matching original) ---- */
+  .zone {
+    position: absolute;
+    top: 8px;
+    height: 389px;
+    border-radius: 5px;
+    overflow: hidden;
+  }
+  .zone-header {
+    height: 30px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 16.5px;
+    font-weight: 700;
+    color: var(--ink-primary);
+    letter-spacing: 0.4px;
+    border-radius: 5px;
+  }
+
+  .zone-1 { left: 10px; width: 190px; background: var(--c1-soft); }
+  .zone-1 .zone-header { background: var(--c1-tint); }
+
+  .zone-2 { left: 213px; width: 134px; background: var(--c2-soft); }
+  .zone-2 .zone-header { background: var(--c2-tint); }
+
+  .zone-3 { left: 357px; width: 223px; background: var(--c3-soft); }
+  .zone-3 .zone-header { background: var(--c3-tint); }
+
+  .zone-4 { left: 592px; width: 238px; background: var(--c5-soft); }
+  .zone-4 .zone-header { background: var(--c5-tint); }
+
+  /* ---- Cards (same pastel tint as zone, crisp colored border, zero shadow) ---- */
+  .card {
+    position: absolute;
+    border-radius: 7px;
+  }
+
+  .card-c1 {
+    left: 19px;
+    width: 172px;
+    background: var(--c1-soft);
+    border: 2px solid var(--c1);
+    padding: 4px 5px 3px;
+  }
+
+  .card-c2 {
+    left: 221px;
+    top: 94px;
+    width: 118px;
+    height: 226px;
+    background: var(--c2-soft);
+    border: 2px solid var(--c2);
+    border-radius: 9px;
+    padding: 7px 4px 7px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+  }
+
+  .card-c3 {
+    left: 416px;
+    width: 157px;
+    background: var(--c3-soft);
+    border: 2px solid var(--c3);
+    border-radius: 9px;
+    padding: 3px 5px 3px;
+  }
+
+  .card-c4-left {
+    left: 600px;
+    top: 108px;
+    width: 113px;
+    height: 208px;
+    background: var(--c5-soft);
+    border: 2px solid var(--c5);
+    border-radius: 7px;
+    padding: 5px 3px 5px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+  }
+
+  .card-c4-right {
+    left: 735px;
+    top: 108px;
+    width: 87px;
+    height: 208px;
+    background: var(--c5-soft);
+    border: 2px solid var(--c5);
+    border-radius: 7px;
+    padding: 5px 3px 5px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+  }
+
+  /* ---- Typography inside Cards (crisp black academic serif, >=15px for >=8pt print) ---- */
+  .card-title {
+    font-size: 15.5px;
+    font-weight: 700;
+    line-height: 1.15;
+    color: var(--ink-primary);
+    text-align: center;
+  }
+  .card-title-left {
+    font-size: 15.5px;
+    font-weight: 700;
+    line-height: 1.15;
+    color: var(--ink-primary);
+    text-align: left;
+  }
+
+  .head-3col {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 2px;
+    margin-bottom: 3px;
+  }
+  .head-2col {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 2px;
+    margin-bottom: 1px;
+  }
+  .body-split {
+    display: flex;
+    align-items: center;
+    gap: 3px;
+  }
+
+  ul.pts {
+    list-style: none;
+    width: 100%;
+    padding: 0;
+    margin: 0;
+  }
+  ul.pts li {
+    position: relative;
+    padding-left: 9px;
+    font-size: 15px;
+    line-height: 1.24;
+    color: var(--ink-primary);
+    margin-bottom: 1px;
+  }
+  ul.pts li:last-child { margin-bottom: 0; }
+  ul.pts li::before {
+    content: "";
+    position: absolute;
+    left: 1.5px;
+    top: 7.5px;
+    width: 3.6px;
+    height: 3.6px;
+    border-radius: 50%;
+    background: var(--ink-primary);
+  }
+
+  ul.pts-c1-indent {
+    padding-left: 8px;
+  }
+  ul.pts-c2 li {
+    margin-bottom: 4px;
+    line-height: 1.25;
+  }
+  ul.pts-c3-tight li {
+    line-height: 1.18;
+    margin-bottom: 0.5px;
+  }
+  ul.pts-c4 li {
+    margin-bottom: 4px;
+    line-height: 1.18;
+    padding-left: 8px;
+  }
+  ul.pts-c4 li::before {
+    left: 1.5px;
+    top: 7px;
+  }
+
+  /* ---- Plain Serif Branch Path Labels (NO pill boxes, matching original) ---- */
+  .branch-label {
+    position: absolute;
+    left: 365px;
+    width: 50px;
+    text-align: center;
+    font-size: 15px;
+    font-weight: 400;
+    line-height: 1.14;
+    color: var(--ink-primary);
+    z-index: 6;
+  }
+
+  /* ---- Academic Serif Math Formulas (black ink, >=15px min glyph for >=8pt print) ---- */
+  sub, sup {
+    font-size: 15px;
+    line-height: 0;
+    position: relative;
+    vertical-align: baseline;
+  }
+  sub { bottom: -0.20em; }
+  sup { top: -0.28em; }
+
+  .formula-bracket {
+    margin-top: 1px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-family: "Times New Roman", "Cambria Math", Georgia, serif;
+    font-size: 17px;
+    color: var(--ink-primary);
+    line-height: 1;
+    gap: 1.5px;
+  }
+  .bracket-tall {
+    font-size: 27px;
+    font-weight: 400;
+    line-height: 0.85;
+    transform: scaleY(1.12);
+    display: inline-block;
+  }
+  .sum-stack {
+    display: inline-flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    line-height: 0.8;
+    margin: 0 1px;
+    vertical-align: middle;
+  }
+  .sum-sym {
+    font-size: 23px;
+    line-height: 0.84;
+  }
+  .sum-sub {
+    font-size: 15px;
+    font-style: italic;
+    line-height: 0.88;
+    margin-top: 0px;
+  }
+
+  .formula-fscore {
+    margin-top: 1px;
+    text-align: center;
+    font-family: "Times New Roman", "Cambria Math", Georgia, serif;
+    font-size: 16px;
+    color: var(--ink-primary);
+    line-height: 1.05;
+    white-space: nowrap;
+  }
+
+  .formula-cei {
+    margin-top: auto;
+    padding-bottom: 2px;
+    width: 100%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 2px;
+    font-family: "Times New Roman", "Cambria Math", Georgia, serif;
+    font-size: 16px;
+    color: var(--ink-primary);
+    white-space: nowrap;
+  }
+  .frac {
+    display: inline-flex;
+    flex-direction: column;
+    align-items: center;
+    line-height: 1.04;
+  }
+  .frac .num {
+    border-bottom: 1.2px solid var(--ink-primary);
+    padding: 0 2px 1.5px;
+    white-space: nowrap;
+  }
+  .frac .den {
+    padding: 1.5px 2px 0;
+  }
+  .overline { text-decoration: overline; }
+
+  /* ---- SVG Layer & Icons ---- */
+  .wires {
+    position: absolute;
+    inset: 0;
+    width: 840px;
+    height: 404px;
+    pointer-events: none;
+    z-index: 5;
+  }
+  .ico { flex-shrink: 0; display: block; }
+</style>
+</head>
+<body>
+<div class="fig">
+
+  <!-- ============ ZONE 1: RAW DATA ============ -->
+  <div class="zone zone-1">
+    <div class="zone-header" data-edit="1">原始数据</div>
+  </div>
+
+  <!-- Col 1 Card 1: Micro Performance Data -->
+  <div class="card card-c1" style="top: 43px; height: 133px;">
+    <div class="head-3col">
+      <!-- Performance Sphere / Basketball SVG -->
+      <svg class="ico" width="24" height="24" viewBox="0 0 26 26">
+        <circle cx="13" cy="13" r="11" fill="#C96D3B" stroke="#1E1E1E" stroke-width="1.3"/>
+        <path d="M13 2a11 11 0 0 1 8.5 18A11 11 0 0 1 4.5 20a11 11 0 0 0 16-14" fill="#AE5629" opacity="0.45"/>
+        <path d="M2.4 13h21.2M13 2v22" fill="none" stroke="#1E1E1E" stroke-width="1.05"/>
+        <path d="M5.5 5c3.2 4.5 3.2 11.5 0 16M20.5 5c-3.2 4.5-3.2 11.5 0 16" fill="none" stroke="#1E1E1E" stroke-width="1.05"/>
+      </svg>
+      <div class="card-title" data-edit="1">微观层面<br>绩效数据</div>
+      <!-- Clipboard with Bar Chart SVG -->
+      <svg class="ico" width="23" height="26" viewBox="0 0 24 28">
+        <rect x="3" y="4" width="18" height="22" rx="2" fill="#7D6B5D" stroke="#1E1E1E" stroke-width="1.2"/>
+        <rect x="5" y="6.5" width="14" height="17.5" rx="0.8" fill="#F8F9F7" stroke="#1E1E1E" stroke-width="0.9"/>
+        <rect x="8.5" y="2" width="7" height="4" rx="1" fill="#B5BDC4" stroke="#1E1E1E" stroke-width="1.1"/>
+        <rect x="7" y="16" width="2.4" height="6" fill="#60873E"/>
+        <rect x="10.8" y="13" width="2.4" height="9" fill="#E3A06B"/>
+        <rect x="14.6" y="10.5" width="2.4" height="11.5" fill="#386C9F"/>
+        <line x1="7" y1="9" x2="12" y2="9" stroke="#333" stroke-width="0.9"/>
+      </svg>
+    </div>
+    <ul class="pts pts-c1-indent">
+      <li data-edit="1">核心业务过程日志</li>
+      <li data-edit="1">分项基础统计指标</li>
+      <li data-edit="1">时长与产出效率</li>
+      <li data-edit="1">高阶衍生指标</li>
+    </ul>
+  </div>
+
+  <!-- Col 1 Card 2: Contract Resource Data -->
+  <div class="card card-c1" style="top: 183px; height: 95px;">
+    <div class="head-2col">
+      <div class="card-title-left" style="padding-top: 1px;" data-edit="1">契约资源数据</div>
+      <!-- Top-right Parchment Contract SVG -->
+      <svg class="ico" width="19" height="22" viewBox="0 0 22 26" style="margin-top: -1px;">
+        <path d="M4 2h13a2 2 0 0 1 2 2v17a3 3 0 0 1-3 3H5a2 2 0 0 1-2-2V4a2 2 0 0 1 1-2z" fill="#E6D5BD" stroke="#1E1E1E" stroke-width="1.2"/>
+        <path d="M11 6v7M12.8 7.5c-.6-.6-2.9-.7-3.2.4-.3 1 3.5.9 3.2 2.2-.3 1.1-2.7 1.1-3.4.3" fill="none" stroke="#6E4B2B" stroke-width="1.15" stroke-linecap="round"/>
+        <line x1="6.5" y1="15.5" x2="15.5" y2="15.5" stroke="#5A4634" stroke-width="1"/>
+        <line x1="6.5" y1="18.5" x2="14" y2="18.5" stroke="#5A4634" stroke-width="1"/>
+        <line x1="6.5" y1="21.5" x2="12" y2="21.5" stroke="#5A4634" stroke-width="1"/>
+      </svg>
+    </div>
+    <div class="body-split" style="margin-top: -2px;">
+      <!-- Left Rolled Scroll with Green $ Seal SVG -->
+      <svg class="ico" width="31" height="35" viewBox="0 0 34 38">
+        <path d="M7 6h18a3 3 0 0 1 3 3v21H10V9a3 3 0 0 0-3-3z" fill="#ECEEE9" stroke="#1E1E1E" stroke-width="1.3" stroke-linejoin="round"/>
+        <path d="M4 9a3 3 0 0 1 3-3h3v6H4V9z" fill="#CFD6CC" stroke="#1E1E1E" stroke-width="1.2"/>
+        <path d="M10 30h21a2.5 2.5 0 0 1-2.5 4H10v-4z" fill="#CFD6CC" stroke="#1E1E1E" stroke-width="1.2"/>
+        <circle cx="19" cy="15" r="4.6" fill="#60873E" stroke="#1E1E1E" stroke-width="1"/>
+        <path d="M19 12.2v5.6M20.4 13.4c-.5-.5-2.3-.5-2.6.3-.2.8 2.8.7 2.6 1.8-.2.9-2.2.9-2.7.2" fill="none" stroke="#FFFFFF" stroke-width="1" stroke-linecap="round"/>
+        <line x1="13.5" y1="23" x2="24.5" y2="23" stroke="#333" stroke-width="1.1"/>
+        <line x1="13.5" y1="26.5" x2="22.5" y2="26.5" stroke="#333" stroke-width="1.1"/>
+      </svg>
+      <ul class="pts">
+        <li data-edit="1">要素投入成本</li>
+        <li data-edit="1">契约期限结构</li>
+        <li data-edit="1">刚性弹性约束</li>
+      </ul>
+    </div>
+  </div>
+
+  <!-- Col 1 Card 3: Macro Financial Data -->
+  <div class="card card-c1" style="top: 285px; height: 106px;">
+    <div class="card-title-left" style="margin-bottom: 2px; padding-left: 2px;" data-edit="1">宏观财务数据</div>
+    <div class="body-split">
+      <!-- Left Stadium / Multi-tier Institution SVG -->
+      <svg class="ico" width="35" height="32" viewBox="0 0 40 36">
+        <ellipse cx="20" cy="13.5" rx="16.5" ry="6.5" fill="#7D8892" stroke="#1E1E1E" stroke-width="1.3"/>
+        <ellipse cx="20" cy="13.5" rx="11.5" ry="3.8" fill="#6D9B56" stroke="#1E1E1E" stroke-width="1"/>
+        <path d="M3.5 13.5v10.5c0 4 7.4 7.2 16.5 7.2s16.5-3.2 16.5-7.2V13.5c0 3.6-7.4 6.5-16.5 6.5s-16.5-2.9-16.5-6.5z" fill="#A6B0B8" stroke="#1E1E1E" stroke-width="1.3"/>
+        <path d="M4.5 15.8c3.6 2.8 9.2 4.3 15.5 4.3s11.9-1.5 15.5-4.3" fill="none" stroke="#B64947" stroke-width="2.1"/>
+        <rect x="8" y="22" width="3" height="5.5" rx="1.2" fill="#4E5861"/>
+        <rect x="14" y="23.5" width="3" height="5.5" rx="1.2" fill="#4E5861"/>
+        <rect x="20" y="24" width="3" height="5.5" rx="1.2" fill="#4E5861"/>
+        <rect x="26" y="23.2" width="3" height="5.5" rx="1.2" fill="#4E5861"/>
+        <rect x="31.5" y="21.5" width="2.5" height="5" rx="1" fill="#4E5861"/>
+        <line x1="12" y1="8.5" x2="12" y2="4" stroke="#1E1E1E" stroke-width="1"/>
+        <polygon points="12,4 16,5.2 12,6.5" fill="#B64947"/>
+        <line x1="28" y1="8.5" x2="28" y2="4" stroke="#1E1E1E" stroke-width="1"/>
+        <polygon points="28,4 32,5.2 28,6.5" fill="#386C9F"/>
+      </svg>
+      <ul class="pts">
+        <li data-edit="1">整体营收规模</li>
+        <li data-edit="1">总薪酬与预算</li>
+        <li data-edit="1">历史盈余利润</li>
+        <li data-edit="1">媒体赞助收入</li>
+      </ul>
+    </div>
+  </div>
+
+  <!-- ============ ZONE 2: DATA PREPROCESSING ============ -->
+  <div class="zone zone-2">
+    <div class="zone-header" data-edit="1">数据预处理</div>
+  </div>
+
+  <div class="card card-c2">
+    <!-- Dark Steel Gear + Diagonal Silver Wrench SVG (no halo, matching original) -->
+    <svg class="ico" width="42" height="42" viewBox="0 0 44 44" style="margin-bottom: 8px;">
+      <path d="M19.2 4h5.6l0.9 4.1a14 14 0 0 1 3.7 1.5l3.5-2.3 4 4-2.3 3.5a14 14 0 0 1 1.5 3.7L40.2 19.4v5.6l-4.1 0.9a14 14 0 0 1-1.5 3.7l2.3 3.5-4 4-3.5-2.3a14 14 0 0 1-3.7 1.5l-0.9 4.1h-5.6l-0.9-4.1a14 14 0 0 1-3.7-1.5l-3.5 2.3-4-4 2.3-3.5a14 14 0 0 1-1.5-3.7L3.8 25v-5.6l4.1-0.9a14 14 0 0 1 1.5-3.7l-2.3-3.5 4-4 3.5 2.3a14 14 0 0 1 3.7-1.5z" fill="#6D7A84" stroke="#1E1E1E" stroke-width="1.5" stroke-linejoin="round"/>
+      <circle cx="22" cy="22.2" r="9.2" fill="#FAECC8" stroke="#1E1E1E" stroke-width="1.4"/>
+      <path d="M10.2 8.4a6.2 6.2 0 0 1 7.6 1.5l-2.9 2.9 2.4 2.4 2.9-2.9a6.2 6.2 0 0 1-1.2 7.5l13.6 13.6a2.7 2.7 0 0 1-3.8 3.8L15.2 23.6a6.2 6.2 0 0 1-7.5 1.1l2.9-2.9-2.4-2.4-2.9 2.9a6.2 6.2 0 0 1 4.9-13.9z" fill="#B8C8D4" stroke="#1E1E1E" stroke-width="1.4" stroke-linejoin="round"/>
+      <circle cx="30.6" cy="35.2" r="1.2" fill="#1E1E1E"/>
+    </svg>
+    <div class="card-title" style="margin-bottom: 9px;" data-edit="1">数据清洗<br>与对齐</div>
+    <ul class="pts pts-c2" style="padding-left: 2px;">
+      <li data-edit="1">周期粒度对齐</li>
+      <li data-edit="1">缺失异常处理</li>
+      <li data-edit="1">通胀平减校正</li>
+      <li data-edit="1">时序聚合映射</li>
+    </ul>
+  </div>
+
+  <!-- ============ ZONE 3: INDICATOR CONSTRUCTION ============ -->
+  <div class="zone zone-3">
+    <div class="zone-header" data-edit="1">指标构建</div>
+  </div>
+
+  <!-- Plain Serif Branch Path Labels (sitting directly above horizontal arrows) -->
+  <div class="branch-label" style="top: 74px;" data-edit="1">效能<br>路径</div>
+  <div class="branch-label" style="top: 192px;" data-edit="1">价值<br>路径</div>
+
+  <!-- Col 3 Card 1: Marginal Contribution (WARP) Estimation -->
+  <div class="card card-c3" style="top: 43px; height: 140px;">
+    <div class="head-3col" style="margin-bottom: 2px;">
+      <!-- Rising Bar Chart + Green Arrow SVG -->
+      <svg class="ico" width="28" height="26" viewBox="0 0 32 28">
+        <line x1="2" y1="25" x2="30" y2="25" stroke="#1E1E1E" stroke-width="1.3"/>
+        <rect x="4" y="19" width="4.2" height="6" fill="#386C9F" stroke="#1E1E1E" stroke-width="0.9"/>
+        <rect x="10" y="16" width="4.2" height="9" fill="#D97B48" stroke="#1E1E1E" stroke-width="0.9"/>
+        <rect x="16" y="13" width="4.2" height="12" fill="#E6BE53" stroke="#1E1E1E" stroke-width="0.9"/>
+        <rect x="22" y="9" width="4.2" height="16" fill="#60873E" stroke="#1E1E1E" stroke-width="0.9"/>
+        <path d="M4 16 L12 11 L17 12 L27 3" fill="none" stroke="#458B42" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"/>
+        <polygon points="29.5,1.2 23.2,2.2 27.6,6.8" fill="#458B42" stroke="#1E1E1E" stroke-width="0.6"/>
+      </svg>
+      <div class="card-title" data-edit="1">边际贡献<br>评估</div>
+      <!-- Gold Trophy Cup SVG -->
+      <svg class="ico" width="24" height="26" viewBox="0 0 28 30">
+        <path d="M7 4h14v7.5a7 7 0 0 1-14 0V4z" fill="#E6BC4E" stroke="#1E1E1E" stroke-width="1.3"/>
+        <path d="M7 6.5H3.5a2.8 2.8 0 0 0 0 5.5H7.2M21 6.5h3.5a2.8 2.8 0 0 1 0 5.5H20.8" fill="none" stroke="#1E1E1E" stroke-width="1.4"/>
+        <polygon points="14,7 15,9.5 17.6,9.7 15.6,11.3 16.2,13.8 14,12.5 11.8,13.8 12.4,11.3 10.4,9.7 13,9.5" fill="#FFF3C4" stroke="#8A6414" stroke-width="0.6"/>
+        <rect x="12.2" y="18.2" width="3.6" height="4.5" fill="#CFA034" stroke="#1E1E1E" stroke-width="1.1"/>
+        <rect x="8.5" y="22.5" width="11" height="2.4" rx="0.6" fill="#CFA034" stroke="#1E1E1E" stroke-width="1.1"/>
+        <rect x="6.5" y="24.8" width="15" height="3.2" rx="0.8" fill="#3B3B3B" stroke="#1E1E1E" stroke-width="1.1"/>
+      </svg>
+    </div>
+    <ul class="pts pts-c3-tight">
+      <li data-edit="1">基准特征回归估计</li>
+      <li data-edit="1">边际增益量化测算</li>
+      <li data-edit="1">周期维度聚合汇总</li>
+    </ul>
+    <!-- Bracketed summation formula matching original [ W_i = \sum_g \Delta WP_{ig} ] -->
+    <div class="formula-bracket">
+      <span class="bracket-tall">[</span>
+      <span><i>W<sub>i</sub></i> =</span>
+      <span class="sum-stack">
+        <span class="sum-sym">∑</span>
+        <span class="sum-sub">g</span>
+      </span>
+      <span>Δ<i>WP<sub>ig</sub></i></span>
+      <span class="bracket-tall">]</span>
+    </div>
+  </div>
+
+  <!-- Col 3 Card 2: Revenue Decomposition -->
+  <div class="card card-c3" style="top: 190px; height: 82px;">
+    <div class="head-3col" style="margin-bottom: 2px;">
+      <!-- 3D Pie Chart SVG -->
+      <svg class="ico" width="25" height="25" viewBox="0 0 28 28">
+        <ellipse cx="14" cy="16.5" rx="11.5" ry="9.5" fill="#2A4D73" stroke="#1E1E1E" stroke-width="1.1"/>
+        <ellipse cx="14" cy="13.5" rx="11.5" ry="9.5" fill="#4D80B8" stroke="#1E1E1E" stroke-width="1.2"/>
+        <path d="M14 13.5 L14 4 A11.5 9.5 0 0 1 25.2 11.8 Z" fill="#E6B84D" stroke="#1E1E1E" stroke-width="1.1"/>
+        <path d="M14 13.5 L25.2 11.8 A11.5 9.5 0 0 1 18.2 22.3 Z" fill="#C95D3A" stroke="#1E1E1E" stroke-width="1.1"/>
+      </svg>
+      <div class="card-title" data-edit="1">收益分解<br>建模</div>
+      <!-- Twin Stacked Gold Coin Piles SVG -->
+      <svg class="ico" width="25" height="25" viewBox="0 0 28 28">
+        <ellipse cx="10.5" cy="22.5" rx="6.5" ry="2.2" fill="#C99A2E" stroke="#1E1E1E" stroke-width="1"/>
+        <ellipse cx="10.5" cy="19.5" rx="6.5" ry="2.2" fill="#E6BC4E" stroke="#1E1E1E" stroke-width="1"/>
+        <ellipse cx="10.5" cy="16.5" rx="6.5" ry="2.2" fill="#C99A2E" stroke="#1E1E1E" stroke-width="1"/>
+        <ellipse cx="10.5" cy="13.5" rx="6.5" ry="2.2" fill="#E6BC4E" stroke="#1E1E1E" stroke-width="1"/>
+        <ellipse cx="10.5" cy="10.5" rx="6.5" ry="2.2" fill="#C99A2E" stroke="#1E1E1E" stroke-width="1"/>
+        <ellipse cx="10.5" cy="7.5" rx="6.5" ry="2.2" fill="#F0CF6E" stroke="#1E1E1E" stroke-width="1"/>
+        <ellipse cx="19.5" cy="23.5" rx="6" ry="2.1" fill="#C99A2E" stroke="#1E1E1E" stroke-width="1"/>
+        <ellipse cx="19.5" cy="20.6" rx="6" ry="2.1" fill="#E6BC4E" stroke="#1E1E1E" stroke-width="1"/>
+        <ellipse cx="19.5" cy="17.7" rx="6" ry="2.1" fill="#C99A2E" stroke="#1E1E1E" stroke-width="1"/>
+        <ellipse cx="19.5" cy="14.8" rx="6" ry="2.1" fill="#F0CF6E" stroke="#1E1E1E" stroke-width="1"/>
+      </svg>
+    </div>
+    <ul class="pts pts-c3-tight">
+      <li data-edit="1">收益—绩效回归</li>
+      <li data-edit="1">残差商业价值提取</li>
+    </ul>
+  </div>
+
+  <!-- Col 3 Card 3: F-Score / Premium Factor Allocation -->
+  <div class="card card-c3" style="top: 293px; height: 99px;">
+    <div class="card-title" style="margin-bottom: 1px;" data-edit="1">溢价因子分配</div>
+    <div class="body-split" style="align-items: flex-start; gap: 1px;">
+      <ul class="pts pts-c3-tight" style="flex: 1; min-width: 0;">
+        <li data-edit="1">媒体曝光度</li>
+        <li data-edit="1">核心利用率</li>
+        <li data-edit="1">影响力加权</li>
+      </ul>
+      <!-- Star + Media Photo Frame + Camera Cluster SVG -->
+      <svg class="ico" width="36" height="34" viewBox="0 0 40 38" style="margin-top: 4px;">
+        <polygon points="9,2 11.4,6.8 16.6,7.5 12.8,11.2 13.7,16.4 9,13.9 4.3,16.4 5.2,11.2 1.4,7.5 6.6,6.8" fill="#F2CA52" stroke="#1E1E1E" stroke-width="1.1" stroke-linejoin="round"/>
+        <rect x="23" y="2.5" width="13.5" height="10.5" rx="2" fill="#5F97C9" stroke="#1E1E1E" stroke-width="1.1"/>
+        <circle cx="27" cy="6.2" r="1.4" fill="#FFF7D6"/>
+        <path d="M24.5 11.5l3.2-3.5 2.5 2.4 2-1.8 2.8 2.9z" fill="#D9E4F2"/>
+        <rect x="13" y="17.5" width="24" height="16.5" rx="3" fill="#4D5762" stroke="#1E1E1E" stroke-width="1.3"/>
+        <path d="M18.5 17.5l2-3h8l2 3" fill="#6E7A86" stroke="#1E1E1E" stroke-width="1.2" stroke-linejoin="round"/>
+        <rect x="15.5" y="15.5" width="3" height="2" rx="0.5" fill="#B8C4CF" stroke="#1E1E1E" stroke-width="0.9"/>
+        <circle cx="25" cy="25.8" r="5.5" fill="#2A323A" stroke="#1E1E1E" stroke-width="1.2"/>
+        <circle cx="25" cy="25.8" r="3.4" fill="#6D97BE" stroke="#C5D5E4" stroke-width="0.9"/>
+        <circle cx="23.8" cy="24.5" r="1" fill="#FFFFFF"/>
+        <circle cx="33.5" cy="20.5" r="1.2" fill="#E6BC4E"/>
+      </svg>
+    </div>
+    <div class="formula-fscore">
+      <i>F<sub>i</sub></i> = <i>ω<sub>i</sub></i>(<i>R</i><sup>obs</sup> − <span class="overline"><i>R</i></span>)
+    </div>
+  </div>
+
+  <!-- ============ ZONE 4: DECISION-READY METRICS ============ -->
+  <div class="zone zone-4">
+    <div class="zone-header" data-edit="1">决策指标</div>
+  </div>
+
+  <!-- Col 4 Left Card: Cap Space / Composite Efficiency (CEI) -->
+  <div class="card card-c4-left">
+    <!-- Fulcrum Seesaw Balance SVG (Money Sack + WIN Pill, matching original 1:1) -->
+    <svg class="ico" width="74" height="34" viewBox="0 0 80 38" style="margin-bottom: 2px;">
+      <polygon points="31,34 49,34 43,19 37,19" fill="#7D8B96" stroke="#1E1E1E" stroke-width="1.3" stroke-linejoin="round"/>
+      <rect x="28" y="33.5" width="24" height="2.8" rx="1" fill="#5D6973" stroke="#1E1E1E" stroke-width="1"/>
+      <path d="M9 24.5 L71 14.5 L71.8 18 L9.8 28 Z" fill="#56626C" stroke="#1E1E1E" stroke-width="1.2" stroke-linejoin="round"/>
+      <circle cx="40" cy="21" r="2.2" fill="#D5DFE8" stroke="#1E1E1E" stroke-width="1.1"/>
+      <!-- Left: Tied olive-green money sack with $ vector path -->
+      <path d="M17 7 L23 7 L21.5 11 L18.5 11 Z" fill="#829D64" stroke="#1E1E1E" stroke-width="1.1"/>
+      <path d="M18.5 11 C13 12.5 11.5 17 12.5 22.8 L27.5 20.6 C27.8 15 26 11.8 21.5 11 Z" fill="#8FA972" stroke="#1E1E1E" stroke-width="1.2" stroke-linejoin="round"/>
+      <line x1="17.6" y1="11.2" x2="22.4" y2="10.8" stroke="#5A4306" stroke-width="1.5"/>
+      <path d="M20 13.4v6.2M21.8 14.7c-.6-.6-3.1-.7-3.4.4-.3 1 3.7.9 3.4 2.2-.3 1.1-2.9 1.1-3.6.2" fill="none" stroke="#1E1E1E" stroke-width="1.25" stroke-linecap="round"/>
+      <!-- Right: Bright green oval badge with crisp WIN vector strokes -->
+      <ellipse cx="60" cy="10.5" rx="12.5" ry="7.2" transform="rotate(-9 60 10.5)" fill="#70A854" stroke="#1E1E1E" stroke-width="1.25"/>
+      <g transform="rotate(-9 60 10.5)" fill="none" stroke="#1E1E1E" stroke-width="1.25" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M51.5 8.2l1.4 4.8 1.5-3.4 1.5 3.4 1.4-4.8"/>
+        <path d="M60.2 8.2v4.8"/>
+        <path d="M63.2 13V8.2l3.8 4.8V8.2"/>
+      </g>
+    </svg>
+    <div class="card-title" style="margin-bottom: 5px;" data-edit="1">综合效率<br>指标(CEI)</div>
+    <ul class="pts pts-c4">
+      <li data-edit="1">效能与价值<br>双维融合</li>
+      <li data-edit="1">资源成本<br>归一化度量</li>
+    </ul>
+    <!-- Clean serif fraction formula (NO dashed divider, matching original) -->
+    <div class="formula-cei">
+      <span><i>CEI<sub>i</sub></i>=</span>
+      <span class="frac">
+        <span class="num"><i>W<sub>i</sub></i>+<i>λF<sub>i</sub></i></span>
+        <span class="den"><i>S<sub>i</sub></i></span>
+      </span>
+    </div>
+  </div>
+
+  <!-- Col 4 Right Card: Decision Inputs -->
+  <div class="card card-c4-right">
+    <!-- Dual Icon Pair: Brain-Head + Gear (left) & Clipboard-Checklist (right) -->
+    <svg class="ico" width="74" height="34" viewBox="0 0 78 38" style="margin-bottom: 2px;">
+      <path d="M27.5 3.5h3l.5 2a7 7 0 0 1 1.8.8l1.8-1.1 2 2-1.1 1.8a7 7 0 0 1 .8 1.8l2 .5v3l-2 .5a7 7 0 0 1-.8 1.8l1.1 1.8-2 2-1.8-1.1a7 7 0 0 1-1.8.8l-.5 2h-3l-.5-2a7 7 0 0 1-1.8-.8l-1.8 1.1-2-2 1.1-1.8a7 7 0 0 1-.8-1.8l-2-.5v-3l2-.5a7 7 0 0 1 .8-1.8l-1.1-1.8 2-2 1.8 1.1a7 7 0 0 1 1.8-.8z" fill="#6F7A84" stroke="#1E1E1E" stroke-width="1.1" stroke-linejoin="round"/>
+      <circle cx="29" cy="12.8" r="3" fill="#D9E4F2" stroke="#1E1E1E" stroke-width="1"/>
+      <path d="M18 8c-5.8 0-10 4-10.2 9.5l-2.3 3.6c-.4.7 0 1.4.8 1.5l1.4.2v2.7c0 1.8 1.2 3 3 3h2.3v5h13v-6.5c2.2-2.2 3.2-5 3.2-8.2C29.2 12.6 24.4 8 18 8z" fill="#E8A99B" stroke="#1E1E1E" stroke-width="1.3" stroke-linejoin="round"/>
+      <path d="M14 13.5c-2.2.2-3.5 2-2.8 4 .6 1.6 2.5 2.4 4.2 1.8M18.5 11.8c2.6-.2 4.8 1.5 5 4 .2 2.2-1.4 4-3.6 4.2M15.2 16c1.2-1.2 3.2-1.2 4.3 0M17.2 19.5c-.5 1.8.8 3.2 2.6 3" fill="none" stroke="#A65549" stroke-width="1.15" stroke-linecap="round"/>
+
+      <rect x="44" y="6.5" width="24" height="27.5" rx="2.5" fill="#F4F7FA" stroke="#1E1E1E" stroke-width="1.3"/>
+      <rect x="50.5" y="3.8" width="11" height="4.8" rx="1.2" fill="#63707C" stroke="#1E1E1E" stroke-width="1.1"/>
+      <path d="M47.5 13.5l1.4 1.4 2.6-2.8M47.5 20l1.4 1.4 2.6-2.8M47.5 26.5l1.4 1.4 2.6-2.8" fill="none" stroke="#1E1E1E" stroke-width="1.25" stroke-linecap="round" stroke-linejoin="round"/>
+      <line x1="53.8" y1="13.8" x2="64.2" y2="13.8" stroke="#4A5560" stroke-width="1.3" stroke-linecap="round"/>
+      <line x1="53.8" y1="20.3" x2="64.2" y2="20.3" stroke="#4A5560" stroke-width="1.3" stroke-linecap="round"/>
+      <line x1="53.8" y1="26.8" x2="60.5" y2="26.8" stroke="#4A5560" stroke-width="1.3" stroke-linecap="round"/>
+      <circle cx="66.5" cy="29.5" r="5.6" fill="#5FA854" stroke="#1E1E1E" stroke-width="1.2"/>
+      <path d="M63.8 29.5l1.8 2 3.6-3.8" fill="none" stroke="#FFFFFF" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
+    </svg>
+    <div class="card-title" style="margin-bottom: 5px;" data-edit="1">决策<br>输入端</div>
+    <ul class="pts pts-c4">
+      <li data-edit="1">方案评估<br>与排序</li>
+      <li data-edit="1">资源契约<br>优化配置</li>
+      <li data-edit="1">危机风险<br>管理情景</li>
+    </ul>
+  </div>
+
+  <!-- ============ INLINE SVG CONNECTORS ============ -->
+  <svg class="wires" viewBox="0 0 840 404">
+    <defs>
+      <marker id="arr-blk" markerWidth="6.5" markerHeight="6.5" refX="5.4" refY="3.25" orient="auto">
+        <path d="M0,0.6 L6,3.25 L0,5.9 Z" fill="var(--ink-primary)"/>
+      </marker>
+    </defs>
+
+    <!-- Col 1 -> Col 2: 3 wide sage-green block arrows with crisp dark outline -->
+    <polygon points="195,103 205,103 205,96 220,110 205,124 205,117 195,117"
+             fill="var(--c1)" stroke="var(--ink-primary)" stroke-width="1.15" stroke-linejoin="round"/>
+    <polygon points="195,224 205,224 205,217 220,231 205,245 205,238 195,238"
+             fill="var(--c1)" stroke="var(--ink-primary)" stroke-width="1.15" stroke-linejoin="round"/>
+    <polygon points="195,331 205,331 205,324 220,338 205,352 205,345 195,345"
+             fill="var(--c1)" stroke="var(--ink-primary)" stroke-width="1.15" stroke-linejoin="round"/>
+
+    <!-- Col 2 -> Col 3: 1 olive-gold block arrow pointing to the left trunk in Zone 3 -->
+    <polygon points="340,224 349,224 349,217 363,231 349,245 349,238 340,238"
+             fill="var(--c6)" stroke="var(--ink-primary)" stroke-width="1.15" stroke-linejoin="round"/>
+
+    <!-- Col 3 Left Branching Trunk & 3 Horizontal Arrows (exact original topology) -->
+    <line x1="364" y1="113" x2="364" y2="342" stroke="var(--ink-primary)" stroke-width="1.8" stroke-linecap="square"/>
+    <line x1="364" y1="113" x2="414" y2="113" stroke="var(--ink-primary)" stroke-width="1.8" marker-end="url(#arr-blk)"/>
+    <line x1="364" y1="231" x2="414" y2="231" stroke="var(--ink-primary)" stroke-width="1.8" marker-end="url(#arr-blk)"/>
+    <line x1="364" y1="342" x2="414" y2="342" stroke="var(--ink-primary)" stroke-width="1.8" marker-end="url(#arr-blk)"/>
+
+    <!-- Col 3 Card 2 -> Card 3: stout terracotta-brown downward block arrow -->
+    <polygon points="487,272 503,272 503,281 511,281 495,293 479,281 487,281"
+             fill="var(--c4)" stroke="var(--ink-primary)" stroke-width="1.15" stroke-linejoin="round"/>
+
+    <!-- Col 3 -> Col 4: Exact 2-entry merge topology from original PNG -->
+    <path d="M573,113 L585,113 L585,205 L598,205" fill="none" stroke="var(--ink-primary)" stroke-width="1.8" stroke-linejoin="miter" marker-end="url(#arr-blk)"/>
+    <line x1="573" y1="231" x2="598" y2="231" stroke="var(--ink-primary)" stroke-width="1.8" marker-end="url(#arr-blk)"/>
+    <path d="M573,342 L585,342 L585,231" fill="none" stroke="var(--ink-primary)" stroke-width="1.8" stroke-linejoin="miter"/>
+
+    <!-- Col 4 Left -> Right: stout steel-blue block arrow -->
+    <polygon points="714,204 722,204 722,197 734,212 722,227 722,220 714,220"
+             fill="var(--c5)" stroke="var(--ink-primary)" stroke-width="1.15" stroke-linejoin="round"/>
+  </svg>
+
+</div>
+</body>
+</html>

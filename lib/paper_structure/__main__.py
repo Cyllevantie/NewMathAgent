@@ -62,9 +62,6 @@ def main(argv=None) -> int:
             if not out.is_absolute():
                 out = root / out
             files = render_code_listings(root, out)
-            standalone = root / "paper_appendix"
-            if standalone.is_dir():
-                render_code_listings(root, standalone)
             print(json.dumps({"status": "PASS", "out": str(out),
                               "files": files}, ensure_ascii=False, indent=2))
             return 0

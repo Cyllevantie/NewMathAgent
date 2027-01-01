@@ -7,11 +7,13 @@ import json
 import re
 from pathlib import Path
 
-from lib.visualization.evidence import load as load_figure_manifest, sha, write_json
+from lib.gate.checks.cjk_quotes import normalize_document as _normalize_cjk_quotes
+from lib.utils.workspace_io import sha, write_json
+from lib.visualization.evidence import load as load_figure_manifest
 
 BASELINE_REL = "_tmp/format_before/LAYOUT_BASELINE.json"
 REPORT_REL = "reports/FORMAT_CONTENT_DIFF.json"
-_PROJECTS = ("paper", "paper_appendix")
+_PROJECTS = ("paper",)
 _SOURCE_EXT = {".tex", ".sty", ".cls", ".bib"}
 _ASSET_EXT = {".pdf", ".png", ".jpg", ".jpeg", ".eps", ".svg", ".tif", ".tiff", ".bmp"}
 _MACROS = {
@@ -22,14 +24,95 @@ _REFERENCE = re.compile(r"\\(" + "|".join(sorted(_MACROS, key=len, reverse=True)
 _FLOAT = re.compile(r"\\begin\{(figure\*?|table\*?)\}(?:\s*\[[!htbpH]+\])?.*?\\end\{\1\}", re.S)
 _COMMENT = re.compile(r"(?<!\\)%[^\n]*")
 _UNSAFE = re.compile(r"\\(?:verb\*?\b|begin\{(?:Verbatim|verbatim\*?|lstlisting|minted)\})")
-_DIMENSION = r"(?:[-+]?(?:\d+(?:\.\d*)?|\.\d+)\s*)?(?:pt|mm|cm|in|ex|em|\\[A-Za-z]+)"
-_SPACING = re.compile(r"\\(?:vspace|hspace)\*?\s*\{\s*" + _DIMENSION + r"\s*\}")
-_SPACING_LENGTH = re.compile(r"\\setlength\s*\{\\(?:parskip|parindent|abovecaptionskip|belowcaptionskip|"
-                             r"textfloatsep|intextsep|floatsep|tabcolsep|arraycolsep|columnsep)\}\s*\{\s*"
-                             + _DIMENSION + r"\s*\}")
-_PAGE_LAYOUT = re.compile(r"\\(?:FloatBarrier|clearpage|newpage)(?![A-Za-z])")
+_DIMENSION = r"(?:[-+]?(?:\d+(?:\.\d*)?|\.\d+)\s*)?(?:pt|mm|cm|in|ex|em|bp|dd|cc|sp|fil{1,3}|\\[A-Za-z@]+)"
+_TRIM_TOKEN = r"(?:0(?![\d.])|" + _DIMENSION + r")"
+_GLUE_DIMENSION = _DIMENSION + r"(?:\s+(?:plus|minus)\s+" + _DIMENSION + r")*"
+_SPACING = re.compile(r"\\(?:vspace|hspace|needspace|Needspace|enlargethispage)\*?\s*\{\s*" + _GLUE_DIMENSION + r"\s*\}")
+_SPACING_LENGTH = re.compile(
+    r"\\setlength\s*\{\\(?:parskip|parindent|abovecaptionskip|belowcaptionskip|"
+    r"textfloatsep|intextsep|floatsep|tabcolsep|arraycolsep|columnsep|"
+    r"@fptop|@fpsep|@fpbot|@dblfptop|@dblfpsep|@dblfpbot|"
+    r"abovedisplayskip|belowdisplayskip|abovedisplayshortskip|belowdisplayshortskip)\}\s*\{\s*"
+    + _GLUE_DIMENSION + r"\s*\}"
+)
+_ARRAY_STRETCH = re.compile(r"\\renewcommand\s*\{\\arraystretch\}\s*\{\s*\d+(?:\.\d+)?\s*\}")
+_PAGE_LAYOUT = re.compile(
+    r"\\(?:FloatBarrier|clearpage|newpage|makeatletter|makeatother|raggedbottom|flushbottom|"
+    r"smallskip|medskip|bigskip|vfill|samepage|allowdisplaybreaks|par)(?![A-Za-z])"
+    r"|\\(?:pagebreak|nopagebreak)(?:\s*\[[0-4]\])?(?![A-Za-z])"
+)
 _FLOAT_PLACEMENT = re.compile(r"(\\begin\{(?:figure\*?|table\*?)\})\s*\[[!htbpH]+\]")
-_GRAPHIC_WIDTH = re.compile(r"(\\(?:includegraphics|paperfigure|appfigure)\*?)\s*\[([^\[\]\n]+)\]")
+_GRAPHIC_WIDTH = re.compile(r"(\\(?:includegraphics|paperfigure|paperfigurehere|appfigure)\*?)\s*\[([^\[\]\n]+)\]")
+_TRIM_FOUR_RE = re.compile(
+    r"\s*" + _TRIM_TOKEN + r"\s+" + _TRIM_TOKEN + r"\s+" + _TRIM_TOKEN + r"\s+" + _TRIM_TOKEN + r"\s*"
+)
+_GRAPHIC_OPT_RE = re.compile(
+    r"\s*(?:"
+    r"(?:width|height|totalheight)\s*=\s*" + _DIMENSION
+    + r"|scale\s*=\s*(?:\d+(?:\.\d*)?|\.\d+)"
+    + r"|trim\s*=\s*\{?" + _TRIM_TOKEN + r"\s+" + _TRIM_TOKEN + r"\s+" + _TRIM_TOKEN + r"\s+" + _TRIM_TOKEN + r"\}?"
+    + r"|clip(?:\s*=\s*(?:true|false))?"
+    + r"|keepaspectratio(?:\s*=\s*(?:true|false))?"
+    + r")\s*"
+)
+_FIGURE_BRACE_ARITY = {"paperfigure": 3, "paperfigurehere": 3, "appfigure": 3}
+_INCLUDEGRAPHICS_PATH = re.compile(r"(\\includegraphics(?:\[[^\]]*\])?\{)([^}]+)(\})")
+_TABULAR_ROW_DASH = re.compile(r"(?m)^([^%\n]*&[^%\n]*)\\-\s*$")
+_TABULAR_BEGIN = re.compile(r"\\begin\{tabular\*?\}|\\begin\{longtable\}")
+_TABULAR_END = re.compile(r"\\end\{tabular\*?\}|\\end\{longtable\}")
+_TABULAR_RULE = re.compile(r"^\\(?:hline|midrule|bottomrule|cline\b|cmidrule\b)")
+_TABULAR_SKIP_PREV = re.compile(r"\\(?:toprule|midrule|bottomrule|hline|begin\{tabular)")
+_LONGTABLE_BLOCK = re.compile(r"\\begin\{longtable\}.*?\\end\{longtable\}", re.S)
+_LONGTABLE_BREAK = re.compile(r"\\(?:endfirsthead|endhead|endfoot|endlastfoot)(?![A-Za-z])")
+_TABLE_RULE_ANY = re.compile(r"\\(?:toprule|midrule|bottomrule|hline)(?:\s*\[[^\]]*\])?(?![A-Za-z])")
+
+
+def _normalize_longtable_layout(text: str) -> str:
+    """Ignore table rule commands and repeated longtable header rows moved during layout polish."""
+    def repl(match: re.Match[str]) -> str:
+        block = _TABLE_RULE_ANY.sub(" ", match.group(0))
+        block = _LONGTABLE_BREAK.sub(" ", block)
+        lines = [re.sub(r"\s+", " ", line).strip() for line in block.splitlines()]
+        lines = [line for line in lines if line]
+        deduped: list[str] = []
+        for line in lines:
+            # Moving the header into endfirsthead/endhead duplicates the same '&' row right
+            # after \begin{longtable}; collapse only that leading repeated header.
+            if deduped and line == deduped[-1] and "&" in line and len(deduped) <= 2:
+                continue
+            deduped.append(line)
+        return "\n".join(deduped)
+
+    return _LONGTABLE_BLOCK.sub(repl, text)
+
+
+def _normalize_tabular_breaks(text: str) -> str:
+    """Normalize deterministic precompile table-row break fixes so layout drift ignores them."""
+    lines = _TABULAR_ROW_DASH.sub(r"\1\\\\", text).splitlines()
+    in_tabular = False
+    for idx, line in enumerate(lines):
+        stripped = line.strip()
+        if _TABULAR_BEGIN.search(stripped):
+            in_tabular = True
+            continue
+        if _TABULAR_END.search(stripped):
+            in_tabular = False
+            continue
+        if not in_tabular or not _TABULAR_RULE.match(stripped):
+            continue
+        prev = idx - 1
+        while prev >= 0 and (not lines[prev].strip() or lines[prev].lstrip().startswith("%")):
+            prev -= 1
+        if prev >= 0:
+            prev_code = re.sub(r"(?<!\\)%.*$", "", lines[prev]).rstrip()
+            if (
+                "&" in prev_code
+                and not prev_code.endswith("\\\\")
+                and not re.search(r"\\\\\s*\[[^\]]*\]$", prev_code)
+                and not _TABULAR_SKIP_PREV.search(prev_code)
+            ):
+                lines[prev] = prev_code + " \\\\"
+    return "\n".join(lines) + ("\n" if text.endswith("\n") else "")
 
 
 def _read_json(path):
@@ -128,11 +211,48 @@ def _source_figures(root, project, sources):
     return paths
 
 
+def _load_figure_registry_entries(root: Path) -> dict:
+    """Load modern figures/registry.json entries, falling back to legacy figures/manifest.json."""
+    entries: dict = {}
+    legacy = load_figure_manifest(root).get("figures")
+    if isinstance(legacy, dict):
+        entries.update(legacy)
+    reg_path = Path(root) / "figures" / "registry.json"
+    if reg_path.is_file():
+        try:
+            raw = json.loads(reg_path.read_text(encoding="utf-8-sig"))
+        except (OSError, ValueError):
+            raw = None
+        if isinstance(raw, dict):
+            figs = raw.get("figures")
+            if isinstance(figs, list):
+                figs = {str(it.get("fig_id") or ""): it for it in figs if isinstance(it, dict) and it.get("fig_id")}
+            if isinstance(figs, dict):
+                for key, row in figs.items():
+                    if not isinstance(row, dict):
+                        continue
+                    arts = list(row.get("artifacts") or [])
+                    for field in ("pdf_path", "png_path", "src_path", "pdf", "png", "svg"):
+                        val = row.get(field)
+                        if isinstance(val, str) and val.strip():
+                            rel = val.strip().replace("\\", "/")
+                            if rel.startswith("work/"):
+                                rel = rel[5:]
+                            if rel not in arts:
+                                arts.append(rel)
+                    entries[str(key)] = {
+                        **row,
+                        "artifacts": arts,
+                        "included": row.get("included", True),
+                    }
+    return entries
+
+
 def _manifest_bindings(root, used):
     bindings = {}
     used_names = {Path(path).name.casefold() for path in used}
     used_stems = {Path(path).stem.casefold() for path in used}
-    entries = load_figure_manifest(root)["figures"]
+    entries = _load_figure_registry_entries(Path(root))
     for key, row in entries.items():
         artifacts = [Path(rel).as_posix() for rel in row.get("artifacts", [])]
         if key.casefold() in used_stems or any(Path(rel).name.casefold() in used_names for rel in artifacts):
@@ -193,21 +313,69 @@ def begin(root, *, source_digest, author_receipts):
     return before
 
 
+def _is_safe_graphic_opt_list(raw: str) -> bool:
+    parts = [part for part in raw.split(",") if part.strip()]
+    return bool(parts) and all(_GRAPHIC_OPT_RE.fullmatch(part) for part in parts)
+
+
+def _strip_trailing_figure_trim(text: str) -> str:
+    """Strip pure-layout trailing `[l b r t]` trim brackets on \\paperfigure / \\appfigure."""
+    out: list[str] = []
+    pos = 0
+    for match in re.finditer(r"\\(paperfigurehere|paperfigure|appfigure)\*?(?![A-Za-z])", text):
+        if match.start() < pos:
+            continue
+        arity = _FIGURE_BRACE_ARITY[match.group(1)]
+        cursor = _skip_space(text, match.end())
+        if cursor < len(text) and text[cursor] == "[":
+            _, cursor = _group(text, cursor, "[", "]")
+        ok = True
+        for _ in range(arity):
+            cursor = _skip_space(text, cursor)
+            _, end = _group(text, cursor, "{", "}")
+            if end == cursor:
+                ok = False
+                break
+            cursor = end
+        if not ok:
+            continue
+        after_braces = cursor
+        opt_start = _skip_space(text, after_braces)
+        if opt_start < len(text) and text[opt_start] == "[":
+            opt_val, opt_end = _group(text, opt_start, "[", "]")
+            if opt_end > opt_start and (
+                not opt_val.strip()
+                or _TRIM_FOUR_RE.fullmatch(opt_val)
+                or _is_safe_graphic_opt_list(opt_val)
+            ):
+                out.append(text[pos:after_braces])
+                pos = opt_end
+    out.append(text[pos:])
+    return "".join(out)
+
+
 def _tex_normal_form(text):
+    text, _ = _normalize_cjk_quotes(text)
     if _UNSAFE.search(text):
         return text
+    text = _INCLUDEGRAPHICS_PATH.sub(lambda m: m.group(1) + m.group(2).replace("\\", "/") + m.group(3), text)
+    text = _normalize_tabular_breaks(text)
     text = _COMMENT.sub("", text)
+    text = _TABLE_RULE_ANY.sub(" ", text)
+    text = _normalize_longtable_layout(text)
     text = _SPACING.sub(" ", text)
     text = _SPACING_LENGTH.sub(" ", text)
+    text = _ARRAY_STRETCH.sub(" ", text)
     text = _PAGE_LAYOUT.sub(" ", text)
     text = _FLOAT_PLACEMENT.sub(r"\1", text)
+    text = _strip_trailing_figure_trim(text)
 
     def safe_width(match):
-        if match[1] == r"\includegraphics":
-            return (match[1] if all(re.fullmatch(r"\s*(?:width|height)\s*=\s*" + _DIMENSION + r"\s*", opt)
-                                   or opt.strip() == "keepaspectratio" for opt in match[2].split(","))
-                    else match[0])
-        return match[1] if re.fullmatch(r"\s*" + _DIMENSION + r"\s*", match[2]) else match[0]
+        if match[1].startswith(r"\includegraphics"):
+            return match[1] if _is_safe_graphic_opt_list(match[2]) else match[0]
+        if re.fullmatch(r"\s*" + _DIMENSION + r"\s*", match[2]) or _is_safe_graphic_opt_list(match[2]):
+            return match[1]
+        return match[0]
 
     text = _GRAPHIC_WIDTH.sub(safe_width, text)
     floats = tuple(" ".join(match.group().split()) for match in _FLOAT.finditer(text))

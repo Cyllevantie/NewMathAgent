@@ -1,0 +1,509 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>flow-m023 多任务凸优化与蒙特卡洛动态仿真协同框架</title>
+<style>
+  :root {
+    --canvas-bg: #ffffff;
+    --ink-primary: #1a1a1a;
+    --ink-secondary: #333333;
+    --ink-muted: #555555;
+    --grid-line: #c8c8c8;
+
+    --c1: #4094cf;
+    --c1-soft: #eef5fc;
+    --c1-tint: #b4c7e7;
+    --c1-ink: #1a1a1a;
+
+    --c2: #d9a726;
+    --c2-soft: #fff9e6;
+    --c2-tint: #ffe699;
+    --c2-ink: #1a1a1a;
+
+    --c3: #53c989;
+    --c3-soft: #effaf3;
+    --c3-tint: #c5e0b4;
+    --c3-ink: #1a1a1a;
+
+    --c4: #dc8650;
+    --c4-soft: #fef4ec;
+    --c4-tint: #f8cbad;
+    --c4-ink: #1a1a1a;
+
+    --c5: #8c8c8c;
+    --c5-soft: #f5f5f5;
+    --c5-tint: #c8c8c8;
+    --c5-ink: #1a1a1a;
+
+    --c6: #5b7bb2;
+    --c6-soft: #f0f4fa;
+    --c6-tint: #d5e0f2;
+    --c6-ink: #1a1a1a;
+  }
+
+  * {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+  }
+
+  body {
+    background: var(--canvas-bg);
+    font-family: "Calibri", "Arial", "Noto Sans SC", "Microsoft YaHei", "PingFang SC", sans-serif;
+    color: var(--ink-primary);
+    -webkit-font-smoothing: antialiased;
+  }
+
+  .fig {
+    position: relative;
+    width: 840px;
+    height: 432px;
+    background: var(--canvas-bg);
+    overflow: hidden;
+  }
+
+  /* Outer sharp dashed zone frames (white interior, 90-deg corners) */
+  .zone {
+    position: absolute;
+    background: var(--canvas-bg);
+    border-radius: 0px;
+    border-width: 1.25px;
+    border-style: dashed;
+    z-index: 1;
+  }
+  .zone-top {
+    left: 10px;
+    top: 10px;
+    width: 820px;
+    height: 286px;
+    border-color: var(--c1);
+  }
+  .zone-bot {
+    left: 10px;
+    top: 304px;
+    width: 820px;
+    height: 118px;
+    border-color: var(--c3);
+  }
+
+  /* Plain zone titles (no pills, no dots, no borders) */
+  .zone-label {
+    position: absolute;
+    font-size: 16.5px;
+    font-weight: 400;
+    color: var(--ink-primary);
+    line-height: 1.2;
+    z-index: 4;
+  }
+  .zone-label-top {
+    left: 46px;
+    top: 34px;
+  }
+  .zone-label-bot {
+    left: 24px;
+    top: 317px;
+    width: 84px;
+    text-align: center;
+  }
+
+  /* Crisp dark-bordered flat nodes (zero drop shadows) */
+  .node {
+    position: absolute;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    border-radius: 6px;
+    border: 1.1px solid var(--ink-primary);
+    background: var(--canvas-bg);
+    color: var(--ink-primary);
+    font-size: 13.5px;
+    font-weight: 400;
+    line-height: 1.25;
+    padding: 2px 4px;
+    z-index: 4;
+  }
+  .node-line {
+    font-size: 13.5px;
+    font-weight: 400;
+    color: var(--ink-primary);
+    white-space: nowrap;
+  }
+  .node-line-tight {
+    font-size: 13.3px;
+    font-weight: 400;
+    color: var(--ink-primary);
+    line-height: 1.24;
+    white-space: nowrap;
+  }
+  .node-io {
+    background: var(--canvas-bg);
+  }
+  .node-neutral {
+    background: var(--c5-tint);
+  }
+  .node-c1 {
+    background: var(--c1-tint);
+  }
+  .node-c2 {
+    background: var(--c2-tint);
+  }
+  .node-c3 {
+    background: var(--c3-tint);
+  }
+  .node-c4 {
+    background: var(--c4-tint);
+  }
+  .node-obj {
+    border-radius: 8px;
+  }
+  .node-mc {
+    border-radius: 10px;
+  }
+  .node-out-bot {
+    border-radius: 5px;
+  }
+
+  /* Math formula line & readable subscript (stays >= 13px / >= 7pt in PDF) */
+  .math-line {
+    font-size: 14px;
+    font-weight: 400;
+    color: var(--ink-primary);
+    white-space: nowrap;
+    letter-spacing: -0.2px;
+    line-height: 1.15;
+    margin-top: 2px;
+  }
+  .m-sub {
+    font-size: 13px;
+    vertical-align: -1.8px;
+  }
+
+  /* Tall vertical bars (Normalize & Convex Optimization) */
+  .vbar {
+    position: absolute;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 4px;
+    border: 1.1px solid var(--ink-primary);
+    writing-mode: vertical-rl;
+    text-orientation: upright;
+    font-size: 13.5px;
+    font-weight: 400;
+    color: var(--ink-primary);
+    letter-spacing: 1px;
+    line-height: 1.1;
+    z-index: 4;
+  }
+  .vbar-latin {
+    text-orientation: sideways;
+    letter-spacing: 0.2px;
+    margin-top: 6px;
+    font-size: 13.5px;
+    font-weight: 400;
+    display: inline-block;
+    transform: translateX(-1.5px);
+  }
+  .vbar-norm {
+    left: 505px;
+    top: 86px;
+    width: 26px;
+    height: 196px;
+    background: var(--c3-tint);
+  }
+  .vbar-opt {
+    left: 714px;
+    top: 86px;
+    width: 26px;
+    height: 196px;
+    background: var(--c1-tint);
+    letter-spacing: 2px;
+  }
+
+  /* Grid Search yellow outer container */
+  .group-grid {
+    position: absolute;
+    left: 319px;
+    top: 23px;
+    width: 156px;
+    height: 143px;
+    border-radius: 16px;
+    background: var(--c2-tint);
+    border: 1.1px solid var(--ink-primary);
+    z-index: 2;
+  }
+  .group-grid-title {
+    padding-top: 7px;
+    text-align: center;
+    font-size: 13.5px;
+    font-weight: 400;
+    color: var(--ink-primary);
+    line-height: 1.2;
+    white-space: nowrap;
+  }
+  .grid-inner {
+    background: var(--canvas-bg);
+    border-radius: 7px;
+  }
+
+  /* Monte Carlo white outer loop container */
+  .group-mc {
+    position: absolute;
+    left: 129px;
+    top: 311px;
+    width: 458px;
+    height: 103px;
+    border-radius: 15px;
+    background: var(--canvas-bg);
+    border: 1.1px solid var(--ink-primary);
+    z-index: 2;
+  }
+  .group-mc-title {
+    position: absolute;
+    left: 14px;
+    top: 7px;
+    font-size: 13.5px;
+    font-weight: 400;
+    color: var(--ink-primary);
+    line-height: 1.2;
+    white-space: nowrap;
+  }
+
+  /* Plain wire label E, sigma */
+  .wire-tag {
+    position: absolute;
+    left: 475px;
+    top: 88px;
+    width: 30px;
+    text-align: center;
+    font-size: 13px;
+    font-weight: 400;
+    color: var(--ink-primary);
+    line-height: 1.1;
+    white-space: nowrap;
+    z-index: 6;
+  }
+
+  /* Full-canvas SVG connector layer (crisp black lines above group borders) */
+  .wires {
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 840px;
+    height: 432px;
+    pointer-events: none;
+    z-index: 5;
+  }
+  .wire-path {
+    fill: none;
+    stroke: var(--ink-primary);
+    stroke-width: 1.05;
+    stroke-linejoin: miter;
+    stroke-linecap: butt;
+  }
+</style>
+</head>
+<body>
+<div class="fig">
+  <!-- Outer sharp dashed zone frames -->
+  <div class="zone zone-top"></div>
+  <div class="zone zone-bot"></div>
+
+  <!-- Plain zone titles -->
+  <div class="zone-label zone-label-top" data-edit="1">任务 1, 2, 4</div>
+  <div class="zone-label zone-label-bot" data-edit="1">任务 3</div>
+
+  <!-- ==================== TOP ZONE: TASK 1, 2, 4 ==================== -->
+  <!-- Column 1: Task Inputs -->
+  <div class="node node-io" style="left:22px; top:86px; width:58px; height:40px;">
+    <div class="node-line" data-edit="1">任务 2</div>
+    <div class="node-line" data-edit="1">输入</div>
+  </div>
+  <div class="node node-io" style="left:22px; top:164px; width:58px; height:40px;">
+    <div class="node-line" data-edit="1">任务 1</div>
+    <div class="node-line" data-edit="1">输入</div>
+  </div>
+  <div class="node node-io" style="left:22px; top:242px; width:58px; height:40px;">
+    <div class="node-line" data-edit="1">任务 4</div>
+    <div class="node-line" data-edit="1">输入</div>
+  </div>
+
+  <!-- Column 2: Load & Calculate Parameter (neutral gray) -->
+  <div class="node node-neutral" style="left:104px; top:86px; width:108px; height:40px;">
+    <div class="node-line" data-edit="1">加载并计算</div>
+    <div class="node-line" data-edit="1">系统参数</div>
+  </div>
+  <div class="node node-neutral" style="left:104px; top:164px; width:108px; height:40px;">
+    <div class="node-line" data-edit="1">加载并计算</div>
+    <div class="node-line" data-edit="1">系统参数</div>
+  </div>
+  <div class="node node-neutral" style="left:104px; top:242px; width:108px; height:40px;">
+    <div class="node-line" data-edit="1">加载并计算</div>
+    <div class="node-line" data-edit="1">系统参数</div>
+  </div>
+
+  <!-- Column 3: Set Failure Parameter -->
+  <div class="node node-c1" style="left:234px; top:86px; width:76px; height:40px;">
+    <div class="node-line" data-edit="1">设定故障</div>
+    <div class="node-line" data-edit="1">扰动参数</div>
+  </div>
+
+  <!-- Column 4 (Top): Grid Search Outer Container & 2 Inner White Boxes -->
+  <div class="group-grid">
+    <div class="group-grid-title" data-edit="1">网格搜索 (遍历 x<sub class="m-sub">i</sub>)</div>
+  </div>
+  <div class="node grid-inner" style="left:344px; top:56px; width:106px; height:40px;">
+    <div class="node-line" data-edit="1">仿真子系统 A</div>
+    <div class="node-line" data-edit="1">故障扰动模拟</div>
+  </div>
+  <div class="node grid-inner" style="left:344px; top:116px; width:106px; height:40px;">
+    <div class="node-line" data-edit="1">仿真子系统 B</div>
+    <div class="node-line" data-edit="1">停机延迟模拟</div>
+  </div>
+
+  <!-- Column 4 (Bottom): Set Weights -->
+  <div class="node node-c1" style="left:319px; top:202px; width:100px; height:42px; padding-bottom:4px;">
+    <div class="node-line" data-edit="1">设定权重</div>
+    <div class="math-line" data-edit="1">w<sub class="m-sub">c</sub>, w<sub class="m-sub">t</sub> (w<sub class="m-sub">e</sub>)</div>
+  </div>
+
+  <!-- Wire label E, sigma -->
+  <div class="wire-tag" data-edit="1">E, σ</div>
+
+  <!-- Column 5: Normalize Vertical Bar -->
+  <div class="vbar vbar-norm" data-edit="1">
+    <span>指标归一化</span><span class="vbar-latin">C,T(,E)</span>
+  </div>
+
+  <!-- Column 6: 2D & 3D Objectives (centered on x=622, 3D wider than 2D) -->
+  <div class="node node-c4 node-obj" style="left:562px; top:118px; width:120px; height:48px; padding-bottom:4px;">
+    <div class="node-line" data-edit="1">二维目标函数</div>
+    <div class="math-line" data-edit="1">Z=w<sub class="m-sub">c</sub>·C²+w<sub class="m-sub">t</sub>·T²</div>
+  </div>
+  <div class="node node-c4 node-obj" style="left:547px; top:226px; width:150px; height:48px; padding-bottom:4px;">
+    <div class="node-line" data-edit="1">三维目标函数</div>
+    <div class="math-line" data-edit="1">Z=w<sub class="m-sub">c</sub>·C²+w<sub class="m-sub">t</sub>·T²+w<sub class="m-sub">e</sub>·E²</div>
+  </div>
+
+  <!-- Column 7: Convex Optimization Vertical Bar -->
+  <div class="vbar vbar-opt" data-edit="1">
+    <span>凸优化模型求解</span>
+  </div>
+
+  <!-- Column 8: Task Outputs -->
+  <div class="node node-io" style="left:760px; top:86px; width:58px; height:40px;">
+    <div class="node-line" data-edit="1">任务 2</div>
+    <div class="node-line" data-edit="1">输出</div>
+  </div>
+  <div class="node node-io" style="left:760px; top:164px; width:58px; height:40px;">
+    <div class="node-line" data-edit="1">任务 1</div>
+    <div class="node-line" data-edit="1">输出</div>
+  </div>
+  <div class="node node-io" style="left:760px; top:242px; width:58px; height:40px;">
+    <div class="node-line" data-edit="1">任务 4</div>
+    <div class="node-line" data-edit="1">输出</div>
+  </div>
+
+  <!-- ==================== BOTTOM ZONE: TASK 3 ==================== -->
+  <div class="node node-io" style="left:24px; top:353px; width:84px; height:42px;">
+    <div class="node-line" data-edit="1">加载约束与</div>
+    <div class="node-line" data-edit="1">需求参数</div>
+  </div>
+
+  <!-- Monte Carlo outer white frame -->
+  <div class="group-mc">
+    <div class="group-mc-title" data-edit="1">遍历候选配比，设定蒙特卡洛循环</div>
+  </div>
+
+  <!-- Monte Carlo 3 inner rounded boxes -->
+  <div class="node node-c1 node-mc" style="left:139px; top:344px; width:138px; height:60px;">
+    <div class="node-line" data-edit="1">初始资源投送</div>
+    <div class="node-line" data-edit="1">双通道协同运载</div>
+  </div>
+  <div class="node node-c2 node-mc" style="left:301px; top:344px; width:126px; height:60px;">
+    <div class="node-line" data-edit="1">365 天动态仿真:</div>
+    <div class="node-line" data-edit="1">状态库存追踪</div>
+  </div>
+  <div class="node node-c3 node-mc" style="left:451px; top:344px; width:126px; height:60px;">
+    <div class="node-line-tight" data-edit="1">逐日状态核查:</div>
+    <div class="node-line-tight" data-edit="1">若库存 &lt; Th,</div>
+    <div class="node-line-tight" data-edit="1">触发预警机制</div>
+  </div>
+
+  <!-- Optimal Selection -->
+  <div class="node node-c4 node-mc" style="left:608px; top:344px; width:125px; height:60px;">
+    <div class="node-line-tight" data-edit="1">寻优求解:</div>
+    <div class="node-line-tight" data-edit="1">可行域内</div>
+    <div class="node-line-tight" data-edit="1">最小成本方案</div>
+  </div>
+
+  <!-- Bottom compact single-line Output -->
+  <div class="node node-io node-out-bot" style="left:758px; top:360px; width:60px; height:28px;">
+    <div class="node-line" data-edit="1">输出</div>
+  </div>
+
+  <!-- ==================== INLINE SVG CONNECTORS ==================== -->
+  <svg class="wires" viewBox="0 0 840 432" xmlns="http://www.w3.org/2000/svg">
+    <defs>
+      <marker id="arr" viewBox="0 0 8 8" refX="7.2" refY="4" markerWidth="5.8" markerHeight="5.8" orient="auto">
+        <path d="M0.8,1.2 L7.4,4 L0.8,6.8 Z" fill="var(--ink-primary)"/>
+      </marker>
+    </defs>
+
+    <!-- Col 1 -> Col 2 -->
+    <line class="wire-path" x1="80" y1="106" x2="103" y2="106" marker-end="url(#arr)"/>
+    <line class="wire-path" x1="80" y1="184" x2="103" y2="184" marker-end="url(#arr)"/>
+    <line class="wire-path" x1="80" y1="262" x2="103" y2="262" marker-end="url(#arr)"/>
+
+    <!-- Col 2 (Row 1) -> Set Failure -->
+    <line class="wire-path" x1="212" y1="106" x2="233" y2="106" marker-end="url(#arr)"/>
+
+    <!-- Set Failure -> Grid Search (split inside yellow container at x=329) -->
+    <line class="wire-path" x1="310" y1="106" x2="329" y2="106"/>
+    <path class="wire-path" d="M329,106 L329,76 L343,76" marker-end="url(#arr)"/>
+    <path class="wire-path" d="M329,106 L329,136 L343,136" marker-end="url(#arr)"/>
+
+    <!-- Grid Search (merge inside yellow container at x=464) -> Normalize bar -->
+    <path class="wire-path" d="M450,76 L464,76 L464,136 L450,136"/>
+    <line class="wire-path" x1="464" y1="106" x2="504" y2="106" marker-end="url(#arr)"/>
+
+    <!-- Col 2 (Row 2 & Row 3) -> Set Weights orthogonal elbows -->
+    <path class="wire-path" d="M212,184 L265,184 L265,213 L318,213" marker-end="url(#arr)"/>
+    <path class="wire-path" d="M212,262 L265,262 L265,233 L318,233" marker-end="url(#arr)"/>
+
+    <!-- Set Weights dual parallel arrows -> Normalize bar -->
+    <line class="wire-path" x1="419" y1="213" x2="504" y2="213" marker-end="url(#arr)"/>
+    <line class="wire-path" x1="419" y1="233" x2="504" y2="233" marker-end="url(#arr)"/>
+
+    <!-- Normalize bar -> 2D Objective (upper & lower elbows) -->
+    <path class="wire-path" d="M531,106 L546,106 L546,133 L561,133" marker-end="url(#arr)"/>
+    <path class="wire-path" d="M531,184 L546,184 L546,151 L561,151" marker-end="url(#arr)"/>
+
+    <!-- Normalize bar -> 3D Objective (straight) -->
+    <line class="wire-path" x1="531" y1="250" x2="546" y2="250" marker-end="url(#arr)"/>
+
+    <!-- 2D Objective -> Convex Optimization (dual parallel arrows) -->
+    <line class="wire-path" x1="682" y1="133" x2="713" y2="133" marker-end="url(#arr)"/>
+    <line class="wire-path" x1="682" y1="151" x2="713" y2="151" marker-end="url(#arr)"/>
+
+    <!-- 3D Objective -> Convex Optimization (straight) -->
+    <line class="wire-path" x1="697" y1="250" x2="713" y2="250" marker-end="url(#arr)"/>
+
+    <!-- Convex Optimization -> Col 8 Outputs -->
+    <line class="wire-path" x1="740" y1="106" x2="759" y2="106" marker-end="url(#arr)"/>
+    <line class="wire-path" x1="740" y1="184" x2="759" y2="184" marker-end="url(#arr)"/>
+    <line class="wire-path" x1="740" y1="262" x2="759" y2="262" marker-end="url(#arr)"/>
+
+    <!-- Bottom Zone (Task 3) flow -->
+    <line class="wire-path" x1="108" y1="374" x2="138" y2="374" marker-end="url(#arr)"/>
+    <line class="wire-path" x1="277" y1="374" x2="300" y2="374" marker-end="url(#arr)"/>
+    <line class="wire-path" x1="427" y1="374" x2="450" y2="374" marker-end="url(#arr)"/>
+    <line class="wire-path" x1="577" y1="374" x2="607" y2="374" marker-end="url(#arr)"/>
+    <line class="wire-path" x1="733" y1="374" x2="757" y2="374" marker-end="url(#arr)"/>
+  </svg>
+</div>
+</body>
+</html>

@@ -1,207 +1,360 @@
-# -*- coding: utf-8 -*-
-"""质检器登记表：每条检查器的原生参数、退出码语义、是否改写工作区。
+"""Unit-grouped deduplicated mechanical checker registry for `python -m lib.gate`."""
 
-表里的每一格都来自该脚本的 **docstring 或源码**（证据写在 `notes` 与
-`docs/CHECKER_CONTRACT.md`）。这里**不统一参数** —— 各脚本收什么就传什么；
-也**不改任何脚本**，只把它们的既有行为登记下来。
-"""
 from __future__ import annotations
 
 import dataclasses
 from pathlib import Path
 
-#: 不是阶段门禁、但仍可被拉起的检查器。
 TOOL = "tool"
+VALID_OUTCOMES = {"pass", "advisory", "fail", "skipped", "needs_input", "unavailable"}
 
 
 @dataclasses.dataclass(frozen=True)
 class Spec:
-    """One checker invocation and how to read its result."""
+    """Declarative specification for one mechanical checker invocation."""
 
     name: str
     step: str
-    argv: tuple = ()
+    argv: tuple[str, ...] = ()
+    phase: str = "default"
     blocking: bool = True
     mutates: bool = False
     enabled: bool = True
     invocable: bool = True
-    exit_meaning: tuple = ((0, "pass"), (1, "fail"))
+    exit_meaning: tuple[tuple[int, str], ...] = ((0, "pass"), (1, "fail"))
     nonzero_means: str = "fail"
     exit_code_is_count: bool = False
     status_field: str | None = None
-    status_meaning: tuple = ()
-    skip_kind: tuple = ()
-    skip_kind_by_status: tuple = ()
+    status_meaning: tuple[tuple[str, str], ...] = ()
+    skip_kind: tuple[tuple[int, str], ...] = ()
+    skip_kind_by_status: tuple[tuple[str, str], ...] = ()
     honours_skip_text: bool = False
     zero_skip_kind: str = "not-applicable"
-    requires: tuple = ()
+    requires: tuple[str, ...] = ()
     requires_kind: str = "needs-input"
     timeout: int = 900
     notes: str = ""
 
     @property
-    def exit_map(self) -> dict:
+    def exit_map(self) -> dict[int, str]:
         return dict(self.exit_meaning)
 
     @property
-    def status_map(self) -> dict:
+    def status_map(self) -> dict[str, str]:
         return dict(self.status_meaning)
 
 
 _STD = ((0, "pass"), (1, "fail"), (2, "skipped"))
-_JSON_STATUS = (("PASS", "pass"), ("FAIL", "fail"), ("UNVERIFIED", "unavailable"),
-                ("NOT_APPLICABLE", "skipped"))
+_JSON_STATUS = (
+    ("PASS", "pass"),
+    ("ADVISORY", "advisory"),
+    ("FAIL", "fail"),
+    ("UNVERIFIED", "unavailable"),
+    ("NEEDS_INPUT", "needs_input"),
+    ("NOT_APPLICABLE", "skipped"),
+)
+_JSON_EXIT = ((0, "pass"), (1, "fail"), (2, "needs_input"))
 
 
-def _s(name, step, argv=(), **kw):
-    return Spec(name=name, step=step, argv=tuple(argv), **kw)
+def _s(name: str, unit: str, argv: tuple[str, ...] = (), **kw) -> Spec:
+    if unit == "U3":
+        kw.setdefault("phase", "solve")
+    return Spec(name=name, step=unit, argv=tuple(argv), **kw)
 
 
-CHECKER_SPECS = (
-    # —— 阶段收尾自检（agent 在阶段内自己跑；判据与门禁共用同一个函数）——
-    _s("check_contract.py", "analysis", ("-m", "lib.web.check_contract", "--root", "."),
-       exit_meaning=_STD, skip_kind=((2, "needs-input"),),
-       notes="2 同时覆盖「缺 reports/TASK_CONTRACT.json」与「结构错」——两者都按 needs-input 拦链（结构错要重写契约）"),
-    _s("check_receipts.py", "audit", ("-m", "lib.web.check_receipts", "--root", "."),
-       exit_meaning=_STD, skip_kind=((2, "needs-input"),),
-       notes="2 = 台账不可读（本登记未加 --require；没有回执时缺台账按 0 通过，见 check_receipts.py:21）"),
-    _s("check_skeleton.py", "write", ("lib/web/check_skeleton.py", "--root", ".", "--stage", "write", "--json"),
-       exit_meaning=_STD, status_field="status", status_meaning=_JSON_STATUS, requires=("paper",),
-       notes="带 --json 时读它自述的 status；2 = 配置类失败或 UNVERIFIED（:2263）"),
-    _s("check_skeleton.py", "format", ("lib/web/check_skeleton.py", "--root", ".", "--stage", "format", "--json"),
-       exit_meaning=_STD, status_field="status", status_meaning=_JSON_STATUS, requires=("paper",)),
-    _s("check_skeleton.py", "verify", ("lib/web/check_skeleton.py", "--root", ".", "--stage", "verify", "--json"),
-       exit_meaning=_STD, status_field="status", status_meaning=_JSON_STATUS, requires=("paper",)),
+def _v2_check(name: str, unit: str, module: str, check: str, **kw) -> Spec:
+    return _s(
+        name,
+        unit,
+        ("-m", module, "--root", ".", "--check", check),
+        exit_meaning=_JSON_EXIT,
+        status_field="status",
+        status_meaning=_JSON_STATUS,
+        **kw,
+    )
 
-    # —— python -m 形式的只读校验（全部把 status 打在 JSON 里）——
-    _s("lib.problem_contract", "code", ("-m", "lib.problem_contract", "--root", ".", "--stage", "code", "--json"),
-       exit_meaning=((0, "pass"), (1, "fail")), status_field="status", status_meaning=_JSON_STATUS,
-       notes="缺契约时自述 NOT_APPLICABLE 且退出码 0（core.py:603）；未启用时按 not-applicable 记"),
-    _s("lib.problem_contract", "audit", ("-m", "lib.problem_contract", "--root", ".", "--stage", "audit", "--json"),
-       exit_meaning=((0, "pass"), (1, "fail")), status_field="status", status_meaning=_JSON_STATUS),
-    _s("lib.problem_contract", "drawio", ("-m", "lib.problem_contract", "--root", ".", "--stage", "drawio", "--json"),
-       exit_meaning=((0, "pass"), (1, "fail")), status_field="status", status_meaning=_JSON_STATUS),
-    _s("lib.problem_contract", "cross", ("-m", "lib.problem_contract", "--root", ".", "--stage", "cross", "--json"),
-       exit_meaning=((0, "pass"), (1, "fail")), status_field="status", status_meaning=_JSON_STATUS),
-    _s("lib.problem_contract", "write", ("-m", "lib.problem_contract", "--root", ".", "--stage", "write", "--json"),
-       exit_meaning=((0, "pass"), (1, "fail")), status_field="status", status_meaning=_JSON_STATUS),
-    _s("lib.result_contract", "audit", ("-m", "lib.result_contract", "--root", ".", "audit"),
-       requires=("results/registry.json",),
-       exit_meaning=((0, "pass"), (1, "fail")), status_field="status", status_meaning=_JSON_STATUS,
-       notes="UNVERIFIED 也退 1（__main__.py:33 是 status != PASS）—— 归一后与 fail 分开"),
-    _s("lib.result_contract", "verify", ("-m", "lib.result_contract", "--root", ".", "validate"),
-       requires=("results/validation-spec.json",), mutates=True,
-       exit_meaning=((0, "pass"), (1, "fail")), status_field="status", status_meaning=_JSON_STATUS,
-       notes="validate 与 audit 同一形状；UNVERIFIED 退 1"),
-    _s("lib.publication", "format", ("-m", "lib.publication", "--root", ".", "check"),
-       requires=("paper",), exit_meaning=((0, "pass"), (1, "fail")), status_field="status", status_meaning=_JSON_STATUS,
-       notes="check 是只读子命令（__main__.py:21）；report 会写 reports/PUBLICATION_CHECK.json，属改写型"),
-    _s("lib.publication", "verify", ("-m", "lib.publication", "--root", ".", "check"),
-       requires=("paper",), exit_meaning=((0, "pass"), (1, "fail")), status_field="status", status_meaning=_JSON_STATUS),
-    _s("lib.paper_content", "write", ("-m", "lib.paper_content", "--root", ".", "check", "--stage", "write"),
-       requires=("reports/PAPER_CONTENT_PLAN.json",),
-       exit_meaning=((0, "pass"), (1, "fail")), status_field="status", status_meaning=_JSON_STATUS),
-    _s("lib.paper_structure", "write", ("-m", "lib.paper_structure", "check", "--root", "."),
-       requires=("paper",),
-       exit_meaning=((0, "pass"), (1, "fail")),
-       status_field="status", status_meaning=_JSON_STATUS,
-       notes="check 是只读子命令、0/1 两态（__main__.py:50-53）；2 只可能来自 argparse 用法错，"
-             "所以不许映射成 skipped —— 那会把参数写错伪装成「没准备好」"),
-    _s("lib.delivery", "verify", ("-m", "lib.delivery", "--root", ".", "check"),
-       requires=("reports/SUBMISSION_MANIFEST.json", "产物"),
-       exit_meaning=((0, "pass"), (1, "fail")), status_field="status", status_meaning=_JSON_STATUS,
-       notes="UNVERIFIED / NOT_APPLICABLE 都退 1（__main__.py:97 是 status != PASS）"),
-    _s("lib.visualization", "figreview", ("-m", "lib.visualization", "--root", ".", "audit"),
-       requires=("figures", "reports/figure_map.json"),
-       exit_meaning=((0, "pass"), (1, "fail")), status_field="status", status_meaning=_JSON_STATUS,
-       notes="零图且零清单时自述 PASS —— 那是没东西可查，适配层修不掉，见 CHECKER_CONTRACT §6"),
 
-    # —— 新增判据（本仓库自带，判据口径见各文件 docstring）——
-    _s("md_formula_wrap", "analysis", ("-m", "lib.gate.checks.md_formula_wrap", "--root", "."),
-       exit_meaning=_STD, skip_kind=((2, "needs-input"),)),
-    _s("md_formula_wrap", "write", ("-m", "lib.gate.checks.md_formula_wrap", "--root", "."),
-       exit_meaning=_STD, skip_kind=((2, "needs-input"),)),
-    _s("cjk_quotes", "write", ("-m", "lib.gate.checks.cjk_quotes", "--root", ".", "--dry-run"),
-       exit_meaning=_STD, skip_kind=((2, "needs-input"),)),
-    _s("cjk_quotes", "format", ("-m", "lib.gate.checks.cjk_quotes", "--root", ".", "--dry-run"),
-       exit_meaning=_STD, skip_kind=((2, "needs-input"),)),
-    _s("pdf_fonts", "format", ("-m", "lib.gate.checks.pdf_fonts", "--root", "."),
-       exit_meaning=((0, "pass"), (1, "fail"), (2, "skipped"), (3, "unavailable")),
-       skip_kind=((2, "needs-input"),)),
-    _s("pdf_fonts", "verify", ("-m", "lib.gate.checks.pdf_fonts", "--root", "."),
-       exit_meaning=((0, "pass"), (1, "fail"), (2, "skipped"), (3, "unavailable")),
-       skip_kind=((2, "needs-input"),)),
-    _s("asset_manifest", TOOL, ("-m", "lib.gate.checks.asset_manifest", "--root", "."),
-       exit_meaning=((0, "pass"), (1, "fail"), (2, "skipped")), skip_kind=((2, "not-applicable"),)),
+def _deprecated(name: str, unit: str, reason: str) -> Spec:
+    return _s(
+        name,
+        unit,
+        (),
+        enabled=False,
+        invocable=False,
+        blocking=False,
+        notes=f"candidate_deprecated: {reason}",
+    )
 
-    # —— 环境与成交付自检 ——
-    _s("runtime/doctor.py", TOOL, ("runtime/doctor.py",),
-       exit_meaning=((0, "pass"), (1, "fail")),
-       notes="1 = 有必需项缺失（清单在 JSON 的 missing）；体检自己崩不外露，见 CHECKER_CONTRACT §6"),
-    _s("lib/web/healthcheck.py", TOOL, ("lib/web/healthcheck.py",),
-       exit_meaning=((0, "pass"), (1, "fail")),
-       notes="无 argparse，按 cwd 跑（:162 是 sys.exit(1 if bad else 0)）"),
-    _s("check_verdict.py", TOOL, ("-m", "lib.web.check_verdict", "--stage", "verify", "--json"),
-       exit_meaning=_STD, skip_kind=((2, "needs-input"),), status_field="status",
-       status_meaning=(("PASS", "pass"), ("APPROVED", "pass"), ("CLEAN", "pass"),
-                       ("REVISE_CLAIM", "pass"), ("NEEDS_FIX", "fail"), ("REVISE", "fail"),
-                       ("REVISE_SOFT", "fail"), ("REVISE_HARD", "fail"), ("FAIL", "fail"),
-                       ("UNVERIFIED", "unavailable")),
-       notes="只回答「这份侧车会不会被打回」；退 0 也可能 status=NEEDS_FIX（check_verdict.py:30）"),
+
+CHECKER_SPECS: tuple[Spec, ...] = (
+    # ---- U1: Intake, literature, and contest contract ----
+    # check_contract is the standalone wrapper of the same task_contract_issues function.
+    _v2_check("task_contract_issues", "U1", "lib.gate.checks.u1_u2_checks", "task_contract_issues"),
+    _v2_check("literature_ledger", "U1", "lib.gate.checks.u1_u2_checks", "literature_ledger"),
+    _v2_check("intake_probes", "U1", "lib.gate.checks.u1_u2_checks", "intake_probes"),
+    _v2_check("figure_manifest_nonbare", "U1", "lib.gate.checks.u1_u2_checks", "figure_manifest_nonbare"),
+    _v2_check("data_profile", "U1", "lib.gate.checks.u1_u2_checks", "data_profile"),
+
+    # ---- U2: Modeling, derivation ledger, and probes ----
+    _s(
+        "md_formula_wrap",
+        "U2",
+        ("-m", "lib.gate.checks.md_formula_wrap", "--root", "."),
+        exit_meaning=_STD,
+    ),
+    _v2_check("modeling_probes", "U2", "lib.gate.checks.u1_u2_checks", "modeling_probes"),
+    _v2_check("derivation_ledger_schema", "U2", "lib.gate.checks.u1_u2_checks", "derivation_ledger_schema"),
+    _deprecated("mechanism_decisions_legacy", "U2", "superseded by figure template ranker"),
+
+    # ---- U3: Computation, fidelity audit, robustness, and data freeze ----
+    _s(
+        "preflight_code",
+        "U3",
+        ("-m", "lib.validators.preflight_code", "--root", ".", "--json"),
+        exit_meaning=_STD,
+        status_field="status",
+        status_meaning=_JSON_STATUS,
+        requires=("code",),
+    ),
+    _s(
+        "result_contract_u3",
+        "U3",
+        ("-m", "lib.result_contract", "--root", ".", "audit"),
+        requires=("results/registry.json",),
+        exit_meaning=((0, "pass"), (1, "fail")),
+        status_field="status",
+        status_meaning=_JSON_STATUS,
+    ),
+    _s(
+        "robustness_handoff",
+        "U3",
+        ("-m", "lib.validators.check_robustness_handoff", "--root", "."),
+        phase="freeze",
+        requires=("reports/DATA_FREEZE.json",),
+        exit_meaning=_STD,
+        status_field="status",
+        status_meaning=_JSON_STATUS,
+    ),
+    _s(
+        "check_data_freeze",
+        "U3",
+        ("-m", "lib.validators.check_data_freeze", "--root", "."),
+        phase="freeze",
+        requires=("reports/DATA_FREEZE.json",),
+        exit_meaning=_STD,
+        status_field="status",
+        status_meaning=_JSON_STATUS,
+    ),
+    _v2_check("claim_code_check", "U3", "lib.gate.checks.u3_checks", "claim_code_check"),
+    _v2_check("constraint_audit", "U3", "lib.gate.checks.u3_checks", "constraint_audit"),
+    _v2_check("checkpoint_enforcer", "U3", "lib.gate.checks.u3_checks", "checkpoint_enforcer"),
+    _v2_check("knife_edge_screen", "U3", "lib.gate.checks.u3_checks", "knife_edge_screen"),
+    _deprecated("legacy_claim_quality", "U3", "superseded by DATA_FREEZE + result_contract"),
+    _deprecated("legacy_spec_claims", "U3", "superseded by claim_code_check + DATA_FREEZE"),
+    _deprecated("legacy_figure_lock", "U3", "superseded by figure_sources_check AST scan"),
+
+    # ---- U4: 3-track narrative figures ----
+    _v2_check("qa_physical3d", "U4", "lib.gate.checks.u4_checks", "qa_physical3d"),
+    _v2_check("figure_sources_check", "U4", "lib.gate.checks.u4_checks", "figure_sources_check"),
+    _v2_check("figure_text_budget", "U4", "lib.gate.checks.u4_checks", "figure_text_budget"),
+    _v2_check("html_pdf_check", "U4", "lib.gate.checks.u4_checks", "html_pdf_check"),
+    _v2_check("figure_pdf_quality_check", "U4", "lib.gate.checks.u4_checks", "figure_pdf_quality_check"),
+    _v2_check("latex_includes", "U4", "lib.gate.checks.u4_checks", "latex_includes"),
+    _deprecated("visualization_legacy_audit", "U4", "superseded by check_figure + figure_pdf_quality_check"),
+    _deprecated("director_legacy_bundle", "U4", "superseded by streaming check_figure pipeline"),
+
+    # ---- U5 phase=write: Post-write checks before Wave 1 review ----
+    _s(
+        "check_skeleton_write",
+        "U5",
+        ("-m", "lib.validators.check_skeleton", "--root", ".", "--stage", "write", "--json"),
+        phase="write",
+        exit_meaning=_STD,
+        status_field="status",
+        status_meaning=_JSON_STATUS,
+        requires=("paper",),
+    ),
+    _s(
+        "paper_structure",
+        "U5",
+        ("-m", "lib.paper_structure", "check", "--root", "."),
+        phase="write",
+        requires=("paper",),
+        exit_meaning=((0, "pass"), (1, "fail")),
+        status_field="status",
+        status_meaning=_JSON_STATUS,
+    ),
+    _v2_check("en_coverage_ai_report", "U5", "lib.gate.checks.u5_checks", "en_coverage_ai_report", phase="write"),
+    _v2_check("outline_check", "U5", "lib.gate.checks.u5_checks", "outline_check", phase="write"),
+    _v2_check("summary_contract_check", "U5", "lib.gate.checks.u5_checks", "summary_contract_check", phase="write"),
+    _v2_check("deliverable_document_check", "U5", "lib.gate.checks.u5_checks", "deliverable_document_check", phase="write"),
+    _s(
+        "result_contract_rendered",
+        "U5",
+        ("-m", "lib.result_contract", "--root", ".", "audit", "--rendered"),
+        phase="write",
+        requires=("results/registry.json", "reports/DATA_FREEZE.json", "paper"),
+        exit_meaning=((0, "pass"), (1, "fail")),
+        status_field="status",
+        status_meaning=_JSON_STATUS,
+    ),
+    _s(
+        "caption_inventory",
+        "U5",
+        ("-m", "lib.validators.caption_inventory", "--root", "."),
+        phase="write",
+        requires=("paper",),
+        exit_meaning=_STD,
+    ),
+    _s(
+        "check_citations",
+        "U5",
+        ("-m", "lib.validators.check_citations", "--root", "."),
+        phase="write",
+        requires=("paper/references.tex",),
+        requires_kind="not-applicable",
+        exit_meaning=_STD,
+        status_field="status",
+        status_meaning=_JSON_STATUS,
+        notes="Negative Crossref results block writing. Unavailable metadata still requires ledger review.",
+    ),
+    _s(
+        "md_formula_wrap_u5",
+        "U5",
+        ("-m", "lib.gate.checks.md_formula_wrap", "--root", "."),
+        phase="write",
+        exit_meaning=_STD,
+    ),
+    _v2_check("citation_ledger_check", "U5", "lib.gate.checks.u5_checks", "citation_ledger_check", phase="write"),
+    _v2_check(
+        "unregistered_proof_claim_scan",
+        "U5",
+        "lib.gate.checks.u5_checks",
+        "unregistered_proof_claim_scan",
+        phase="write",
+    ),
+    _v2_check("defensive_writing_scan", "U5", "lib.gate.checks.u5_checks", "defensive_writing_scan", phase="write"),
+    _v2_check("prose_lint", "U5", "lib.gate.checks.u5_checks", "prose_lint", phase="write"),
+
+    # ---- U5 phase=verify: Tail typesetting verification and delivery packaging ----
+    _v2_check("latex_references", "U5", "lib.gate.checks.u5_checks", "latex_references", phase="verify"),
+    _v2_check("mcm_pdf_preflight", "U5", "lib.gate.checks.u5_checks", "mcm_pdf_preflight", phase="verify"),
+    _v2_check("pdf_text_forensics", "U5", "lib.gate.checks.u5_checks", "pdf_text_forensics", phase="verify"),
+    _s(
+        "cjk_quotes",
+        "U5",
+        ("-m", "lib.gate.checks.cjk_quotes", "--root", ".", "--dry-run"),
+        phase="verify",
+        exit_meaning=_STD,
+        requires=("paper",),
+    ),
+    _v2_check("measure_layout", "U5", "lib.gate.checks.u5_checks", "measure_layout", phase="verify"),
+    _v2_check("layout_drift_diff", "U5", "lib.gate.checks.u5_checks", "layout_drift_diff", phase="verify"),
+    _s(
+        "check_skeleton_verify",
+        "U5",
+        ("-m", "lib.validators.check_skeleton", "--root", ".", "--stage", "verify", "--json"),
+        phase="verify",
+        exit_meaning=_STD,
+        status_field="status",
+        status_meaning=_JSON_STATUS,
+        requires=("paper",),
+    ),
+    _s(
+        "publication",
+        "U5",
+        ("-m", "lib.publication", "--root", ".", "check"),
+        phase="verify",
+        requires=("paper",),
+        exit_meaning=((0, "pass"), (1, "fail")),
+        status_field="status",
+        status_meaning=_JSON_STATUS,
+    ),
+    _s(
+        "pdf_fonts",
+        "U5",
+        ("-m", "lib.gate.checks.pdf_fonts", "--root", "."),
+        phase="verify",
+        exit_meaning=((0, "pass"), (1, "fail"), (2, "skipped"), (3, "unavailable")),
+        requires=("paper/main.pdf",),
+    ),
+    _s(
+        "result_contract_validate",
+        "U5",
+        ("-m", "lib.result_contract", "--root", ".", "validate", "--no-write"),
+        phase="verify",
+        requires=("results/registry.json", "results/validation-spec.json"),
+        exit_meaning=((0, "pass"), (1, "fail")),
+        status_field="status",
+        status_meaning=_JSON_STATUS,
+    ),
+    _s(
+        "delivery_check",
+        "U5",
+        ("-m", "lib.delivery", "--root", ".", "check"),
+        phase="verify",
+        requires=("reports/SUBMISSION_MANIFEST.json",),
+        exit_meaning=((0, "pass"), (1, "fail")),
+        status_field="status",
+        status_meaning=_JSON_STATUS,
+    ),
 )
 
 
-def spec_by_name(name, step=None):
-    """Return the first spec with this name; a step disambiguates repeated names."""
-    for spec in CHECKER_SPECS:
-        if spec.name == name and (step is None or spec.step == step):
-            return spec
-    raise KeyError(name)
-
-
-def specs_for_step(step):
-    """Return every spec registered under one step id."""
-    return tuple(spec for spec in CHECKER_SPECS if spec.step == step)
-
-
-def steps():
-    """Return the step ids that have at least one spec, in registration order."""
-    seen = []
+def steps() -> list[str]:
+    """Return all registered unit identifiers in declaration order."""
+    seen: list[str] = []
     for spec in CHECKER_SPECS:
         if spec.step not in seen:
             seen.append(spec.step)
-    return tuple(seen)
+    return seen
 
 
-def referenced_paths():
-    """Return (script paths, module names) this table points at, for the registry sentinel."""
-    scripts, modules = set(), set()
+def specs_for_step(step: str, phase: str | None = None) -> tuple[Spec, ...]:
+    """Return all enabled checker specs registered under a unit identifier."""
+    return tuple(
+        s for s in CHECKER_SPECS
+        if s.step == step and s.enabled and (phase is None or s.phase == phase)
+    )
+
+
+def spec_by_name(name: str, step: str | None = None) -> Spec:
+    """Resolve one checker spec by name and optional unit scope."""
+    if name == "check_contract" and step in (None, "U1"):
+        return _s(name, "U1", ("-m", "lib.validators.check_contract", "--root", "."),
+                  exit_meaning=_STD, skip_kind=((2, "needs-input"),))
+    matches = [s for s in CHECKER_SPECS if s.name == name and (step is None or s.step == step)]
+    if not matches:
+        raise KeyError(name)
+    return matches[0]
+
+
+def _target_exists(root: Path, argv: tuple[str, ...]) -> bool:
+    if not argv:
+        return False
+    if argv[0] == "-m" and len(argv) >= 2:
+        mod_rel = Path(*argv[1].split("."))
+        return (root / f"{mod_rel}.py").is_file() or (root / mod_rel / "__init__.py").is_file()
+    return (root / argv[0]).is_file()
+
+
+def validate(root: str | Path) -> list[str]:
+    """Verify every enabled checker target exists and all outcome mappings are valid."""
+    repo_root = Path(__file__).resolve().parents[2]
+    work_root = Path(root).resolve()
+    problems: list[str] = []
+    seen_pairs: set[tuple[str, str]] = set()
     for spec in CHECKER_SPECS:
-        argv = list(spec.argv)
-        if not argv:
-            continue
-        if argv[0] == "-m":
-            modules.add(argv[1])
-        elif argv[0].endswith(".py"):
-            scripts.add(argv[0])
-    return scripts, modules
-
-
-def validate(root):
-    """Return problems with the table itself: dead paths, modules without an entry point."""
-    root = Path(root)
-    problems = []
-    scripts, modules = referenced_paths()
-    for rel in sorted(scripts):
-        if not (root / rel).is_file():
-            problems.append(f"登记了不存在的脚本：{rel}")
-    for name in sorted(modules):
-        rel = Path(*name.split("."))
-        if (root / (str(rel) + ".py")).is_file() or (root / rel / "__main__.py").is_file():
-            continue
-        problems.append(f"登记了不可执行的模块：{name}（既没有 {rel}.py，也没有 {rel}/__main__.py）")
-    for spec in CHECKER_SPECS:
-        for code, status in spec.exit_meaning:
-            if status not in ("pass", "fail", "skipped", "unavailable", "error"):
-                problems.append(f"{spec.name}/{spec.step}：退出码 {code} 映射到未知状态 {status}")
+        pair = (spec.step, spec.name)
+        if pair in seen_pairs:
+            problems.append(f"重复登记：{spec.step}/{spec.name}")
+        seen_pairs.add(pair)
+        if spec.enabled and not (_target_exists(repo_root, spec.argv) or _target_exists(work_root, spec.argv)):
+            problems.append(f"{spec.step}/{spec.name} 目标不存在：{spec.argv[:2]}")
+        for code, outcome in spec.exit_meaning:
+            if outcome not in VALID_OUTCOMES:
+                problems.append(f"{spec.step}/{spec.name} 退出码 {code} 映射到未知状态 {outcome!r}")
+        for status, outcome in spec.status_meaning:
+            if outcome not in VALID_OUTCOMES:
+                problems.append(f"{spec.step}/{spec.name} 状态 {status} 映射到未知状态 {outcome!r}")
     return problems

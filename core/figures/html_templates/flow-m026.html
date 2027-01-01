@@ -1,0 +1,551 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>flow-m026 多阶段状态推断、反事实仿真与动态加权框架</title>
+<style>
+  :root {
+    --canvas-bg: #ffffff;
+    --ink-primary: #111111;
+    --ink-secondary: #3f4654;
+    --ink-muted: #666666;
+    --grid-line: #d6d6d6;
+
+    /* 问题1：浅草绿 (State-Space / Particle Filter) */
+    --c1: #afd298;
+    --c1-soft: #b9dd9f;
+    --c1-tint: #c9e5b4;
+    --c1-ink: #2c4a1e;
+
+    /* 问题2：暖杏橙 (Counterfactual / Monte Carlo) */
+    --c2: #f2b68c;
+    --c2-soft: #f4b582;
+    --c2-tint: #f8cdab;
+    --c2-ink: #6e3b12;
+
+    /* 问题3：浅薄荷青 (Feature & Partner Attribution) */
+    --c3: #81dcd6;
+    --c3-soft: #b6ede8;
+    --c3-tint: #d4f4f1;
+    --c3-ink: #2e948b;
+
+    /* 问题4：浅玫瑰粉 (Dynamic Weighting & Reward) */
+    --c4: #e198a0;
+    --c4-soft: #f09fa8;
+    --c4-tint: #f4b7bf;
+    --c4-ink: #d55c69;
+
+    /* 数据与徽章：柔和雾蓝 (Given Data / % Badge / Partner Icon) */
+    --c5: #c4d2ec;
+    --c5-soft: #d5dff2;
+    --c5-tint: #b7c7e9;
+    --c5-ink: #49628a;
+
+    /* 跨区连接箭头：中性浅灰 (Cross-Zone Flow Arrows) */
+    --c6: #bebebe;
+    --c6-soft: #efefef;
+    --c6-tint: #d8d8d8;
+    --c6-ink: #444444;
+  }
+
+  * {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+  }
+
+  body {
+    background: var(--canvas-bg);
+    font-family: "Times New Roman", "Noto Serif SC", "Source Han Serif SC", "STSong", "SimSun", Georgia, serif;
+    color: var(--ink-primary);
+    -webkit-font-smoothing: antialiased;
+  }
+
+  .fig {
+    position: relative;
+    width: 840px;
+    height: 456px;
+    background: var(--canvas-bg);
+    overflow: hidden;
+    box-sizing: border-box;
+  }
+
+  /* 底层 SVG：外层虚线框、四个直角虚线分区、内部箭头与花括号 */
+  .wires-back {
+    position: absolute;
+    inset: 0;
+    width: 840px;
+    height: 456px;
+    pointer-events: none;
+    z-index: 2;
+  }
+
+  /* 顶层 SVG：跨越虚线边框的六条浅灰导向箭头 */
+  .wires-front {
+    position: absolute;
+    inset: 0;
+    width: 840px;
+    height: 456px;
+    pointer-events: none;
+    z-index: 6;
+  }
+
+  /* 分区标签（无边框、纯平填充、微圆角、黑色加粗衬线字） */
+  .zone-tab {
+    position: absolute;
+    border-radius: 5px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 15.5px;
+    font-weight: 700;
+    line-height: 1;
+    color: var(--ink-primary);
+    z-index: 5;
+  }
+
+  .tab-p1 {
+    left: 115px;
+    top: 41px;
+    width: 82px;
+    height: 30px;
+    background: var(--c1-soft);
+  }
+
+  .tab-p2 {
+    left: 500px;
+    top: 19px;
+    width: 80px;
+    height: 30px;
+    background: var(--c2-soft);
+  }
+
+  .tab-p3 {
+    left: 108px;
+    top: 375px;
+    width: 78px;
+    height: 30px;
+    background: var(--c3-soft);
+  }
+
+  .tab-p4 {
+    left: 489px;
+    top: 388px;
+    width: 80px;
+    height: 30px;
+    background: var(--c4-soft);
+  }
+
+  /* 通用平面无边框节点卡片 */
+  .node {
+    position: absolute;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    color: var(--ink-primary);
+    padding: 2px 5px;
+    z-index: 4;
+  }
+
+  .node-main {
+    border-radius: 8px;
+    font-weight: 700;
+    line-height: 1.24;
+  }
+
+  .node-sub {
+    border-radius: 6px;
+    font-weight: 400;
+    line-height: 1.24;
+  }
+
+  .bg-c1 { background: var(--c1-tint); }
+  .bg-c2 { background: var(--c2-tint); }
+  .bg-c3 { background: var(--c3-tint); }
+  .bg-c4 { background: var(--c4-tint); }
+
+  /* 左侧三层叠放波浪底文档：给定数据 */
+  .data-wrap {
+    position: absolute;
+    left: 25px;
+    top: 187px;
+    width: 82px;
+    height: 69px;
+    z-index: 5;
+  }
+
+  .data-label {
+    position: absolute;
+    left: 2px;
+    top: 15px;
+    width: 67px;
+    height: 41px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    font-size: 15.5px;
+    font-weight: 700;
+    line-height: 1.22;
+    color: var(--ink-primary);
+  }
+
+  /* 问题1 粒子滤波上下文字与编号列表 */
+  .p1-alg-top {
+    position: absolute;
+    left: 220px;
+    top: 96px;
+    width: 88px;
+    text-align: center;
+    font-size: 15px;
+    font-weight: 400;
+    line-height: 1.15;
+    color: var(--ink-primary);
+    z-index: 4;
+  }
+
+  .p1-alg-bot {
+    position: absolute;
+    left: 220px;
+    top: 124px;
+    width: 88px;
+    text-align: center;
+    font-size: 15px;
+    font-weight: 400;
+    line-height: 1.15;
+    color: var(--ink-primary);
+    z-index: 4;
+  }
+
+  .p1-list {
+    position: absolute;
+    left: 333px;
+    top: 76px;
+    width: 132px;
+    font-size: 15px;
+    font-weight: 400;
+    line-height: 1.32;
+    color: var(--ink-primary);
+    z-index: 4;
+  }
+
+  /* 问题2 领奖台微图标（紧贴首条卡片左侧） */
+  .podium-wrap {
+    position: absolute;
+    left: 576px;
+    top: 35px;
+    width: 53px;
+    height: 49px;
+    z-index: 5;
+  }
+
+  .podium-num {
+    position: absolute;
+    font-family: "Calibri", "Arial", "Noto Sans SC", sans-serif;
+    font-size: 15px;
+    font-weight: 700;
+    color: var(--ink-secondary);
+    line-height: 1;
+    text-align: center;
+    width: 16px;
+  }
+
+  /* 问题2 百分比花边徽章 */
+  .pct-badge {
+    position: absolute;
+    left: 770px;
+    top: 50px;
+    width: 28px;
+    height: 28px;
+    z-index: 5;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  .pct-badge span {
+    position: relative;
+    z-index: 2;
+    font-family: "Calibri", "Arial", sans-serif;
+    font-size: 15px;
+    font-weight: 800;
+    color: var(--canvas-bg);
+    line-height: 1;
+  }
+
+  /* 问题3 双人协同剪影图标（叠于右上卡片右侧） */
+  .partner-icon {
+    position: absolute;
+    left: 380px;
+    top: 258px;
+    width: 28px;
+    height: 38px;
+    z-index: 5;
+    pointer-events: none;
+  }
+
+  /* 问题3 剧场舞台与评委观众剪影图标 */
+  .stage-icon {
+    position: absolute;
+    left: 338px;
+    top: 331px;
+    width: 32px;
+    height: 39px;
+    z-index: 5;
+    pointer-events: none;
+  }
+
+  /* 问题4 圆形奖励礼盒徽章 */
+  .reward-badge {
+    position: absolute;
+    left: 759px;
+    top: 356px;
+    width: 29px;
+    height: 29px;
+    border-radius: 50%;
+    background: var(--c4-ink);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    z-index: 5;
+  }
+</style>
+</head>
+<body>
+<div class="fig">
+  <!-- 底层 SVG：外层虚线圆角框、四个直角虚线分区、内部箭头与花括号 -->
+  <svg class="wires-back" viewBox="0 0 840 456" xmlns="http://www.w3.org/2000/svg">
+    <!-- 外层全局浅灰虚线圆角框 -->
+    <rect x="14" y="13" width="812" height="428" rx="26" ry="26"
+          fill="none" stroke="var(--grid-line)" stroke-width="2" stroke-dasharray="8 5"/>
+
+    <!-- 四个子问题直角虚线框（纯白底、90°直角） -->
+    <rect x="104" y="55" width="362" height="121"
+          fill="none" stroke="var(--c1)" stroke-width="2" stroke-dasharray="10 5.5"/>
+    <rect x="490" y="34" width="311" height="175"
+          fill="none" stroke="var(--c2)" stroke-width="2" stroke-dasharray="10 5.5"/>
+    <rect x="104" y="244" width="315" height="145"
+          fill="none" stroke="var(--c3)" stroke-width="2" stroke-dasharray="10 5.5"/>
+    <rect x="474" y="230" width="327" height="173"
+          fill="none" stroke="var(--c4)" stroke-width="2" stroke-dasharray="10 5.5"/>
+
+    <!-- 问题1：浅草绿实心水平箭头 -->
+    <path d="M219,117.4 L306,117.4 L306,113.2 L315,119 L306,124.8 L306,120.6 L219,120.6 Z"
+          fill="var(--c1-tint)"/>
+
+    <!-- 问题1：粗圆头浅草绿花括号 { -->
+    <path d="M331,73 C324,73 323,78 323,87 L323,108 C323,115 320,119 315,119 C320,119 323,123 323,130 L323,151 C323,160 324,165 331,165"
+          fill="none" stroke="var(--c1-tint)" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>
+
+    <!-- 问题3：两条无描边浅薄荷青实心粗箭头 -->
+    <polygon points="223.9,304.6 230.1,301.4 239.3,316.8 242.9,315.0 240.2,324.2 229.8,320.4 233.4,318.6"
+             fill="var(--c3-tint)"/>
+    <polygon points="309.1,304.6 302.9,301.4 293.7,316.8 290.1,315.0 292.8,324.2 303.2,320.4 299.6,318.6"
+             fill="var(--c3-tint)"/>
+
+    <!-- 问题4：淡粉粗圆头花括号 { -->
+    <path d="M622,258 C614,258 613,264 613,274 L613,309 C613,316 610,321 605,321 C610,321 613,326 613,333 L613,368 C613,378 614,384 622,384"
+          fill="none" stroke="var(--c4-tint)" opacity="0.58" stroke-width="5.2" stroke-linecap="round" stroke-linejoin="round"/>
+  </svg>
+
+  <!-- 顶层 SVG：六条跨区浅灰实心导向箭头 -->
+  <svg class="wires-front" viewBox="0 0 840 456" xmlns="http://www.w3.org/2000/svg">
+    <!-- 1. 给定数据 → 问题1（上折弧粗箭头） -->
+    <path d="M61,184 L61,142 C61,122 72,115 92,115 L111,115 L111,107 L125,119 L111,131 L111,123 L92,123 C78,123 70,129 70,143 L70,184 Z"
+          fill="var(--c6)"/>
+
+    <!-- 2. 给定数据 → 问题3（下弧渐细回勾粗箭头） -->
+    <path d="M59,255 C52,294 74,328 114,327 C131,326 144,320 155,313 L160,318 L164,303 L147,305 L151,309 C141,315 130,320 115,321 C83,322 65,293 70,257 Z"
+          fill="var(--c6)"/>
+
+    <!-- 3. 问题1 → 问题2（水平长灰箭头） -->
+    <path d="M405,141.4 L499,141.4 L499,135.5 L509,144 L499,152.5 L499,146.6 L405,146.6 Z"
+          fill="var(--c6)"/>
+
+    <!-- 4. 问题1 → 问题3（斜向左下长灰箭头） -->
+    <path d="M359.7,158.8 L364.3,161.2 L325.3,227.9 L330.5,230.7 L318.0,236.0 L315.5,222.7 L320.7,225.5 Z"
+          fill="var(--c6)"/>
+
+    <!-- 5. 问题2 → 问题4（斜向左下长灰箭头） -->
+    <path d="M586.6,191.9 L591.4,194.1 L553.7,276.5 L559.0,278.9 L547.0,285.0 L543.6,271.9 L548.9,274.3 Z"
+          fill="var(--c6)"/>
+
+    <!-- 6. 问题3 → 问题4（水平长灰箭头） -->
+    <path d="M395,316.4 L479,316.4 L479,310.5 L489,319 L479,327.5 L479,321.6 L395,321.6 Z"
+          fill="var(--c6)"/>
+  </svg>
+
+  <!-- 四个子问题分区标签 -->
+  <div class="zone-tab tab-p1" data-edit="1">问题 1</div>
+  <div class="zone-tab tab-p2" data-edit="1">问题 2</div>
+  <div class="zone-tab tab-p3" data-edit="1">问题 3</div>
+  <div class="zone-tab tab-p4" data-edit="1">问题 4</div>
+
+  <!-- 左侧三层叠放输入数据图标 -->
+  <div class="data-wrap">
+    <svg width="82" height="69" viewBox="0 0 82 69" xmlns="http://www.w3.org/2000/svg">
+      <!-- 后层页 -->
+      <path d="M12,2 L79,2 L79,48 C58,44 37,59 12,55 Z"
+            fill="var(--c5-tint)" stroke="var(--ink-primary)" stroke-width="1.5" stroke-linejoin="round"/>
+      <!-- 中层页 -->
+      <path d="M7,7 L74,7 L74,53 C53,49 32,64 7,60 Z"
+            fill="var(--c5-tint)" stroke="var(--ink-primary)" stroke-width="1.5" stroke-linejoin="round"/>
+      <!-- 前层页 -->
+      <path d="M2,12 L69,12 L69,56 C48,52 29,68 2,64 Z"
+            fill="var(--c5-tint)" stroke="var(--ink-primary)" stroke-width="1.6" stroke-linejoin="round"/>
+    </svg>
+    <div class="data-label" data-edit="1">给定<br>数据</div>
+  </div>
+
+  <!-- 问题 1 内部元素 -->
+  <div class="node node-main bg-c1" style="left:127px; top:90px; width:92px; height:57px; font-size:15.5px;" data-edit="1">
+    状态空间<br>模型
+  </div>
+
+  <div class="p1-alg-top" data-edit="1">粒子滤波</div>
+  <div class="p1-alg-bot" data-edit="1">算法</div>
+
+  <div class="p1-list">
+    <div data-edit="1">1. 一致性检验</div>
+    <div data-edit="1">2. 不确定性量化</div>
+    <div data-edit="1">3. 隐变量后验<br>分布估计</div>
+  </div>
+
+  <!-- 问题 2 内部元素 -->
+  <!-- 领奖台微图标 -->
+  <div class="podium-wrap">
+    <svg width="53" height="49" viewBox="0 0 53 49" xmlns="http://www.w3.org/2000/svg">
+      <!-- 顶部五道放射细线 -->
+      <g stroke="var(--ink-secondary)" stroke-width="1.2" stroke-linecap="round">
+        <line x1="26.5" y1="1.5" x2="26.5" y2="4.5"/>
+        <line x1="20.5" y1="2.5" x2="22" y2="5.1"/>
+        <line x1="32.5" y1="2.5" x2="31" y2="5.1"/>
+        <line x1="16" y1="5.8" x2="18.6" y2="7.2"/>
+        <line x1="37" y1="5.8" x2="34.4" y2="7.2"/>
+      </g>
+      <!-- 三级领奖台方块 -->
+      <rect x="3" y="33" width="15" height="11.5" fill="var(--canvas-bg)" stroke="var(--ink-secondary)" stroke-width="1.3"/>
+      <rect x="18" y="24" width="17" height="20.5" fill="var(--canvas-bg)" stroke="var(--ink-secondary)" stroke-width="1.3"/>
+      <!-- 冠军台内淡粉斜角高光底纹 -->
+      <polygon points="19,43.7 34.2,43.7 34.2,31" fill="var(--c4-tint)" opacity="0.38"/>
+      <rect x="35" y="33" width="15" height="11.5" fill="var(--canvas-bg)" stroke="var(--ink-secondary)" stroke-width="1.3"/>
+    </svg>
+    <div class="podium-num" style="left:2.5px; top:16px;" data-edit="1">2</div>
+    <div class="podium-num" style="left:18.5px; top:7px;" data-edit="1">1</div>
+    <div class="podium-num" style="left:34.5px; top:16px;" data-edit="1">3</div>
+  </div>
+
+  <div class="node node-main bg-c2" style="left:511px; top:90px; width:108px; height:63px; font-size:15px;" data-edit="1">
+    反事实<br>Monte Carlo<br>仿真
+  </div>
+
+  <div class="node node-sub bg-c2" style="left:632px; top:45px; width:136px; height:38px; padding:2px 3px; white-space:nowrap; font-size:15px;" data-edit="1">
+    排名制 vs 百分比制
+  </div>
+
+  <!-- 百分比柔蓝花边徽章 -->
+  <div class="pct-badge">
+    <svg width="28" height="28" viewBox="0 0 28 28" style="position:absolute; inset:0;" xmlns="http://www.w3.org/2000/svg">
+      <path d="M14,1.2 C15.2,1.2 16,2.6 17.2,2.9 C18.3,3.2 19.8,2.4 20.8,3.1 C21.8,3.8 21.7,5.4 22.6,6.3 C23.4,7.1 25.1,7.1 25.7,8.1 C26.3,9.2 25.5,10.6 25.8,11.8 C26.1,13 27.4,13.8 27.4,15 C27.4,16.2 26,17 25.7,18.2 C25.4,19.3 26.2,20.8 25.5,21.8 C24.8,22.8 23.2,22.7 22.3,23.6 C21.5,24.4 21.5,26.1 20.5,26.7 C19.4,27.3 18,26.5 16.8,26.8 C15.6,27.1 14.8,28.4 13.6,28.4 C12.4,28.4 11.6,27 10.4,26.7 C9.3,26.4 7.8,27.2 6.8,26.5 C5.8,25.8 5.9,24.2 5,23.3 C4.2,22.5 2.5,22.5 1.9,21.5 C1.3,20.4 2.1,19 1.8,17.8 C1.5,16.6 0.2,15.8 0.2,14.6 C0.2,13.4 1.6,12.6 1.9,11.4 C2.2,10.3 1.4,8.8 2.1,7.8 C2.8,6.8 4.4,6.9 5.3,6 C6.1,5.2 6.1,3.5 7.1,2.9 C8.2,2.3 9.6,3.1 10.8,2.8 C12,2.5 12.8,1.2 14,1.2 Z"
+            transform="scale(0.94) translate(0.9,0.2)" fill="var(--c5)"/>
+    </svg>
+    <span data-edit="1">%</span>
+  </div>
+
+  <div class="node node-sub bg-c2" style="left:632px; top:95px; width:136px; height:47px; font-size:15px;" data-edit="1">
+    争议样本<br>演化结果分析
+  </div>
+
+  <div class="node node-sub bg-c2" style="left:632px; top:154px; width:136px; height:46px; font-size:15px;" data-edit="1">
+    末位淘汰<br>机制评估
+  </div>
+
+  <!-- 问题 3 内部元素 -->
+  <div class="node node-sub bg-c3" style="left:132px; top:254px; width:118px; height:48px; font-size:15px;" data-edit="1">
+    特征效应<br>量化分析
+  </div>
+
+  <div class="node node-sub bg-c3" style="left:277px; top:254px; width:120px; height:48px; padding-right:22px; font-size:15px;" data-edit="1">
+    协同主体<br>效应分析
+  </div>
+
+  <!-- 双人协同/搭档剪影微图标（叠于卡片右缘） -->
+  <div class="partner-icon">
+    <svg width="28" height="38" viewBox="0 0 28 38" xmlns="http://www.w3.org/2000/svg">
+      <!-- 左侧搭档剪影 -->
+      <circle cx="10.8" cy="6.2" r="2.3" fill="var(--c5-ink)"/>
+      <path d="M2.5,6.2 L7.5,11.2 L12.8,11.2 L18.5,15.6 L23.5,15.6"
+            fill="none" stroke="var(--c5-ink)" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+      <path d="M9.6,11 L12.5,11 L12.5,24.5 L9.6,24.5 Z" fill="var(--c5-ink)"/>
+      <path d="M10.4,24 L6.4,33.2 M11.8,24 L13.4,34.5"
+            fill="none" stroke="var(--c5-ink)" stroke-width="2.1" stroke-linecap="round"/>
+      <!-- 右侧搭档剪影（白底描边三角裙摆） -->
+      <circle cx="16.4" cy="6.2" r="2.2" fill="var(--c5-ink)"/>
+      <path d="M15.8,11.4 L18.5,15.6" fill="none" stroke="var(--c5-ink)" stroke-width="1.8" stroke-linecap="round"/>
+      <polygon points="15.8,15.5 22.8,24.5 14.5,24.5"
+               fill="var(--canvas-bg)" stroke="var(--c5-ink)" stroke-width="1.5" stroke-linejoin="round"/>
+      <path d="M16.5,24.8 L16.5,34.5 M18.8,24.8 L22.2,33.6"
+            fill="none" stroke="var(--c5-ink)" stroke-width="1.9" stroke-linecap="round"/>
+    </svg>
+  </div>
+
+  <div class="node node-main bg-c3" style="left:192px; top:325px; width:142px; height:49px; font-size:15px;" data-edit="1">
+    对专家与大众评分<br>的综合影响
+  </div>
+
+  <!-- 剧场舞台帷幕与三名评委/观众剪影图标 -->
+  <div class="stage-icon">
+    <svg width="32" height="39" viewBox="0 0 32 39" xmlns="http://www.w3.org/2000/svg">
+      <!-- 舞台青绿主框 -->
+      <rect x="2" y="2" width="28" height="23" rx="1" fill="var(--c3-ink)"/>
+      <!-- 白色内部舞台开口（顶部三段波浪帷幔 + 两侧内收幕布） -->
+      <path d="M6.2,5.6 C8.4,7.4 10.6,7.4 12.2,5.4 C14.2,7.4 17.8,7.4 19.8,5.4 C21.4,7.4 23.6,7.4 25.8,5.6 L25.8,10.5 L28.2,17.2 L25.8,22.2 L6.2,22.2 L3.8,17.2 L6.2,10.5 Z"
+            fill="var(--canvas-bg)"/>
+      <!-- 三名评委/观众剪影 -->
+      <g fill="var(--c3-ink)">
+        <circle cx="6.2" cy="29.5" r="2.2"/>
+        <path d="M2.2,37 C2.2,33.4 10.2,33.4 10.2,37 Z"/>
+        <circle cx="16" cy="29.5" r="2.2"/>
+        <path d="M12,37 C12,33.4 20,33.4 20,37 Z"/>
+        <circle cx="25.8" cy="29.5" r="2.2"/>
+        <path d="M21.8,37 C21.8,33.4 29.8,33.4 29.8,37 Z"/>
+      </g>
+    </svg>
+  </div>
+
+  <!-- 问题 4 内部元素 -->
+  <div class="node node-main bg-c4" style="left:493px; top:290px; width:108px; height:61px; font-size:15.5px;" data-edit="1">
+    动态权重<br>体系设计
+  </div>
+
+  <div class="node node-sub bg-c4" style="left:629px; top:243px; width:124px; height:42px; font-size:15px;" data-edit="1">
+    前期：侧重<br>专家权重
+  </div>
+
+  <div class="node node-sub bg-c4" style="left:629px; top:296px; width:124px; height:43px; font-size:15px;" data-edit="1">
+    后期：侧重<br>公众权重
+  </div>
+
+  <div class="node node-sub bg-c4" style="left:629px; top:349px; width:124px; height:43px; font-size:15px;" data-edit="1">
+    进步奖励<br>机制设计
+  </div>
+
+  <!-- 圆形玫瑰红奖励礼盒徽章 -->
+  <div class="reward-badge">
+    <svg width="17" height="17" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
+      <!-- 顶蝴蝶结 -->
+      <path d="M12,7.5 C10.6,4.2 7.2,3.8 7.2,5.8 C7.2,7.1 9.1,7.5 12,7.5 Z M12,7.5 C13.4,4.2 16.8,3.8 16.8,5.8 C16.8,7.1 14.9,7.5 12,7.5 Z"
+            fill="none" stroke="var(--canvas-bg)" stroke-width="1.9" stroke-linejoin="round"/>
+      <!-- 盒盖 -->
+      <rect x="3.5" y="7.8" width="17" height="3.8" rx="0.9" fill="var(--canvas-bg)"/>
+      <!-- 盒身 -->
+      <rect x="4.8" y="12.8" width="14.4" height="7.8" rx="1" fill="var(--canvas-bg)"/>
+      <!-- 纵向缎带镂空 -->
+      <rect x="10.8" y="7.8" width="2.4" height="12.8" fill="var(--c4-ink)"/>
+    </svg>
+  </div>
+</div>
+</body>
+</html>

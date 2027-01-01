@@ -1,0 +1,493 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>三阶段风险评估优化与价值保护耦合流程</title>
+<style>
+  :root {
+    --canvas-bg: #ffffff;
+    --ink-primary: #111111;
+    --ink-secondary: #333333;
+    --ink-muted: #595959;
+    --grid-line: #a6a6a6;
+
+    --c1: #a5b493;
+    --c1-soft: #eef2e8;
+    --c1-tint: #cdd7c0;
+    --c1-ink: #505e3f;
+
+    --c2: #efd689;
+    --c2-soft: #fdf8e8;
+    --c2-tint: #f5e3aa;
+    --c2-ink: #111111;
+
+    --c3: #efc392;
+    --c3-soft: #fef6ee;
+    --c3-tint: #f7c896;
+    --c3-ink: #111111;
+
+    --c4: #b3c5da;
+    --c4-soft: #f0f4f9;
+    --c4-tint: #c8d6e6;
+    --c4-ink: #111111;
+
+    --c5: #afabab;
+    --c5-soft: #f3f3f3;
+    --c5-tint: #dcdcdc;
+    --c5-ink: #111111;
+
+    --c6: #b14f6f;
+    --c6-soft: #f9edf1;
+    --c6-tint: #e4bcc9;
+    --c6-ink: #ffffff;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    margin: 0;
+    padding: 0;
+    background: var(--canvas-bg);
+    font-family: "Calibri", "Arial", "Noto Sans SC", "Microsoft YaHei", "PingFang SC", sans-serif;
+    color: var(--ink-primary);
+    -webkit-font-smoothing: antialiased;
+  }
+
+  .fig {
+    position: relative;
+    width: 800px;
+    height: 668px;
+    background: var(--canvas-bg);
+    overflow: hidden;
+    box-sizing: border-box;
+  }
+
+  /* SVG Background Layer (Dashed Zones & Green Dashed Sub-boxes) */
+  .svg-bg {
+    position: absolute;
+    inset: 0;
+    width: 800px;
+    height: 668px;
+    z-index: 2;
+    pointer-events: none;
+  }
+
+  /* SVG Connector & Hexagon Layer */
+  .svg-fg {
+    position: absolute;
+    inset: 0;
+    width: 800px;
+    height: 668px;
+    z-index: 5;
+    pointer-events: none;
+  }
+
+  /* Sharp Rectangular Step Badges */
+  .step-badge {
+    position: absolute;
+    z-index: 10;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 64px;
+    height: 27px;
+    border-radius: 0px;
+    background: var(--c6);
+    color: var(--c6-ink);
+    font-size: 15px;
+    font-weight: 500;
+    letter-spacing: 0.3px;
+    box-shadow: 1.5px 2px 3.5px rgba(0, 0, 0, 0.24);
+  }
+  .badge-s1 { left: 616px; top: 6px; }
+  .badge-s2 { left: 33px;  top: 338px; }
+  .badge-s3 { left: 710px; top: 635px; }
+
+  /* Flat Sharp-Cornered Node Blocks (PowerPoint Academic Print Aesthetic) */
+  .card {
+    position: absolute;
+    z-index: 6;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    border-radius: 0px;
+    border: none;
+    padding: 2px 5px;
+    line-height: 1.22;
+    font-size: 14.5px;
+    font-weight: 400;
+    box-shadow: 1.5px 2px 3.5px rgba(0, 0, 0, 0.23);
+  }
+
+  .card-c1 {
+    background: var(--c1);
+    color: #ffffff;
+  }
+
+  .card-c2 {
+    background: var(--c2);
+    color: var(--c2-ink);
+  }
+
+  .card-c3 {
+    background: var(--c3);
+    color: var(--c3-ink);
+  }
+
+  .card-c3-banner {
+    background: var(--c3-tint);
+    color: var(--c3-ink);
+    align-items: flex-start;
+    text-align: left;
+    padding: 3px 9px;
+    line-height: 1.24;
+  }
+
+  .card-c5 {
+    background: var(--c5);
+    color: #ffffff;
+  }
+
+  /* Step 3 Indicator Matrix Rows */
+  .pair-box {
+    position: absolute;
+    z-index: 6;
+    width: 69px;
+    height: 44px;
+    border: 1.2px dashed var(--ink-muted);
+    border-radius: 0px;
+    background: transparent;
+    padding: 1.5px 5px;
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    justify-content: space-between;
+  }
+
+  .pair-chip {
+    height: 18.5px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: var(--c2);
+    color: var(--c2-ink);
+    border-radius: 0px;
+    font-size: 14.3px;
+    font-weight: 400;
+    line-height: 1;
+    box-shadow: 1px 1.2px 2px rgba(0, 0, 0, 0.20);
+  }
+
+  /* Blue Elliptical Hub */
+  .hub-oval {
+    position: absolute;
+    z-index: 7;
+    left: 566px;
+    top: 141px;
+    width: 97px;
+    height: 75px;
+    border-radius: 50%;
+    background: var(--c4);
+    border: none;
+    box-shadow: 1.5px 2px 4px rgba(0, 0, 0, 0.24);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    color: var(--c4-ink);
+    font-size: 14.5px;
+    font-weight: 400;
+    line-height: 1.24;
+    padding: 4px;
+  }
+
+  /* Hexagon Text Overlays */
+  .hex-label {
+    position: absolute;
+    z-index: 8;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    color: var(--c5-ink);
+    font-size: 14.5px;
+    font-weight: 400;
+    line-height: 1.24;
+    pointer-events: none;
+  }
+
+  /* Wire Transition Labels */
+  .wire-label {
+    position: absolute;
+    z-index: 8;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    font-size: 14.5px;
+    font-weight: 400;
+    color: var(--ink-primary);
+    line-height: 1.2;
+    background: transparent;
+  }
+</style>
+</head>
+<body>
+<div class="fig">
+
+  <!-- Background SVG Layer: Outer Gray Dashed Zones & Inner Green Dashed Sub-boxes -->
+  <svg class="svg-bg" viewBox="0 0 800 668" xmlns="http://www.w3.org/2000/svg">
+    <defs>
+      <filter id="dash-shadow" x="-5%" y="-5%" width="112%" height="114%">
+        <feDropShadow dx="1" dy="1.4" stdDeviation="1.1" flood-color="#000000" flood-opacity="0.16"/>
+      </filter>
+    </defs>
+
+    <!-- Step 1, Step 2, Step 3 Outer Gray Dashed Zones (Pure White Interior, Sharp 90° Corners) -->
+    <rect x="15" y="19" width="779" height="300" fill="none"
+          stroke="var(--grid-line)" stroke-width="2.1" stroke-dasharray="7.5 4.5" filter="url(#dash-shadow)"/>
+    <rect x="15" y="351" width="279" height="251" fill="none"
+          stroke="var(--grid-line)" stroke-width="2.1" stroke-dasharray="7.5 4.5" filter="url(#dash-shadow)"/>
+    <rect x="311" y="327" width="483" height="323" fill="none"
+          stroke="var(--grid-line)" stroke-width="2.1" stroke-dasharray="7.5 4.5" filter="url(#dash-shadow)"/>
+
+    <!-- Inner Olive-Green Dashed Sub-boxes (Sharp 90° Corners) -->
+    <!-- Step 1: Future Probability Prediction -->
+    <rect x="246" y="35" width="211" height="113" fill="none"
+          stroke="var(--c1-ink)" stroke-opacity="0.72" stroke-width="1.9" stroke-dasharray="7 4" filter="url(#dash-shadow)"/>
+    <!-- Step 1: Insurance Types -->
+    <rect x="23" y="236" width="160" height="71" fill="none"
+          stroke="var(--c1-ink)" stroke-opacity="0.72" stroke-width="1.9" stroke-dasharray="7 4" filter="url(#dash-shadow)"/>
+    <!-- Step 1: Calculation of EL & Insurance Pricing -->
+    <rect x="224" y="236" width="141" height="71" fill="none"
+          stroke="var(--c1-ink)" stroke-opacity="0.72" stroke-width="1.9" stroke-dasharray="7 4" filter="url(#dash-shadow)"/>
+    <!-- Step 3: Four-Dimension Value Indicator Matrix -->
+    <rect x="446" y="391" width="206" height="196" fill="none"
+          stroke="var(--c1-ink)" stroke-opacity="0.72" stroke-width="1.9" stroke-dasharray="7 4" filter="url(#dash-shadow)"/>
+  </svg>
+
+  <!-- Step Badges -->
+  <div class="step-badge badge-s1" data-edit="1">步骤 1</div>
+  <div class="step-badge badge-s2" data-edit="1">步骤 2</div>
+  <div class="step-badge badge-s3" data-edit="1">步骤 3</div>
+
+  <!-- Foreground SVG Layer: Connectors, Arrows & Flat Drop-Shadowed Hexagons -->
+  <svg class="svg-fg" viewBox="0 0 800 668" xmlns="http://www.w3.org/2000/svg">
+    <defs>
+      <marker id="arr" viewBox="0 0 10 10" refX="8.2" refY="5" markerWidth="5.2" markerHeight="5.2" orient="auto-start-reverse">
+        <path d="M 0 1.4 L 9.5 5 L 0 8.6 L 1.8 5 Z" fill="var(--c1-ink)"/>
+      </marker>
+      <filter id="line-shadow" x="-5%" y="-5%" width="112%" height="112%">
+        <feDropShadow dx="0.8" dy="1.2" stdDeviation="0.9" flood-color="#000000" flood-opacity="0.16"/>
+      </filter>
+      <filter id="hex-shadow" x="-12%" y="-12%" width="128%" height="128%">
+        <feDropShadow dx="1.5" dy="2" stdDeviation="2.1" flood-color="#000000" flood-opacity="0.24"/>
+      </filter>
+    </defs>
+
+    <!-- Three Flat Solid Light-Gray Hexagons (No Border Stroke, Drop Shadow Only) -->
+    <!-- Top Hexagon (Step 1) -->
+    <polygon points="687,48 772,48 786.5,80 772,112 687,112 672.5,80"
+             fill="var(--c5-tint)" stroke="none" filter="url(#hex-shadow)"/>
+    <!-- Bottom Hexagon (Step 1) -->
+    <polygon points="687,232 772,232 786.5,265 772,298 687,298 672.5,265"
+             fill="var(--c5-tint)" stroke="none" filter="url(#hex-shadow)"/>
+    <!-- Right Tall Hexagon (Step 3) -->
+    <polygon points="694,467 765,467 786.5,516 765,565 694,565 672.5,516"
+             fill="var(--c5-tint)" stroke="none" filter="url(#hex-shadow)"/>
+
+    <!-- All Connectors & Arrows -->
+    <g fill="none" stroke="var(--c1-ink)" stroke-width="2" stroke-linejoin="miter" filter="url(#line-shadow)">
+      <!-- Outer Top-Left Return Arrow: Future Probability -> Step 2 Risk -->
+      <path d="M 351.5 35 L 351.5 3 L 3 3 L 3 408.5 L 29.5 408.5" marker-end="url(#arr)"/>
+
+      <!-- Step 1 Row 1 -->
+      <path d="M 150 90.5 L 243.5 90.5" marker-end="url(#arr)"/>
+      <path d="M 457 90.5 L 485.5 90.5" marker-end="url(#arr)"/>
+
+      <!-- Step 1 Vertical Stepped: Future Prob -> Calc EL / Pricing -->
+      <path d="M 351.5 148 L 351.5 191.5 L 294.5 191.5 L 294.5 233.5" marker-end="url(#arr)"/>
+
+      <!-- Step 1 Row 2 -->
+      <path d="M 183 271.5 L 221.5 271.5" marker-end="url(#arr)"/>
+      <path d="M 365 271.5 L 485.5 271.5" marker-end="url(#arr)"/>
+
+      <!-- Step 1 Right Synthesis (No arrowheads into Blue Oval, exact x=629) -->
+      <path d="M 606 90.5 L 629 90.5 L 629 146"/>
+      <path d="M 606 271.5 L 629 271.5 L 629 211"/>
+      <!-- Oval -> DBMI Optimization -->
+      <path d="M 663 180 L 678.5 180" marker-end="url(#arr)"/>
+      <!-- DBMI Optimization -> Top Hexagon (Upward arrow) -->
+      <path d="M 729.5 143 L 729.5 114.5" marker-end="url(#arr)"/>
+      <!-- DBMI Optimization -> Bottom Hexagon (Plain vertical line, no arrowhead) -->
+      <path d="M 729.5 217 L 729.5 232"/>
+
+      <!-- Cross-Zone Step 1 -> Step 3 -->
+      <!-- Main vertical drop from Bottom Hexagon -> Step 3 Tall Hexagon -->
+      <path d="M 729.5 298 L 729.5 464.5" marker-end="url(#arr)"/>
+      <!-- Branch from vertical drop -> Step 3 top dashed border -->
+      <path d="M 729.5 307 L 553 307 L 553 324.5" marker-end="url(#arr)"/>
+
+      <!-- Step 2 Connectors -->
+      <!-- Risk & Willingness -> Coupling -->
+      <path d="M 85 437 L 85 452 L 224 452 L 224 437"/>
+      <path d="M 154.5 452 L 154.5 467.5" marker-end="url(#arr)"/>
+      <!-- Coupling -> Bottom Two Decisions -->
+      <path d="M 154.5 509 L 154.5 527"/>
+      <path d="M 85 527 L 224 527"/>
+      <path d="M 85 527 L 85 549.5" marker-end="url(#arr)"/>
+      <path d="M 224 527 L 224 549.5" marker-end="url(#arr)"/>
+
+      <!-- Step 3 Connectors -->
+      <!-- Orange Banner -> Comprehensive Value (HLV) -->
+      <path d="M 375 384 L 375 472.5" marker-end="url(#arr)"/>
+      <!-- Indicator Matrix <-> Comprehensive Value (Plain horizontal line) -->
+      <path d="M 446 490 L 412 490"/>
+      <!-- Comprehensive Value -> Extent of Preservation -->
+      <path d="M 375 505 L 375 597.5" marker-end="url(#arr)"/>
+      <!-- Extent of Preservation -> Preservation Measures (Plain horizontal line, no arrowhead) -->
+      <path d="M 427 619.5 L 550 619.5"/>
+      <!-- Preservation Measures -> Step 3 Tall Hexagon (Upward arrow) -->
+      <path d="M 656 619.5 L 729.5 619.5 L 729.5 567.5" marker-end="url(#arr)"/>
+    </g>
+  </svg>
+
+  <!-- ==================== STEP 1 ==================== -->
+  <!-- Row 1 Left: Extreme Weather Events -->
+  <div class="card card-c1" style="left:32px; top:71px; width:118px; height:39px;" data-edit="1">
+    极端气候<br>风险事件
+  </div>
+
+  <!-- Wire Label: Time Series Analysis -->
+  <div class="wire-label" style="left:154px; top:97px; width:88px;" data-edit="1">
+    时间序列<br>分析
+  </div>
+
+  <!-- Row 1 Center: Future Probability Prediction Header & 4 Yellow Risk Blocks -->
+  <div class="card card-c5" style="left:252px; top:43px; width:199px; height:38px;" data-edit="1">
+    未来概率分布预测
+  </div>
+  <div class="card card-c2" style="left:252px; top:88px; width:97px; height:24px;" data-edit="1">暴雨洪涝</div>
+  <div class="card card-c2" style="left:354px; top:88px; width:97px; height:24px;" data-edit="1">干旱灾害</div>
+  <div class="card card-c2" style="left:252px; top:116px; width:97px; height:24px;" data-edit="1">台风气旋</div>
+  <div class="card card-c2" style="left:354px; top:116px; width:97px; height:24px;" data-edit="1">森林野火</div>
+
+  <!-- Row 1 Right: Area Risk -->
+  <div class="card card-c1" style="left:488px; top:71px; width:118px; height:39px;" data-edit="1">
+    区域风险指数
+  </div>
+
+  <!-- Row 2 Left: Insurance Types -->
+  <div class="card card-c1" style="left:30px; top:243px; width:146px; height:25px;" data-edit="1">传统赔付机制</div>
+  <div class="card card-c1" style="left:30px; top:275px; width:146px; height:25px;" data-edit="1">指数触发机制</div>
+
+  <!-- Row 2 Center: Calculation of EL / Insurance Pricing -->
+  <div class="card card-c1" style="left:231px; top:243px; width:127px; height:25px;" data-edit="1">期望损失核算</div>
+  <div class="card card-c1" style="left:231px; top:275px; width:127px; height:25px;" data-edit="1">保险费率定价</div>
+
+  <!-- Wire Label: Insurance Demand Model -->
+  <div class="wire-label" style="left:372px; top:230px; width:108px;" data-edit="1">
+    保障需求<br>预测模型
+  </div>
+
+  <!-- Row 2 Right: Area Demand -->
+  <div class="card card-c1" style="left:488px; top:252px; width:118px; height:39px;" data-edit="1">
+    区域保障需求
+  </div>
+
+  <!-- Right Synthesis Blue Oval -->
+  <div class="hub-oval" data-edit="1">
+    高风险区<br>综合解析
+  </div>
+
+  <!-- Right Orange Box: Optimization -->
+  <div class="card card-c3" style="left:681px; top:143px; width:97px; height:74px;" data-edit="1">
+    多目标优化<br>决策模型
+  </div>
+
+  <!-- Step 1 Hexagon Labels -->
+  <div class="hex-label" style="left:682px; top:52px; width:95px; height:56px;" data-edit="1">
+    应用验证:<br>典型区域 A
+  </div>
+  <div class="hex-label" style="left:682px; top:237px; width:95px; height:56px;" data-edit="1">
+    应用验证:<br>典型区域 B
+  </div>
+
+  <!-- ==================== STEP 2 ==================== -->
+  <div class="card card-c1" style="left:32px; top:380px; width:106px; height:57px;" data-edit="1">
+    风险水平
+  </div>
+  <div class="card card-c1" style="left:171px; top:380px; width:106px; height:57px;" data-edit="1">
+    发展意愿<br>指数
+  </div>
+  <div class="card card-c1" style="left:96px; top:470px; width:118px; height:39px;" data-edit="1">
+    风险—意愿<br>耦合分析
+  </div>
+  <div class="card card-c1" style="left:34px; top:552px; width:102px; height:39px;" data-edit="1">
+    选址与建设<br>策略方案
+  </div>
+  <div class="card card-c1" style="left:173px; top:552px; width:102px; height:39px;" data-edit="1">
+    是否开发<br>决策判定
+  </div>
+
+  <!-- ==================== STEP 3 ==================== -->
+  <!-- Top Orange Left-Aligned Banner -->
+  <div class="card card-c3-banner" style="left:323px; top:342px; width:277px; height:42px;" data-edit="1">
+    未覆盖区域：<br>重点保护对象评估模型
+  </div>
+
+  <!-- Middle-Left: Comprehensive Value Index (Compact HLV Box) -->
+  <div class="card card-c1" style="left:338px; top:475px; width:74px; height:30px;" data-edit="1">
+    综合价值
+  </div>
+
+  <!-- Center 4-Row Value Dimension & Vertically Stacked Yellow Indicator Pairs -->
+  <!-- Row 1: Economic Value -->
+  <div class="card card-c5" style="left:465px; top:396px; width:89px; height:44px;" data-edit="1">经济价值</div>
+  <div class="pair-box" style="left:565px; top:396px;">
+    <div class="pair-chip" data-edit="1">收益</div>
+    <div class="pair-chip" data-edit="1">潜力</div>
+  </div>
+
+  <!-- Row 2: Cultural Value -->
+  <div class="card card-c5" style="left:465px; top:443px; width:89px; height:44px;" data-edit="1">文化价值</div>
+  <div class="pair-box" style="left:565px; top:443px;">
+    <div class="pair-chip" data-edit="1">非遗</div>
+    <div class="pair-chip" data-edit="1">辐射</div>
+  </div>
+
+  <!-- Row 3: Historical Value -->
+  <div class="card card-c5" style="left:465px; top:490px; width:89px; height:44px;" data-edit="1">历史价值</div>
+  <div class="pair-box" style="left:565px; top:490px;">
+    <div class="pair-chip" data-edit="1">年限</div>
+    <div class="pair-chip" data-edit="1">影响</div>
+  </div>
+
+  <!-- Row 4: Community Value -->
+  <div class="card card-c5" style="left:465px; top:537px; width:89px; height:44px;" data-edit="1">社会价值</div>
+  <div class="pair-box" style="left:565px; top:537px;">
+    <div class="pair-chip" data-edit="1">活力</div>
+    <div class="pair-chip" data-edit="1">认同</div>
+  </div>
+
+  <!-- Bottom-Left: Extent of Preservation -->
+  <div class="card card-c1" style="left:323px; top:600px; width:104px; height:39px;" data-edit="1">
+    保护程度<br>分级评估
+  </div>
+
+  <!-- Bottom-Middle: Preservation Measures -->
+  <div class="card card-c1" style="left:550px; top:600px; width:106px; height:39px;" data-edit="1">
+    分级保护<br>实施措施
+  </div>
+
+  <!-- Step 3 Right Tall Hexagon Label -->
+  <div class="hex-label" style="left:682px; top:476px; width:95px; height:80px;" data-edit="1">
+    实证案例<br>典型遗产地<br>保护应用
+  </div>
+
+</div>
+</body>
+</html>

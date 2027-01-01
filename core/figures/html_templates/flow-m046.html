@@ -1,0 +1,480 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>flow-m046 四象限假设检验与残差预测泛化研究路线图</title>
+<style>
+  :root {
+    --canvas-bg: #ffffff;
+    --ink-primary: #000000;
+    --ink-secondary: #1a1a1a;
+    --ink-muted: #4b5563;
+    --grid-line: #cbd5e1;
+
+    --c1: #4472c4;
+    --c1-soft: #dae3f3;
+    --c1-tint: #b4c7e7;
+    --c1-ink: #2f5597;
+
+    --c2: #fd8587;
+    --c2-soft: #f8e5d5;
+    --c2-tint: #f8ccbc;
+    --c2-ink: #9e383a;
+
+    --c3: #70ad47;
+    --c3-soft: #f2fff1;
+    --c3-tint: #eaf7e5;
+    --c3-ink: #2e5921;
+
+    --c4: #ed7d31;
+    --c4-soft: #fff9bf;
+    --c4-tint: #fbe2b6;
+    --c4-ink: #8a4b08;
+
+    --c5: #ff66ff;
+    --c5-soft: #ffe8fd;
+    --c5-tint: #ffd5f2;
+    --c5-ink: #8c1f7e;
+
+    --c6: #6b6aff;
+    --c6-soft: #e5dafe;
+    --c6-tint: #d6d1ff;
+    --c6-ink: #2f338f;
+
+    /* Derived native-twin accents synced to core CSS palette */
+    --q1-zone-border: color-mix(in srgb, var(--c1) 42%, #daf0ff);
+    --q1-box-border: color-mix(in srgb, var(--c3) 36%, #eef6e8);
+    --q2-zone-border: color-mix(in srgb, var(--c4) 16%, #ffe96e);
+    --q2-bar2-bg: color-mix(in srgb, var(--c4-tint) 96%, var(--c4));
+    --q2-bar3-bg: color-mix(in srgb, var(--c4-tint) 92%, var(--c4));
+    --q2-pink1-bg: color-mix(in srgb, var(--c5-tint) 58%, #ffe9df);
+    --q2-pink3-bg: color-mix(in srgb, var(--c5-tint) 94%, var(--c5));
+    --q3-zone-bg: color-mix(in srgb, var(--c3-soft) 72%, #ecffbd);
+    --q3-zone-border: color-mix(in srgb, var(--c3) 20%, #83ff57);
+    --q3-base-bg: color-mix(in srgb, var(--c4-soft) 45%, #f4ffdf);
+    --q3-base-border: color-mix(in srgb, var(--c4) 4%, #ffff00);
+    --q3-base-arrow: color-mix(in srgb, var(--c4) 36%, #ffdf48);
+    --q3-step1-bg: color-mix(in srgb, var(--c2-soft) 45%, #eefad8);
+    --q3-pred-bg: color-mix(in srgb, var(--c1-tint) 60%, #d8f5f2);
+    --q3-pred-border: color-mix(in srgb, var(--c1) 56%, #d6e4ff);
+    --q4-zone-border: color-mix(in srgb, var(--c5) 56%, #ffcbf2);
+    --q4-bar-deep: color-mix(in srgb, var(--c6-tint) 92%, var(--c6));
+    --q4-gen-bg: color-mix(in srgb, var(--c1-soft) 45%, #b5ecff);
+  }
+
+  * {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+  }
+
+  body {
+    margin: 0;
+    padding: 0;
+    background: var(--canvas-bg);
+    font-family: "Times New Roman", "Noto Serif SC", "Source Han Serif SC", "STSong", "SimSun", Georgia, serif;
+    color: var(--ink-primary);
+    -webkit-font-smoothing: antialiased;
+  }
+
+  .fig {
+    position: relative;
+    width: 800px;
+    height: 600px;
+    background: var(--canvas-bg);
+    overflow: hidden;
+    box-sizing: border-box;
+  }
+
+  .svg-bg,
+  .svg-fg {
+    position: absolute;
+    inset: 0;
+    width: 800px;
+    height: 600px;
+    pointer-events: none;
+  }
+  .svg-bg { z-index: 1; }
+  .svg-fg { z-index: 4; }
+
+  /* Plain bold-italic academic serif quadrant titles (Q1 & Q3 top, Q2 & Q4 bottom) */
+  .quad-title {
+    position: absolute;
+    z-index: 3;
+    font-size: 16.5px;
+    font-weight: 700;
+    font-style: italic;
+    color: var(--ink-primary);
+    line-height: 1.15;
+    letter-spacing: 0.1px;
+    white-space: nowrap;
+  }
+
+  .q1-title { left: 19px; top: 7px; }
+  .q3-title { left: 342px; top: 7px; }
+  .q2-title { left: 19px; top: 565px; }
+  .q4-title { left: 342px; top: 565px; }
+
+  /* Sharp 90-degree dashed outer quadrant frames */
+  .zone {
+    position: absolute;
+    z-index: 0;
+    border-radius: 0;
+    border-width: 1.8px;
+    border-style: dashed;
+  }
+
+  .z1 {
+    left: 14px;
+    top: 30px;
+    width: 315px;
+    height: 145px;
+    background: var(--c3-soft);
+    border-color: var(--q1-zone-border);
+  }
+
+  .z2 {
+    left: 14px;
+    top: 185px;
+    width: 315px;
+    height: 374px;
+    background: var(--c4-soft);
+    border-color: var(--q2-zone-border);
+  }
+
+  .z3 {
+    left: 337px;
+    top: 30px;
+    width: 450px;
+    height: 245px;
+    background: var(--q3-zone-bg);
+    border-color: var(--q3-zone-border);
+  }
+
+  .z4 {
+    left: 337px;
+    top: 287px;
+    width: 450px;
+    height: 272px;
+    background: var(--c5-soft);
+    border-color: var(--q4-zone-border);
+  }
+
+  /* Sharp 90-degree academic italic-serif boxes (no rounded cards, no drop shadows) */
+  .node {
+    position: absolute;
+    z-index: 2;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    border-radius: 0;
+    border-style: solid;
+    border-width: 1.6px;
+    padding: 2px 6px;
+    font-size: 14.8px;
+    font-weight: 400;
+    font-style: italic;
+    color: var(--ink-primary);
+    line-height: 1.24;
+  }
+
+  .node-lg {
+    font-size: 16.5px;
+    line-height: 1.22;
+  }
+
+  /* Problem 1 nodes */
+  .p1-green {
+    background: var(--c3-tint);
+    border-color: var(--q1-box-border);
+  }
+  .p1-blue {
+    background: var(--c1-soft);
+    border-color: var(--c1-tint);
+  }
+
+  /* Problem 2 nodes */
+  .p2-orange-1 {
+    background: var(--c4-tint);
+    border-color: var(--c4);
+    border-width: 1.8px;
+  }
+  .p2-orange-2 {
+    background: var(--q2-bar2-bg);
+    border-color: var(--c4);
+    border-width: 1.8px;
+  }
+  .p2-orange-3 {
+    background: var(--q2-bar3-bg);
+    border-color: var(--c4);
+    border-width: 1.8px;
+  }
+  .p2-pink-1 {
+    background: var(--q2-pink1-bg);
+    border-color: var(--c5);
+    border-width: 1.6px;
+  }
+  .p2-pink-2 {
+    background: var(--c5-tint);
+    border-color: var(--c5);
+    border-width: 1.6px;
+  }
+  .p2-pink-3 {
+    background: var(--q2-pink3-bg);
+    border-color: var(--c5);
+    border-width: 1.6px;
+  }
+  .p2-blue {
+    background: var(--c1-tint);
+    border-color: var(--c1);
+    border-width: 1.8px;
+  }
+
+  /* Problem 3 nodes */
+  .p3-base {
+    background: var(--q3-base-bg);
+    border-color: var(--q3-base-border);
+    border-width: 2px;
+  }
+  .p3-pred {
+    background: var(--q3-pred-bg);
+    border-color: var(--q3-pred-border);
+    border-width: 1.6px;
+  }
+  .p3-step-1 {
+    background: var(--q3-step1-bg);
+    border-color: var(--c2);
+    border-width: 1.6px;
+  }
+  .p3-step-2 {
+    background: var(--c2-soft);
+    border-color: var(--c2);
+    border-width: 1.6px;
+  }
+  .p3-step-3,
+  .p3-step-4 {
+    background: var(--c2-tint);
+    border-color: var(--c2);
+    border-width: 1.6px;
+  }
+
+  /* Problem 4 nodes */
+  .p4-bar-1 {
+    background: var(--c6-soft);
+    border-color: var(--c6);
+    border-width: 1.6px;
+  }
+  .p4-bar-2,
+  .p4-bar-3 {
+    background: var(--c6-tint);
+    border-color: var(--c6);
+    border-width: 1.6px;
+  }
+  .p4-bar-4,
+  .p4-bar-5 {
+    background: var(--q4-bar-deep);
+    border-color: var(--c6);
+    border-width: 1.6px;
+  }
+  .p4-gen {
+    background: var(--q4-gen-bg);
+    border-color: var(--c1-ink);
+    border-width: 2px;
+    font-size: 15.6px;
+  }
+</style>
+</head>
+<body>
+<div class="fig">
+
+  <!-- Four Sharp Dashed Quadrant Zones -->
+  <div class="zone z1"></div>
+  <div class="zone z2"></div>
+  <div class="zone z3"></div>
+  <div class="zone z4"></div>
+
+  <!-- Background SVG Layer: Q3 Diagonal Dashed Divider -->
+  <svg class="svg-bg" viewBox="0 0 800 600" xmlns="http://www.w3.org/2000/svg">
+    <line x1="516" y1="48" x2="780" y2="200" stroke="var(--q3-pred-border)" stroke-width="2.4" stroke-dasharray="10 7"/>
+  </svg>
+
+  <!-- Quadrant Titles (Plain Bold-Italic Serif, Exact Original Placement) -->
+  <div class="quad-title q1-title" data-edit="1">问题一：概率差异动态评估</div>
+  <div class="quad-title q3-title" data-edit="1">问题三：残差效应与势能预测</div>
+  <div class="quad-title q2-title" data-edit="1">问题二：统计假设检验</div>
+  <div class="quad-title q4-title" data-edit="1">问题四：多场景应用与模型泛化</div>
+
+  <!-- ==================== PROBLEM 1 (Top-Left 2x2 Grid) ==================== -->
+  <div class="node p1-green" style="left:22px; top:38px; width:148px; height:49px;" data-edit="1">滑动事件<br>点间隔</div>
+  <div class="node p1-green" style="left:186px; top:38px; width:134px; height:49px;" data-edit="1">滑动时间<br>窗口</div>
+  <div class="node p1-blue node-lg" style="left:22px; top:104px; width:148px; height:60px;" data-edit="1">动态势能<br>量化表现</div>
+  <div class="node p1-green" style="left:188px; top:106px; width:132px; height:55px;" data-edit="1">曲线下<br>面积</div>
+
+  <!-- ==================== PROBLEM 2 (Bottom-Left Stack + Bracket) ==================== -->
+  <div class="node p2-orange-1" style="left:22px; top:195px; width:298px; height:30px;" data-edit="1">建立统计假设</div>
+  <div class="node p2-orange-2" style="left:22px; top:248px; width:298px; height:31px;" data-edit="1">计算条件概率 p₁ 与 p₂</div>
+  <div class="node p2-orange-3" style="left:22px; top:302px; width:298px; height:31px;" data-edit="1">执行假设检验</div>
+
+  <div class="node p2-pink-1" style="left:86px; top:355px; width:234px; height:31px;" data-edit="1">Ljung-Box Q 检验</div>
+  <div class="node p2-pink-2" style="left:86px; top:409px; width:234px; height:30px;" data-edit="1">游程检验统计分析</div>
+  <div class="node p2-pink-3" style="left:86px; top:463px; width:234px; height:30px;" data-edit="1">瞬时成功率分析</div>
+
+  <div class="node p2-blue node-lg" style="left:22px; top:516px; width:298px; height:34px;" data-edit="1">动态势能存在性</div>
+
+  <!-- ==================== PROBLEM 3 (Top-Right Baseline + Staircase -> Target) ==================== -->
+  <div class="node p3-base" style="left:343px; top:37px; width:129px; height:48px;" data-edit="1">朴素二项<br>基准模型</div>
+  <div class="node p3-base" style="left:348px; top:217px; width:119px; height:49px;" data-edit="1">无势能<br>效应</div>
+
+  <div class="node p3-pred node-lg" style="left:647px; top:39px; width:128px; height:60px;" data-edit="1">动态势能<br>预测</div>
+
+  <div class="node p3-step-1" style="left:423px; top:101px; width:191px; height:30px;" data-edit="1">特征变量识别</div>
+  <div class="node p3-step-2" style="left:479px; top:146px; width:191px; height:30px;" data-edit="1">残差模型构建</div>
+  <div class="node p3-step-3" style="left:533px; top:191px; width:191px; height:30px;" data-edit="1">多源数据拟合</div>
+  <div class="node p3-step-4" style="left:584px; top:236px; width:190px; height:30px;" data-edit="1">统计数据推断</div>
+
+  <!-- ==================== PROBLEM 4 (Bottom-Right Stack + Arc -> Generalization) ==================== -->
+  <div class="node p4-bar-1" style="left:343px; top:306px; width:224px; height:30px;" data-edit="1">未来演化因素</div>
+  <div class="node p4-bar-2" style="left:343px; top:360px; width:224px; height:30px;" data-edit="1">其他对比样本</div>
+  <div class="node p4-bar-3" style="left:343px; top:413px; width:224px; height:30px;" data-edit="1">其他周期场景</div>
+  <div class="node p4-bar-4" style="left:343px; top:468px; width:224px; height:30px;" data-edit="1">其他领域系统</div>
+  <div class="node p4-bar-5" style="left:343px; top:520px; width:224px; height:30px; letter-spacing:1.2px;" data-edit="1">...</div>
+
+  <div class="node p4-gen" style="left:639px; top:356px; width:140px; height:52px;" data-edit="1">模型<br>泛化推广</div>
+
+  <!-- ==================== FOREGROUND SVG CONNECTORS, ARROWS & Q4 ILLUSTRATION ==================== -->
+  <svg class="svg-fg" viewBox="0 0 800 600" xmlns="http://www.w3.org/2000/svg">
+    <defs>
+      <marker id="arr-green" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+        <path d="M0 1.2 L9 5 L0 8.8 z" fill="var(--c3)"/>
+      </marker>
+      <marker id="arr-blue" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+        <path d="M0 1.2 L9 5 L0 8.8 z" fill="var(--c1)"/>
+      </marker>
+      <marker id="arr-orange" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+        <path d="M0 1.2 L9 5 L0 8.8 z" fill="var(--c4)"/>
+      </marker>
+      <marker id="arr-amber" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+        <path d="M0 1.2 L9 5 L0 8.8 z" fill="var(--q3-base-arrow)"/>
+      </marker>
+      <clipPath id="racket-clip">
+        <ellipse cx="95" cy="52" rx="14.2" ry="18.6" transform="rotate(46 95 52)"/>
+      </clipPath>
+    </defs>
+
+    <!-- Problem 1 arrows -->
+    <line x1="170" y1="62" x2="185" y2="62" stroke="var(--c3)" stroke-width="1.15" marker-end="url(#arr-green)"/>
+    <line x1="254" y1="87" x2="254" y2="105" stroke="var(--c3)" stroke-width="1.15" marker-end="url(#arr-green)"/>
+    <line x1="96" y1="87" x2="96" y2="103" stroke="var(--c1)" stroke-width="1.15" marker-end="url(#arr-blue)"/>
+    <line x1="188" y1="133" x2="171" y2="133" stroke="var(--c1)" stroke-width="1.15" marker-end="url(#arr-blue)"/>
+
+    <!-- Problem 2 vertical orange arrows -->
+    <line x1="171" y1="225" x2="171" y2="247" stroke="var(--c4)" stroke-width="1.1" marker-end="url(#arr-orange)"/>
+    <line x1="171" y1="279" x2="171" y2="301" stroke="var(--c4)" stroke-width="1.1" marker-end="url(#arr-orange)"/>
+
+    <!-- Problem 2 main left thin vertical blue arrow -->
+    <line x1="50" y1="333" x2="50" y2="514" stroke="var(--c1)" stroke-width="1.1" marker-end="url(#arr-blue)"/>
+
+    <!-- Problem 2 thick dashed blue C-bracket beside the 3 pink test bars -->
+    <path d="M77 370 L59 370 L59 478 L77 478" fill="none" stroke="var(--c1)" stroke-width="2.4" stroke-dasharray="8.5 5.5"/>
+
+    <!-- Problem 3 vertical dashed amber baseline arrow -->
+    <line x1="408" y1="85" x2="408" y2="215" stroke="var(--q3-base-arrow)" stroke-width="1.1" stroke-dasharray="4 3" marker-end="url(#arr-amber)"/>
+
+    <!-- Problem 3 four converging thin blue arrows from staircase steps to Momentum Prediction -->
+    <line x1="614" y1="116" x2="696" y2="100" stroke="var(--c1)" stroke-width="1.05" marker-end="url(#arr-blue)"/>
+    <line x1="670" y1="146" x2="704" y2="100" stroke="var(--c1)" stroke-width="1.05" marker-end="url(#arr-blue)"/>
+    <line x1="724" y1="191" x2="712" y2="100" stroke="var(--c1)" stroke-width="1.05" marker-end="url(#arr-blue)"/>
+    <line x1="774" y1="236" x2="721" y2="100" stroke="var(--c1)" stroke-width="1.05" marker-end="url(#arr-blue)"/>
+
+    <!-- Problem 4 curved dashed collector arc + single horizontal arrow -->
+    <path d="M576 320 Q648 426 576 534" fill="none" stroke="var(--c1-ink)" stroke-width="1.35" stroke-dasharray="7 4.5"/>
+    <line x1="605" y1="382" x2="638" y2="382" stroke="var(--c1)" stroke-width="1.1" marker-end="url(#arr-blue)"/>
+
+    <!-- Problem 4 bottom-right chibi tennis player illustration (faithful 1:1 vector recreation, watermark-free) -->
+    <g transform="translate(644, 430) scale(1.06)" stroke-linecap="round" stroke-linejoin="round">
+      <!-- Floating tennis ball (upper-left) -->
+      <g>
+        <circle cx="15" cy="31" r="8" fill="#e6b050" stroke="#4d3124" stroke-width="1.45"/>
+        <ellipse cx="12.5" cy="28.2" rx="3" ry="2" fill="#f7df99" opacity="0.72"/>
+        <path d="M9.2 25.8 C12.5 28.8, 12.5 33.2, 9.2 36.2" fill="none" stroke="#fff6dd" stroke-width="1.15"/>
+        <path d="M20.8 25.8 C17.5 28.8, 17.5 33.2, 20.8 36.2" fill="none" stroke="#fff6dd" stroke-width="1.15"/>
+      </g>
+
+      <!-- Bouncy blonde ponytail & red hair tie (cleanly separated from racket rim) -->
+      <path d="M66 26 C74 15, 86 16, 89 26 C91 33, 85 40, 77 39 C80 35, 79 30, 74 30 C71 30, 68 32, 66 31 Z" fill="#f2dc94" stroke="#4d3124" stroke-width="1.5"/>
+      <path d="M72 22 C79 20, 84 24, 83 31" fill="none" stroke="#d8b962" stroke-width="1"/>
+      <ellipse cx="67.5" cy="28" rx="3.2" ry="4.2" transform="rotate(-24 67.5 28)" fill="#e85c50" stroke="#4d3124" stroke-width="1.35"/>
+
+      <!-- Running legs & sneakers -->
+      <!-- Back leg kicking gently up-left -->
+      <path d="M49 87 C46 95, 42 101, 38 106 L45 109 C49 103, 53 96, 56 88 Z" fill="#ffe8d4" stroke="#4d3124" stroke-width="1.45"/>
+      <!-- Front leg stepping briskly -->
+      <path d="M56 86 C58 95, 61 102, 56 109 L63 111 C68 104, 66 94, 63 85 Z" fill="#ffe8d4" stroke="#4d3124" stroke-width="1.45"/>
+      <!-- Sneakers -->
+      <path d="M36 105 C33 108, 36 112, 42 111 L47 108 L40 103 Z" fill="#ffffff" stroke="#4d3124" stroke-width="1.35"/>
+      <path d="M55 107 C52 111, 56 115, 62 114 L66 110 L59 105 Z" fill="#ffffff" stroke="#4d3124" stroke-width="1.35"/>
+      <path d="M55 111 C57 113, 61 113, 64 111" fill="none" stroke="#96dbd4" stroke-width="1.2"/>
+
+      <!-- Tennis racket (held by right hand, extending up-right with crisp clearance) -->
+      <g>
+        <!-- Handle & throat -->
+        <path d="M69 71 L82 61" stroke="#4d3124" stroke-width="4.2"/>
+        <path d="M69 71 L82 61" stroke="#eef8f6" stroke-width="2.1"/>
+        <!-- V-throat arms -->
+        <path d="M80 63 L87 54 M82 64 L93 61" stroke="#4d3124" stroke-width="1.75"/>
+        <!-- Stringbed clipped inside oval -->
+        <ellipse cx="95" cy="52" rx="14.2" ry="18.6" transform="rotate(46 95 52)" fill="#f9fffb"/>
+        <g clip-path="url(#racket-clip)" stroke="#6c8067" stroke-width="0.7" opacity="0.88">
+          <line x1="77" y1="39" x2="111" y2="73"/>
+          <line x1="81" y1="35" x2="115" y2="69"/>
+          <line x1="85" y1="31" x2="119" y2="65"/>
+          <line x1="89" y1="27" x2="123" y2="61"/>
+          <line x1="73" y1="43" x2="107" y2="77"/>
+          <line x1="77" y1="65" x2="111" y2="31"/>
+          <line x1="81" y1="69" x2="115" y2="35"/>
+          <line x1="85" y1="73" x2="119" y2="39"/>
+          <line x1="73" y1="61" x2="107" y2="27"/>
+          <line x1="89" y1="77" x2="123" y2="43"/>
+        </g>
+        <!-- Sage-green racket rim -->
+        <ellipse cx="95" cy="52" rx="14.2" ry="18.6" transform="rotate(46 95 52)" fill="none" stroke="#9fd68d" stroke-width="3.5"/>
+        <ellipse cx="95" cy="52" rx="15.9" ry="20.3" transform="rotate(46 95 52)" fill="none" stroke="#4d3124" stroke-width="1.3"/>
+        <ellipse cx="95" cy="52" rx="12.5" ry="16.9" transform="rotate(46 95 52)" fill="none" stroke="#4d3124" stroke-width="1.0"/>
+      </g>
+
+      <!-- Sleeveless cyan pleated tennis dress -->
+      <path d="M46 58 L61 58 L66 71 C70 78, 72 84, 70 87 C61 90, 45 90, 37 86 C35 82, 39 75, 43 69 Z" fill="#c3efeb" stroke="#4d3124" stroke-width="1.5"/>
+      <!-- White collar & waist sash -->
+      <path d="M47 58 L53.5 64 L60 58 Z" fill="#ffffff" stroke="#4d3124" stroke-width="1.15"/>
+      <path d="M43 70 C50 72, 59 72, 65 70" fill="none" stroke="#ffffff" stroke-width="2.2"/>
+      <path d="M43 70 C50 72, 59 72, 65 70" fill="none" stroke="#4d3124" stroke-width="1.0"/>
+      <!-- Skirt pleat shadows -->
+      <path d="M48 73 L44 87 M55 73 L55 88 M61 73 L64 87" fill="none" stroke="#8ad4cc" stroke-width="1.15"/>
+      <path d="M38 84 C47 87, 60 87, 69 85" fill="none" stroke="#ffffff" stroke-width="1.35"/>
+
+      <!-- Arms & hands -->
+      <path d="M45 61 C38 64, 34 69, 36 73 C38 76, 43 74, 47 68" fill="#ffe8d4" stroke="#4d3124" stroke-width="1.45"/>
+      <path d="M61 61 C66 64, 70 68, 72 71 C73 74, 69 76, 66 73 L59 67" fill="#ffe8d4" stroke="#4d3124" stroke-width="1.45"/>
+      <circle cx="70" cy="71" r="3.3" fill="#ffe8d4" stroke="#4d3124" stroke-width="1.3"/>
+
+      <!-- Head (cute chibi round face tilted slightly toward ball) -->
+      <g transform="rotate(-8 51 39)">
+        <ellipse cx="51" cy="40" rx="19.5" ry="16.5" fill="#ffe8d4" stroke="#4d3124" stroke-width="1.5"/>
+        <circle cx="70" cy="41" r="3.5" fill="#ffe8d4" stroke="#4d3124" stroke-width="1.35"/>
+        <path d="M31.5 39 C31 25, 42 19, 55 20 C66 21, 72 29, 71 38 C68 35, 64 31, 59 34 C56 29, 51 28, 47 34 C44 29, 38 30, 35 36 Z" fill="#f2dc94" stroke="#4d3124" stroke-width="1.5"/>
+        <path d="M42 25 C48 23, 56 23.5, 62 27" fill="none" stroke="#fff4cc" stroke-width="1.35" opacity="0.85"/>
+        <ellipse cx="42" cy="42" rx="2.1" ry="2.8" fill="#3a2218"/>
+        <circle cx="41.4" cy="41" r="0.8" fill="#ffffff"/>
+        <ellipse cx="55.5" cy="42" rx="2.1" ry="2.8" fill="#3a2218"/>
+        <circle cx="54.9" cy="41" r="0.8" fill="#ffffff"/>
+        <ellipse cx="37.5" cy="45.8" rx="3.2" ry="1.8" fill="#f49494" opacity="0.65"/>
+        <ellipse cx="60" cy="45.8" rx="3.2" ry="1.8" fill="#f49494" opacity="0.65"/>
+        <path d="M46.5 46.8 Q48.8 49.4 51.2 46.8" fill="none" stroke="#4d3124" stroke-width="1.3"/>
+      </g>
+    </g>
+  </svg>
+
+</div>
+</body>
+</html>

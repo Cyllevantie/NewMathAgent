@@ -1,0 +1,241 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>flow-m123 三阶段级联耦合优化模型流程图</title>
+<style>
+  :root {
+    --canvas-bg: #FFFFFF;
+    --ink-primary: #000000;
+    --ink-secondary: #1F1F1F;
+    --ink-muted: #555555;
+    --grid-line: #CCCCCC;
+
+    /* Model I (Left): Classic Light Neutral Gray (#DBDBDB) */
+    --c1: #7A7A7A;
+    --c1-soft: #EDEDED;
+    --c1-tint: #DBDBDB;
+    --c1-ink: #000000;
+
+    /* Model II (Top-Right): Soft Periwinkle Lavender (#DCE1F5) */
+    --c2: #667AC8;
+    --c2-soft: #EEF1FB;
+    --c2-tint: #DCE1F5;
+    --c2-ink: #000000;
+
+    /* Model III (Bottom-Right): Warm Sand Beige (#E6DBC6) */
+    --c3: #A88D5C;
+    --c3-soft: #F4EFE4;
+    --c3-tint: #E6DBC6;
+    --c3-ink: #000000;
+
+    /* Supporting palette slots */
+    --c4: #5C8A78;
+    --c4-soft: #EEF5F2;
+    --c4-tint: #D7E8E1;
+    --c4-ink: #000000;
+
+    --c5: #7A6FA0;
+    --c5-soft: #F2F0F8;
+    --c5-tint: #E1DCEF;
+    --c5-ink: #000000;
+
+    --c6: #B06A6A;
+    --c6-soft: #F9F0F0;
+    --c6-tint: #EED9D9;
+    --c6-ink: #000000;
+  }
+
+  * {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+  }
+
+  html, body {
+    background: var(--canvas-bg);
+    font-family: "Times New Roman", "Noto Serif SC", "Source Han Serif SC", "STSong", "SimSun", Georgia, serif;
+    color: var(--ink-primary);
+    -webkit-font-smoothing: antialiased;
+  }
+
+  .fig {
+    position: relative;
+    width: 800px;
+    height: 466px;
+    background: var(--canvas-bg);
+    overflow: hidden;
+  }
+
+  /* Crisp classic academic block boxes: sharp 90-degree corners, 1px black border */
+  .node-box {
+    position: absolute;
+    width: 275px;
+    height: 33px;
+    border: 1px solid var(--ink-primary);
+    border-radius: 0px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    padding: 0 8px;
+    font-size: 16px;
+    font-weight: 400;
+    line-height: 1.28;
+    color: var(--ink-primary);
+    z-index: 2;
+  }
+
+  .node-box.tall {
+    height: 47px;
+    line-height: 1.28;
+  }
+
+  .box-m1 {
+    left: 31px;
+    background: var(--c1-tint);
+  }
+
+  .box-m2 {
+    left: 495px;
+    background: var(--c2-tint);
+  }
+
+  .box-m3 {
+    left: 503px;
+    background: var(--c3-tint);
+  }
+
+  .node-line {
+    display: block;
+    white-space: nowrap;
+  }
+
+  /* Model captions below each column */
+  .model-caption {
+    position: absolute;
+    transform: translateX(-50%);
+    text-align: center;
+    font-size: 16px;
+    font-weight: 400;
+    line-height: 1.42;
+    color: var(--ink-primary);
+    white-space: nowrap;
+    z-index: 2;
+  }
+
+  .cap-tag {
+    font-weight: 700;
+  }
+
+  .cap-name {
+    font-weight: 400;
+  }
+
+  .cap-line {
+    display: block;
+  }
+
+  /* SVG arrow overlay */
+  .arrow-layer {
+    position: absolute;
+    inset: 0;
+    width: 800px;
+    height: 466px;
+    pointer-events: none;
+    z-index: 3;
+  }
+</style>
+</head>
+<body>
+<div class="fig">
+  <!-- Model II (Top-Right): CA Prediction Model -->
+  <div class="node-box box-m2" style="top: 12px;">
+    <span class="node-line" data-edit="1">环境与气象驱动因子</span>
+  </div>
+  <div class="node-box box-m2" style="top: 71px;">
+    <span class="node-line" data-edit="1">时空态势演化仿真模拟</span>
+  </div>
+  <div class="model-caption" style="left: 632.5px; top: 121px;">
+    <span class="cap-tag" data-edit="1">模型 Ⅱ：</span><span class="cap-name" data-edit="1">CA 态势演化预测模型</span>
+  </div>
+
+  <!-- Model I (Mid-Left): Primary Optimization Model -->
+  <div class="node-box box-m1" style="top: 71px;">
+    <span class="node-line" data-edit="1">目标区域动态态势</span>
+  </div>
+  <div class="node-box box-m1" style="top: 123px;">
+    <span class="node-line" data-edit="1">多源观测节点获取的感知信息</span>
+  </div>
+  <div class="node-box box-m1" style="top: 176px;">
+    <span class="node-line" data-edit="1">应急指挥中心 (EOC) 选址</span>
+  </div>
+  <div class="node-box box-m1" style="top: 228px;">
+    <span class="node-line" data-edit="1">主作业节点数量与最优布局</span>
+  </div>
+  <div class="model-caption" style="left: 168.5px; top: 279px;">
+    <span class="cap-tag" data-edit="1">模型 Ⅰ：</span><span class="cap-name" data-edit="1">主作业节点布局优化模型</span>
+  </div>
+
+  <!-- Model III (Bottom-Right): Relay Optimization Model -->
+  <div class="node-box box-m3" style="top: 228px;">
+    <span class="node-line" data-edit="1">主作业节点数量与最优布局</span>
+  </div>
+  <div class="node-box box-m3" style="top: 284px;">
+    <span class="node-line" data-edit="1">区域地形高程数据</span>
+  </div>
+  <div class="node-box box-m3 tall" style="top: 340px;">
+    <span class="node-line" data-edit="1">无线通信中继保障节点</span>
+    <span class="node-line" data-edit="1">数量与最优位置</span>
+  </div>
+  <div class="model-caption" style="left: 640.5px; top: 404px;">
+    <span class="cap-line"><span class="cap-tag" data-edit="1">模型 Ⅲ：</span><span class="cap-name" data-edit="1">无线通信中继节点</span></span>
+    <span class="cap-line"><span class="cap-name" data-edit="1">协同布局优化模型</span></span>
+  </div>
+
+  <!-- Crisp black thin-line arrows with sharp filled triangular arrowheads -->
+  <svg class="arrow-layer" viewBox="0 0 800 466" xmlns="http://www.w3.org/2000/svg">
+    <g stroke="var(--ink-primary)" stroke-width="1.05" stroke-linecap="butt">
+      <!-- Model II vertical: Box 1 (y=45) -> Box 2 (y=71) -->
+      <line x1="632.5" y1="45" x2="632.5" y2="63.5"/>
+
+      <!-- Cross-model top horizontal: M2 Box 2 (x=495) -> M1 Box 1 (x=306) at y=87.5 -->
+      <line x1="495" y1="87.5" x2="313.5" y2="87.5"/>
+
+      <!-- Model I vertical arrows (cx=168.5) -->
+      <line x1="168.5" y1="104" x2="168.5" y2="115.5"/>
+      <line x1="168.5" y1="156" x2="168.5" y2="168.5"/>
+      <line x1="168.5" y1="209" x2="168.5" y2="220.5"/>
+
+      <!-- Cross-model bottom horizontal: M1 Box 4 (x=306) -> M3 Box 1 (x=503) at y=244.5 -->
+      <line x1="306" y1="244.5" x2="495.5" y2="244.5"/>
+
+      <!-- Model III vertical arrows (cx=640.5) -->
+      <line x1="640.5" y1="261" x2="640.5" y2="276.5"/>
+      <line x1="640.5" y1="317" x2="640.5" y2="332.5"/>
+    </g>
+
+    <g fill="var(--ink-primary)">
+      <!-- M2 Box 1 -> Box 2 arrowhead -->
+      <polygon points="632.5,71 628.7,63 636.3,63"/>
+
+      <!-- M2 Box 2 -> M1 Box 1 arrowhead (pointing left) -->
+      <polygon points="306,87.5 314,83.7 314,91.3"/>
+
+      <!-- M1 vertical arrowheads -->
+      <polygon points="168.5,123 164.7,115 172.3,115"/>
+      <polygon points="168.5,176 164.7,168 172.3,168"/>
+      <polygon points="168.5,228 164.7,220 172.3,220"/>
+
+      <!-- M1 Box 4 -> M3 Box 1 arrowhead (pointing right) -->
+      <polygon points="503,244.5 495,240.7 495,248.3"/>
+
+      <!-- M3 vertical arrowheads -->
+      <polygon points="640.5,284 636.7,276 644.3,276"/>
+      <polygon points="640.5,340 636.7,332 644.3,332"/>
+    </g>
+  </svg>
+</div>
+</body>
+</html>

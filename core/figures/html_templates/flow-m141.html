@@ -1,0 +1,272 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>核心问题分层拆解树状导图</title>
+<style>
+  :root {
+    --canvas-bg: #ffffff;
+    --ink-primary: #000000;
+    --ink-secondary: #222222;
+    --ink-muted: #555555;
+    --grid-line: #cccccc;
+
+    /* Level 1: Classic Academic Office Blue */
+    --c1: #2f528f;
+    --c1-soft: #eff3fa;
+    --c1-tint: #abc0e4;
+    --c1-ink: #1b3664;
+
+    /* Level 2: Classic Academic Office Purple */
+    --c2: #7030a0;
+    --c2-soft: #ffedff;
+    --c2-tint: #d9cce7;
+    --c2-ink: #4b1f6e;
+
+    /* Level 3: Classic Dark-Blue Border + Glossy Aqua-Cyan Fill */
+    --c3: #1f4e79;
+    --c3-soft: #f5fcfd;
+    --c3-tint: #b7e7ed;
+    --c3-ink: #123352;
+
+    /* Secondary harmonized tokens */
+    --c4: #4472c4;
+    --c4-soft: #eef3fb;
+    --c4-tint: #c8daf4;
+    --c4-ink: #244580;
+
+    --c5: #5b9bd5;
+    --c5-soft: #f0f6fc;
+    --c5-tint: #cde2f5;
+    --c5-ink: #26517a;
+
+    --c6: #595959;
+    --c6-soft: #f5f5f5;
+    --c6-tint: #e0e0e0;
+    --c6-ink: #262626;
+  }
+
+  * {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+  }
+
+  body {
+    margin: 0;
+    padding: 0;
+    background: var(--canvas-bg);
+    font-family: "Times New Roman", "Noto Serif SC", "Source Han Serif SC", "STSong", "SimSun", Georgia, serif;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  .fig {
+    position: relative;
+    width: 840px;
+    height: 400px;
+    background: var(--canvas-bg);
+    overflow: hidden;
+    color: var(--ink-primary);
+  }
+
+  /* Pure black curly-brace connector layer */
+  .brace-svg {
+    position: absolute;
+    inset: 0;
+    width: 840px;
+    height: 400px;
+    pointer-events: none;
+    z-index: 1;
+  }
+
+  /* Shared glossy rounded node card */
+  .node {
+    position: absolute;
+    z-index: 2;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    color: var(--ink-primary);
+    font-weight: 400;
+    box-shadow: 0 3.5px 5px rgba(0, 0, 0, 0.42);
+  }
+
+  /* Level 1: Root Blue Node */
+  .root-node {
+    left: 5px;
+    top: 158.75px;
+    width: 201px;
+    height: 67px;
+    border-radius: 9px;
+    border: 1.6px solid var(--c1);
+    background: linear-gradient(
+      180deg,
+      var(--c1-soft) 0%,
+      color-mix(in srgb, var(--c1-soft) 45%, var(--c1-tint) 55%) 48%,
+      var(--c1-tint) 78%,
+      color-mix(in srgb, var(--c1-tint) 72%, var(--c1-soft) 28%) 100%
+    );
+    padding: 4px 10px;
+    font-size: 21px;
+    line-height: 1.3;
+    letter-spacing: 0.4px;
+  }
+
+  /* Level 2: Mid Purple Nodes */
+  .mid-node {
+    left: 245px;
+    width: 208px;
+    height: 70px;
+    border-radius: 9px;
+    border: 1.6px solid var(--c2);
+    background: linear-gradient(
+      180deg,
+      color-mix(in srgb, var(--canvas-bg) 82%, var(--c2-soft) 18%) 0%,
+      var(--c2-soft) 58%,
+      color-mix(in srgb, var(--c2-soft) 40%, var(--c2-tint) 60%) 80%,
+      var(--c2-tint) 100%
+    );
+    padding: 4px 12px;
+    font-size: 17.5px;
+    line-height: 1.34;
+    letter-spacing: 0.2px;
+  }
+
+  .mid-1 {
+    top: 52px;
+  }
+
+  .mid-2 {
+    top: 262.5px;
+  }
+
+  /* Subtle PowerPoint glossy bottom reflection strip directly under purple nodes */
+  .mid-reflect {
+    position: absolute;
+    left: 247px;
+    width: 204px;
+    height: 11px;
+    border-radius: 8px 8px 0 0;
+    background: linear-gradient(
+      180deg,
+      color-mix(in srgb, var(--c2) 24%, rgba(110, 110, 110, 0.30)) 0%,
+      rgba(175, 172, 180, 0.22) 38%,
+      rgba(255, 255, 255, 0) 100%
+    );
+    pointer-events: none;
+    z-index: 1;
+  }
+
+  .mid-reflect-1 {
+    top: 125.5px;
+  }
+
+  .mid-reflect-2 {
+    top: 336px;
+  }
+
+  /* Level 3: Six Aqua-Cyan Leaf Nodes */
+  .leaf-node {
+    left: 500px;
+    width: 334px;
+    height: 47px;
+    border-radius: 7px;
+    border: 1.6px solid var(--c3);
+    background: linear-gradient(
+      180deg,
+      color-mix(in srgb, var(--canvas-bg) 72%, var(--c3-soft) 28%) 0%,
+      color-mix(in srgb, var(--c3-soft) 32%, var(--c3-tint) 68%) 52%,
+      var(--c3-tint) 78%,
+      color-mix(in srgb, var(--c3-soft) 82%, var(--c3-tint) 18%) 100%
+    );
+    padding: 0 14px;
+    font-size: 17.5px;
+    line-height: 1.25;
+    letter-spacing: 0.2px;
+    flex-direction: row;
+    white-space: nowrap;
+  }
+
+  .leaf-1 { top: 2px; }
+  .leaf-2 { top: 63.5px; }
+  .leaf-3 { top: 125px; }
+  .leaf-4 { top: 212px; }
+  .leaf-5 { top: 274px; }
+  .leaf-6 { top: 335.5px; }
+
+  .node-line {
+    display: block;
+    white-space: nowrap;
+  }
+</style>
+</head>
+<body>
+<div class="fig">
+  <!-- Pure black symmetric curly-brace connectors -->
+  <svg class="brace-svg" viewBox="0 0 840 400" xmlns="http://www.w3.org/2000/svg">
+    <g fill="none" stroke="var(--ink-primary)" stroke-width="2.15" stroke-linecap="round" stroke-linejoin="round">
+      <!-- Level 1 -> Level 2 curly brace -->
+      <path d="M 206,192.25 C 218.5,192.25 226.5,184.25 226.5,172.25 L 226.5,107 C 226.5,95 234.5,87 245,87"/>
+      <path d="M 206,192.25 C 218.5,192.25 226.5,200.25 226.5,212.25 L 226.5,277.5 C 226.5,289.5 234.5,297.5 245,297.5"/>
+
+      <!-- Level 2A -> Level 3 (top 3 leaves) curly brace + center bar -->
+      <path d="M 453,87 C 467,87 475.5,79.5 475.5,68 L 475.5,44.5 C 475.5,33 485,25.5 500,25.5"/>
+      <line x1="453" y1="87" x2="500" y2="87"/>
+      <path d="M 453,87 C 467,87 475.5,94.5 475.5,106 L 475.5,129.5 C 475.5,141 485,148.5 500,148.5"/>
+
+      <!-- Level 2B -> Level 3 (bottom 3 leaves) curly brace + center bar -->
+      <path d="M 453,297.5 C 467,297.5 475.5,290 475.5,278.5 L 475.5,254.5 C 475.5,243 485,235.5 500,235.5"/>
+      <line x1="453" y1="297.5" x2="500" y2="297.5"/>
+      <path d="M 453,297.5 C 467,297.5 475.5,305 475.5,316.5 L 475.5,340 C 475.5,351.5 485,359 500,359"/>
+    </g>
+  </svg>
+
+  <!-- Subtle bottom reflection strips for Level 2 purple nodes -->
+  <div class="mid-reflect mid-reflect-1"></div>
+  <div class="mid-reflect mid-reflect-2"></div>
+
+  <!-- Level 1: Root node -->
+  <div class="node root-node">
+    <span class="node-line" data-edit="1">核心问题</span>
+    <span class="node-line" data-edit="1">综合拆解分析</span>
+  </div>
+
+  <!-- Level 2: Mid nodes -->
+  <div class="node mid-node mid-1">
+    <span class="node-line"><span data-edit="1">核心主体</span><span data-edit="1">生存与承载</span></span>
+  </div>
+
+  <div class="node mid-node mid-2">
+    <span class="node-line" data-edit="1">原生特色文化</span>
+    <span class="node-line" data-edit="1">遗产流失风险</span>
+  </div>
+
+  <!-- Level 3: Six leaf nodes -->
+  <div class="node leaf-node leaf-1">
+    <span data-edit="1">外部环境剧变</span><span data-edit="1">与系统风险冲击</span>
+  </div>
+
+  <div class="node leaf-node leaf-2">
+    <span data-edit="1">承接区域资源</span><span data-edit="1">与容量约束条件</span>
+  </div>
+
+  <div class="node leaf-node leaf-3">
+    <span data-edit="1">动态演化窗口</span><span data-edit="1">与响应时效压力</span>
+  </div>
+
+  <div class="node leaf-node leaf-4">
+    <span data-edit="1">多元特色资源</span><span data-edit="1">的差异化损耗</span>
+  </div>
+
+  <div class="node leaf-node leaf-5">
+    <span data-edit="1">核心文化资产</span><span data-edit="1">与特色遗产保护</span>
+  </div>
+
+  <div class="node leaf-node leaf-6">
+    <span data-edit="1">精神文化需求</span><span data-edit="1">与长效价值保障</span>
+  </div>
+</div>
+</body>
+</html>

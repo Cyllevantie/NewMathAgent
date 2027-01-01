@@ -1,0 +1,222 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>系统演化七步思维导图研究路线</title>
+<style>
+  :root {
+    --canvas-bg: #FFFFFF;
+    --ink-primary: #141414;
+    --ink-secondary: #2F2F2F;
+    --ink-muted: #707070;
+    --grid-line: #D8D9E2;
+
+    --c1: #435FBB;
+    --c1-soft: #EBEBF3;
+    --c1-tint: #D6DCF0;
+    --c1-ink: #2B3E7C;
+
+    --c2: #D88A92;
+    --c2-soft: #FDEEEF;
+    --c2-tint: #F9D9DB;
+    --c2-ink: #7A323A;
+
+    --c3: #4E7B78;
+    --c3-soft: #ECF4F3;
+    --c3-tint: #D3E6E4;
+    --c3-ink: #2C504E;
+
+    --c4: #B47E42;
+    --c4-soft: #FBF4EB;
+    --c4-tint: #F2E0C8;
+    --c4-ink: #6F4B21;
+
+    --c5: #6A639E;
+    --c5-soft: #F1F0F8;
+    --c5-tint: #DDD9F0;
+    --c5-ink: #413B6E;
+
+    --c6: #5C728F;
+    --c6-soft: #EFF3F7;
+    --c6-tint: #D7E1EC;
+    --c6-ink: #36475C;
+  }
+
+  * {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+  }
+
+  body {
+    margin: 0;
+    background: var(--canvas-bg);
+    font-family: "Calibri", "Segoe UI", "Arial", "Noto Sans SC", "Microsoft YaHei", "PingFang SC", sans-serif;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  .fig {
+    position: relative;
+    width: 800px;
+    height: 488px;
+    background: var(--canvas-bg);
+    overflow: hidden;
+  }
+
+  .wires {
+    position: absolute;
+    inset: 0;
+    width: 800px;
+    height: 488px;
+    pointer-events: none;
+    z-index: 1;
+  }
+
+  .root-node {
+    position: absolute;
+    left: 68px;
+    top: 219px;
+    width: 174px;
+    height: 50px;
+    border-radius: 4px;
+    background: var(--c1);
+    color: #FFFFFF;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 18px;
+    font-weight: 400;
+    letter-spacing: 0.3px;
+    line-height: 1;
+    white-space: nowrap;
+    z-index: 2;
+  }
+
+  .branch {
+    position: absolute;
+    left: 306px;
+    height: 32px;
+    border-radius: 3px;
+    background: var(--c1-soft);
+    color: var(--ink-secondary);
+    display: flex;
+    align-items: center;
+    justify-content: flex-start;
+    padding: 0 16px;
+    font-size: 15.6px;
+    font-weight: 400;
+    line-height: 1;
+    white-space: nowrap;
+    z-index: 2;
+  }
+
+  .leaf {
+    position: absolute;
+    height: 22px;
+    border-radius: 0px;
+    background: var(--c2-tint);
+    color: var(--ink-primary);
+    display: inline-flex;
+    align-items: center;
+    justify-content: flex-start;
+    padding: 0 7px;
+    font-size: 14.2px;
+    font-weight: 400;
+    line-height: 1;
+    white-space: nowrap;
+    z-index: 2;
+  }
+</style>
+</head>
+<body>
+<div class="fig">
+
+  <!-- Clean XMind-style neutral grey bezier curves (clipped strictly to Root exterior boundary) -->
+  <svg class="wires" viewBox="0 0 800 488" xmlns="http://www.w3.org/2000/svg">
+    <!-- Stage 1: Root exterior boundary -> 7 Branch left-centers (x=306) -->
+    <g fill="none" stroke="var(--ink-muted)" stroke-width="1.0" stroke-linecap="round">
+      <!-- B1 (cy=51) -->
+      <path d="M 196.7 219.0 C 231.0 166.8, 230.0 51.0, 306.0 51.0"/>
+      <!-- B2 (cy=136) -->
+      <path d="M 207.0 219.0 C 231.7 187.1, 238.5 136.0, 306.0 136.0"/>
+      <!-- B3 (cy=198) -->
+      <path d="M 227.5 219.0 C 242.0 208.2, 259.8 198.0, 306.0 198.0"/>
+      <!-- B4 (cy=252) -->
+      <path d="M 242.0 250.0 C 255.1 251.1, 273.5 252.0, 306.0 252.0"/>
+      <!-- B5 (cy=329) -->
+      <path d="M 211.8 269.0 C 232.9 294.1, 243.1 329.0, 306.0 329.0"/>
+      <!-- B6 (cy=405) -->
+      <path d="M 199.7 269.0 C 231.0 314.3, 232.3 405.0, 306.0 405.0"/>
+      <!-- B7 (cy=459) -->
+      <path d="M 194.9 269.0 C 231.0 325.7, 228.7 459.0, 306.0 459.0"/>
+    </g>
+
+    <!-- Stage 2: Each Branch right-center -> Leaf bottom-left corner (dx=26px) -->
+    <g fill="none" stroke="var(--ink-muted)" stroke-width="0.95" stroke-linecap="round">
+      <!-- B1 right=526 (w=220), cy=51 -> L1(552,34.5), L2(552,61.5), L3(552,88.5) -->
+      <path d="M 526 51 C 539 51, 539 34.5, 552 34.5"/>
+      <path d="M 526 51 C 539 51, 539 61.5, 552 61.5"/>
+      <path d="M 526 51 C 539 51, 539 88.5, 552 88.5"/>
+
+      <!-- B2 right=526 (w=220), cy=136 -> L4(552,132.5), L5(552,159.5) -->
+      <path d="M 526 136 C 539 136, 539 132.5, 552 132.5"/>
+      <path d="M 526 136 C 539 136, 539 159.5, 552 159.5"/>
+
+      <!-- B3 right=541 (w=235), cy=198 -> L6(567,208.5) -->
+      <path d="M 541 198 C 554 198, 554 208.5, 567 208.5"/>
+
+      <!-- B4 right=494 (w=188), cy=252 -> L7(520,262.5) -->
+      <path d="M 494 252 C 507 252, 507 262.5, 520 262.5"/>
+
+      <!-- B5 right=494 (w=188), cy=329 -> L8(520,312.5), L9(520,339.5), L10(520,366.5) -->
+      <path d="M 494 329 C 507 329, 507 312.5, 520 312.5"/>
+      <path d="M 494 329 C 507 329, 507 339.5, 520 339.5"/>
+      <path d="M 494 329 C 507 329, 507 366.5, 520 366.5"/>
+
+      <!-- B6 right=526 (w=220), cy=405 -> L11(552,415.5) -->
+      <path d="M 526 405 C 539 405, 539 415.5, 552 415.5"/>
+
+      <!-- B7 right=526 (w=220), cy=459 -> L12(552,469.5) -->
+      <path d="M 526 459 C 539 459, 539 469.5, 552 469.5"/>
+    </g>
+  </svg>
+
+  <!-- Central Root Node -->
+  <div class="root-node" data-edit="1">系统演化建模</div>
+
+  <!-- Branch 1 + 3 Leaves -->
+  <div class="branch" style="top:35px; width:220px;" data-edit="1">构建多维影响传播网络模型</div>
+  <div class="leaf" style="left:552px; top:13px;" data-edit="1">提出 5 项核心评价指标</div>
+  <div class="leaf" style="left:552px; top:40px;" data-edit="1">熵权法 (EWM) 计算权重</div>
+  <div class="leaf" style="left:552px; top:67px;" data-edit="1">构建关键节点子网络</div>
+
+  <!-- Branch 2 + 2 Leaves -->
+  <div class="branch" style="top:120px; width:220px;" data-edit="1">设计多维特征相似度度量法</div>
+  <div class="leaf" style="left:552px; top:111px;" data-edit="1">因子分析 (FA)</div>
+  <div class="leaf" style="left:552px; top:138px;" data-edit="1">构建综合特征相似度矩阵</div>
+
+  <!-- Branch 3 + 1 Leaf -->
+  <div class="branch" style="top:182px; width:235px;" data-edit="1">对比辨析特征相似性与影响力</div>
+  <div class="leaf" style="left:567px; top:187px;" data-edit="1">三种统计对比判别方法</div>
+
+  <!-- Branch 4 + 1 Leaf -->
+  <div class="branch" style="top:236px; width:188px;" data-edit="1">验证真实因果影响关系</div>
+  <div class="leaf" style="left:520px; top:241px;" data-edit="1">挖掘具有传播性的关键特征</div>
+
+  <!-- Branch 5 + 3 Leaves -->
+  <div class="branch" style="top:313px; width:188px;" data-edit="1">预测系统演化结构突变</div>
+  <div class="leaf" style="left:520px; top:291px;" data-edit="1">布林带 (Bollinger)</div>
+  <div class="leaf" style="left:520px; top:318px;" data-edit="1">移动平均模型 (MA)</div>
+  <div class="leaf" style="left:520px; top:345px;" data-edit="1">识别演化跃迁的代表性主体</div>
+
+  <!-- Branch 6 + 1 Leaf -->
+  <div class="branch" style="top:389px; width:220px;" data-edit="1">解析动态影响传播演化过程</div>
+  <div class="leaf" style="left:552px; top:394px;" data-edit="1">搜寻动态演化核心影响者</div>
+
+  <!-- Branch 7 + 1 Leaf -->
+  <div class="branch" style="top:443px; width:220px;" data-edit="1">重新审视系统结构突变机制</div>
+  <div class="leaf" style="left:552px; top:448px;" data-edit="1">挖掘社会环境驱动源</div>
+
+</div>
+</body>
+</html>

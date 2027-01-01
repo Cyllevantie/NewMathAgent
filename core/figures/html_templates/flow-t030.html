@@ -1,0 +1,1495 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<style>
+:root {
+    --canvas-bg: #ffffff;
+    --ink-primary: #111111;
+    --ink-secondary: #2b2b2b;
+    --ink-muted: #55606e;
+    --grid-line: #d4dbe3;
+
+    --c1: #7a9cd9;
+    --c1-tint: #b2c2fc;
+    --c1-soft: #dce6fa;
+    --c1-ink: #264a9e;
+
+    --c2: #58b89b;
+    --c2-tint: #c1ebd9;
+    --c2-soft: #e6f7f1;
+    --c2-ink: #216b55;
+
+    --c3: #f4b243;
+    --c3-tint: #fce198;
+    --c3-soft: #f5e6cf;
+    --c3-ink: #b57a1c;
+
+    --c4: #cd6969;
+    --c4-tint: #f2ccd1;
+    --c4-soft: #fae4e6;
+    --c4-ink: #a82028;
+
+    --c5: #5855a3;
+    --c5-tint: #d8e4f5;
+    --c5-soft: #eef1fa;
+    --c5-ink: #2e1f6b;
+
+    --c6: #556782;
+    --c6-tint: #d9d9d9;
+    --c6-soft: #f3f5f8;
+    --c6-ink: #1e293b;
+  }
+
+  * {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+  }
+
+  html, body {
+    margin: 0;
+    padding: 0;
+    background: var(--canvas-bg);
+    color: var(--ink-primary);
+    font-family: "Times New Roman", "Noto Serif SC", "Source Han Serif SC", "STSong", "SimSun", Georgia, serif;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  sub, sup {
+    font-size: 14.3px;
+    line-height: 0;
+    position: relative;
+    vertical-align: baseline;
+  }
+  sub { bottom: -0.2em; }
+  sup { top: -0.35em; }
+
+  .fig {
+    width: 800px;
+    height: 624px;
+    position: relative;
+    overflow: hidden;
+    background: var(--canvas-bg);
+  }
+
+  .overlay-svg {
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 800px;
+    height: 624px;
+    pointer-events: none;
+    z-index: 6;
+  }
+
+  /* ===== ZONE 1: Top 6-Stage Flow Bar ===== */
+  .stage-band-bg {
+    position: absolute;
+    left: 263px;
+    top: 10px;
+    width: 262px;
+    height: 73px;
+    background: var(--c4-tint);
+    border: none;
+    border-radius: 0;
+    z-index: 1;
+  }
+
+  .stage-line {
+    position: absolute;
+    left: 60px;
+    top: 46px;
+    width: 680px;
+    height: 1.5px;
+    background: #777777;
+    z-index: 1;
+  }
+
+  .stage-bar {
+    position: absolute;
+    left: 10px;
+    top: 17px;
+    width: 780px;
+    height: 59px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    z-index: 2;
+  }
+
+  .stage-pill {
+    width: 114px;
+    height: 59px;
+    border-radius: 9px;
+    border: none;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    font-size: 16px;
+    font-weight: 700;
+    line-height: 1.24;
+    color: var(--ink-primary);
+    padding: 2px 6px;
+  }
+
+  .stage-pill .sub-num {
+    font-size: 15.5px;
+    font-weight: 700;
+  }
+
+  .st-1 { background: var(--c2-tint); }
+  .st-2 { background: var(--c1-tint); }
+  .st-3 { background: var(--c4); }
+  .st-4 { background: var(--c1); }
+  .st-5 { background: var(--c3-tint); }
+  .st-6 { background: var(--c4-soft); }
+
+  /* ===== ZONE 2: Multi-Objective Optimization Box ===== */
+  .zone-mo {
+    position: absolute;
+    left: 18px;
+    top: 90px;
+    width: 756px;
+    height: 162px;
+    border: 1.6px dashed var(--c4);
+    border-radius: 10px;
+    background: var(--canvas-bg);
+    z-index: 2;
+  }
+
+  .zone-mo-title {
+    position: absolute;
+    left: 204px;
+    top: 0px;
+    width: 356px;
+    height: 26px;
+    background: var(--c4);
+    color: var(--ink-primary);
+    font-size: 16.5px;
+    font-weight: 700;
+    border-radius: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    letter-spacing: 0.3px;
+    white-space: nowrap;
+    z-index: 4;
+  }
+
+  .mo-inner {
+    position: absolute;
+    left: 6px;
+    top: 28px;
+    width: 742px;
+    height: 128px;
+  }
+
+  .ring-wrap {
+    position: absolute;
+    left: 2px;
+    top: 4px;
+    width: 118px;
+    height: 118px;
+  }
+
+  .arrow-mo-1 {
+    position: absolute;
+    left: 125px;
+    top: 52px;
+    width: 36px;
+    height: 22px;
+  }
+
+  .ind-vert {
+    position: absolute;
+    left: 164px;
+    top: 6px;
+    width: 20px;
+    height: 114px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    writing-mode: vertical-rl;
+    text-orientation: upright;
+    font-size: 14.5px;
+    font-weight: 700;
+    color: var(--ink-primary);
+    letter-spacing: 2px;
+  }
+
+  .ind-brace-l {
+    position: absolute;
+    left: 184px;
+    top: 2px;
+    width: 17px;
+    height: 121px;
+  }
+
+  .ind-stack {
+    position: absolute;
+    left: 201px;
+    top: 3px;
+    width: 174px;
+    height: 116px;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+  }
+
+  .ind-row {
+    font-size: 14.5px;
+    font-weight: 700;
+    color: var(--ink-primary);
+    line-height: 1.12;
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    padding: 0 5px;
+  }
+
+  .math-sym {
+    font-family: "Times New Roman", Georgia, serif;
+    font-style: italic;
+    font-weight: 400;
+    font-size: 15.5px;
+    color: var(--ink-primary);
+  }
+
+  .cap-box {
+    margin-top: 1px;
+    border: 1.6px solid var(--c1);
+    background: var(--canvas-bg);
+    border-radius: 0;
+    padding: 1px 5px;
+    display: flex;
+    flex-direction: column;
+    gap: 1px;
+  }
+
+  .cap-row {
+    font-size: 14.5px;
+    font-weight: 700;
+    color: var(--ink-primary);
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    line-height: 1.12;
+  }
+
+  .ind-brace-r {
+    position: absolute;
+    left: 375px;
+    top: 2px;
+    width: 17px;
+    height: 121px;
+  }
+
+  .arrow-mo-2 {
+    position: absolute;
+    left: 396px;
+    top: 52px;
+    width: 38px;
+    height: 22px;
+  }
+
+  .obj-vert {
+    position: absolute;
+    left: 437px;
+    top: 6px;
+    width: 20px;
+    height: 114px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    writing-mode: vertical-rl;
+    text-orientation: upright;
+    font-size: 14.5px;
+    font-weight: 700;
+    color: var(--ink-primary);
+    letter-spacing: 2px;
+  }
+
+  .obj-brace-l {
+    position: absolute;
+    left: 457px;
+    top: 4px;
+    width: 17px;
+    height: 117px;
+  }
+
+  .obj-left-col {
+    position: absolute;
+    left: 474px;
+    top: 4px;
+    width: 136px;
+    height: 116px;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    align-items: center;
+  }
+
+  .obj-item {
+    text-align: center;
+    line-height: 1.15;
+    color: var(--ink-primary);
+  }
+
+  .obj-name {
+    font-size: 14.5px;
+    font-weight: 600;
+    display: block;
+  }
+
+  .obj-code {
+    font-size: 14.5px;
+    font-weight: 400;
+    display: block;
+    font-family: "Times New Roman", Georgia, serif;
+  }
+
+  .obj-right-col {
+    position: absolute;
+    left: 612px;
+    top: 12px;
+    width: 74px;
+    height: 98px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: space-between;
+  }
+
+  .hl-group {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 2px;
+    margin-top: 2px;
+  }
+
+  .hl-blue {
+    display: inline-block;
+    background: var(--c1-tint);
+    color: var(--ink-primary);
+    font-size: 15px;
+    font-weight: 600;
+    font-style: italic;
+    line-height: 1.22;
+    padding: 0 7px;
+    border: none;
+    border-radius: 0;
+  }
+
+  .hl-amber {
+    display: inline-block;
+    background: color-mix(in srgb, var(--c3) 44%, var(--canvas-bg));
+    color: var(--ink-primary);
+    font-size: 15px;
+    font-weight: 600;
+    font-style: italic;
+    line-height: 1.22;
+    padding: 0 7px;
+    border: none;
+    border-radius: 0;
+    margin-bottom: 5px;
+  }
+
+  .obj-brace-r {
+    position: absolute;
+    left: 688px;
+    top: 4px;
+    width: 17px;
+    height: 117px;
+  }
+
+  /* Bridge label above blue routed connector */
+  .bridge-note {
+    position: absolute;
+    left: 356px;
+    top: 253px;
+    color: var(--ink-primary);
+    font-size: 14.5px;
+    font-weight: 600;
+    line-height: 1.15;
+    white-space: nowrap;
+    z-index: 7;
+  }
+
+  /* ===== ZONE 3: Middle Dual Panels ===== */
+  .zone-fb {
+    position: absolute;
+    left: 18px;
+    top: 278px;
+    width: 304px;
+    height: 142px;
+    border: 1.5px solid var(--c1);
+    border-radius: 9px;
+    background: var(--canvas-bg);
+    z-index: 2;
+  }
+
+  .fb-header {
+    position: absolute;
+    left: 24px;
+    top: 0px;
+    width: 256px;
+    height: 28px;
+    background: var(--c1);
+    color: var(--ink-primary);
+    font-size: 16px;
+    font-weight: 700;
+    border: none;
+    border-radius: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    white-space: nowrap;
+  }
+
+  .fb-box-left {
+    position: absolute;
+    left: 15px;
+    top: 45px;
+    width: 128px;
+    height: 82px;
+    background: var(--canvas-bg);
+    border: 1.3px solid var(--c1);
+    border-radius: 0;
+    padding: 4px 5px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: space-between;
+  }
+
+  .fb-box-right {
+    position: absolute;
+    left: 160px;
+    top: 45px;
+    width: 126px;
+    height: 82px;
+    background: var(--canvas-bg);
+    border: 1.3px solid var(--c1);
+    border-radius: 0;
+    padding: 6px 5px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: flex-start;
+    gap: 6px;
+    text-align: center;
+  }
+
+  .fb-card-title {
+    font-size: 14.5px;
+    font-weight: 700;
+    color: var(--ink-primary);
+    line-height: 1.15;
+  }
+
+  .cond-box {
+    width: 100%;
+    padding: 1px 2px;
+    border: 1.1px solid var(--c1);
+    border-radius: 0;
+    background: var(--canvas-bg);
+    color: var(--ink-primary);
+    font-size: 14.5px;
+    font-weight: 600;
+    font-family: "Times New Roman", Georgia, serif;
+    text-align: center;
+    line-height: 1.24;
+    white-space: nowrap;
+  }
+
+  .cond-box i {
+    font-style: italic;
+  }
+
+  .fb-desc {
+    font-size: 14.5px;
+    color: var(--ink-primary);
+    line-height: 1.3;
+    font-weight: 400;
+  }
+
+  .zone-nsga {
+    position: absolute;
+    left: 390px;
+    top: 278px;
+    width: 390px;
+    height: 142px;
+    border: 1.6px dashed var(--c2);
+    border-radius: 10px;
+    background: var(--canvas-bg);
+    z-index: 2;
+  }
+
+  .nsga-tag {
+    position: absolute;
+    right: 16px;
+    top: 8px;
+    color: var(--ink-primary);
+    font-size: 16.5px;
+    font-weight: 700;
+    line-height: 1.15;
+    white-space: nowrap;
+  }
+
+  .nsga-find {
+    position: absolute;
+    left: 64px;
+    top: 24px;
+    width: 120px;
+    font-size: 14.8px;
+    font-weight: 600;
+    color: var(--ink-primary);
+    text-align: center;
+    line-height: 1.22;
+  }
+
+  .var-box {
+    position: absolute;
+    left: 22px;
+    top: 57px;
+    width: 44px;
+    height: 68px;
+    background: var(--canvas-bg);
+    border: 1.2px solid var(--ink-secondary);
+    border-radius: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    font-family: "Times New Roman", Georgia, serif;
+    font-style: italic;
+    font-weight: 400;
+    font-size: 15px;
+    line-height: 1.28;
+    color: var(--ink-primary);
+  }
+
+  .nsga-arrow {
+    position: absolute;
+    left: 88px;
+    top: 80px;
+    width: 92px;
+    height: 22px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  .pareto-main-box {
+    position: absolute;
+    left: 186px;
+    top: 26px;
+    width: 196px;
+    height: 112px;
+    background: transparent;
+    border: none;
+  }
+
+  /* ===== ZONE 4: Full-Width Synthesis Banner ===== */
+  .zone-synth {
+    position: absolute;
+    left: 18px;
+    top: 434px;
+    width: 756px;
+    height: 32px;
+    background: var(--c3);
+    border: none;
+    border-radius: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 16.5px;
+    font-weight: 700;
+    color: var(--ink-primary);
+    letter-spacing: 0.4px;
+    z-index: 3;
+  }
+
+  /* ===== ZONE 5: Bottom Dual Dashed Panels ===== */
+  .zone-sens {
+    position: absolute;
+    left: 18px;
+    top: 479px;
+    width: 304px;
+    height: 138px;
+    border: 1.6px dashed var(--c6);
+    border-radius: 10px;
+    background: var(--canvas-bg);
+    z-index: 2;
+  }
+
+  .sens-header {
+    position: absolute;
+    left: 36px;
+    top: 0px;
+    width: 230px;
+    height: 29px;
+    background: var(--c3-tint);
+    color: var(--ink-primary);
+    border: none;
+    border-radius: 0;
+    font-size: 17px;
+    font-weight: 700;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    white-space: nowrap;
+  }
+
+  .sens-hm-wrap {
+    position: absolute;
+    left: 12px;
+    top: 37px;
+    width: 138px;
+    height: 94px;
+  }
+
+  .pert-wrap {
+    position: absolute;
+    left: 158px;
+    top: 59px;
+    width: 132px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 2px;
+  }
+
+  .hl-teal {
+    display: inline-block;
+    background: var(--c2);
+    color: var(--ink-primary);
+    font-size: 17.5px;
+    font-weight: 600;
+    font-style: italic;
+    line-height: 1.24;
+    padding: 0 7px;
+    border: none;
+    border-radius: 0;
+    white-space: nowrap;
+  }
+
+  .zone-exp {
+    position: absolute;
+    left: 346px;
+    top: 479px;
+    width: 428px;
+    height: 138px;
+    border: 1.6px dashed var(--c3);
+    border-radius: 10px;
+    background: var(--canvas-bg);
+    z-index: 2;
+  }
+
+  .exp-header {
+    position: absolute;
+    left: 50px;
+    top: 0px;
+    width: 326px;
+    height: 29px;
+    background: var(--c4-soft);
+    color: var(--ink-primary);
+    border: none;
+    border-radius: 0;
+    font-size: 17px;
+    font-weight: 700;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    white-space: nowrap;
+  }
+
+  .case-box {
+    position: absolute;
+    left: 12px;
+    top: 56px;
+    width: 92px;
+    height: 36px;
+    background: var(--c6-tint);
+    border: none;
+    border-radius: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 16.5px;
+    font-weight: 700;
+    color: var(--ink-primary);
+  }
+
+  .exp-pareto-wrap {
+    position: absolute;
+    left: 109px;
+    top: 33px;
+    width: 158px;
+    height: 102px;
+  }
+
+  .exp-hm-wrap {
+    position: absolute;
+    left: 282px;
+    top: 37px;
+    width: 138px;
+    height: 94px;
+  }
+
+  /* ===== SVG Chart Classes (100% live CSS-var recolorable) ===== */
+  .p0 { fill: var(--c5-ink); }
+  .p1 { fill: var(--c1-ink); }
+  .p2 { fill: var(--c2); }
+  .p3 { fill: var(--c2); }
+  .p4 { fill: var(--c3-tint); stroke: var(--c3-ink); stroke-width: 0.25; }
+
+  .hp3 { fill: var(--c4-ink); }
+  .hp2 { fill: var(--c4); }
+  .hp1 { fill: var(--c4-tint); }
+  .h0  { fill: #f5f6f8; }
+  .hn1 { fill: var(--c1-tint); }
+  .hn2 { fill: var(--c1); }
+  .hn3 { fill: var(--c1-ink); }
+
+  .cube-pane { fill: var(--c6-soft); stroke: var(--grid-line); stroke-width: 0.6; }
+  .cube-edge { stroke: #6b7280; stroke-width: 0.75; fill: none; }
+  .cube-grid { stroke: #d1d5db; stroke-width: 0.55; fill: none; }
+  .axis-lbl {
+    font-size: 14.5px;
+    font-weight: 600;
+    fill: var(--ink-secondary);
+    font-family: "Times New Roman", Georgia, serif;
+  }
+  .cb-lbl {
+    font-size: 14.5px;
+    font-weight: 600;
+    fill: var(--ink-secondary);
+    font-family: "Times New Roman", Georgia, serif;
+  }
+</style>
+</head>
+<body>
+<div class="fig">
+  <!-- Solid sharp-cornered rose-pink backdrop behind Model I & Model II -->
+  <div class="stage-band-bg"></div>
+  <div class="stage-line"></div>
+
+  <!-- ZONE 1: Top 6-Stage Flow Bar -->
+  <div class="stage-bar">
+    <div class="stage-pill st-1" data-edit="1">问题分析</div>
+    <div class="stage-pill st-2" data-edit="1">模型准备<span class="sub-num">(4)</span></div>
+    <div class="stage-pill st-3" data-edit="1">模型一<span class="sub-num">(5.1)</span></div>
+    <div class="stage-pill st-4" data-edit="1">模型二<span class="sub-num">(5.3)</span></div>
+    <div class="stage-pill st-5" data-edit="1">灵敏度分析<span class="sub-num">(6)</span></div>
+    <div class="stage-pill st-6" data-edit="1">模型拓展<span class="sub-num">(7)</span></div>
+  </div>
+
+  <!-- ZONE 2: Multi-Objective Optimization Model (5.1) -->
+  <div class="zone-mo">
+    <div class="zone-mo-title" data-edit="1">多目标优化模型 (5.1)</div>
+    <div class="mo-inner">
+      <!-- 3-Sector Borderless Sustainability Cycle SVG -->
+      <div class="ring-wrap">
+        <svg viewBox="0 0 118 118" width="118" height="118" xmlns="http://www.w3.org/2000/svg">
+          <!-- Top-Left Pale Blue Sector (Environment) -->
+          <path d="M 10.5 64 A 49 49 0 0 1 73 12 L 78.5 23.5 L 65.5 33.5 A 29 29 0 0 0 30.5 62 L 20.5 55 Z" fill="var(--c5-tint)"/>
+          <!-- Right Pale Cream Sector (Economy) -->
+          <path d="M 76 13.5 A 49 49 0 0 1 93 94.5 L 80.5 91.5 L 78.5 76 A 29 29 0 0 0 68.5 35 L 81.5 25 Z" fill="var(--c3-soft)"/>
+          <!-- Bottom-Left Pale Mint Sector (Society) -->
+          <path d="M 90.5 96.5 A 49 49 0 0 1 10.5 67.5 L 20.5 58.5 L 31 65.5 A 29 29 0 0 0 76.5 78 L 78 93.5 Z" fill="var(--c2-tint)"/>
+          <!-- Center 3-Hand Interlocking Sustainability Emblem (compact & balanced) -->
+          <g transform="translate(59,59) scale(0.84)" fill="none" stroke="#5c6e66" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M -16 -9 L -8 -16 L -2 -10 L -9 -3 Z"/>
+            <path d="M -5 -7 L 3 -14 C 6 -16 9 -13 6 -10 L 0 -4"/>
+            <path d="M 16 -9 L 8 -16 L 2 -10 L 9 -3 Z"/>
+            <path d="M 10 -1 L 16 6 C 18 9 15 12 12 9 L 5 3"/>
+            <path d="M -11 10 L -2 17 L 3 11 L -6 4 Z"/>
+            <path d="M -12 5 L -16 -1 C -18 -4 -15 -7 -12 -4 L -7 2"/>
+            <path d="M -6 -2 L 4 -2 L 0 7 Z" stroke-width="2"/>
+          </g>
+          <!-- Labels inside pastel bands (14.6px -> 8.28pt) -->
+          <text x="35" y="34" text-anchor="middle" font-size="14.6" font-weight="700" fill="var(--c1-ink)" transform="rotate(-38 35 34)" data-edit="1">环境</text>
+          <text x="95" y="60" text-anchor="middle" font-size="14.6" font-weight="700" fill="var(--c3-ink)" transform="rotate(82 95 60)" data-edit="1">经济</text>
+          <text x="48" y="97" text-anchor="middle" font-size="14.6" font-weight="700" fill="var(--c2-ink)" transform="rotate(20 48 97)" data-edit="1">社会</text>
+        </svg>
+      </div>
+
+      <!-- Flat Borderless Orange Arrow 1 -->
+      <div class="arrow-mo-1">
+        <svg viewBox="0 0 36 22" width="36" height="22" xmlns="http://www.w3.org/2000/svg">
+          <polygon points="0,7 24,7 24,2 36,11 24,20 24,15 0,15" fill="var(--c3)"/>
+        </svg>
+      </div>
+
+      <!-- Indicators Group -->
+      <div class="ind-vert" data-edit="1">决策指标</div>
+      <svg class="ind-brace-l" viewBox="0 0 17 117" xmlns="http://www.w3.org/2000/svg">
+        <path d="M 15 3 L 11 3 C 7.5 3 7.5 7 7.5 16 L 7.5 49 C 7.5 55 4.5 57.5 2 58.5 C 4.5 59.5 7.5 62 7.5 68 L 7.5 101 C 7.5 110 7.5 114 11 114 L 15 114" fill="none" stroke="var(--ink-primary)" stroke-width="3.6" stroke-linecap="square" stroke-linejoin="round"/>
+      </svg>
+
+      <div class="ind-stack">
+        <div class="ind-row" data-edit="1"><span>游客规模数量</span><span class="math-sym">x<sub>t</sub></span></div>
+        <div class="ind-row" data-edit="1"><span>客流承载上限</span><span class="math-sym">x<sub>0</sub></span></div>
+        <div class="ind-row" data-edit="1"><span>门票价格增量</span><span class="math-sym">Δt<sub>i</sub></span></div>
+        <div class="ind-row" data-edit="1"><span>住宿税率增量</span><span class="math-sym">Δr</span></div>
+        <div class="cap-box">
+          <div class="cap-row" data-edit="1"><span>道路承载面积</span><span class="math-sym">S</span></div>
+          <div class="cap-row" data-edit="1"><span>垃圾处理能力</span><span class="math-sym">G</span></div>
+        </div>
+      </div>
+
+      <svg class="ind-brace-r" viewBox="0 0 17 117" xmlns="http://www.w3.org/2000/svg">
+        <path d="M 2 3 L 6 3 C 9.5 3 9.5 7 9.5 16 L 9.5 49 C 9.5 55 12.5 57.5 15 58.5 C 12.5 59.5 9.5 62 9.5 68 L 9.5 101 C 9.5 110 9.5 114 6 114 L 2 114" fill="none" stroke="var(--ink-primary)" stroke-width="3.6" stroke-linecap="square" stroke-linejoin="round"/>
+      </svg>
+
+      <!-- Flat Borderless Orange Arrow 2 -->
+      <div class="arrow-mo-2">
+        <svg viewBox="0 0 38 22" width="38" height="22" xmlns="http://www.w3.org/2000/svg">
+          <polygon points="0,7 26,7 26,2 38,11 26,20 26,15 0,15" fill="var(--c3)"/>
+        </svg>
+      </div>
+
+      <!-- Objective Group -->
+      <div class="obj-vert" data-edit="1">目标函数</div>
+      <svg class="obj-brace-l" viewBox="0 0 17 117" xmlns="http://www.w3.org/2000/svg">
+        <path d="M 15 3 L 11 3 C 7.5 3 7.5 7 7.5 16 L 7.5 49 C 7.5 55 4.5 57.5 2 58.5 C 4.5 59.5 7.5 62 7.5 68 L 7.5 101 C 7.5 110 7.5 114 11 114 L 15 114" fill="none" stroke="var(--ink-primary)" stroke-width="3.6" stroke-linecap="square" stroke-linejoin="round"/>
+      </svg>
+
+      <div class="obj-left-col">
+        <div class="obj-item" data-edit="1">
+          <span class="obj-name">财政收益最大</span>
+          <span class="obj-code">(Max FR)</span>
+        </div>
+        <div class="obj-item" data-edit="1">
+          <span class="obj-name">环境损耗最小</span>
+          <span class="obj-code">(Min ED)</span>
+        </div>
+        <div class="obj-item" data-edit="1">
+          <span class="obj-name">居民满意度</span>
+          <span class="obj-code">(Max RS)</span>
+        </div>
+      </div>
+
+      <div class="obj-right-col">
+        <div class="hl-group">
+          <span class="hl-blue" data-edit="1">回归</span>
+          <span class="hl-blue" data-edit="1">分析</span>
+        </div>
+        <span class="hl-amber" data-edit="1">AHP</span>
+      </div>
+
+      <svg class="obj-brace-r" viewBox="0 0 17 117" xmlns="http://www.w3.org/2000/svg">
+        <path d="M 2 3 L 6 3 C 9.5 3 9.5 7 9.5 16 L 9.5 49 C 9.5 55 12.5 57.5 15 58.5 C 12.5 59.5 9.5 62 9.5 68 L 9.5 101 C 9.5 110 9.5 114 6 114 L 2 114" fill="none" stroke="var(--ink-primary)" stroke-width="3.6" stroke-linecap="square" stroke-linejoin="round"/>
+      </svg>
+    </div>
+  </div>
+
+  <!-- Bridge label -->
+  <div class="bridge-note" data-edit="1">趋近上限阈值</div>
+
+  <!-- ZONE 3A: Expenditure-feedback Model (5.3) -->
+  <div class="zone-fb">
+    <div class="fb-header" data-edit="1">支出反馈调控模型 (5.3)</div>
+    <div class="fb-box-left">
+      <div class="fb-card-title" data-edit="1">反馈效应</div>
+      <div class="cond-box" data-edit="1">Δ<i>FR</i><sub>t−1</sub> &gt; Cost<sub>t</sub></div>
+      <div class="cond-box" data-edit="1">Δ<i>FR</i><sub>t−1</sub> &lt; Cost<sub>t</sub></div>
+    </div>
+    <div class="fb-box-right">
+      <div class="fb-card-title" data-edit="1">支出规划方案</div>
+      <div class="fb-desc" data-edit="1">路面维护与<br>基础设施建设</div>
+    </div>
+  </div>
+
+  <!-- ZONE 3B: NSGA-II (5.2) -->
+  <div class="zone-nsga">
+    <div class="nsga-tag" data-edit="1">NSGA-II (5.2)</div>
+    <div class="nsga-find" data-edit="1">求解帕累托<br>最优解</div>
+    <div class="var-box" data-edit="1">
+      <span>x<sub>0</sub></span>
+      <span>Δt<sub>i</sub></span>
+      <span>Δr</span>
+    </div>
+
+    <!-- Borderless Sage-Teal Left Block Arrow -->
+    <div class="nsga-arrow">
+      <svg viewBox="0 0 92 22" width="92" height="22" xmlns="http://www.w3.org/2000/svg">
+        <polygon points="91,8 14,8 14,2 1,11 14,20 14,14 91,14" fill="var(--c2)"/>
+      </svg>
+    </div>
+
+    <!-- Borderless Matplotlib-Style 3D Pareto Frontier Plot 1 -->
+    <div class="pareto-main-box">
+      <svg viewBox="0 0 196 112" width="196" height="112" xmlns="http://www.w3.org/2000/svg">
+        <defs>
+          <linearGradient id="virGrad1" x1="0" y1="1" x2="0" y2="0">
+            <stop offset="0%" stop-color="var(--c5-ink)"/>
+            <stop offset="28%" stop-color="var(--c1-ink)"/>
+            <stop offset="56%" stop-color="var(--c2)"/>
+            <stop offset="82%" stop-color="var(--c2)"/>
+            <stop offset="100%" stop-color="var(--c3-tint)"/>
+          </linearGradient>
+        </defs>
+        <!-- 3D Back Panes -->
+        <polygon points="73,6 14,26 14,72 73,52" class="cube-pane"/>
+        <polygon points="73,6 130,26 130,72 73,52" class="cube-pane"/>
+        <polygon points="73,52 14,72 73,92 130,72" class="cube-pane"/>
+        <!-- Fine Grid Lines on Back Faces & Floor -->
+        <line x1="73" y1="21" x2="14" y2="41" class="cube-grid"/>
+        <line x1="73" y1="36" x2="14" y2="56" class="cube-grid"/>
+        <line x1="53" y1="13" x2="53" y2="59" class="cube-grid"/>
+        <line x1="34" y1="19" x2="34" y2="65" class="cube-grid"/>
+
+        <line x1="73" y1="21" x2="130" y2="41" class="cube-grid"/>
+        <line x1="73" y1="36" x2="130" y2="56" class="cube-grid"/>
+        <line x1="92" y1="13" x2="92" y2="59" class="cube-grid"/>
+        <line x1="111" y1="19" x2="111" y2="65" class="cube-grid"/>
+
+        <line x1="53" y1="59" x2="111" y2="79" class="cube-grid"/>
+        <line x1="34" y1="65" x2="92" y2="85" class="cube-grid"/>
+        <line x1="92" y1="59" x2="34" y2="79" class="cube-grid"/>
+        <line x1="111" y1="65" x2="53" y2="85" class="cube-grid"/>
+
+        <!-- Organic 3D Pareto Scatter Cloud (matching original curved surface distribution) -->
+        <circle cx="38" cy="58" r="1.4" class="p0"/>
+        <circle cx="40" cy="60" r="1.5" class="p0"/>
+        <circle cx="43" cy="57" r="1.3" class="p0"/>
+        <circle cx="44" cy="61" r="1.4" class="p0"/>
+        <circle cx="46" cy="59" r="1.4" class="p0"/>
+        <circle cx="49" cy="60" r="1.3" class="p0"/>
+        <circle cx="41" cy="54" r="1.4" class="p1"/>
+        <circle cx="45" cy="55" r="1.5" class="p1"/>
+        <circle cx="47" cy="52" r="1.3" class="p1"/>
+        <circle cx="51" cy="57" r="1.4" class="p1"/>
+        <circle cx="53" cy="54" r="1.5" class="p1"/>
+        <circle cx="55" cy="58" r="1.3" class="p1"/>
+        <circle cx="50" cy="50" r="1.4" class="p1"/>
+        <circle cx="57" cy="53" r="1.4" class="p1"/>
+        <circle cx="59" cy="56" r="1.3" class="p1"/>
+        <circle cx="48" cy="46" r="1.4" class="p2"/>
+        <circle cx="52" cy="47" r="1.5" class="p2"/>
+        <circle cx="56" cy="49" r="1.3" class="p2"/>
+        <circle cx="61" cy="51" r="1.4" class="p2"/>
+        <circle cx="54" cy="43" r="1.4" class="p2"/>
+        <circle cx="59" cy="45" r="1.5" class="p2"/>
+        <circle cx="64" cy="48" r="1.3" class="p2"/>
+        <circle cx="68" cy="50" r="1.4" class="p2"/>
+        <circle cx="57" cy="39" r="1.4" class="p2"/>
+        <circle cx="62" cy="42" r="1.5" class="p2"/>
+        <circle cx="66" cy="44" r="1.3" class="p2"/>
+        <circle cx="71" cy="47" r="1.4" class="p2"/>
+        <circle cx="60" cy="36" r="1.4" class="p2"/>
+        <circle cx="65" cy="38" r="1.5" class="p2"/>
+        <circle cx="70" cy="41" r="1.3" class="p2"/>
+        <circle cx="75" cy="43" r="1.4" class="p2"/>
+        <circle cx="64" cy="33" r="1.4" class="p3"/>
+        <circle cx="69" cy="36" r="1.5" class="p3"/>
+        <circle cx="73" cy="38" r="1.4" class="p3"/>
+        <circle cx="79" cy="40" r="1.5" class="p3"/>
+        <circle cx="67" cy="30" r="1.4" class="p3"/>
+        <circle cx="72" cy="33" r="1.5" class="p3"/>
+        <circle cx="77" cy="35" r="1.4" class="p3"/>
+        <circle cx="83" cy="38" r="1.5" class="p3"/>
+        <circle cx="70" cy="27" r="1.5" class="p3"/>
+        <circle cx="76" cy="30" r="1.4" class="p3"/>
+        <circle cx="81" cy="33" r="1.5" class="p3"/>
+        <circle cx="87" cy="36" r="1.4" class="p3"/>
+        <circle cx="74" cy="24" r="1.5" class="p4"/>
+        <circle cx="79" cy="26" r="1.5" class="p4"/>
+        <circle cx="85" cy="29" r="1.4" class="p4"/>
+        <circle cx="91" cy="32" r="1.5" class="p4"/>
+        <circle cx="78" cy="22" r="1.4" class="p4"/>
+        <circle cx="83" cy="24" r="1.5" class="p4"/>
+        <circle cx="89" cy="27" r="1.4" class="p4"/>
+        <circle cx="94" cy="29" r="1.3" class="p4"/>
+        <circle cx="86" cy="22" r="1.4" class="p4"/>
+
+        <!-- Front Axis Edges & Ticks -->
+        <polyline points="14,72 73,92 130,72 130,26" class="cube-edge"/>
+        <line x1="34" y1="79" x2="30" y2="81" class="cube-edge"/>
+        <line x1="53" y1="85" x2="49" y2="87" class="cube-edge"/>
+        <line x1="92" y1="85" x2="96" y2="87" class="cube-edge"/>
+        <line x1="111" y1="79" x2="115" y2="81" class="cube-edge"/>
+        <line x1="130" y1="41" x2="134" y2="41" class="cube-edge"/>
+        <line x1="130" y1="56" x2="134" y2="56" class="cube-edge"/>
+
+        <!-- Axis Labels (14.5px -> 8.22pt) -->
+        <text x="33" y="106" class="axis-lbl" text-anchor="middle">FR</text>
+        <text x="114" y="106" class="axis-lbl" text-anchor="middle">ED</text>
+        <text x="145" y="55" class="axis-lbl" text-anchor="middle">RS</text>
+
+        <!-- Slim Viridis Colorbar -->
+        <rect x="164" y="8" width="7" height="94" fill="url(#virGrad1)" stroke="#555" stroke-width="0.5"/>
+        <line x1="171" y1="14" x2="174" y2="14" stroke="#555" stroke-width="0.6"/>
+        <line x1="171" y1="38" x2="174" y2="38" stroke="#555" stroke-width="0.6"/>
+        <line x1="171" y1="62" x2="174" y2="62" stroke="#555" stroke-width="0.6"/>
+        <line x1="171" y1="86" x2="174" y2="86" stroke="#555" stroke-width="0.6"/>
+        <text x="184" y="19" class="cb-lbl" text-anchor="middle">高</text>
+        <text x="184" y="100" class="cb-lbl" text-anchor="middle">低</text>
+      </svg>
+    </div>
+  </div>
+
+  <!-- ZONE 4: Full-Width Golden-Orange Synthesis Banner -->
+  <div class="zone-synth" data-edit="1">可持续综合优化决策模型 (5)</div>
+
+  <!-- ZONE 5A: Sensitivity Analysis (6) -->
+  <div class="zone-sens">
+    <div class="sens-header" data-edit="1">灵敏度分析 (6)</div>
+    <div class="sens-hm-wrap">
+      <!-- Borderless 11x11 Correlation Matrix Heatmap 1 -->
+      <svg viewBox="0 0 138 94" width="138" height="94" xmlns="http://www.w3.org/2000/svg">
+        <defs>
+          <linearGradient id="divGrad1" x1="0" y1="1" x2="0" y2="0">
+            <stop offset="0%" stop-color="var(--c1-ink)"/>
+            <stop offset="25%" stop-color="var(--c1)"/>
+            <stop offset="50%" stop-color="#f5f6f8"/>
+            <stop offset="75%" stop-color="var(--c4)"/>
+            <stop offset="100%" stop-color="var(--c4-ink)"/>
+          </linearGradient>
+        </defs>
+        <!-- 11x11 cells (cell size = 7.6px, grid = 83.6 x 83.6 at x=5, y=5) -->
+        <g transform="translate(5,5)">
+          <rect x="0.0" y="0.0" width="7.6" height="7.6" class="hp3"/>
+          <rect x="7.6" y="0.0" width="7.6" height="7.6" class="hn2"/>
+          <rect x="15.2" y="0.0" width="7.6" height="7.6" class="hn3"/>
+          <rect x="22.8" y="0.0" width="7.6" height="7.6" class="hp1"/>
+          <rect x="30.4" y="0.0" width="7.6" height="7.6" class="hn2"/>
+          <rect x="38.0" y="0.0" width="7.6" height="7.6" class="hp2"/>
+          <rect x="45.6" y="0.0" width="7.6" height="7.6" class="hn1"/>
+          <rect x="53.2" y="0.0" width="7.6" height="7.6" class="hp1"/>
+          <rect x="60.8" y="0.0" width="7.6" height="7.6" class="hn3"/>
+          <rect x="68.4" y="0.0" width="7.6" height="7.6" class="hp2"/>
+          <rect x="76.0" y="0.0" width="7.6" height="7.6" class="hn2"/>
+
+          <rect x="0.0" y="7.6" width="7.6" height="7.6" class="hn2"/>
+          <rect x="7.6" y="7.6" width="7.6" height="7.6" class="hp3"/>
+          <rect x="15.2" y="7.6" width="7.6" height="7.6" class="hn1"/>
+          <rect x="22.8" y="7.6" width="7.6" height="7.6" class="hp2"/>
+          <rect x="30.4" y="7.6" width="7.6" height="7.6" class="h0"/>
+          <rect x="38.0" y="7.6" width="7.6" height="7.6" class="hn3"/>
+          <rect x="45.6" y="7.6" width="7.6" height="7.6" class="hp1"/>
+          <rect x="53.2" y="7.6" width="7.6" height="7.6" class="hn2"/>
+          <rect x="60.8" y="7.6" width="7.6" height="7.6" class="hp1"/>
+          <rect x="68.4" y="7.6" width="7.6" height="7.6" class="hn1"/>
+          <rect x="76.0" y="7.6" width="7.6" height="7.6" class="hp2"/>
+
+          <rect x="0.0" y="15.2" width="7.6" height="7.6" class="hn3"/>
+          <rect x="7.6" y="15.2" width="7.6" height="7.6" class="hn1"/>
+          <rect x="15.2" y="15.2" width="7.6" height="7.6" class="hp3"/>
+          <rect x="22.8" y="15.2" width="7.6" height="7.6" class="hp2"/>
+          <rect x="30.4" y="15.2" width="7.6" height="7.6" class="hn1"/>
+          <rect x="38.0" y="15.2" width="7.6" height="7.6" class="hp1"/>
+          <rect x="45.6" y="15.2" width="7.6" height="7.6" class="hp2"/>
+          <rect x="53.2" y="15.2" width="7.6" height="7.6" class="h0"/>
+          <rect x="60.8" y="15.2" width="7.6" height="7.6" class="hp2"/>
+          <rect x="68.4" y="15.2" width="7.6" height="7.6" class="hn3"/>
+          <rect x="76.0" y="15.2" width="7.6" height="7.6" class="hp1"/>
+
+          <rect x="0.0" y="22.8" width="7.6" height="7.6" class="hp1"/>
+          <rect x="7.6" y="22.8" width="7.6" height="7.6" class="hp2"/>
+          <rect x="15.2" y="22.8" width="7.6" height="7.6" class="hp2"/>
+          <rect x="22.8" y="22.8" width="7.6" height="7.6" class="hp3"/>
+          <rect x="30.4" y="22.8" width="7.6" height="7.6" class="hn2"/>
+          <rect x="38.0" y="22.8" width="7.6" height="7.6" class="hn1"/>
+          <rect x="45.6" y="22.8" width="7.6" height="7.6" class="hn3"/>
+          <rect x="53.2" y="22.8" width="7.6" height="7.6" class="hp2"/>
+          <rect x="60.8" y="22.8" width="7.6" height="7.6" class="h0"/>
+          <rect x="68.4" y="22.8" width="7.6" height="7.6" class="hp2"/>
+          <rect x="76.0" y="22.8" width="7.6" height="7.6" class="hn2"/>
+
+          <rect x="0.0" y="30.4" width="7.6" height="7.6" class="hn2"/>
+          <rect x="7.6" y="30.4" width="7.6" height="7.6" class="h0"/>
+          <rect x="15.2" y="30.4" width="7.6" height="7.6" class="hn1"/>
+          <rect x="22.8" y="30.4" width="7.6" height="7.6" class="hn2"/>
+          <rect x="30.4" y="30.4" width="7.6" height="7.6" class="hp3"/>
+          <rect x="38.0" y="30.4" width="7.6" height="7.6" class="hp2"/>
+          <rect x="45.6" y="30.4" width="7.6" height="7.6" class="hp1"/>
+          <rect x="53.2" y="30.4" width="7.6" height="7.6" class="hn3"/>
+          <rect x="60.8" y="30.4" width="7.6" height="7.6" class="hp2"/>
+          <rect x="68.4" y="30.4" width="7.6" height="7.6" class="hn2"/>
+          <rect x="76.0" y="30.4" width="7.6" height="7.6" class="h0"/>
+
+          <rect x="0.0" y="38.0" width="7.6" height="7.6" class="hp2"/>
+          <rect x="7.6" y="38.0" width="7.6" height="7.6" class="hn3"/>
+          <rect x="15.2" y="38.0" width="7.6" height="7.6" class="hp1"/>
+          <rect x="22.8" y="38.0" width="7.6" height="7.6" class="hn1"/>
+          <rect x="30.4" y="38.0" width="7.6" height="7.6" class="hp2"/>
+          <rect x="38.0" y="38.0" width="7.6" height="7.6" class="hp3"/>
+          <rect x="45.6" y="38.0" width="7.6" height="7.6" class="hn2"/>
+          <rect x="53.2" y="38.0" width="7.6" height="7.6" class="hp1"/>
+          <rect x="60.8" y="38.0" width="7.6" height="7.6" class="hn2"/>
+          <rect x="68.4" y="38.0" width="7.6" height="7.6" class="hp1"/>
+          <rect x="76.0" y="38.0" width="7.6" height="7.6" class="hn3"/>
+
+          <rect x="0.0" y="45.6" width="7.6" height="7.6" class="hn1"/>
+          <rect x="7.6" y="45.6" width="7.6" height="7.6" class="hp1"/>
+          <rect x="15.2" y="45.6" width="7.6" height="7.6" class="hp2"/>
+          <rect x="22.8" y="45.6" width="7.6" height="7.6" class="hn3"/>
+          <rect x="30.4" y="45.6" width="7.6" height="7.6" class="hp1"/>
+          <rect x="38.0" y="45.6" width="7.6" height="7.6" class="hn2"/>
+          <rect x="45.6" y="45.6" width="7.6" height="7.6" class="hp3"/>
+          <rect x="53.2" y="45.6" width="7.6" height="7.6" class="hp2"/>
+          <rect x="60.8" y="45.6" width="7.6" height="7.6" class="hn1"/>
+          <rect x="68.4" y="45.6" width="7.6" height="7.6" class="hp2"/>
+          <rect x="76.0" y="45.6" width="7.6" height="7.6" class="hp1"/>
+
+          <rect x="0.0" y="53.2" width="7.6" height="7.6" class="hp1"/>
+          <rect x="7.6" y="53.2" width="7.6" height="7.6" class="hn2"/>
+          <rect x="15.2" y="53.2" width="7.6" height="7.6" class="h0"/>
+          <rect x="22.8" y="53.2" width="7.6" height="7.6" class="hp2"/>
+          <rect x="30.4" y="53.2" width="7.6" height="7.6" class="hn3"/>
+          <rect x="38.0" y="53.2" width="7.6" height="7.6" class="hp1"/>
+          <rect x="45.6" y="53.2" width="7.6" height="7.6" class="hp2"/>
+          <rect x="53.2" y="53.2" width="7.6" height="7.6" class="hp3"/>
+          <rect x="60.8" y="53.2" width="7.6" height="7.6" class="hn2"/>
+          <rect x="68.4" y="53.2" width="7.6" height="7.6" class="hn1"/>
+          <rect x="76.0" y="53.2" width="7.6" height="7.6" class="hp2"/>
+
+          <rect x="0.0" y="60.8" width="7.6" height="7.6" class="hn3"/>
+          <rect x="7.6" y="60.8" width="7.6" height="7.6" class="hp1"/>
+          <rect x="15.2" y="60.8" width="7.6" height="7.6" class="hp2"/>
+          <rect x="22.8" y="60.8" width="7.6" height="7.6" class="h0"/>
+          <rect x="30.4" y="60.8" width="7.6" height="7.6" class="hp2"/>
+          <rect x="38.0" y="60.8" width="7.6" height="7.6" class="hn2"/>
+          <rect x="45.6" y="60.8" width="7.6" height="7.6" class="hn1"/>
+          <rect x="53.2" y="60.8" width="7.6" height="7.6" class="hn2"/>
+          <rect x="60.8" y="60.8" width="7.6" height="7.6" class="hp3"/>
+          <rect x="68.4" y="60.8" width="7.6" height="7.6" class="hp2"/>
+          <rect x="76.0" y="60.8" width="7.6" height="7.6" class="hn3"/>
+
+          <rect x="0.0" y="68.4" width="7.6" height="7.6" class="hp2"/>
+          <rect x="7.6" y="68.4" width="7.6" height="7.6" class="hn1"/>
+          <rect x="15.2" y="68.4" width="7.6" height="7.6" class="hn3"/>
+          <rect x="22.8" y="68.4" width="7.6" height="7.6" class="hp2"/>
+          <rect x="30.4" y="68.4" width="7.6" height="7.6" class="hn2"/>
+          <rect x="38.0" y="68.4" width="7.6" height="7.6" class="hp1"/>
+          <rect x="45.6" y="68.4" width="7.6" height="7.6" class="hp2"/>
+          <rect x="53.2" y="68.4" width="7.6" height="7.6" class="hn1"/>
+          <rect x="60.8" y="68.4" width="7.6" height="7.6" class="hp2"/>
+          <rect x="68.4" y="68.4" width="7.6" height="7.6" class="hp3"/>
+          <rect x="76.0" y="68.4" width="7.6" height="7.6" class="hn2"/>
+
+          <rect x="0.0" y="76.0" width="7.6" height="7.6" class="hn2"/>
+          <rect x="7.6" y="76.0" width="7.6" height="7.6" class="hp2"/>
+          <rect x="15.2" y="76.0" width="7.6" height="7.6" class="hp1"/>
+          <rect x="22.8" y="76.0" width="7.6" height="7.6" class="hn2"/>
+          <rect x="30.4" y="76.0" width="7.6" height="7.6" class="h0"/>
+          <rect x="38.0" y="76.0" width="7.6" height="7.6" class="hn3"/>
+          <rect x="45.6" y="76.0" width="7.6" height="7.6" class="hp1"/>
+          <rect x="53.2" y="76.0" width="7.6" height="7.6" class="hp2"/>
+          <rect x="60.8" y="76.0" width="7.6" height="7.6" class="hn3"/>
+          <rect x="68.4" y="76.0" width="7.6" height="7.6" class="hn2"/>
+          <rect x="76.0" y="76.0" width="7.6" height="7.6" class="hp3"/>
+
+          <rect x="0" y="0" width="83.6" height="83.6" fill="none" stroke="#666" stroke-width="0.6"/>
+          <line x1="-2" y1="11" x2="0" y2="11" stroke="#666" stroke-width="0.6"/>
+          <line x1="-2" y1="34" x2="0" y2="34" stroke="#666" stroke-width="0.6"/>
+          <line x1="-2" y1="57" x2="0" y2="57" stroke="#666" stroke-width="0.6"/>
+          <line x1="-2" y1="79" x2="0" y2="79" stroke="#666" stroke-width="0.6"/>
+          <line x1="11" y1="83.6" x2="11" y2="86" stroke="#666" stroke-width="0.6"/>
+          <line x1="34" y1="83.6" x2="34" y2="86" stroke="#666" stroke-width="0.6"/>
+          <line x1="57" y1="83.6" x2="57" y2="86" stroke="#666" stroke-width="0.6"/>
+          <line x1="79" y1="83.6" x2="79" y2="86" stroke="#666" stroke-width="0.6"/>
+        </g>
+        <!-- Slim Colorbar -->
+        <rect x="96" y="5" width="6.5" height="83.6" fill="url(#divGrad1)" stroke="#666" stroke-width="0.5"/>
+        <text x="120" y="16" class="cb-lbl" text-anchor="middle">+1</text>
+        <text x="120" y="52" class="cb-lbl" text-anchor="middle">0</text>
+        <text x="120" y="88" class="cb-lbl" text-anchor="middle">−1</text>
+      </svg>
+    </div>
+
+    <div class="pert-wrap">
+      <span class="hl-teal" data-edit="1">局部扰动</span>
+      <span class="hl-teal" data-edit="1">分析法</span>
+    </div>
+  </div>
+
+  <!-- ZONE 5B: Model Expansion (7) -->
+  <div class="zone-exp">
+    <div class="exp-header" data-edit="1">模型拓展 (7)</div>
+    <div class="case-box" data-edit="1">马尔代夫</div>
+
+    <!-- Borderless 3D Pareto Curve (Expansion Case) -->
+    <div class="exp-pareto-wrap">
+      <svg viewBox="0 0 158 102" width="158" height="102" xmlns="http://www.w3.org/2000/svg">
+        <defs>
+          <linearGradient id="virGrad2" x1="0" y1="1" x2="0" y2="0">
+            <stop offset="0%" stop-color="var(--c5-ink)"/>
+            <stop offset="28%" stop-color="var(--c1-ink)"/>
+            <stop offset="56%" stop-color="var(--c2)"/>
+            <stop offset="82%" stop-color="var(--c2)"/>
+            <stop offset="100%" stop-color="var(--c3-tint)"/>
+          </linearGradient>
+        </defs>
+        <!-- 3D Cube Back Panes -->
+        <polygon points="53,6 9,22 9,64 53,48" class="cube-pane"/>
+        <polygon points="53,6 97,22 97,64 53,48" class="cube-pane"/>
+        <polygon points="53,48 9,64 53,80 97,64" class="cube-pane"/>
+        <!-- Fine Grid Lines -->
+        <line x1="53" y1="20" x2="9" y2="36" class="cube-grid"/>
+        <line x1="53" y1="34" x2="9" y2="50" class="cube-grid"/>
+        <line x1="38" y1="12" x2="38" y2="54" class="cube-grid"/>
+        <line x1="24" y1="17" x2="24" y2="59" class="cube-grid"/>
+
+        <line x1="53" y1="20" x2="97" y2="36" class="cube-grid"/>
+        <line x1="53" y1="34" x2="97" y2="50" class="cube-grid"/>
+        <line x1="68" y1="12" x2="68" y2="54" class="cube-grid"/>
+        <line x1="82" y1="17" x2="82" y2="59" class="cube-grid"/>
+
+        <line x1="38" y1="54" x2="82" y2="70" class="cube-grid"/>
+        <line x1="24" y1="59" x2="68" y2="75" class="cube-grid"/>
+        <line x1="68" y1="54" x2="24" y2="70" class="cube-grid"/>
+        <line x1="82" y1="59" x2="38" y2="75" class="cube-grid"/>
+
+        <!-- Sweeping Diagonal 3D Pareto Curve -->
+        <circle cx="46" cy="19" r="1.4" class="p4"/>
+        <circle cx="43" cy="21" r="1.5" class="p4"/>
+        <circle cx="41" cy="24" r="1.4" class="p4"/>
+        <circle cx="44" cy="26" r="1.5" class="p4"/>
+        <circle cx="46" cy="24" r="1.3" class="p4"/>
+        <circle cx="41" cy="28" r="1.5" class="p4"/>
+        <circle cx="44" cy="29" r="1.4" class="p4"/>
+        <circle cx="43" cy="32" r="1.5" class="p3"/>
+        <circle cx="47" cy="33" r="1.4" class="p3"/>
+        <circle cx="46" cy="35" r="1.5" class="p3"/>
+        <circle cx="49" cy="37" r="1.4" class="p3"/>
+        <circle cx="48" cy="40" r="1.5" class="p3"/>
+        <circle cx="51" cy="42" r="1.4" class="p3"/>
+        <circle cx="53" cy="44" r="1.5" class="p2"/>
+        <circle cx="55" cy="46" r="1.4" class="p2"/>
+        <circle cx="57" cy="48" r="1.5" class="p2"/>
+        <circle cx="59" cy="51" r="1.4" class="p2"/>
+        <circle cx="61" cy="53" r="1.5" class="p2"/>
+        <circle cx="63" cy="55" r="1.4" class="p2"/>
+        <circle cx="65" cy="57" r="1.5" class="p1"/>
+        <circle cx="67" cy="59" r="1.4" class="p1"/>
+        <circle cx="69" cy="61" r="1.5" class="p1"/>
+        <circle cx="71" cy="63" r="1.4" class="p1"/>
+        <circle cx="73" cy="65" r="1.5" class="p1"/>
+        <circle cx="75" cy="66" r="1.4" class="p0"/>
+        <circle cx="77" cy="68" r="1.5" class="p0"/>
+        <circle cx="79" cy="69" r="1.4" class="p0"/>
+        <circle cx="81" cy="70" r="1.5" class="p0"/>
+
+        <!-- Front Axes -->
+        <polyline points="9,64 53,80 97,64 97,22" class="cube-edge"/>
+        <text x="23" y="95" class="axis-lbl" text-anchor="middle">FR</text>
+        <text x="85" y="95" class="axis-lbl" text-anchor="middle">ED</text>
+        <text x="111" y="50" class="axis-lbl" text-anchor="middle">RS</text>
+
+        <!-- Slim Colorbar -->
+        <rect x="129" y="6" width="6.5" height="84" fill="url(#virGrad2)" stroke="#555" stroke-width="0.5"/>
+        <text x="148" y="18" class="cb-lbl" text-anchor="middle">高</text>
+        <text x="148" y="89" class="cb-lbl" text-anchor="middle">低</text>
+      </svg>
+    </div>
+
+    <!-- Borderless 11x11 Correlation Matrix Heatmap 2 -->
+    <div class="exp-hm-wrap">
+      <svg viewBox="0 0 138 94" width="138" height="94" xmlns="http://www.w3.org/2000/svg">
+        <defs>
+          <linearGradient id="divGrad2" x1="0" y1="1" x2="0" y2="0">
+            <stop offset="0%" stop-color="var(--c1-ink)"/>
+            <stop offset="25%" stop-color="var(--c1)"/>
+            <stop offset="50%" stop-color="#f5f6f8"/>
+            <stop offset="75%" stop-color="var(--c4)"/>
+            <stop offset="100%" stop-color="var(--c4-ink)"/>
+          </linearGradient>
+        </defs>
+        <g transform="translate(5,5)">
+          <rect x="0.0" y="0.0" width="7.6" height="7.6" class="hp3"/>
+          <rect x="7.6" y="0.0" width="7.6" height="7.6" class="hn3"/>
+          <rect x="15.2" y="0.0" width="7.6" height="7.6" class="hn2"/>
+          <rect x="22.8" y="0.0" width="7.6" height="7.6" class="hp1"/>
+          <rect x="30.4" y="0.0" width="7.6" height="7.6" class="h0"/>
+          <rect x="38.0" y="0.0" width="7.6" height="7.6" class="hp2"/>
+          <rect x="45.6" y="0.0" width="7.6" height="7.6" class="hn3"/>
+          <rect x="53.2" y="0.0" width="7.6" height="7.6" class="hp2"/>
+          <rect x="60.8" y="0.0" width="7.6" height="7.6" class="hn1"/>
+          <rect x="68.4" y="0.0" width="7.6" height="7.6" class="hp1"/>
+          <rect x="76.0" y="0.0" width="7.6" height="7.6" class="hn2"/>
+
+          <rect x="0.0" y="7.6" width="7.6" height="7.6" class="hn3"/>
+          <rect x="7.6" y="7.6" width="7.6" height="7.6" class="hp3"/>
+          <rect x="15.2" y="7.6" width="7.6" height="7.6" class="hn1"/>
+          <rect x="22.8" y="7.6" width="7.6" height="7.6" class="hp2"/>
+          <rect x="30.4" y="7.6" width="7.6" height="7.6" class="hn2"/>
+          <rect x="38.0" y="7.6" width="7.6" height="7.6" class="hp1"/>
+          <rect x="45.6" y="7.6" width="7.6" height="7.6" class="h0"/>
+          <rect x="53.2" y="7.6" width="7.6" height="7.6" class="hn2"/>
+          <rect x="60.8" y="7.6" width="7.6" height="7.6" class="hp2"/>
+          <rect x="68.4" y="7.6" width="7.6" height="7.6" class="hn3"/>
+          <rect x="76.0" y="7.6" width="7.6" height="7.6" class="hp1"/>
+
+          <rect x="0.0" y="15.2" width="7.6" height="7.6" class="hn2"/>
+          <rect x="7.6" y="15.2" width="7.6" height="7.6" class="hn1"/>
+          <rect x="15.2" y="15.2" width="7.6" height="7.6" class="hp3"/>
+          <rect x="22.8" y="15.2" width="7.6" height="7.6" class="hn2"/>
+          <rect x="30.4" y="15.2" width="7.6" height="7.6" class="hp2"/>
+          <rect x="38.0" y="15.2" width="7.6" height="7.6" class="hn1"/>
+          <rect x="45.6" y="15.2" width="7.6" height="7.6" class="hp1"/>
+          <rect x="53.2" y="15.2" width="7.6" height="7.6" class="hn3"/>
+          <rect x="60.8" y="15.2" width="7.6" height="7.6" class="h0"/>
+          <rect x="68.4" y="15.2" width="7.6" height="7.6" class="hp2"/>
+          <rect x="76.0" y="15.2" width="7.6" height="7.6" class="hn1"/>
+
+          <rect x="0.0" y="22.8" width="7.6" height="7.6" class="hp1"/>
+          <rect x="7.6" y="22.8" width="7.6" height="7.6" class="hp2"/>
+          <rect x="15.2" y="22.8" width="7.6" height="7.6" class="hn2"/>
+          <rect x="22.8" y="22.8" width="7.6" height="7.6" class="hp3"/>
+          <rect x="30.4" y="22.8" width="7.6" height="7.6" class="hp1"/>
+          <rect x="38.0" y="22.8" width="7.6" height="7.6" class="hn3"/>
+          <rect x="45.6" y="22.8" width="7.6" height="7.6" class="hp2"/>
+          <rect x="53.2" y="22.8" width="7.6" height="7.6" class="h0"/>
+          <rect x="60.8" y="22.8" width="7.6" height="7.6" class="hn2"/>
+          <rect x="68.4" y="22.8" width="7.6" height="7.6" class="hp1"/>
+          <rect x="76.0" y="22.8" width="7.6" height="7.6" class="hn3"/>
+
+          <rect x="0.0" y="30.4" width="7.6" height="7.6" class="h0"/>
+          <rect x="7.6" y="30.4" width="7.6" height="7.6" class="hn2"/>
+          <rect x="15.2" y="30.4" width="7.6" height="7.6" class="hp2"/>
+          <rect x="22.8" y="30.4" width="7.6" height="7.6" class="hp1"/>
+          <rect x="30.4" y="30.4" width="7.6" height="7.6" class="hp3"/>
+          <rect x="38.0" y="30.4" width="7.6" height="7.6" class="hn2"/>
+          <rect x="45.6" y="30.4" width="7.6" height="7.6" class="hp1"/>
+          <rect x="53.2" y="30.4" width="7.6" height="7.6" class="hp2"/>
+          <rect x="60.8" y="30.4" width="7.6" height="7.6" class="hn3"/>
+          <rect x="68.4" y="30.4" width="7.6" height="7.6" class="h0"/>
+          <rect x="76.0" y="30.4" width="7.6" height="7.6" class="hp2"/>
+
+          <rect x="0.0" y="38.0" width="7.6" height="7.6" class="hp2"/>
+          <rect x="7.6" y="38.0" width="7.6" height="7.6" class="hp1"/>
+          <rect x="15.2" y="38.0" width="7.6" height="7.6" class="hn1"/>
+          <rect x="22.8" y="38.0" width="7.6" height="7.6" class="hn3"/>
+          <rect x="30.4" y="38.0" width="7.6" height="7.6" class="hn2"/>
+          <rect x="38.0" y="38.0" width="7.6" height="7.6" class="hp3"/>
+          <rect x="45.6" y="38.0" width="7.6" height="7.6" class="hn1"/>
+          <rect x="53.2" y="38.0" width="7.6" height="7.6" class="hp2"/>
+          <rect x="60.8" y="38.0" width="7.6" height="7.6" class="hp1"/>
+          <rect x="68.4" y="38.0" width="7.6" height="7.6" class="hn2"/>
+          <rect x="76.0" y="38.0" width="7.6" height="7.6" class="hp1"/>
+
+          <rect x="0.0" y="45.6" width="7.6" height="7.6" class="hn3"/>
+          <rect x="7.6" y="45.6" width="7.6" height="7.6" class="h0"/>
+          <rect x="15.2" y="45.6" width="7.6" height="7.6" class="hp1"/>
+          <rect x="22.8" y="45.6" width="7.6" height="7.6" class="hp2"/>
+          <rect x="30.4" y="45.6" width="7.6" height="7.6" class="hp1"/>
+          <rect x="38.0" y="45.6" width="7.6" height="7.6" class="hn1"/>
+          <rect x="45.6" y="45.6" width="7.6" height="7.6" class="hp3"/>
+          <rect x="53.2" y="45.6" width="7.6" height="7.6" class="hn2"/>
+          <rect x="60.8" y="45.6" width="7.6" height="7.6" class="hp2"/>
+          <rect x="68.4" y="45.6" width="7.6" height="7.6" class="hn1"/>
+          <rect x="76.0" y="45.6" width="7.6" height="7.6" class="hn2"/>
+
+          <rect x="0.0" y="53.2" width="7.6" height="7.6" class="hp2"/>
+          <rect x="7.6" y="53.2" width="7.6" height="7.6" class="hn2"/>
+          <rect x="15.2" y="53.2" width="7.6" height="7.6" class="hn3"/>
+          <rect x="22.8" y="53.2" width="7.6" height="7.6" class="h0"/>
+          <rect x="30.4" y="53.2" width="7.6" height="7.6" class="hp2"/>
+          <rect x="38.0" y="53.2" width="7.6" height="7.6" class="hp2"/>
+          <rect x="45.6" y="53.2" width="7.6" height="7.6" class="hn2"/>
+          <rect x="53.2" y="53.2" width="7.6" height="7.6" class="hp3"/>
+          <rect x="60.8" y="53.2" width="7.6" height="7.6" class="hn1"/>
+          <rect x="68.4" y="53.2" width="7.6" height="7.6" class="hp2"/>
+          <rect x="76.0" y="53.2" width="7.6" height="7.6" class="h0"/>
+
+          <rect x="0.0" y="60.8" width="7.6" height="7.6" class="hn1"/>
+          <rect x="7.6" y="60.8" width="7.6" height="7.6" class="hp2"/>
+          <rect x="15.2" y="60.8" width="7.6" height="7.6" class="h0"/>
+          <rect x="22.8" y="60.8" width="7.6" height="7.6" class="hn2"/>
+          <rect x="30.4" y="60.8" width="7.6" height="7.6" class="hn3"/>
+          <rect x="38.0" y="60.8" width="7.6" height="7.6" class="hp1"/>
+          <rect x="45.6" y="60.8" width="7.6" height="7.6" class="hp2"/>
+          <rect x="53.2" y="60.8" width="7.6" height="7.6" class="hn1"/>
+          <rect x="60.8" y="60.8" width="7.6" height="7.6" class="hp3"/>
+          <rect x="68.4" y="60.8" width="7.6" height="7.6" class="hn2"/>
+          <rect x="76.0" y="60.8" width="7.6" height="7.6" class="hp1"/>
+
+          <rect x="0.0" y="68.4" width="7.6" height="7.6" class="hp1"/>
+          <rect x="7.6" y="68.4" width="7.6" height="7.6" class="hn3"/>
+          <rect x="15.2" y="68.4" width="7.6" height="7.6" class="hp2"/>
+          <rect x="22.8" y="68.4" width="7.6" height="7.6" class="hp1"/>
+          <rect x="30.4" y="68.4" width="7.6" height="7.6" class="h0"/>
+          <rect x="38.0" y="68.4" width="7.6" height="7.6" class="hn2"/>
+          <rect x="45.6" y="68.4" width="7.6" height="7.6" class="hn1"/>
+          <rect x="53.2" y="68.4" width="7.6" height="7.6" class="hp2"/>
+          <rect x="60.8" y="68.4" width="7.6" height="7.6" class="hn2"/>
+          <rect x="68.4" y="68.4" width="7.6" height="7.6" class="hp3"/>
+          <rect x="76.0" y="68.4" width="7.6" height="7.6" class="hn3"/>
+
+          <rect x="0.0" y="76.0" width="7.6" height="7.6" class="hn2"/>
+          <rect x="7.6" y="76.0" width="7.6" height="7.6" class="hp1"/>
+          <rect x="15.2" y="76.0" width="7.6" height="7.6" class="hn1"/>
+          <rect x="22.8" y="76.0" width="7.6" height="7.6" class="hn3"/>
+          <rect x="30.4" y="76.0" width="7.6" height="7.6" class="hp2"/>
+          <rect x="38.0" y="76.0" width="7.6" height="7.6" class="hp1"/>
+          <rect x="45.6" y="76.0" width="7.6" height="7.6" class="hn2"/>
+          <rect x="53.2" y="76.0" width="7.6" height="7.6" class="h0"/>
+          <rect x="60.8" y="76.0" width="7.6" height="7.6" class="hp1"/>
+          <rect x="68.4" y="76.0" width="7.6" height="7.6" class="hn3"/>
+          <rect x="76.0" y="76.0" width="7.6" height="7.6" class="hp3"/>
+
+          <rect x="0" y="0" width="83.6" height="83.6" fill="none" stroke="#666" stroke-width="0.6"/>
+          <line x1="-2" y1="11" x2="0" y2="11" stroke="#666" stroke-width="0.6"/>
+          <line x1="-2" y1="34" x2="0" y2="34" stroke="#666" stroke-width="0.6"/>
+          <line x1="-2" y1="57" x2="0" y2="57" stroke="#666" stroke-width="0.6"/>
+          <line x1="-2" y1="79" x2="0" y2="79" stroke="#666" stroke-width="0.6"/>
+          <line x1="11" y1="83.6" x2="11" y2="86" stroke="#666" stroke-width="0.6"/>
+          <line x1="34" y1="83.6" x2="34" y2="86" stroke="#666" stroke-width="0.6"/>
+          <line x1="57" y1="83.6" x2="57" y2="86" stroke="#666" stroke-width="0.6"/>
+          <line x1="79" y1="83.6" x2="79" y2="86" stroke="#666" stroke-width="0.6"/>
+        </g>
+        <rect x="96" y="5" width="6.5" height="83.6" fill="url(#divGrad2)" stroke="#666" stroke-width="0.5"/>
+        <text x="120" y="16" class="cb-lbl" text-anchor="middle">+1</text>
+        <text x="120" y="52" class="cb-lbl" text-anchor="middle">0</text>
+        <text x="120" y="88" class="cb-lbl" text-anchor="middle">−1</text>
+      </svg>
+    </div>
+  </div>
+
+  <!-- Global Routed Connectors, Plus Sign & Curved Ribbon Arrow Overlay SVG -->
+  <svg class="overlay-svg" viewBox="0 0 800 624" xmlns="http://www.w3.org/2000/svg">
+    <defs>
+      <marker id="arrBlue" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
+        <path d="M 1 1.5 L 8.5 5 L 1 8.5 z" fill="var(--c1)"/>
+      </marker>
+    </defs>
+
+    <!-- Blue dispatch connector from bottom center of (S,G) box (x=312, y=237) -->
+    <circle cx="312" cy="237" r="2.8" fill="var(--c1)"/>
+    <!-- Vertical drop across bottom red dashed line to rail at y=271 -->
+    <line x1="312" y1="237" x2="312" y2="271" stroke="var(--c1)" stroke-width="1.6"/>
+    <!-- Horizontal rail under '趋近上限阈值' to right branch above '求解帕累托最优解' (x=514) -->
+    <polyline points="312,271 514,271 514,299" fill="none" stroke="var(--c1)" stroke-width="1.6"/>
+    <!-- Downward branch running just right of Zone 3A (x=335), then turning LEFT into right edge of '支出规划方案' (x=304, y=364) -->
+    <polyline points="335,271 335,364 305,364" fill="none" stroke="var(--c1)" stroke-width="1.6" marker-end="url(#arrBlue)"/>
+
+    <!-- Large Thin-Stroke Indigo-Purple '+' Sign between Zone 3A & Zone 3B -->
+    <g stroke="var(--c5)" stroke-width="2.6" stroke-linecap="butt">
+      <line x1="364" y1="348" x2="364" y2="380"/>
+      <line x1="348" y1="364" x2="380" y2="364"/>
+    </g>
+
+    <!-- Tapered Borderless Curved Orange Ribbon Arrow (right side of Zone 2 -> down-left onto Zone 3B) -->
+    <path d="M 744 176 C 765 198 770 229 756 260 L 767 263 L 743 278 L 737 251 L 746 254 C 756 227 754 201 741 179 Z" fill="var(--c3)"/>
+
+    <!-- Dual Black Orthogonal Brackets from Zone 3 inner boxes into Zone 4 Orange Banner -->
+    <!-- Left bracket: from bottom center of '支出规划方案' (x=241, y=405) -->
+    <circle cx="241" cy="405" r="2.8" fill="var(--ink-primary)"/>
+    <polyline points="241,405 241,416 346,416 346,434" fill="none" stroke="var(--ink-primary)" stroke-width="1.25"/>
+
+    <!-- Right bracket: from bottom center of variable box (x=434, y=403) -->
+    <circle cx="434" cy="403" r="2.8" fill="var(--ink-primary)"/>
+    <polyline points="434,403 434,416 368,416 368,434" fill="none" stroke="var(--ink-primary)" stroke-width="1.25"/>
+  </svg>
+</div>
+</body>
+</html>

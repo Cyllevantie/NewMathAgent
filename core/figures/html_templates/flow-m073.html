@@ -1,0 +1,353 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>flow-m073 多因素驱动的系统适应性层次评价与反馈框架</title>
+<style>
+  :root {
+    --canvas-bg: #ffffff;
+    --ink-primary: #1a1a1a;
+    --ink-secondary: #4a4a4a;
+    --ink-muted: #767676;
+    --grid-line: #e2e2e2;
+
+    /* c1: Hero orange, peach feedback wires & right branch, rust-brown standalone labels */
+    --c1: #f88447;
+    --c1-soft: #f6c3a0;
+    --c1-tint: #f4b183;
+    --c1-ink: #c55a11;
+
+    /* c2: Golden yellow top metrics, deep amber evaluation hub, AHP dashed band */
+    --c2: #f5c52b;
+    --c2-soft: #fffbf1;
+    --c2-tint: #e6af00;
+    --c2-ink: #b88f14;
+
+    /* c3: Leaf green criterion & drought boxes, climate sub-zone & green block arrows */
+    --c3: #b0d18b;
+    --c3-soft: #edf5e8;
+    --c3-tint: #c6e1ad;
+    --c3-ink: #5d8643;
+
+    /* c4: Warm tan criterion boxes, blush bottom-right boxes, taupe arrows & V-lines */
+    --c4: #dbb191;
+    --c4-soft: #e6c8b2;
+    --c4-tint: #d5b29b;
+    --c4-ink: #d9a898;
+
+    /* c5: Olive-yellow environment branch & curved AHP block arrow */
+    --c5: #dfdd91;
+    --c5-soft: #f6f5df;
+    --c5-tint: #edc7a1;
+    --c5-ink: #c8c56b;
+
+    /* c6: Muted sage green bottom-left & climate factor boxes */
+    --c6: #abbe9e;
+    --c6-soft: #eef3ea;
+    --c6-tint: #c8d6be;
+    --c6-ink: #6d8260;
+  }
+
+  * {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+  }
+
+  body {
+    margin: 0;
+    padding: 0;
+    background: var(--canvas-bg);
+    font-family: "Times New Roman", "Noto Serif SC", "Source Han Serif SC", "STSong", "SimSun", Georgia, serif;
+    color: var(--ink-primary);
+    -webkit-font-smoothing: antialiased;
+  }
+
+  .fig {
+    position: relative;
+    width: 800px;
+    height: 540px;
+    background: var(--canvas-bg);
+    overflow: hidden;
+    box-sizing: border-box;
+  }
+
+  /* Underlay SVG for crisp PowerPoint long-dash grouping rectangles */
+  .zones {
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 800px;
+    height: 540px;
+    pointer-events: none;
+    z-index: 1;
+  }
+
+  /* Full-canvas SVG connector, glow & block-arrow layer */
+  .wires {
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 800px;
+    height: 540px;
+    pointer-events: none;
+    z-index: 3;
+  }
+
+  /* Shared flat borderless solid-fill box styling */
+  .box {
+    position: absolute;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    color: #ffffff;
+    font-weight: 700;
+    line-height: 1.24;
+    border: none;
+    z-index: 4;
+    padding: 2px 6px;
+  }
+
+  /* Standalone rust-brown bold serif labels (no pill/card wrapper) */
+  .text-label {
+    position: absolute;
+    z-index: 5;
+    color: var(--c1-ink);
+    font-weight: 700;
+    text-align: center;
+    line-height: 1.2;
+  }
+
+  .top-method {
+    font-size: 14.5px;
+    letter-spacing: 0.1px;
+  }
+
+  .diff-eq-label {
+    font-size: 15.5px;
+    letter-spacing: 0.2px;
+  }
+
+  .grey-pred-label {
+    font-size: 14.5px;
+    background: var(--c2-soft);
+    padding: 0 5px;
+    line-height: 1.15;
+  }
+
+  .ahp-title-main {
+    font-size: 18.5px;
+    line-height: 1.16;
+    letter-spacing: 0.3px;
+  }
+
+  .ahp-title-sub {
+    font-size: 15px;
+    line-height: 1.26;
+  }
+
+  /* Specific node color fills & subtle rounded corners matching original */
+  .box-top-gold {
+    background: var(--c2);
+    border-radius: 5px;
+    font-size: 15px;
+  }
+
+  .box-eval {
+    background: var(--c2-tint);
+    border-radius: 5px;
+    font-size: 15px;
+    letter-spacing: 0.4px;
+  }
+
+  .box-hero {
+    background: var(--c1);
+    border-radius: 8px;
+    font-size: 16px;
+    line-height: 1.32;
+    letter-spacing: 0.3px;
+    z-index: 5;
+  }
+
+  .box-branch-env {
+    background: var(--c5);
+    border-radius: 5px;
+    font-size: 15px;
+  }
+
+  .box-branch-int {
+    background: var(--c1-tint);
+    border-radius: 5px;
+    font-size: 15px;
+    line-height: 1.28;
+  }
+
+  .box-crit-green {
+    background: var(--c3);
+    border-radius: 5px;
+    font-size: 14.5px;
+  }
+
+  .box-crit-tan {
+    background: var(--c4);
+    border-radius: 5px;
+    font-size: 14.5px;
+  }
+
+  .box-sage {
+    background: var(--c6);
+    border-radius: 5px;
+    font-size: 14.5px;
+    line-height: 1.24;
+  }
+
+  .box-drought {
+    background: var(--c3);
+    border-radius: 5px;
+    font-size: 14.5px;
+    line-height: 1.24;
+  }
+
+  .box-blush {
+    background: var(--c4-soft);
+    border-radius: 5px;
+    font-size: 14.5px;
+    line-height: 1.24;
+  }
+</style>
+</head>
+<body>
+<div class="fig">
+
+  <!-- Background Dashed Containers (Sharp 0px corners, crisp PowerPoint long dashes) -->
+  <svg class="zones" viewBox="0 0 800 540" xmlns="http://www.w3.org/2000/svg">
+    <rect x="14" y="306" width="664" height="68" fill="var(--c2-soft)" stroke="var(--c2-ink)" stroke-width="1.6" stroke-dasharray="7 4" />
+    <rect x="172" y="383" width="204" height="60" fill="var(--c3-soft)" stroke="var(--c3-ink)" stroke-width="1.5" stroke-dasharray="6 3.5" />
+  </svg>
+
+  <!-- Vector Glow, Connecting Lines & Solid PowerPoint Block Arrows -->
+  <svg class="wires" viewBox="0 0 800 540" xmlns="http://www.w3.org/2000/svg">
+    <defs>
+      <filter id="hero-glow" x="-30%" y="-50%" width="160%" height="200%">
+        <feGaussianBlur stdDeviation="9" />
+      </filter>
+      <marker id="arr-fb" markerUnits="userSpaceOnUse" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto">
+        <path d="M0.5,1.2 L7.5,4 L0.5,6.8 Z" fill="var(--c1-soft)" />
+      </marker>
+    </defs>
+
+    <!-- Soft orange outer glow halo behind Hero box -->
+    <rect x="246" y="137" width="192" height="58" rx="8" fill="var(--c1)" opacity="0.54" filter="url(#hero-glow)" />
+
+    <!-- 1. Top thin golden lines converging into Evaluation (no arrowheads, exact original) -->
+    <line x1="268" y1="70" x2="342" y2="86" stroke="var(--c2)" stroke-width="1.35" />
+    <line x1="413" y1="70" x2="342" y2="86" stroke="var(--c2)" stroke-width="1.35" />
+
+    <!-- 2. Thick taupe block arrow DOWN: Evaluation -> Hero -->
+    <polygon points="338,118 346,118 346,127 350.5,127 342,135 333.5,127 338,127" fill="var(--c4-tint)" />
+
+    <!-- 3. Thick taupe block arrow UP: Differential equation model -> Hero -->
+    <polygon points="338,219 346,219 346,208 350.5,208 342,200 333.5,208 338,208" fill="var(--c4-tint)" />
+
+    <!-- 4. Symmetrical SHARP 90-degree peach feedback loops: DiffEq -> Top Yellow Boxes -->
+    <path d="M266,232 L172,232 L172,53 L208,53"
+          stroke="var(--c1-soft)" stroke-width="1.75" fill="none" stroke-linejoin="miter" marker-end="url(#arr-fb)" />
+    <path d="M418,232 L512,232 L512,53 L480,53"
+          stroke="var(--c1-soft)" stroke-width="1.75" fill="none" stroke-linejoin="miter" marker-end="url(#arr-fb)" />
+
+    <!-- 5. Inverted-V thin dusty-terracotta lines (no arrowheads): DiffEq -> Dual Branches -->
+    <line x1="342" y1="246" x2="288" y2="279" stroke="var(--c4-ink)" stroke-width="1.5" />
+    <line x1="342" y1="246" x2="396" y2="279" stroke="var(--c4-ink)" stroke-width="1.5" />
+
+    <!-- 6. Thin branch-to-criterion lines (no arrowheads, exact original) -->
+    <!-- Left Env branch (bottom-center 196,295) -> Col 1 (102,335) & Col 2 (274,335) -->
+    <line x1="196" y1="295" x2="102" y2="335" stroke="var(--c5-ink)" stroke-width="1.35" />
+    <line x1="196" y1="295" x2="274" y2="335" stroke="var(--c5-ink)" stroke-width="1.35" />
+    <!-- Right Intersp branch (bottom-center 492,301) -> Col 3 (434,335) & Col 4 (576,335) -->
+    <line x1="492" y1="301" x2="434" y2="335" stroke="var(--c1-tint)" stroke-width="1.35" />
+    <line x1="492" y1="301" x2="576" y2="335" stroke="var(--c1-tint)" stroke-width="1.35" />
+
+    <!-- 7. Col 1 thick light-green block arrow UP: Habitat -> Others -->
+    <polygon points="98.8,396 105.2,396 105.2,376 110,376 102,367 94,376 98.8,376" fill="var(--c3-tint)" />
+
+    <!-- 8. Col 2 angled thick light-green block arrows UP: Temp & Precip -> Soil moisture -->
+    <g transform="translate(247,382) rotate(44)">
+      <polygon points="-3.3,17 3.3,17 3.3,-7 7.8,-7 0,-16 -7.8,-7 -3.3,-7" fill="var(--c3-tint)" />
+    </g>
+    <g transform="translate(301,382) rotate(-44)">
+      <polygon points="-3.3,17 3.3,17 3.3,-7 7.8,-7 0,-16 -7.8,-7 -3.3,-7" fill="var(--c3-tint)" />
+    </g>
+
+    <!-- 9. Col 2 thick light-green block arrow DOWN: Climate box -> Drought frequency -->
+    <polygon points="269.5,434 278.5,434 278.5,457 284,457 274,467 264,457 269.5,457" fill="var(--c3-tint)" />
+
+    <!-- 10. Col 3 & Col 4 angled thick taupe block arrows converging UP into Types of species -->
+    <g transform="translate(546,383) rotate(45)">
+      <polygon points="-3.6,16 3.6,16 3.6,-6 8.2,-6 0,-16 -8.2,-6 -3.6,-6" fill="var(--c4-tint)" />
+    </g>
+    <g transform="translate(606,383) rotate(-45)">
+      <polygon points="-3.6,16 3.6,16 3.6,-6 8.2,-6 0,-16 -8.2,-6 -3.6,-6" fill="var(--c4-tint)" />
+    </g>
+
+    <!-- 11. Wide curved-up PowerPoint block arrow: AHP dashed band -> AHP right label -->
+    <path d="M652,356 L699,356 C718,356 729,344 729,325 L729,317 L738,317 L724,298 L710,317 L719,317 L719,325 C719,338 711,346 699,346 L652,346 Z"
+          fill="var(--c5-tint)" />
+  </svg>
+
+  <!-- Layer 1: Top Standalone Rust-Brown Method Labels -->
+  <div class="text-label top-method" style="left: 174px; top: 14px; width: 184px;" data-edit="1">Shannon-Wiener 指数</div>
+  <div class="text-label top-method" style="left: 348px; top: 14px; width: 188px; text-align: left;" data-edit="1">M·Godron 稳定性检验法</div>
+
+  <!-- Layer 2: Top Golden Metric Boxes -->
+  <div class="box box-top-gold" style="left: 210px; top: 36px; width: 116px; height: 34px;" data-edit="1">物种多样性</div>
+  <div class="box box-top-gold" style="left: 348px; top: 36px; width: 130px; height: 34px;" data-edit="1">群落稳定性</div>
+
+  <!-- Layer 3: Evaluation Hub -->
+  <div class="box box-eval" style="left: 288px; top: 86px; width: 108px; height: 31px;" data-edit="1">综合评价</div>
+
+  <!-- Layer 4: Central Hero Orange Box (2-line single concept, soft outer glow) -->
+  <div class="box box-hero" style="left: 246px; top: 137px; width: 192px; height: 58px;" data-edit="1">生态群落对极端扰动的<br>长期适应性评估</div>
+
+  <!-- Layer 5: Standalone Differential Equation Label (plain text, NO pill box) -->
+  <div class="text-label diff-eq-label" style="left: 252px; top: 223px; width: 180px;" data-edit="1">耦合微分方程模型</div>
+
+  <!-- Layer 6: Dual Primary Driver Branches -->
+  <div class="box box-branch-env" style="left: 104px; top: 263px; width: 184px; height: 32px;" data-edit="1">外部环境驱动效应</div>
+  <div class="box box-branch-int" style="left: 396px; top: 255px; width: 192px; height: 46px;" data-edit="1">内部主体<br>种间交互效应</div>
+
+  <!-- Standalone Grey Prediction Label inside top of AHP Dashed Band -->
+  <div class="text-label grey-pred-label" style="left: 382px; top: 311px; width: 104px;" data-edit="1">灰色预测模型</div>
+
+  <!-- Standalone Right AHP Label (no box, no bars; larger AHP: heading matching original) -->
+  <div class="text-label" style="left: 656px; top: 250px; width: 136px;">
+    <div class="ahp-title-main" data-edit="1">AHP:</div>
+    <div class="ahp-title-sub" data-edit="1">层次分析法</div>
+  </div>
+
+  <!-- Layer 7: 4 Criterion Boxes inside AHP Dashed Band -->
+  <div class="box box-crit-green" style="left: 48px; top: 335px; width: 108px; height: 30px;" data-edit="1">其他扰动因子</div>
+  <div class="box box-crit-green" style="left: 220px; top: 335px; width: 108px; height: 30px;" data-edit="1">关键水分状态</div>
+  <div class="box box-crit-tan" style="left: 376px; top: 335px; width: 116px; height: 30px;" data-edit="1">种群规模数量</div>
+  <div class="box box-crit-tan" style="left: 520px; top: 335px; width: 112px; height: 30px;" data-edit="1">种群结构类型</div>
+
+  <!-- Layer 8: Bottom Col 1 (3 stacked sage-green boxes) -->
+  <div class="box box-sage" style="left: 38px; top: 398px; width: 128px; height: 31px;" data-edit="1">栖息地缩减</div>
+  <div class="box box-sage" style="left: 38px; top: 437px; width: 128px; height: 46px;" data-edit="1">环境污染与<br>生态负荷</div>
+  <div class="box box-sage" style="left: 38px; top: 491px; width: 128px; height: 31px;" data-edit="1">气候变暖趋势</div>
+
+  <!-- Layer 8: Bottom Col 2 (Climate dashed sub-box + Drought frequency) -->
+  <div class="box box-sage" style="left: 180px; top: 398px; width: 88px; height: 31px;" data-edit="1">温度变化</div>
+  <div class="box box-sage" style="left: 280px; top: 398px; width: 88px; height: 31px;" data-edit="1">降水分布</div>
+  <div class="box box-drought" style="left: 204px; top: 469px; width: 140px; height: 44px;" data-edit="1">极端干旱频次<br>与扰动强度</div>
+
+  <!-- Layer 8: Bottom Col 3 & Col 4 (2 pairs converging into Types of species) -->
+  <div class="box box-blush" style="left: 444px; top: 398px; width: 126px; height: 39px;" data-edit="1">耐逆型群体</div>
+  <div class="box box-blush" style="left: 444px; top: 446px; width: 126px; height: 42px;" data-edit="1">非耐逆型<br>敏感群体</div>
+
+  <div class="box box-blush" style="left: 586px; top: 398px; width: 118px; height: 39px;" data-edit="1">种间竞争<br>抑制关系</div>
+  <div class="box box-blush" style="left: 586px; top: 446px; width: 118px; height: 42px;" data-edit="1">种间互利<br>协同关系</div>
+
+</div>
+</body>
+</html>

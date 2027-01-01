@@ -1,0 +1,41 @@
+{
+  "schema_version": 1,
+  "claims": [
+    {
+      "claim_id": "claim_q1_cost",
+      "importance": "supporting",
+      "metric_ids": ["q1_objective_cny"],
+      "statement": "静态环境下统一口径总配送成本的可复行上界"
+    },
+    {
+      "claim_id": "claim_q1_emission",
+      "importance": "supporting",
+      "metric_ids": ["q1_carbon_kg"],
+      "statement": "静态方案按分时段能耗折算的总碳排放"
+    },
+    {
+      "claim_id": "claim_q1_fleet",
+      "importance": "supporting",
+      "metric_ids": ["q1_vehicles"],
+      "statement": "静态方案启用的车辆总数"
+    },
+    {
+      "claim_id": "claim_q2_policy_cost",
+      "importance": "supporting",
+      "metric_ids": ["q2_objective_cny", "q2_delta_cost_cny"],
+      "statement": "绿色区禁行后总成本上升且可行域为静态问题子集"
+    },
+    {
+      "claim_id": "claim_q2_policy_carbon",
+      "importance": "supporting",
+      "metric_ids": ["q2_delta_carbon_kg"],
+      "statement": "绿色区禁行后碳排放变化方向由数值结果确定"
+    },
+    {
+      "claim_id": "claim_q3_response",
+      "importance": "supporting",
+      "metric_ids": ["q3_total_saving_cny", "q3_completion_rate"],
+      "statement": "四类动态事件滚动重规划的相对节约与服务完成率"
+    }
+  ]
+}

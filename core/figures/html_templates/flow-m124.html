@@ -1,0 +1,513 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>三阶段研究路线与多模块建模流程图</title>
+<style>
+  :root {
+    --canvas-bg: #ffffff;
+    --ink-primary: #182332;
+    --ink-secondary: #3c4652;
+    --ink-muted: #5a6573;
+    --grid-line: #d8dee6;
+
+    /* c1: 深钢蓝 — Part II 框线、箭头与栅格方块 */
+    --c1: #274870;
+    --c1-soft: #f2f5fa;
+    --c1-tint: #dce5f2;
+    --c1-ink: #17283d;
+
+    /* c2: 暖陶橙 — Part I 数据准备框线、箭头与文字 */
+    --c2: #e28049;
+    --c2-soft: #fdf6f1;
+    --c2-tint: #fae5d6;
+    --c2-ink: #c97240;
+
+    /* c3: 绛褐红 — Part I / II / III 顶栏标题框 */
+    --c3: #784852;
+    --c3-soft: #faf3f4;
+    --c3-tint: #f1dfe3;
+    --c3-ink: #643c44;
+
+    /* c4: 深钢蓝（Part II 中列，原生配色与 c1 一致） */
+    --c4: #294970;
+    --c4-soft: #f2f6fa;
+    --c4-tint: #dde6f2;
+    --c4-ink: #17283d;
+
+    /* c5: 鼠尾草浅橄榄绿 — Part III 结果分析框线、箭头与文字 */
+    --c5: #a2c36f;
+    --c5-soft: #f5f9ef;
+    --c5-tint: #e4f0d4;
+    --c5-ink: #84a354;
+
+    /* c6: 深钢蓝（Part II 右列，原生配色与 c1 一致） */
+    --c6: #2a476d;
+    --c6-soft: #f2f5fa;
+    --c6-tint: #dde5f1;
+    --c6-ink: #17283d;
+  }
+
+  * {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+  }
+
+  body {
+    background: #ffffff;
+    display: flex;
+    justify-content: center;
+    align-items: flex-start;
+    padding: 0;
+    font-family: "Times New Roman", "Noto Serif SC", "Source Han Serif SC", "STSong", "SimSun", Georgia, serif;
+    color: var(--ink-primary);
+  }
+
+  .fig {
+    position: relative;
+    width: 840px;
+    height: 356px;
+    background: var(--canvas-bg);
+    overflow: hidden;
+  }
+
+  /* ── 通用尖角线框节点 ── */
+  .box {
+    position: absolute;
+    background: var(--canvas-bg);
+    border-radius: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+  }
+
+  /* ── 三阶段总标题栏（绛红线框、白底、衬线字） ── */
+  .banner {
+    border: 1.25px solid var(--c3);
+    color: var(--c3-ink);
+    font-size: 16px;
+    font-weight: 400;
+    letter-spacing: 0.2px;
+    line-height: 1.2;
+  }
+
+  /* ── Part I 橙色系模块 ── */
+  .p1-box {
+    border: 1.25px solid var(--c2);
+    color: var(--c2-ink);
+    font-size: 15.2px;
+    font-weight: 400;
+    line-height: 1.32;
+  }
+
+  .p1-left-card {
+    padding: 8px 5px;
+    justify-content: center;
+    gap: 2px;
+  }
+
+  .math-d {
+    font-family: "Times New Roman", Georgia, serif;
+    font-style: italic;
+    font-size: 21px;
+    line-height: 1.1;
+    color: var(--ink-primary);
+    margin: 2px 0;
+  }
+
+  .p1-right-card {
+    padding: 10px 2px 7px;
+    justify-content: flex-start;
+  }
+
+  .p1-right-title {
+    font-size: 15.2px;
+    line-height: 1.24;
+    color: var(--c2-ink);
+    margin-bottom: 10px;
+  }
+
+  .drone-row {
+    width: 100%;
+    display: flex;
+    align-items: center;
+    justify-content: flex-start;
+    padding: 0 2px;
+    gap: 2px;
+  }
+
+  .drone-row + .drone-row {
+    margin-top: 10px;
+  }
+
+  .drone-svg {
+    flex-shrink: 0;
+    display: block;
+  }
+
+  .drone-text-top {
+    font-size: 15px;
+    line-height: 1.18;
+    color: var(--ink-primary);
+    font-weight: 400;
+    text-align: center;
+    flex: 1;
+    white-space: nowrap;
+  }
+
+  .drone-text-bot {
+    font-size: 15px;
+    line-height: 1.18;
+    color: var(--c1-ink);
+    font-weight: 700;
+    text-align: center;
+    flex: 1;
+    white-space: nowrap;
+  }
+
+  /* ── Part II 三列深钢蓝系模块 ── */
+  .p2-col1 {
+    border: 1.25px solid var(--c1);
+    color: var(--c1-ink);
+    font-size: 15.5px;
+    font-weight: 400;
+    line-height: 1.28;
+  }
+
+  .p2-col2 {
+    border: 1.25px solid var(--c4);
+    color: var(--c4-ink);
+    font-size: 15.5px;
+    font-weight: 400;
+    line-height: 1.28;
+  }
+
+  .p2-col3 {
+    border: 1.25px solid var(--c6);
+    color: var(--c6-ink);
+    font-size: 15.5px;
+    font-weight: 400;
+    line-height: 1.28;
+  }
+
+  .raster-row {
+    flex-direction: row;
+    gap: 7px;
+    padding: 0 6px;
+  }
+
+  .p2-list-box {
+    align-items: flex-start;
+    text-align: left;
+    padding: 4px 6px 4px 9px;
+    gap: 3px;
+  }
+
+  .p2-list-item {
+    font-size: 15.2px;
+    line-height: 1.24;
+    color: var(--c1-ink);
+  }
+
+  /* ── 泊松分布标准学术公式区 ── */
+  .poisson-box {
+    padding: 2px 3px 6px;
+    gap: 3px;
+  }
+
+  .poisson-title {
+    font-size: 15.2px;
+    line-height: 1.22;
+    color: var(--c4-ink);
+  }
+
+  .poisson-eq {
+    font-size: 15.2px;
+    color: var(--ink-primary);
+    line-height: 1.1;
+    white-space: nowrap;
+  }
+
+  .poisson-eq .katex {
+    font-size: 1.01em;
+  }
+
+  /* ── 禁忌搜索公式行 ── */
+  .tabu-box {
+    padding: 5px 3px;
+    gap: 6px;
+  }
+
+  .tabu-eq {
+    font-size: 15.2px;
+    color: var(--ink-primary);
+    white-space: nowrap;
+    line-height: 1.15;
+  }
+
+  .tabu-eq .katex {
+    font-size: 1.01em;
+  }
+
+  .scene-box {
+    padding: 6px 8px;
+    gap: 4px;
+    align-items: center;
+  }
+
+  .scene-line {
+    font-size: 15.2px;
+    line-height: 1.28;
+    color: var(--c6-ink);
+  }
+
+  /* ── Part III 橄榄绿三箱横向流程 ── */
+  .p3-box {
+    border: 1.25px solid var(--c5);
+    color: var(--c5-ink);
+    font-size: 15.5px;
+    font-weight: 400;
+    line-height: 1.25;
+  }
+
+  .math-xi {
+    font-family: "Times New Roman", Georgia, serif;
+    font-style: normal;
+    font-size: 18px;
+    color: var(--ink-primary);
+    margin: 0 2px;
+  }
+
+  /* ── 矢量箭头覆盖层 ── */
+  .wires {
+    position: absolute;
+    inset: 0;
+    width: 840px;
+    height: 356px;
+    pointer-events: none;
+    overflow: visible;
+  }
+</style>
+</head>
+<body>
+<div class="fig">
+  <!-- ══════════ 全图连接箭头 SVG 层 ══════════ -->
+  <svg class="wires" viewBox="0 0 840 356" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+    <defs>
+      <marker id="arr-c2" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.2" markerHeight="6.2" orient="auto">
+        <polygon points="1,1.5 9.2,5 1,8.5" fill="var(--c2)"/>
+      </marker>
+      <marker id="arr-c1" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.2" markerHeight="6.2" orient="auto">
+        <polygon points="1,1.5 9.2,5 1,8.5" fill="var(--c1)"/>
+      </marker>
+      <marker id="arr-c4" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.2" markerHeight="6.2" orient="auto">
+        <polygon points="1,1.5 9.2,5 1,8.5" fill="var(--c4)"/>
+      </marker>
+      <marker id="arr-c6" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.2" markerHeight="6.2" orient="auto">
+        <polygon points="1,1.5 9.2,5 1,8.5" fill="var(--c6)"/>
+      </marker>
+      <marker id="arr-c5" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.2" markerHeight="6.2" orient="auto">
+        <polygon points="1,1.5 9.2,5 1,8.5" fill="var(--c5)"/>
+      </marker>
+    </defs>
+
+    <!-- Part I: 数据概览底部 T 型分叉箭头 -->
+    <line x1="150" y1="79" x2="150" y2="85" stroke="var(--c2)" stroke-width="1.35"/>
+    <line x1="78" y1="85" x2="222" y2="85" stroke="var(--c2)" stroke-width="1.35"/>
+    <line x1="78" y1="85" x2="78" y2="90.5" stroke="var(--c2)" stroke-width="1.35" marker-end="url(#arr-c2)"/>
+    <line x1="222" y1="85" x2="222" y2="90.5" stroke="var(--c2)" stroke-width="1.35" marker-end="url(#arr-c2)"/>
+
+    <!-- Part II 列 1 纵向箭头 -->
+    <line x1="399.5" y1="84" x2="399.5" y2="93.5" stroke="var(--c1)" stroke-width="1.35" marker-end="url(#arr-c1)"/>
+    <line x1="399.5" y1="182" x2="399.5" y2="190.5" stroke="var(--c1)" stroke-width="1.35" marker-end="url(#arr-c1)"/>
+
+    <!-- Part II 标志性跨列阶梯折线箭头：列 1 中框右侧 → 上折 → 列 2 顶框左侧 -->
+    <polyline points="493,138 501.5,138 501.5,67 509.5,67"
+              fill="none" stroke="var(--c1)" stroke-width="1.35" stroke-linejoin="miter" marker-end="url(#arr-c1)"/>
+
+    <!-- Part II 列 2 纵向箭头 -->
+    <line x1="594" y1="84" x2="594" y2="97.5" stroke="var(--c4)" stroke-width="1.35" marker-end="url(#arr-c4)"/>
+    <line x1="594" y1="187" x2="594" y2="196.5" stroke="var(--c4)" stroke-width="1.35" marker-end="url(#arr-c4)"/>
+
+    <!-- Part II 列 3 纵向箭头 -->
+    <line x1="760.5" y1="85" x2="760.5" y2="97.5" stroke="var(--c6)" stroke-width="1.35" marker-end="url(#arr-c6)"/>
+    <line x1="760.5" y1="170" x2="760.5" y2="181.5" stroke="var(--c6)" stroke-width="1.35" marker-end="url(#arr-c6)"/>
+
+    <!-- Part III 底部横向递进箭头 -->
+    <line x1="286" y1="324.5" x2="302.5" y2="324.5" stroke="var(--c5)" stroke-width="1.35" marker-end="url(#arr-c5)"/>
+    <line x1="555" y1="324.5" x2="568.5" y2="324.5" stroke="var(--c5)" stroke-width="1.35" marker-end="url(#arr-c5)"/>
+  </svg>
+
+  <!-- ══════════ 顶栏：Part I & Part II ══════════ -->
+  <div class="box banner" style="left:14px; top:10px; width:272px; height:29px;" data-edit="1">
+    Part I (模块 1): 数据准备
+  </div>
+
+  <div class="box banner" style="left:300px; top:10px; width:531px; height:29px;" data-edit="1">
+    Part II (模块 2–4): 模型构建
+  </div>
+
+  <!-- ══════════ Part I: 数据准备 ══════════ -->
+  <div class="box p1-box" style="left:14px; top:50px; width:272px; height:29px;" data-edit="1">
+    多源数据概览
+  </div>
+
+  <!-- Part I 左框：经纬度转换距离 d -->
+  <div class="box p1-box p1-left-card" style="left:14px; top:91px; width:128px; height:161px;">
+    <div data-edit="1">空间经纬度<br>坐标转换为<br>球面距离</div>
+    <div class="math-d" data-edit="1">d</div>
+    <div data-edit="1">(Haversine<br>测地线公式)</div>
+  </div>
+
+  <!-- Part I 右框：两类无人机特征描述（左图右文 1:1 复原） -->
+  <div class="box p1-box p1-right-card" style="left:158px; top:91px; width:128px; height:161px;">
+    <div class="p1-right-title" data-edit="1">两类无人机<br>特征描述</div>
+
+    <!-- 无人机 1：深灰工业巡检四旋翼 -->
+    <div class="drone-row">
+      <svg class="drone-svg" width="53" height="34" viewBox="0 0 66 44" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+        <!-- 顶部宽展旋翼桨叶 -->
+        <path d="M1 8.5 Q13 6.8 27 8.2 Q13 9.4 1 8.5 Z" fill="#3a3a3a"/>
+        <path d="M39 8.2 Q53 6.8 65 8.5 Q53 9.4 39 8.2 Z" fill="#3a3a3a"/>
+        <ellipse cx="14.5" cy="8.5" rx="11.5" ry="1.1" fill="#5e5e5e" opacity="0.65"/>
+        <ellipse cx="51.5" cy="8.5" rx="11.5" ry="1.1" fill="#5e5e5e" opacity="0.65"/>
+        <!-- 内侧副旋翼 -->
+        <path d="M10 11.2 L24 11.2 L22 12.6 L11 12.6 Z" fill="#555555"/>
+        <path d="M42 11.2 L56 11.2 L55 12.6 L44 12.6 Z" fill="#555555"/>
+        <!-- 电机座 -->
+        <rect x="12" y="7.5" width="4.2" height="5.5" rx="0.8" fill="#2b2b2b"/>
+        <rect x="49.8" y="7.5" width="4.2" height="5.5" rx="0.8" fill="#2b2b2b"/>
+        <!-- 机臂 -->
+        <path d="M13.5 12.2 L24 14.5 L24 17 L13.5 14.2 Z" fill="#464646"/>
+        <path d="M52.5 12.2 L42 14.5 L42 17 L52.5 14.2 Z" fill="#464646"/>
+        <!-- 中央机身外壳 -->
+        <path d="M22 11.5 L44 11.5 L46 16.5 L42 21.5 L24 21.5 L20 16.5 Z" fill="#4a4a4a"/>
+        <path d="M25 12.2 L41 12.2 L42.5 16 L23.5 16 Z" fill="#6b6b6b"/>
+        <rect x="28" y="16.5" width="10" height="3.2" rx="0.8" fill="#2d2d2d"/>
+        <!-- 中央云台与相机 -->
+        <rect x="30.5" y="21" width="5" height="3.5" fill="#3a3a3a"/>
+        <rect x="28.5" y="24.2" width="9" height="6.8" rx="1.5" fill="#2a2a2a"/>
+        <circle cx="33" cy="27.6" r="2.2" fill="#636363"/>
+        <circle cx="33" cy="27.6" r="1.1" fill="#1b1b1b"/>
+        <!-- 左右斜撑起落架 -->
+        <path d="M24 20.5 L19 39.5 L21.7 39.5 L26.8 21.5 Z" fill="#3c3c3c"/>
+        <path d="M42 20.5 L47 39.5 L44.3 39.5 L39.2 21.5 Z" fill="#3c3c3c"/>
+        <path d="M17 38.5 L23 38.5 L22.5 40.8 L16.7 40.8 Z" fill="#2a2a2a"/>
+        <path d="M43 38.5 L49 38.5 L49.3 40.8 L43.5 40.8 Z" fill="#2a2a2a"/>
+        <!-- 起落架副斜杆 -->
+        <line x1="22.5" y1="26" x2="28" y2="22" stroke="#525252" stroke-width="1.3"/>
+        <line x1="43.5" y1="26" x2="38" y2="22" stroke="#525252" stroke-width="1.3"/>
+      </svg>
+      <div class="drone-text-top" data-edit="1">SSA<br>巡检机</div>
+    </div>
+
+    <!-- 无人机 2：深靛蓝中继通信四旋翼 -->
+    <div class="drone-row">
+      <svg class="drone-svg" width="53" height="35" viewBox="0 0 64 44" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+        <!-- 上方流线双桨 -->
+        <path d="M2 8.2 Q11 5.5 23 7.5 Q12 9.2 2 8.2 Z" fill="var(--c1-ink)"/>
+        <path d="M41 7.5 Q53 5.5 62 8.2 Q52 9.2 41 7.5 Z" fill="var(--c1-ink)"/>
+        <!-- 电机柱 -->
+        <path d="M10.5 7.5 L15.5 7.5 L16.5 13 L9.5 13 Z" fill="var(--c1-ink)"/>
+        <path d="M48.5 7.5 L53.5 7.5 L54.5 13 L47.5 13 Z" fill="var(--c1-ink)"/>
+        <!-- 拱形一体机臂与穹顶机身 -->
+        <path d="M5 13.5 C12 12 20 8.5 32 8.5 C44 8.5 52 12 59 13.5 L57 18.5 C49 18 44 21 38 22.5 L26 22.5 C20 21 15 18 7 18.5 Z" fill="var(--c1-ink)"/>
+        <!-- 机身经典镂空白色高光条（呼应原图剪影留白） -->
+        <path d="M15 14.5 Q22 12.2 28 14.8 Q22 16 15 14.5 Z" fill="#ffffff"/>
+        <path d="M49 14.5 Q42 12.2 36 14.8 Q42 16 49 14.5 Z" fill="#ffffff"/>
+        <ellipse cx="32" cy="14" rx="3.2" ry="1.6" fill="#ffffff"/>
+        <!-- 中央悬挂球形云台 -->
+        <rect x="29.5" y="22" width="5" height="3" fill="var(--c1-ink)"/>
+        <circle cx="32" cy="29" r="5.2" fill="var(--c1-ink)"/>
+        <circle cx="32" cy="29" r="2.7" fill="#ffffff"/>
+        <circle cx="32" cy="29" r="1.4" fill="var(--c1-ink)"/>
+        <!-- 弧形双起落架 -->
+        <path d="M21 20.5 C18 27 16 34 15.5 40.5 L18.5 40.5 C19.5 34.5 21 27.5 24 22 Z" fill="var(--c1-ink)"/>
+        <path d="M43 20.5 C46 27 48 34 48.5 40.5 L45.5 40.5 C44.5 34.5 43 27.5 40 22 Z" fill="var(--c1-ink)"/>
+        <!-- 底部支架水平横杠 -->
+        <path d="M13 39.2 L20.5 39.2 L20 41.8 L13.5 41.8 Z" fill="var(--c1-ink)"/>
+        <path d="M43.5 39.2 L51 39.2 L50.5 41.8 L44 41.8 Z" fill="var(--c1-ink)"/>
+        <!-- 机腹连接加强筋 -->
+        <line x1="19" y1="31" x2="26.5" y2="27.5" stroke="var(--c1-ink)" stroke-width="1.6"/>
+        <line x1="45" y1="31" x2="37.5" y2="27.5" stroke="var(--c1-ink)" stroke-width="1.6"/>
+      </svg>
+      <div class="drone-text-bot" data-edit="1">中继通信<br>无人机</div>
+    </div>
+  </div>
+
+  <!-- ══════════ Part II: 模型构建（三列并行） ══════════ -->
+  <!-- 列 1 -->
+  <div class="box p2-col1 raster-row" style="left:306px; top:50px; width:187px; height:34px;">
+    <span data-edit="1">研究区域栅格化</span>
+    <!-- 原图深蓝实心栅格方块（内嵌极细栅格线） -->
+    <svg width="16" height="17" viewBox="0 0 16 17" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+      <rect x="0.5" y="0.5" width="15" height="16" fill="var(--c1)" stroke="var(--c1-ink)" stroke-width="0.6"/>
+      <line x1="4.25" y1="0.5" x2="4.25" y2="16.5" stroke="#ffffff" stroke-width="0.35" opacity="0.22"/>
+      <line x1="8" y1="0.5" x2="8" y2="16.5" stroke="#ffffff" stroke-width="0.35" opacity="0.22"/>
+      <line x1="11.75" y1="0.5" x2="11.75" y2="16.5" stroke="#ffffff" stroke-width="0.35" opacity="0.22"/>
+      <line x1="0.5" y1="4.5" x2="15.5" y2="4.5" stroke="#ffffff" stroke-width="0.35" opacity="0.22"/>
+      <line x1="0.5" y1="8.5" x2="15.5" y2="8.5" stroke="#ffffff" stroke-width="0.35" opacity="0.22"/>
+      <line x1="0.5" y1="12.5" x2="15.5" y2="12.5" stroke="#ffffff" stroke-width="0.35" opacity="0.22"/>
+    </svg>
+  </div>
+
+  <div class="box p2-col1 p2-list-box" style="left:306px; top:94px; width:187px; height:88px;">
+    <div class="p2-list-item" data-edit="1">(1) 频次-距离加权<br>空间部署模型</div>
+    <div class="p2-list-item" data-edit="1">(2) 多目标协同优化<br>决策模型</div>
+  </div>
+
+  <div class="box p2-col1" style="left:306px; top:191px; width:187px; height:61px;" data-edit="1">
+    结果与分析<br>(可视化展示)
+  </div>
+
+  <!-- 列 2 -->
+  <div class="box p2-col2" style="left:510px; top:50px; width:168px; height:34px;" data-edit="1">
+    模型验证
+  </div>
+
+  <div class="box p2-col2 poisson-box" style="left:510px; top:98px; width:168px; height:89px;">
+    <div class="poisson-title" data-edit="1">泊松过程与<br>数学期望</div>
+    <div class="poisson-eq" data-edit="1">$P(N(t)\!=\!n)\!=\!\dfrac{(\lambda t)^n e^{-\lambda t}}{n!}$</div>
+  </div>
+
+  <div class="box p2-col2" style="left:510px; top:197px; width:168px; height:55px;" data-edit="1">
+    时间与配比分析
+  </div>
+
+  <!-- 列 3 -->
+  <div class="box p2-col3" style="left:690px; top:50px; width:141px; height:35px;" data-edit="1">
+    动态悬停模型
+  </div>
+
+  <div class="box p2-col3 tabu-box" style="left:690px; top:98px; width:141px; height:72px;">
+    <div data-edit="1">禁忌搜索算法</div>
+    <div class="tabu-eq" data-edit="1">$D\!\to\!D_i\;\,i\!=\!1,\!2,\!3,\!4$</div>
+  </div>
+
+  <div class="box p2-col3 scene-box" style="left:690px; top:182px; width:141px; height:70px;">
+    <div class="scene-line" data-edit="1">1. 山地区域</div>
+    <div class="scene-line" data-edit="1">2. 城市区域</div>
+  </div>
+
+  <!-- ══════════ Part III: 结果分析 ══════════ -->
+  <div class="box banner" style="left:14px; top:263px; width:817px; height:29px;" data-edit="1">
+    Part III (模块 5–7): 结果分析
+  </div>
+
+  <div class="box p3-box" style="left:14px; top:303px; width:272px; height:43px;" data-edit="1">
+    <span>参数 <span class="math-xi">ξ</span> 的灵敏度分析</span>
+  </div>
+
+  <div class="box p3-box" style="left:303px; top:303px; width:252px; height:43px;" data-edit="1">
+    模型优缺点分析
+  </div>
+
+  <div class="box p3-box" style="left:569px; top:303px; width:262px; height:43px;" data-edit="1">
+    附注成本预算说明
+  </div>
+</div>
+</body>
+</html>

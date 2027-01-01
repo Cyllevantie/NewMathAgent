@@ -1,0 +1,398 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>flow-m074 层次分解与双漏斗展开研究框架图</title>
+<style>
+  :root {
+    --canvas-bg: #ffffff;
+    --surface: #ffffff;
+    --ink-primary: #111111;
+    --ink-secondary: #222222;
+    --ink-muted: #555555;
+    --grid-line: #d4d4d4;
+
+    /* C1: 亮钴蓝 - 常规二级胶囊节点 */
+    --c1: #5582fc;
+    --c1-soft: #dce7ff;
+    --c1-tint: #8ebefc;
+    --c1-ink: #2c3f6e;
+
+    /* C2: 翠绿 / 橄榄灰绿 - 主体演化节点与上方绿色漏斗展开区 */
+    --c2: #4fa84f;
+    --c2-soft: #a0aa8b;
+    --c2-tint: #8fed8f;
+    --c2-ink: #234823;
+
+    /* C3: 鲜橙 / 暖杏橙 - 长期分析节点与下方橙色漏斗展开区 */
+    --c3: #ef7818;
+    --c3-soft: #f2ac73;
+    --c3-tint: #fcba60;
+    --c3-ink: #7d4718;
+
+    /* C4: 深梅紫 - 总控核心模型根节点 */
+    --c4: #674f86;
+    --c4-soft: #e6e0ee;
+    --c4-tint: #8169a2;
+    --c4-ink: #342347;
+
+    /* C5: 经典银灰 - 一级斜角矩形阶段卡片 */
+    --c5: #c7c7c7;
+    --c5-soft: #f4f4f4;
+    --c5-tint: #d8d8d8;
+    --c5-ink: #929292;
+
+    /* C6: 深湖青 - 橙色展开区内平滑花括号与无边框细分文字 */
+    --c6: #267885;
+    --c6-soft: #e5f3f5;
+    --c6-tint: #b8dee4;
+    --c6-ink: #1b5660;
+  }
+
+  * {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+  }
+
+  html, body {
+    background: var(--canvas-bg);
+    font-family: "Calibri", "Arial", "Noto Sans SC", "Microsoft YaHei", "PingFang SC", sans-serif;
+    color: var(--ink-primary);
+    -webkit-font-smoothing: antialiased;
+  }
+
+  .fig {
+    position: relative;
+    width: 800px;
+    height: 562px;
+    background: var(--canvas-bg);
+    overflow: hidden;
+    box-sizing: border-box;
+  }
+
+  .bg-svg {
+    position: absolute;
+    inset: 0;
+    width: 800px;
+    height: 562px;
+    pointer-events: none;
+    display: block;
+  }
+
+  /* 3D 光泽倒角胶囊节点（通用基础样式，严格还原原图 Visio/PPT 光泽药丸质感） */
+  .pill {
+    position: absolute;
+    border-radius: 999px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    color: #ffffff;
+    font-size: 14.5px;
+    font-weight: 500;
+    line-height: 1.16;
+    padding: 0 10px 2px;
+    box-shadow:
+      inset 0 2px 2px rgba(255, 255, 255, 0.24),
+      inset 0 -2px 3px rgba(0, 0, 0, 0.14),
+      0 1px 1.5px rgba(0, 0, 0, 0.14);
+  }
+
+  .pill-2line {
+    font-size: 14.2px;
+    line-height: 1.12;
+    padding: 0 8px 2px;
+  }
+
+  /* 根节点深梅紫光泽胶囊 */
+  .pill-root {
+    left: 16px;
+    top: 262px;
+    width: 150px;
+    height: 48px;
+    border: 1.5px solid var(--c4-ink);
+    background-color: var(--c4);
+    background-image:
+      linear-gradient(
+        180deg,
+        rgba(255, 255, 255, 0.15) 0%,
+        rgba(0, 0, 0, 0.20) 18%,
+        rgba(0, 0, 0, 0.04) 44%,
+        rgba(255, 255, 255, 0.13) 78%,
+        rgba(0, 0, 0, 0.14) 95%,
+        rgba(0, 0, 0, 0.24) 100%
+      ),
+      linear-gradient(
+        180deg,
+        var(--c4) 0%,
+        var(--c4) 54%,
+        var(--c4-tint) 83%,
+        var(--c4) 100%
+      );
+    font-size: 14.5px;
+    line-height: 1.18;
+    padding: 0 10px 1px;
+    box-shadow:
+      inset 0 1.5px 1.5px rgba(255, 255, 255, 0.26),
+      inset 0 -2px 3px rgba(0, 0, 0, 0.30),
+      0 1px 2px rgba(0, 0, 0, 0.18);
+  }
+
+  /* 钴蓝光泽胶囊 */
+  .pill-c1 {
+    border: 1.5px solid var(--c1-ink);
+    background-color: var(--c1);
+    background-image:
+      linear-gradient(
+        180deg,
+        rgba(255, 255, 255, 0.14) 0%,
+        rgba(0, 0, 0, 0.09) 16%,
+        rgba(0, 0, 0, 0.02) 32%,
+        rgba(255, 255, 255, 0.00) 64%,
+        rgba(255, 255, 255, 0.08) 88%,
+        rgba(0, 0, 0, 0.10) 100%
+      ),
+      linear-gradient(
+        180deg,
+        var(--c1) 0%,
+        var(--c1) 66%,
+        var(--c1-tint) 88%,
+        var(--c1) 100%
+      );
+  }
+
+  /* 翠绿光泽胶囊 */
+  .pill-c2 {
+    border: 1.5px solid var(--c2-ink);
+    background-color: var(--c2);
+    background-image:
+      linear-gradient(
+        180deg,
+        rgba(255, 255, 255, 0.14) 0%,
+        rgba(0, 0, 0, 0.09) 16%,
+        rgba(0, 0, 0, 0.02) 32%,
+        rgba(255, 255, 255, 0.00) 64%,
+        rgba(255, 255, 255, 0.08) 88%,
+        rgba(0, 0, 0, 0.12) 100%
+      ),
+      linear-gradient(
+        180deg,
+        var(--c2) 0%,
+        var(--c2) 66%,
+        var(--c2-tint) 88%,
+        var(--c2) 100%
+      );
+  }
+
+  /* 鲜橙光泽胶囊 */
+  .pill-c3 {
+    border: 1.5px solid var(--c3-ink);
+    background-color: var(--c3);
+    background-image:
+      linear-gradient(
+        180deg,
+        rgba(255, 255, 255, 0.14) 0%,
+        rgba(0, 0, 0, 0.10) 16%,
+        rgba(0, 0, 0, 0.02) 32%,
+        rgba(255, 255, 255, 0.00) 64%,
+        rgba(255, 255, 255, 0.10) 88%,
+        rgba(0, 0, 0, 0.12) 100%
+      ),
+      linear-gradient(
+        180deg,
+        var(--c3) 0%,
+        var(--c3) 64%,
+        var(--c3-tint) 87%,
+        var(--c3) 100%
+      );
+  }
+
+  /* 一级阶段：直角斜边银灰铭牌卡片（PowerPoint Bevel 风格） */
+  .stage-box {
+    position: absolute;
+    left: 208px;
+    width: 145px;
+    height: 42px;
+    border-radius: 0px;
+    background: var(--c5);
+    border: 1px solid var(--c5-ink);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    color: var(--ink-primary);
+    font-size: 15px;
+    font-weight: 500;
+    line-height: 1.15;
+    box-shadow:
+      inset 0 1px 0 rgba(255, 255, 255, 0.45),
+      inset 0 -1px 0 rgba(0, 0, 0, 0.10);
+  }
+
+  .stage-box::after {
+    content: "";
+    position: absolute;
+    inset: 4px;
+    pointer-events: none;
+    border-top: 1.2px solid rgba(0, 0, 0, 0.12);
+    border-left: 1.2px solid rgba(0, 0, 0, 0.11);
+    border-bottom: 1.8px solid rgba(255, 255, 255, 0.88);
+    border-right: 1.4px solid rgba(255, 255, 255, 0.65);
+  }
+
+  /* 中列二级胶囊 */
+  .mid-pill {
+    left: 373px;
+    width: 136px;
+    height: 41px;
+  }
+
+  /* 上方绿框内子模型胶囊 */
+  .sub-pill {
+    left: 590px;
+    width: 144px;
+    height: 41px;
+  }
+
+  /* 下方橙框内驱动因素胶囊 */
+  .factor-pill {
+    width: 130px;
+    height: 40px;
+  }
+
+  /* 橙色展开区右侧无边框湖青色细分文字 */
+  .leaf-text {
+    position: absolute;
+    color: var(--c6);
+    font-size: 14.5px;
+    font-weight: 500;
+    line-height: 1.2;
+    display: flex;
+    align-items: center;
+    white-space: nowrap;
+  }
+
+  .leaf-text-multi {
+    white-space: normal;
+    text-align: center;
+    justify-content: center;
+    line-height: 1.16;
+  }
+</style>
+</head>
+<body>
+<div class="fig">
+
+  <!-- 底层全幅 SVG：双实色虚线漏斗多边形 + 直角正交树连线 + 湖青色平滑花括号 -->
+  <svg class="bg-svg" viewBox="0 0 800 562" xmlns="http://www.w3.org/2000/svg">
+
+    <!-- 上方橄榄绿实色五边形放大漏斗展开区（四周粗虚线边框） -->
+    <polygon
+      points="506,100 576,22 784,22 784,179 576,179"
+      fill="var(--c2-soft)"
+      stroke="color-mix(in srgb, var(--c2-soft) 52%, var(--c2-ink) 48%)"
+      stroke-width="2.2"
+      stroke-dasharray="12 6"
+      stroke-linejoin="miter"
+    />
+
+    <!-- 下方暖杏橙实色五边形放大漏斗展开区（四周粗虚线边框） -->
+    <polygon
+      points="506,433 556,257 784,257 784,540 556,540"
+      fill="var(--c3-soft)"
+      stroke="var(--c3)"
+      stroke-width="2.2"
+      stroke-dasharray="12 6"
+      stroke-linejoin="miter"
+    />
+
+    <!-- 第 0 层 → 第 1 层：纯黑加粗直角正交树干连线（无箭头、无圆点） -->
+    <g fill="none" stroke="var(--ink-primary)" stroke-width="2.4" stroke-linecap="square" stroke-linejoin="miter">
+      <line x1="166" y1="286" x2="208" y2="286"/>
+      <line x1="187" y1="100" x2="187" y2="452"/>
+      <line x1="187" y1="100" x2="208" y2="100"/>
+      <line x1="187" y1="452" x2="208" y2="452"/>
+    </g>
+
+    <!-- 第 1 层 → 第 2 层：细黑直角正交分支连线（无箭头、无圆点） -->
+    <g fill="none" stroke="var(--ink-secondary)" stroke-width="1.6" stroke-linecap="square" stroke-linejoin="miter">
+      <!-- 阶段 1 -> 3 个二级胶囊 (cy: 52, 100, 148) -->
+      <line x1="353" y1="100" x2="373" y2="100"/>
+      <line x1="362" y1="52" x2="362" y2="148"/>
+      <line x1="362" y1="52" x2="373" y2="52"/>
+      <line x1="362" y1="148" x2="373" y2="148"/>
+
+      <!-- 阶段 2 -> 4 个二级胶囊 (cy: 215, 260, 313, 358) -->
+      <line x1="353" y1="286" x2="362" y2="286"/>
+      <line x1="362" y1="215" x2="362" y2="358"/>
+      <line x1="362" y1="215" x2="373" y2="215"/>
+      <line x1="362" y1="260" x2="373" y2="260"/>
+      <line x1="362" y1="313" x2="373" y2="313"/>
+      <line x1="362" y1="358" x2="373" y2="358"/>
+
+      <!-- 阶段 3 -> 2 个二级胶囊 (cy: 433, 485) -->
+      <line x1="353" y1="452" x2="362" y2="452"/>
+      <line x1="362" y1="433" x2="362" y2="485"/>
+      <line x1="362" y1="433" x2="373" y2="433"/>
+      <line x1="362" y1="485" x2="373" y2="485"/>
+    </g>
+
+    <!-- 下方橙色展开区内 3 组湖青色平滑花括号（{ 开口向右，无端点圆点） -->
+    <g fill="none" stroke="var(--c6)" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
+      <!-- 行 1：cy=313, top=281, bot=345 -->
+      <path d="M708,281 C699,281 698,286 698,295 L698,301 C698,308 694,313 688,313 C694,313 698,318 698,325 L698,331 C698,340 699,345 708,345"/>
+      <!-- 行 2：cy=401, top=368, bot=434 -->
+      <path d="M682,368 C673,368 672,373 672,382 L672,389 C672,396 668,401 662,401 C668,401 672,406 672,413 L672,420 C672,429 673,434 682,434"/>
+      <!-- 行 3：cy=487, top=458, bot=516 -->
+      <path d="M708,458 C699,458 698,463 698,471 L698,475 C698,482 694,487 688,487 C694,487 698,492 698,499 L698,503 C698,511 699,516 708,516"/>
+    </g>
+  </svg>
+
+  <!-- 根节点（深梅紫光泽胶囊） -->
+  <div class="pill pill-root" data-edit="1">复合生态群落<br>动态响应模型</div>
+
+  <!-- 一级阶段（3 个直角斜边银灰矩形框） -->
+  <div class="stage-box" style="top: 79px;" data-edit="1">模型构建阶段</div>
+  <div class="stage-box" style="top: 265px;" data-edit="1">综合评估指标</div>
+  <div class="stage-box" style="top: 431px;" data-edit="1">模型拓展应用</div>
+
+  <!-- 第 1 组二级胶囊（模型构建） -->
+  <div class="pill pill-c1 mid-pill" style="top: 31.5px;" data-edit="1">环境水分模型</div>
+  <div class="pill pill-c2 mid-pill" style="top: 79.5px;" data-edit="1">主体演化模型</div>
+  <div class="pill pill-c1 mid-pill pill-2line" style="top: 127.5px;" data-edit="1">种间竞合交互<br>子模型</div>
+
+  <!-- 第 2 组二级胶囊（评估指标） -->
+  <div class="pill pill-c1 mid-pill" style="top: 194.5px;" data-edit="1">种群密度指标</div>
+  <div class="pill pill-c1 mid-pill" style="top: 239.5px;" data-edit="1">系统生物存量</div>
+  <div class="pill pill-c1 mid-pill" style="top: 292.5px;" data-edit="1">环境水分含量</div>
+  <div class="pill pill-c1 mid-pill" style="top: 337.5px;" data-edit="1">净总生产力 (NPP)</div>
+
+  <!-- 第 3 组二级胶囊（拓展应用） -->
+  <div class="pill pill-c3 mid-pill" style="top: 412.5px;" data-edit="1">长期稳态分析</div>
+  <div class="pill pill-c1 mid-pill pill-2line" style="top: 464.5px;" data-edit="1">三类非周期扰动<br>情景预测</div>
+
+  <!-- 上方绿色漏斗展开区内容（3 个翠绿光泽胶囊） -->
+  <div class="pill pill-c2 sub-pill" style="top: 31.5px;" data-edit="1">生物存量演化模型</div>
+  <div class="pill pill-c2 sub-pill pill-2line" style="top: 79.5px;" data-edit="1">净初级生产力<br>动态模型 (NPP)</div>
+  <div class="pill pill-c2 sub-pill pill-2line" style="top: 127.5px;" data-edit="1">种群密度演化<br>微分模型</div>
+
+  <!-- 下方橙色漏斗展开区内容（3 个鲜橙胶囊 + 6 项无边框湖青细分文本） -->
+  <!-- 因素行 1 -->
+  <div class="pill pill-c3 factor-pill" style="left: 554px; top: 293px;" data-edit="1">扰动发生频次</div>
+  <div class="leaf-text" style="left: 713px; top: 271px; height: 20px;" data-edit="1">高频扰动</div>
+  <div class="leaf-text" style="left: 713px; top: 335px; height: 20px;" data-edit="1">低频扰动</div>
+
+  <!-- 因素行 2（微左错位，严格还原原图阶梯排版） -->
+  <div class="pill pill-c3 factor-pill" style="left: 528px; top: 381px;" data-edit="1">群落物种特征</div>
+  <div class="leaf-text" style="left: 688px; top: 358px; height: 20px;" data-edit="1">物种丰富度</div>
+  <div class="leaf-text" style="left: 688px; top: 424px; height: 20px;" data-edit="1">功能类型</div>
+
+  <!-- 因素行 3 -->
+  <div class="pill pill-c3 factor-pill" style="left: 554px; top: 467px;" data-edit="1">外部影响因子</div>
+  <div class="leaf-text" style="left: 713px; top: 448px; height: 20px;" data-edit="1">环境污染</div>
+  <div class="leaf-text leaf-text-multi" style="left: 712px; top: 499px; width: 66px; height: 34px;" data-edit="1">生境退化<br>与缩减</div>
+
+</div>
+</body>
+</html>

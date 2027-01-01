@@ -1,0 +1,488 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>基于能量流的生物生长动力学模型</title>
+<style>
+  :root {
+    --canvas-bg: #FFFFFF;
+    --ink-primary: #000000;
+    --ink-secondary: #1F1F1F;
+    --ink-muted: #929292;
+    --grid-line: #AEABAB;
+
+    /* c1: Office Academic Blue — outer frame, equation & sun dashed boxes, all connectors, AR values */
+    --c1: #4472C4;
+    --c1-soft: #EEF3FA;
+    --c1-tint: #D9E4F5;
+    --c1-ink: #2B4E8E;
+
+    /* c2: Office Medium Blue — bottom-left model title frame */
+    --c2: #0070C0;
+    --c2-soft: #EBF5FC;
+    --c2-tint: #D0E8F9;
+    --c2-ink: #004E86;
+
+    /* c3: Office Dark Red — capacity / body-size limitation text */
+    --c3: #C00000;
+    --c3-soft: #FBEAEA;
+    --c3-tint: #F5CCCC;
+    --c3-ink: #8C0000;
+
+    /* c4: Neutral Medium Gray — dashed energy sub-boxes & constraint circle border */
+    --c4: #AEABAB;
+    --c4-soft: #F5F5F5;
+    --c4-tint: #E5E5E5;
+    --c4-ink: #767171;
+
+    /* c5: Slate Gray — auxiliary neutral tone */
+    --c5: #595959;
+    --c5-soft: #F2F2F2;
+    --c5-tint: #D9D9D9;
+    --c5-ink: #262626;
+
+    /* c6: Deep Navy Blue — auxiliary emphasis tone */
+    --c6: #2F5597;
+    --c6-soft: #EDF1F8;
+    --c6-tint: #D6E0F0;
+    --c6-ink: #1D3763;
+  }
+
+  * {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+  }
+
+  body {
+    background: var(--canvas-bg);
+    font-family: "Calibri", "Arial", "Noto Sans SC", "DengXian", "Microsoft YaHei", "PingFang SC", sans-serif;
+    color: var(--ink-primary);
+    -webkit-font-smoothing: antialiased;
+  }
+
+  .fig {
+    position: relative;
+    width: 800px;
+    height: 476px;
+    background: var(--canvas-bg);
+    overflow: hidden;
+  }
+
+  /* Outer rounded blue frame */
+  .outer-frame {
+    position: absolute;
+    left: 13px;
+    top: 16px;
+    width: 774px;
+    height: 444px;
+    border-radius: 20px;
+    border: 2.1px solid var(--c1);
+    background: var(--canvas-bg);
+    z-index: 1;
+  }
+
+  /* Full-canvas SVG layer for connectors and crisp PowerPoint-style dashed box frames */
+  .wires {
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 800px;
+    height: 476px;
+    pointer-events: none;
+    z-index: 2;
+  }
+
+  /* Top equation content container (dashed border drawn sharply in SVG layer) */
+  .eq-box {
+    position: absolute;
+    left: 70px;
+    top: 46px;
+    width: 660px;
+    height: 59px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    z-index: 3;
+  }
+
+  .eq-formula {
+    font-family: "Cambria", "Times New Roman", Georgia, serif;
+    font-size: 38.5px;
+    font-weight: 400;
+    color: var(--ink-primary);
+    line-height: 1;
+    white-space: nowrap;
+    letter-spacing: 0.3px;
+    margin-top: -3px;
+  }
+
+  .eq-formula i {
+    font-style: italic;
+    font-weight: 400;
+  }
+
+  .eq-formula sub {
+    font-family: "Cambria", "Times New Roman", Georgia, serif;
+    font-style: italic;
+    font-size: 27px;
+    font-weight: 400;
+    vertical-align: -7px;
+    margin-left: 1px;
+  }
+
+  .eq-op {
+    font-style: normal;
+    padding: 0 7px;
+  }
+
+  /* Common node container */
+  .node {
+    position: absolute;
+    z-index: 3;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+  }
+
+  /* Dashed rectangular energy box text container (sharp dashed border in SVG layer) */
+  .dash-box {
+    background: transparent;
+    padding: 2px 4px;
+    line-height: 1.24;
+  }
+
+  .dash-txt {
+    font-size: 14.5px;
+    font-weight: 500;
+    color: var(--ink-primary);
+    line-height: 1.24;
+  }
+
+  /* Solid black trophic & decomposer boxes (subtle 4px radius, pure white fill) */
+  .solid-box {
+    border: 2.1px solid var(--ink-primary);
+    border-radius: 4px;
+    background: var(--canvas-bg);
+    padding: 4px 4px;
+    gap: 2px;
+  }
+
+  .solid-title {
+    font-size: 15px;
+    font-weight: 600;
+    color: var(--ink-primary);
+    line-height: 1.22;
+  }
+
+  .solid-sub {
+    font-size: 14.5px;
+    font-weight: 400;
+    color: var(--ink-muted);
+    line-height: 1.2;
+  }
+
+  .solid-ar {
+    font-size: 14.5px;
+    font-weight: 600;
+    color: var(--c1);
+    line-height: 1.2;
+    margin-top: 1px;
+  }
+
+  /* Exact 1:1 node positions */
+  .node-sun {
+    left: 24px;
+    top: 151px;
+    width: 88px;
+    height: 47px;
+  }
+
+  .node-meta1 {
+    left: 185px;
+    top: 132px;
+    width: 85px;
+    height: 42px;
+  }
+
+  .node-meta2 {
+    left: 330px;
+    top: 123px;
+    width: 85px;
+    height: 42px;
+  }
+
+  .node-prod {
+    left: 90px;
+    top: 206px;
+    width: 100px;
+    height: 59px;
+  }
+
+  .node-cons1 {
+    left: 226px;
+    top: 198px;
+    width: 108px;
+    height: 75px;
+  }
+
+  .node-cons2 {
+    left: 372px;
+    top: 184px;
+    width: 108px;
+    height: 103px;
+  }
+
+  .node-exp {
+    left: 556px;
+    top: 146px;
+    width: 78px;
+    height: 44px;
+  }
+
+  .node-abs {
+    left: 556px;
+    top: 281px;
+    width: 78px;
+    height: 44px;
+  }
+
+  .node-act {
+    left: 682px;
+    top: 120px;
+    width: 94px;
+    height: 40px;
+  }
+
+  .node-spec {
+    left: 682px;
+    top: 175px;
+    width: 94px;
+    height: 42px;
+  }
+
+  .node-unass {
+    left: 304px;
+    top: 367px;
+    width: 98px;
+    height: 44px;
+  }
+
+  .node-decomp {
+    left: 446px;
+    top: 352px;
+    width: 144px;
+    height: 74px;
+  }
+
+  /* Single solid gray circle with dark red 3-line limitation text */
+  .node-limit {
+    left: 677px;
+    top: 253px;
+    width: 100px;
+    height: 100px;
+    border-radius: 50%;
+    border: 2px solid var(--grid-line);
+    background: var(--canvas-bg);
+    padding: 8px;
+  }
+
+  .limit-txt {
+    font-size: 14.5px;
+    font-weight: 600;
+    color: var(--c3);
+    line-height: 1.28;
+  }
+
+  /* Bottom-left model title box flush with outer frame bottom-left corner */
+  .title-box {
+    position: absolute;
+    left: 13px;
+    top: 347px;
+    width: 192px;
+    height: 113px;
+    border-radius: 20px;
+    border: 2.1px solid var(--c2);
+    background: var(--canvas-bg);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    padding: 8px 10px;
+    z-index: 4;
+  }
+
+  .title-line {
+    font-size: 22px;
+    font-weight: 600;
+    color: var(--ink-primary);
+    line-height: 1.32;
+    letter-spacing: 0.4px;
+  }
+</style>
+</head>
+<body>
+<div class="fig">
+  <!-- Outer rounded blue frame -->
+  <div class="outer-frame"></div>
+
+  <!-- Full-canvas SVG layer: crisp connectors + exact PowerPoint dashed rectangles -->
+  <svg class="wires" viewBox="0 0 800 476" xmlns="http://www.w3.org/2000/svg">
+    <defs>
+      <marker id="arr-c1" viewBox="0 0 7 7" refX="6.4" refY="3.5" markerWidth="7" markerHeight="7" markerUnits="userSpaceOnUse" orient="auto">
+        <path d="M 0 0.7 L 6.7 3.5 L 0 6.3 L 1.2 3.5 Z" fill="var(--c1)"/>
+      </marker>
+    </defs>
+
+    <!-- Connectors (all solid #4472C4 blue, sharp 90° elbows, compact arrowheads) -->
+    <!-- Sun -> Primary Producer (curved intake arc) -->
+    <path d="M 68 198 C 68 218, 76 234, 89.5 235.5" fill="none" stroke="var(--c1)" stroke-width="2" marker-end="url(#arr-c1)"/>
+
+    <!-- Primary Producer -> Metabolism #1 (curved upward arc) -->
+    <path d="M 140 206 C 140 174, 155 153, 184 153" fill="none" stroke="var(--c1)" stroke-width="2" marker-end="url(#arr-c1)"/>
+
+    <!-- Primary Producer -> Primary Consumer -->
+    <line x1="190" y1="235.5" x2="225.2" y2="235.5" stroke="var(--c1)" stroke-width="2" marker-end="url(#arr-c1)"/>
+
+    <!-- Primary Consumer -> Metabolism #2 (curved upward arc) -->
+    <path d="M 280 198 C 280 166, 297 144, 329 144" fill="none" stroke="var(--c1)" stroke-width="2" marker-end="url(#arr-c1)"/>
+
+    <!-- Primary Consumer -> Senior Consumer -->
+    <line x1="334" y1="235.5" x2="371.2" y2="235.5" stroke="var(--c1)" stroke-width="2" marker-end="url(#arr-c1)"/>
+
+    <!-- Tap 1: Prod/Cons1 midpoint -> Unassimilated Energy (sharp 90° corner) -->
+    <polyline points="208,235.5 208,389 303,389" fill="none" stroke="var(--c1)" stroke-width="2" stroke-linejoin="miter" marker-end="url(#arr-c1)"/>
+
+    <!-- Tap 2: Cons1/Cons2 midpoint -> Unassimilated Energy (straight down) -->
+    <line x1="353" y1="235.5" x2="353" y2="366" stroke="var(--c1)" stroke-width="2" marker-end="url(#arr-c1)"/>
+
+    <!-- Unassimilated Energy -> Decomposer -->
+    <line x1="402" y1="389" x2="445.2" y2="389" stroke="var(--c1)" stroke-width="2" marker-end="url(#arr-c1)"/>
+
+    <!-- Senior Consumer -> Expended Energy & Absorbed Energy (sharp 90° orthogonal T-split) -->
+    <line x1="480" y1="235.5" x2="517" y2="235.5" stroke="var(--c1)" stroke-width="2"/>
+    <polyline points="517,235.5 517,168 555,168" fill="none" stroke="var(--c1)" stroke-width="2" stroke-linejoin="miter" marker-end="url(#arr-c1)"/>
+    <polyline points="517,235.5 517,303 555,303" fill="none" stroke="var(--c1)" stroke-width="2" stroke-linejoin="miter" marker-end="url(#arr-c1)"/>
+
+    <!-- Expended Energy -> Action/Rest & Special Cost (sharp 90° bracket fork, NO arrowheads) -->
+    <line x1="634" y1="168" x2="657" y2="168" stroke="var(--c1)" stroke-width="2"/>
+    <polyline points="682,140 657,140 657,196 682,196" fill="none" stroke="var(--c1)" stroke-width="2" stroke-linejoin="miter"/>
+
+    <!-- Body-Size Limitation Circle -> Absorbed Energy (leftward arrow) -->
+    <line x1="677" y1="303" x2="635" y2="303" stroke="var(--c1)" stroke-width="2" marker-end="url(#arr-c1)"/>
+
+    <!-- Crisp PowerPoint-style dashed rectangular borders (sharp 90° corners, uniform dash rhythm) -->
+    <!-- Blue dashed boxes: Equation banner & Sun external input -->
+    <rect x="70" y="46" width="660" height="59" rx="2.5" ry="2.5" fill="var(--canvas-bg)" stroke="var(--c1)" stroke-width="2.1" stroke-dasharray="6.2 2.6"/>
+    <rect x="24" y="151" width="88" height="47" fill="var(--canvas-bg)" stroke="var(--c1)" stroke-width="2.1" stroke-dasharray="5.8 2.5"/>
+
+    <!-- Gray dashed boxes: Metabolism #1/#2, Expended, Absorbed, Action/Rest, Special Cost, Unassimilated -->
+    <rect x="185" y="132" width="85" height="42" fill="var(--canvas-bg)" stroke="var(--grid-line)" stroke-width="2.1" stroke-dasharray="5.8 2.5"/>
+    <rect x="330" y="123" width="85" height="42" fill="var(--canvas-bg)" stroke="var(--grid-line)" stroke-width="2.1" stroke-dasharray="5.8 2.5"/>
+    <rect x="556" y="146" width="78" height="44" fill="var(--canvas-bg)" stroke="var(--grid-line)" stroke-width="2.1" stroke-dasharray="5.8 2.5"/>
+    <rect x="556" y="281" width="78" height="44" fill="var(--canvas-bg)" stroke="var(--grid-line)" stroke-width="2.1" stroke-dasharray="5.8 2.5"/>
+    <rect x="682" y="120" width="94" height="40" fill="var(--canvas-bg)" stroke="var(--grid-line)" stroke-width="2.1" stroke-dasharray="5.8 2.5"/>
+    <rect x="682" y="175" width="94" height="42" fill="var(--canvas-bg)" stroke="var(--grid-line)" stroke-width="2.1" stroke-dasharray="5.8 2.5"/>
+    <rect x="304" y="367" width="98" height="44" fill="var(--canvas-bg)" stroke="var(--grid-line)" stroke-width="2.1" stroke-dasharray="5.8 2.5"/>
+  </svg>
+
+  <!-- Top dashed equation text -->
+  <div class="eq-box">
+    <div class="eq-formula" data-edit="1">
+      <i>E</i><sub>in</sub><span class="eq-op">·</span><i>AR</i><span class="eq-op">=</span><i>E</i><sub>assimilate</sub><span class="eq-op">=</span><i>E</i><sub>expend</sub><span class="eq-op">+</span><i>E</i><sub>absorb</sub>
+    </div>
+  </div>
+
+  <!-- Node: Energy from the sun -->
+  <div class="node dash-box node-sun">
+    <div class="dash-txt" data-edit="1">太阳辐射</div>
+    <div class="dash-txt" data-edit="1">外部能量</div>
+  </div>
+
+  <!-- Node: Metabolism Energy #1 -->
+  <div class="node dash-box node-meta1">
+    <div class="dash-txt" data-edit="1">新陈代谢</div>
+    <div class="dash-txt" data-edit="1">损耗能量</div>
+  </div>
+
+  <!-- Node: Metabolism Energy #2 -->
+  <div class="node dash-box node-meta2">
+    <div class="dash-txt" data-edit="1">新陈代谢</div>
+    <div class="dash-txt" data-edit="1">损耗能量</div>
+  </div>
+
+  <!-- Node: Primary Producer -->
+  <div class="node solid-box node-prod">
+    <div class="solid-title" data-edit="1">初级生产者</div>
+    <div class="solid-sub" data-edit="1">(如草本植被)</div>
+  </div>
+
+  <!-- Node: Primary Consumer -->
+  <div class="node solid-box node-cons1">
+    <div class="solid-title" data-edit="1">初级消费者</div>
+    <div class="solid-sub" data-edit="1">(如植食种群)</div>
+    <div class="solid-ar" data-edit="1">AR = 70%</div>
+  </div>
+
+  <!-- Node: Senior Consumer -->
+  <div class="node solid-box node-cons2">
+    <div class="solid-title" data-edit="1">高级消费者</div>
+    <div class="solid-sub" data-edit="1">(如目标种群)</div>
+    <div class="solid-ar" data-edit="1">AR = 90%</div>
+  </div>
+
+  <!-- Node: Expended Energy -->
+  <div class="node dash-box node-exp">
+    <div class="dash-txt" data-edit="1">耗散支出</div>
+    <div class="dash-txt" data-edit="1">能量</div>
+  </div>
+
+  <!-- Node: Action State / Rest State -->
+  <div class="node dash-box node-act">
+    <div class="dash-txt" data-edit="1">运动状态 /</div>
+    <div class="dash-txt" data-edit="1">静息状态</div>
+  </div>
+
+  <!-- Node: Special Physiological Cost -->
+  <div class="node dash-box node-spec">
+    <div class="dash-txt" data-edit="1">特殊生理</div>
+    <div class="dash-txt" data-edit="1">活动耗能</div>
+  </div>
+
+  <!-- Node: Absorbed Energy -->
+  <div class="node dash-box node-abs">
+    <div class="dash-txt" data-edit="1">生长吸收</div>
+    <div class="dash-txt" data-edit="1">能量</div>
+  </div>
+
+  <!-- Node: Limitation of Body Size -->
+  <div class="node node-limit">
+    <div class="limit-txt" data-edit="1">体型与</div>
+    <div class="limit-txt" data-edit="1">生长容量</div>
+    <div class="limit-txt" data-edit="1">上限约束</div>
+  </div>
+
+  <!-- Node: Unassimilated Energy -->
+  <div class="node dash-box node-unass">
+    <div class="dash-txt" data-edit="1">未同化</div>
+    <div class="dash-txt" data-edit="1">残余能量</div>
+  </div>
+
+  <!-- Node: Decomposer -->
+  <div class="node solid-box node-decomp">
+    <div class="solid-title" data-edit="1">分解者</div>
+    <div class="solid-sub" data-edit="1">(如微生物群落)</div>
+  </div>
+
+  <!-- Bottom-left Model Title Box -->
+  <div class="title-box">
+    <div class="title-line" data-edit="1">基于能量流的</div>
+    <div class="title-line" data-edit="1">生物生长</div>
+    <div class="title-line" data-edit="1">动力学模型</div>
+  </div>
+</div>
+</body>
+</html>

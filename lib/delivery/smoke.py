@@ -12,12 +12,32 @@ import tempfile
 from datetime import datetime, timezone
 from pathlib import Path, PurePosixPath, PureWindowsPath
 
-from lib.problem_contract.common import pointer
+from lib.result_contract.primitives import pointer
 
-from .core import OTHER_DIR
+from .core import OTHER_DIR, SUPPORT_DIR
 from .safe_walk import is_reparse_point
 
 MANIFEST = f"{OTHER_DIR}/内部报告/SUBMISSION_MANIFEST.json"
+
+
+def _resolve_package_and_work_roots(root: Path) -> tuple[Path, Path]:
+    """Resolve (package_root, support_root) for flat `产物/` or direct legacy dirs."""
+    manifest_direct = root / MANIFEST
+    if manifest_direct.is_file():
+        support = root / SUPPORT_DIR
+        return root, (support if support.is_dir() else root)
+    if root.name == SUPPORT_DIR and (root.parent / MANIFEST).is_file():
+        return root.parent, root
+    return root, root
+
+
+def _resolve_work_file(pkg_root: Path, work_root: Path, rel: str) -> Path:
+    """Resolve a relative smoke asset inside work_root (fallback to pkg_root)."""
+    cand = _path(work_root, rel)
+    if cand.is_file() or work_root == pkg_root:
+        return cand
+    fallback = _path(pkg_root, rel)
+    return fallback if fallback.is_file() else cand
 
 
 def _json(path):
@@ -121,8 +141,9 @@ def _compare(actual, expected, atol, location="value"):
         raise ValueError(f"{location}: mismatch {actual!r} != {expected!r}")
 
 
-def _declaration(root):
-    spec = _json(_path(root, MANIFEST))
+def _declaration(pkg_root, work_root=None):
+    work_root = work_root or pkg_root
+    spec = _json(_path(pkg_root, MANIFEST))
     if not isinstance(spec, dict):
         raise ValueError("packaged submission manifest must be an object")
     plan = spec.get("smoke")
@@ -134,7 +155,7 @@ def _declaration(root):
     if (not isinstance(manual, dict) or not isinstance(manual.get("quote"), str)
             or not manual["quote"].strip()):
         raise ValueError("smoke.manual needs file and a nonempty quote")
-    text = _path(root, manual.get("file")).read_text(encoding="utf-8-sig")
+    text = _resolve_work_file(pkg_root, work_root, manual.get("file")).read_text(encoding="utf-8-sig")
     if manual["quote"] not in text:
         raise ValueError("smoke.manual.quote is absent from packaged instructions")
     command = plan.get("command")
@@ -149,7 +170,7 @@ def _declaration(root):
         script_at += 1
     if script_at == len(command) or not command[script_at].lower().endswith(".py"):
         raise ValueError("smoke.command must execute a packaged Python script")
-    script = _path(root, command[script_at])
+    script = _resolve_work_file(pkg_root, work_root, command[script_at])
     if not script.is_file():
         raise ValueError("smoke script is missing from package")
     for arg in command[script_at + 1:]:
@@ -176,13 +197,15 @@ def _declaration(root):
 
 def smoke(output_dir, *, python=None):
     """Execute the packaged small case and compare fresh JSON outputs in a temporary copy."""
-    root = Path(output_dir).resolve()
+    raw_root = Path(output_dir).resolve()
+    root, work_root = _resolve_package_and_work_roots(raw_root)
+    work_rel = work_root.relative_to(root) if work_root != root else None
     receipt = {"schema_version": 1, "status": "UNVERIFIED", "reason": "not_run",
                "checks": [], "python": str(Path(python or sys.executable).resolve()),
                "argv": [], "returncode": None, "reused": False}
     try:
         receipt["package_hash"] = package_hash(root)
-        plan = _declaration(root)
+        plan = _declaration(root, work_root)
         if plan is None:
             return dict(receipt, reason="not_declared")
         receipt["started_at"] = datetime.now(timezone.utc).isoformat()
@@ -191,18 +214,25 @@ def smoke(output_dir, *, python=None):
             shutil.copytree(root, copied)
             if package_hash(copied) != receipt["package_hash"]:
                 raise ValueError("package changed while preparing the smoke copy")
+            run_cwd = (copied / work_rel) if work_rel is not None else copied
+            if work_rel is not None:
+                script_at = 1
+                while script_at < len(plan["command"]) and plan["command"][script_at] in {"-B", "-u"}:
+                    script_at += 1
+                if not _path(run_cwd, plan["command"][script_at]).is_file():
+                    run_cwd = copied
             for rel in {check["artifact"] for check in plan["expected"]}:
                 # A no-op must not pass by reading outputs already present in the package.
-                _path(copied, rel).unlink(missing_ok=True)
+                _path(run_cwd, rel).unlink(missing_ok=True)
             argv = [receipt["python"], "-B"] + plan["command"][1:]
             receipt["argv"] = argv
-            receipt["cwd"] = str(copied)
+            receipt["cwd"] = str(run_cwd)
             env = {key: value for key, value in os.environ.items()
                    if key.upper() not in {"PYTHONPATH", "PYTHONSTARTUP", "PYTHONUSERBASE"}
                    and not key.upper().startswith("FMA_")}
             env["PYTHONDONTWRITEBYTECODE"] = "1"
             env["PYTHONNOUSERSITE"] = "1"
-            proc = subprocess.run(argv, cwd=copied, env=env, capture_output=True,
+            proc = subprocess.run(argv, cwd=run_cwd, env=env, capture_output=True,
                                   text=True, encoding="utf-8", errors="replace", timeout=plan.get("timeout", 30))
             receipt.update(returncode=proc.returncode, stdout=proc.stdout[-4000:], stderr=proc.stderr[-4000:])
             if proc.returncode:
@@ -211,7 +241,7 @@ def smoke(output_dir, *, python=None):
             for expected in plan["expected"]:
                 result = {"artifact": expected["artifact"], "pointer": expected["pointer"], "status": "PASS"}
                 try:
-                    value = pointer(_json(_path(copied, expected["artifact"])), expected["pointer"])
+                    value = pointer(_json(_path(run_cwd, expected["artifact"])), expected["pointer"])
                     _compare(value, expected["value"], expected.get("atol", 0))
                 except (OSError, ValueError, KeyError, TypeError, IndexError, OverflowError) as exc:
                     result.update(status="FAIL", evidence=str(exc))

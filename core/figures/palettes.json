@@ -1,0 +1,4184 @@
+{
+  "schema_version": 1,
+  "default_favorite_palettes": [
+    "cur_npg",
+    "cur_science",
+    "cur_lancet",
+    "cur_nejm",
+    "cur_okabe",
+    "cur_slate_teal",
+    "cur_morandi",
+    "cur_tol_muted"
+  ],
+  "default_favorite_colormaps": [
+    "parula",
+    "coolwarm",
+    "viridis",
+    "cividis",
+    "rdbu",
+    "mako"
+  ],
+  "palettes": [
+    {
+      "id": "cur_npg",
+      "name": "Nature NPG",
+      "source": "curated",
+      "curated": true,
+      "colors": [
+        "#E64B35",
+        "#4DBBD5",
+        "#00A087",
+        "#3C5488",
+        "#F39B7F",
+        "#8491B4"
+      ]
+    },
+    {
+      "id": "cur_science",
+      "name": "Science AAAS",
+      "source": "curated",
+      "curated": true,
+      "colors": [
+        "#3B4992",
+        "#EE0000",
+        "#008B45",
+        "#631879",
+        "#008280",
+        "#BB0021"
+      ]
+    },
+    {
+      "id": "cur_lancet",
+      "name": "Lancet 医学",
+      "source": "curated",
+      "curated": true,
+      "colors": [
+        "#00468B",
+        "#ED0000",
+        "#42B540",
+        "#0099B4",
+        "#925E9F",
+        "#FDAF91"
+      ]
+    },
+    {
+      "id": "cur_nejm",
+      "name": "NEJM 临床",
+      "source": "curated",
+      "curated": true,
+      "colors": [
+        "#BC3C29",
+        "#0072B5",
+        "#E18727",
+        "#20854E",
+        "#7876B1",
+        "#6F99AD"
+      ]
+    },
+    {
+      "id": "cur_okabe",
+      "name": "Okabe-Ito 无障碍",
+      "source": "curated",
+      "curated": true,
+      "colors": [
+        "#0072B2",
+        "#D55E00",
+        "#009E73",
+        "#CC79A7",
+        "#E69F00",
+        "#56B4E9"
+      ]
+    },
+    {
+      "id": "cur_slate_teal",
+      "name": "青岚学术",
+      "source": "curated",
+      "curated": true,
+      "colors": [
+        "#1E4E79",
+        "#0F8B8D",
+        "#D97706",
+        "#9B2C2C",
+        "#5B6C8F",
+        "#6B8E23"
+      ]
+    },
+    {
+      "id": "cur_morandi",
+      "name": "莫兰迪雅灰",
+      "source": "curated",
+      "curated": true,
+      "colors": [
+        "#4A6FA5",
+        "#6B9080",
+        "#C07A6E",
+        "#9C7CA5",
+        "#C8A96E",
+        "#7A8B99"
+      ]
+    },
+    {
+      "id": "cur_tol_muted",
+      "name": "Tol 柔和科研",
+      "source": "curated",
+      "curated": true,
+      "colors": [
+        "#332288",
+        "#44AA99",
+        "#CC6677",
+        "#DDCC77",
+        "#88CCEE",
+        "#AA4499"
+      ]
+    },
+    {
+      "id": "cur_nord",
+      "name": "Nord 极光冷调",
+      "source": "curated",
+      "curated": true,
+      "colors": [
+        "#2E5C8A",
+        "#5E81AC",
+        "#88C0D0",
+        "#A3BE8C",
+        "#D08770",
+        "#B48EAD"
+      ]
+    },
+    {
+      "id": "cur_cobalt_coral",
+      "name": "钴蓝珊瑚",
+      "source": "curated",
+      "curated": true,
+      "colors": [
+        "#1D4E89",
+        "#E06D53",
+        "#2A9D8F",
+        "#E9C46A",
+        "#6D597A"
+      ]
+    },
+    {
+      "id": "cur_sage_plum",
+      "name": "鼠尾草梅紫",
+      "source": "curated",
+      "curated": true,
+      "colors": [
+        "#3A6B5C",
+        "#7D4E72",
+        "#3F6E9C",
+        "#D48C46",
+        "#B85C5C"
+      ]
+    },
+    {
+      "id": "cur_print_gray",
+      "name": "黑白印刷灰度",
+      "source": "curated",
+      "curated": true,
+      "colors": [
+        "#1F2937",
+        "#4B5563",
+        "#6B7280",
+        "#9CA3AF",
+        "#374151"
+      ]
+    },
+    {
+      "id": "cur_elegant",
+      "name": "雅致科研 Elegant",
+      "source": "curated",
+      "curated": true,
+      "colors": [
+        "#7AAEC8",
+        "#E8945A",
+        "#7BC8A4",
+        "#9B8EC4",
+        "#E0A0A0",
+        "#F0C05A",
+        "#8FAEC0",
+        "#A8C4D8"
+      ]
+    },
+    {
+      "id": "cur_tol_vibrant",
+      "name": "Tol 鲜明科研",
+      "source": "curated",
+      "curated": true,
+      "colors": [
+        "#0077BB",
+        "#EE7733",
+        "#009988",
+        "#CC3311",
+        "#33BBEE",
+        "#EE3377",
+        "#5566AA"
+      ]
+    },
+    {
+      "id": "cur_sunburst",
+      "name": "日冕渐变 Sunburst",
+      "source": "curated",
+      "curated": true,
+      "colors": [
+        "#003F5C",
+        "#58508D",
+        "#BC5090",
+        "#FF6361",
+        "#FFA600",
+        "#7A5195",
+        "#EF5675"
+      ]
+    },
+    {
+      "id": "cur_ocean_deep",
+      "name": "深海碧波 Ocean",
+      "source": "curated",
+      "curated": true,
+      "colors": [
+        "#05668D",
+        "#028090",
+        "#00A896",
+        "#02C39A",
+        "#0A9396",
+        "#3D8DAE",
+        "#94D2BD"
+      ]
+    },
+    {
+      "id": "cur_coral_reef",
+      "name": "珊瑚清韵 Coral",
+      "source": "curated",
+      "curated": true,
+      "colors": [
+        "#FF6B6B",
+        "#4ECDC4",
+        "#45B7D1",
+        "#F7A072",
+        "#A06CD5",
+        "#F79256",
+        "#7DCFB6"
+      ]
+    },
+    {
+      "id": "cur_spring_field",
+      "name": "春野晴空 Spring",
+      "source": "curated",
+      "curated": true,
+      "colors": [
+        "#219EBC",
+        "#FB8500",
+        "#6A994E",
+        "#8ECAE6",
+        "#BC4749",
+        "#FFB703",
+        "#023047"
+      ]
+    },
+    {
+      "id": "cur_retro_sci",
+      "name": "复古刊物 Retro",
+      "source": "curated",
+      "curated": true,
+      "colors": [
+        "#EA5545",
+        "#EF9B20",
+        "#87BC45",
+        "#27AEEF",
+        "#B33DC6",
+        "#F46A9B",
+        "#BDCF32"
+      ]
+    },
+    {
+      "id": "cur_dutch_field",
+      "name": "荷兰田野 Dutch Field",
+      "source": "curated",
+      "curated": true,
+      "colors": [
+        "#E60049",
+        "#0BB4FF",
+        "#50E991",
+        "#E6A800",
+        "#9B19F5",
+        "#F58518",
+        "#00BFA0"
+      ]
+    },
+    {
+      "id": "cur_wine_ink",
+      "name": "醇红墨蓝 Wine",
+      "source": "curated",
+      "curated": true,
+      "colors": [
+        "#5F0F40",
+        "#9A031E",
+        "#CB793A",
+        "#0F4C5C",
+        "#457B9D",
+        "#7B2D26",
+        "#BC6C25"
+      ]
+    },
+    {
+      "id": "cur_soft_paper",
+      "name": "柔和纸墨 Soft",
+      "source": "curated",
+      "curated": true,
+      "colors": [
+        "#5B9BD5",
+        "#ED7D7D",
+        "#7BC8A4",
+        "#B0B0B0",
+        "#9B8EC4",
+        "#F4A261"
+      ]
+    },
+    {
+      "id": "cur_journal_clean",
+      "name": "纯净期刊 Journal",
+      "source": "curated",
+      "curated": true,
+      "colors": [
+        "#4A90B8",
+        "#E8927C",
+        "#7BC8A4",
+        "#B8B8B8",
+        "#F7D097",
+        "#9B8EC4",
+        "#8DBFA3",
+        "#D4A0A0"
+      ]
+    },
+    {
+      "id": "cur_pastel_lab",
+      "name": "淡彩实验 Pastel",
+      "source": "curated",
+      "curated": true,
+      "colors": [
+        "#8AB6D6",
+        "#F6A6B2",
+        "#8FCB9B",
+        "#C3A0D6",
+        "#F9C979",
+        "#7EC4C4",
+        "#E0A0B8"
+      ]
+    },
+    {
+      "id": "cur_earth_forest",
+      "name": "森野大地 Earth Forest",
+      "source": "curated",
+      "curated": true,
+      "colors": [
+        "#386641",
+        "#BC4749",
+        "#6A994E",
+        "#A7C957",
+        "#C9A227",
+        "#D4A373",
+        "#7F5539"
+      ]
+    },
+    {
+      "id": "cur_teal_orange",
+      "name": "青橙对比 Teal Orange",
+      "source": "curated",
+      "curated": true,
+      "colors": [
+        "#1F6F78",
+        "#FF8C42",
+        "#2A9D8F",
+        "#E76F51",
+        "#457B9D",
+        "#F4A261",
+        "#264653"
+      ]
+    },
+    {
+      "id": "cur_candy_clear",
+      "name": "明晰糖果 Candy",
+      "source": "curated",
+      "curated": true,
+      "colors": [
+        "#3FA7D6",
+        "#EE6C4D",
+        "#59CD90",
+        "#F4C145",
+        "#C05299",
+        "#4D9DE0",
+        "#E15554"
+      ]
+    },
+    {
+      "id": "cur_sage_rose",
+      "name": "鼠尾草玫瑰 Sage Rose",
+      "source": "curated",
+      "curated": true,
+      "colors": [
+        "#84A98C",
+        "#A4243B",
+        "#6B9080",
+        "#C9ADA7",
+        "#52796F",
+        "#D8A48F",
+        "#354F52"
+      ]
+    },
+    {
+      "id": "cur_plum_gold",
+      "name": "黛紫鎏金 Plum Gold",
+      "source": "curated",
+      "curated": true,
+      "colors": [
+        "#4B3F72",
+        "#FFC857",
+        "#E9724C",
+        "#255F85",
+        "#C5283D",
+        "#9B5094",
+        "#F2A65A"
+      ]
+    },
+    {
+      "id": "cur_moss_clay",
+      "name": "苔藓陶土 Moss Clay",
+      "source": "curated",
+      "curated": true,
+      "colors": [
+        "#606C38",
+        "#DDA15E",
+        "#BC6C25",
+        "#4A5A2B",
+        "#A68A64",
+        "#7F4F24",
+        "#936639"
+      ]
+    },
+    {
+      "id": "cur_flamingo",
+      "name": "火烈鸟高对比 Flamingo",
+      "source": "curated",
+      "curated": true,
+      "colors": [
+        "#3A86FF",
+        "#F72585",
+        "#4CC9F0",
+        "#7209B7",
+        "#4361EE",
+        "#B5179E",
+        "#4895EF"
+      ]
+    },
+    {
+      "id": "cur_desert_dune",
+      "name": "沙丘暖调 Desert",
+      "source": "curated",
+      "curated": true,
+      "colors": [
+        "#E07A5F",
+        "#3D405B",
+        "#81B29A",
+        "#F2CC8F",
+        "#6D597A",
+        "#B56576",
+        "#E56B6F"
+      ]
+    },
+    {
+      "id": "cur_peacock",
+      "name": "孔雀青赭 Peacock",
+      "source": "curated",
+      "curated": true,
+      "colors": [
+        "#006D77",
+        "#E29578",
+        "#83C5BE",
+        "#EE9B00",
+        "#CA6702",
+        "#0A9396",
+        "#9B2226"
+      ]
+    },
+    {
+      "id": "cur_aurora",
+      "name": "极光微澜 Aurora",
+      "source": "curated",
+      "curated": true,
+      "colors": [
+        "#5E81AC",
+        "#A3BE8C",
+        "#B48EAD",
+        "#EBCB8B",
+        "#BF616A",
+        "#88C0D0",
+        "#D08770"
+      ]
+    },
+    {
+      "id": "cur_vivid_bold",
+      "name": "鲜明对比 Vivid Bold",
+      "source": "curated",
+      "curated": true,
+      "colors": [
+        "#E63946",
+        "#457B9D",
+        "#2A9D8F",
+        "#F4A261",
+        "#8338EC",
+        "#3A86FF",
+        "#FB5607"
+      ]
+    },
+    {
+      "id": "cur_mint_lav",
+      "name": "薄荷薰衣草 Mint Lav",
+      "source": "curated",
+      "curated": true,
+      "colors": [
+        "#4CB5AE",
+        "#B39CD0",
+        "#FF8FA3",
+        "#A8DADC",
+        "#457B9D",
+        "#FCBF49",
+        "#8E7DBE"
+      ]
+    },
+    {
+      "id": "cur_tol_bright",
+      "name": "Tol 明晰科研",
+      "source": "curated",
+      "curated": true,
+      "colors": [
+        "#4477AA",
+        "#CC6677",
+        "#228833",
+        "#CCBB44",
+        "#66CCEE",
+        "#AA3377",
+        "#999933"
+      ]
+    },
+    {
+      "id": "cur_morandi_mist",
+      "name": "莫兰迪烟灰",
+      "source": "curated",
+      "curated": true,
+      "colors": [
+        "#8B9DA7",
+        "#B8938A",
+        "#9CA98B",
+        "#C4A69A",
+        "#A6949C",
+        "#7E8A99",
+        "#C9B8A8"
+      ]
+    },
+    {
+      "id": "pal_001",
+      "name": "顶刊 #001",
+      "source": "journal",
+      "curated": false,
+      "colors": [
+        "#000080",
+        "#B22222"
+      ]
+    },
+    {
+      "id": "pal_002",
+      "name": "顶刊 #002",
+      "source": "journal",
+      "curated": false,
+      "colors": [
+        "#ACD6EC",
+        "#F5A889"
+      ]
+    },
+    {
+      "id": "pal_003",
+      "name": "顶刊 #003",
+      "source": "journal",
+      "curated": false,
+      "colors": [
+        "#148F28",
+        "#EA71AE"
+      ]
+    },
+    {
+      "id": "pal_004",
+      "name": "顶刊 #004",
+      "source": "journal",
+      "curated": false,
+      "colors": [
+        "#91CAE8",
+        "#F48892"
+      ]
+    },
+    {
+      "id": "pal_005",
+      "name": "顶刊 #005",
+      "source": "journal",
+      "curated": false,
+      "colors": [
+        "#BDB9B8",
+        "#DFEBD5"
+      ]
+    },
+    {
+      "id": "pal_006",
+      "name": "顶刊 #006",
+      "source": "journal",
+      "curated": false,
+      "colors": [
+        "#BEBAB9",
+        "#C47070"
+      ]
+    },
+    {
+      "id": "pal_007",
+      "name": "顶刊 #007",
+      "source": "journal",
+      "curated": false,
+      "colors": [
+        "#629433",
+        "#FEFF99"
+      ]
+    },
+    {
+      "id": "pal_008",
+      "name": "顶刊 #008",
+      "source": "journal",
+      "curated": false,
+      "colors": [
+        "#BFBBBA",
+        "#CFDAEC"
+      ]
+    },
+    {
+      "id": "pal_009",
+      "name": "顶刊 #009",
+      "source": "journal",
+      "curated": false,
+      "colors": [
+        "#050507",
+        "#1399B2"
+      ]
+    },
+    {
+      "id": "pal_010",
+      "name": "顶刊 #010",
+      "source": "journal",
+      "curated": false,
+      "colors": [
+        "#BEBAB9",
+        "#DBB8B2"
+      ]
+    },
+    {
+      "id": "pal_011",
+      "name": "顶刊 #011",
+      "source": "journal",
+      "curated": false,
+      "colors": [
+        "#8E7FB8",
+        "#A2C9AE"
+      ]
+    },
+    {
+      "id": "pal_012",
+      "name": "顶刊 #012",
+      "source": "journal",
+      "curated": false,
+      "colors": [
+        "#6888F5",
+        "#D77071"
+      ]
+    },
+    {
+      "id": "pal_013",
+      "name": "顶刊 #013",
+      "source": "journal",
+      "curated": false,
+      "colors": [
+        "#000000",
+        "#2C939A",
+        "#A6A3A4"
+      ]
+    },
+    {
+      "id": "pal_014",
+      "name": "顶刊 #014",
+      "source": "journal",
+      "curated": false,
+      "colors": [
+        "#9ACE87",
+        "#D2D2D2",
+        "#EE634B"
+      ]
+    },
+    {
+      "id": "pal_015",
+      "name": "顶刊 #015",
+      "source": "journal",
+      "curated": false,
+      "colors": [
+        "#38C1F3",
+        "#8048AA",
+        "#FF0000"
+      ]
+    },
+    {
+      "id": "pal_016",
+      "name": "顶刊 #016",
+      "source": "journal",
+      "curated": false,
+      "colors": [
+        "#009E73",
+        "#B02226",
+        "#F0A12C"
+      ]
+    },
+    {
+      "id": "pal_017",
+      "name": "顶刊 #017",
+      "source": "journal",
+      "curated": false,
+      "colors": [
+        "#A9CA70",
+        "#C5D6F0",
+        "#F18C54"
+      ]
+    },
+    {
+      "id": "pal_018",
+      "name": "顶刊 #018",
+      "source": "journal",
+      "curated": false,
+      "colors": [
+        "#0E986F",
+        "#796CAD",
+        "#D65813"
+      ]
+    },
+    {
+      "id": "pal_019",
+      "name": "顶刊 #019",
+      "source": "journal",
+      "curated": false,
+      "colors": [
+        "#377EB9",
+        "#4DAE48",
+        "#974F9F"
+      ]
+    },
+    {
+      "id": "pal_020",
+      "name": "顶刊 #020",
+      "source": "journal",
+      "curated": false,
+      "colors": [
+        "#D0DD97",
+        "#DDDDDD",
+        "#E6B745"
+      ]
+    },
+    {
+      "id": "pal_021",
+      "name": "顶刊 #021",
+      "source": "journal",
+      "curated": false,
+      "colors": [
+        "#5BB5AC",
+        "#D8B365",
+        "#DE526C"
+      ]
+    },
+    {
+      "id": "pal_022",
+      "name": "顶刊 #022",
+      "source": "journal",
+      "curated": false,
+      "colors": [
+        "#7EA6D9",
+        "#D4E6BC",
+        "#F8F2A4"
+      ]
+    },
+    {
+      "id": "pal_023",
+      "name": "顶刊 #023",
+      "source": "journal",
+      "curated": false,
+      "colors": [
+        "#2B5863",
+        "#6A8078",
+        "#9D9D9D"
+      ]
+    },
+    {
+      "id": "pal_024",
+      "name": "顶刊 #024",
+      "source": "journal",
+      "curated": false,
+      "colors": [
+        "#23BAC5",
+        "#EECA40",
+        "#FD763F"
+      ]
+    },
+    {
+      "id": "pal_025",
+      "name": "顶刊 #025",
+      "source": "journal",
+      "curated": false,
+      "colors": [
+        "#00A14E",
+        "#688CC8",
+        "#ECE70F"
+      ]
+    },
+    {
+      "id": "pal_026",
+      "name": "顶刊 #026",
+      "source": "journal",
+      "curated": false,
+      "colors": [
+        "#91BFFA",
+        "#F2F2F2",
+        "#FFFEDF"
+      ]
+    },
+    {
+      "id": "pal_027",
+      "name": "顶刊 #027",
+      "source": "journal",
+      "curated": false,
+      "colors": [
+        "#43A3EF",
+        "#EF767B",
+        "#F9E7A7"
+      ]
+    },
+    {
+      "id": "pal_028",
+      "name": "顶刊 #028",
+      "source": "journal",
+      "curated": false,
+      "colors": [
+        "#1C3C63",
+        "#93C8C0",
+        "#D3D5D4"
+      ]
+    },
+    {
+      "id": "pal_029",
+      "name": "顶刊 #029",
+      "source": "journal",
+      "curated": false,
+      "colors": [
+        "#7998AD",
+        "#F07673",
+        "#FFF1CF"
+      ]
+    },
+    {
+      "id": "pal_030",
+      "name": "顶刊 #030",
+      "source": "journal",
+      "curated": false,
+      "colors": [
+        "#8583A9",
+        "#A0BDD5",
+        "#CA8BA8"
+      ]
+    },
+    {
+      "id": "pal_031",
+      "name": "顶刊 #031",
+      "source": "journal",
+      "curated": false,
+      "colors": [
+        "#85D0FF",
+        "#C2C48D",
+        "#FFDC8E"
+      ]
+    },
+    {
+      "id": "pal_032",
+      "name": "顶刊 #032",
+      "source": "journal",
+      "curated": false,
+      "colors": [
+        "#E0EBEB",
+        "#F7BDA9",
+        "#FBDED4"
+      ]
+    },
+    {
+      "id": "pal_033",
+      "name": "顶刊 #033",
+      "source": "journal",
+      "curated": false,
+      "colors": [
+        "#000000",
+        "#81B8DA",
+        "#EFC57F"
+      ]
+    },
+    {
+      "id": "pal_034",
+      "name": "顶刊 #034",
+      "source": "journal",
+      "curated": false,
+      "colors": [
+        "#4370B4",
+        "#549F9A",
+        "#C30078"
+      ]
+    },
+    {
+      "id": "pal_035",
+      "name": "顶刊 #035",
+      "source": "journal",
+      "curated": false,
+      "colors": [
+        "#2472A3",
+        "#A5B55D",
+        "#F4F3EE"
+      ]
+    },
+    {
+      "id": "pal_036",
+      "name": "顶刊 #036",
+      "source": "journal",
+      "curated": false,
+      "colors": [
+        "#94B5D8",
+        "#ACD2C7",
+        "#D57B70"
+      ]
+    },
+    {
+      "id": "pal_037",
+      "name": "顶刊 #037",
+      "source": "journal",
+      "curated": false,
+      "colors": [
+        "#4C4D4F",
+        "#97A9B7",
+        "#A5CCC7"
+      ]
+    },
+    {
+      "id": "pal_038",
+      "name": "顶刊 #038",
+      "source": "journal",
+      "curated": false,
+      "colors": [
+        "#688660",
+        "#9A5747",
+        "#F5F6BA"
+      ]
+    },
+    {
+      "id": "pal_039",
+      "name": "顶刊 #039",
+      "source": "journal",
+      "curated": false,
+      "colors": [
+        "#5CB3BA",
+        "#F3D707",
+        "#FF5E00"
+      ]
+    },
+    {
+      "id": "pal_040",
+      "name": "顶刊 #040",
+      "source": "journal",
+      "curated": false,
+      "colors": [
+        "#262626",
+        "#293890",
+        "#BF1D2D"
+      ]
+    },
+    {
+      "id": "pal_041",
+      "name": "顶刊 #041",
+      "source": "journal",
+      "curated": false,
+      "colors": [
+        "#040676",
+        "#397FC7",
+        "#F1B656"
+      ]
+    },
+    {
+      "id": "pal_042",
+      "name": "顶刊 #042",
+      "source": "journal",
+      "curated": false,
+      "colors": [
+        "#6D65A3",
+        "#6F6F6F",
+        "#F6631C"
+      ]
+    },
+    {
+      "id": "pal_043",
+      "name": "顶刊 #043",
+      "source": "journal",
+      "curated": false,
+      "colors": [
+        "#9998FF",
+        "#C99BFF",
+        "#FF9A9B"
+      ]
+    },
+    {
+      "id": "pal_044",
+      "name": "顶刊 #044",
+      "source": "journal",
+      "curated": false,
+      "colors": [
+        "#2C91E0",
+        "#3ABF99",
+        "#F0A73A"
+      ]
+    },
+    {
+      "id": "pal_045",
+      "name": "顶刊 #045",
+      "source": "journal",
+      "curated": false,
+      "colors": [
+        "#C2DACF",
+        "#C2DCE9",
+        "#EAE1EF",
+        "#F8F3EB"
+      ]
+    },
+    {
+      "id": "pal_046",
+      "name": "顶刊 #046",
+      "source": "journal",
+      "curated": false,
+      "colors": [
+        "#85C3DC",
+        "#8DAFAB",
+        "#DAC6CF",
+        "#E2C098"
+      ]
+    },
+    {
+      "id": "pal_047",
+      "name": "顶刊 #047",
+      "source": "journal",
+      "curated": false,
+      "colors": [
+        "#383838",
+        "#5CA7C7",
+        "#D4352D",
+        "#FBCE6A"
+      ]
+    },
+    {
+      "id": "pal_048",
+      "name": "顶刊 #048",
+      "source": "journal",
+      "curated": false,
+      "colors": [
+        "#98C897",
+        "#9C6BA3",
+        "#9DBAD2",
+        "#FE9C9D"
+      ]
+    },
+    {
+      "id": "pal_049",
+      "name": "顶刊 #049",
+      "source": "journal",
+      "curated": false,
+      "colors": [
+        "#D3D2D2",
+        "#D6E6F2",
+        "#D7F0D0",
+        "#FAC4CC"
+      ]
+    },
+    {
+      "id": "pal_050",
+      "name": "顶刊 #050",
+      "source": "journal",
+      "curated": false,
+      "colors": [
+        "#EAF3FC",
+        "#F4F4F4",
+        "#F4F9F2",
+        "#FFE7E7"
+      ]
+    },
+    {
+      "id": "pal_051",
+      "name": "顶刊 #051",
+      "source": "journal",
+      "curated": false,
+      "colors": [
+        "#8FA2CD",
+        "#CC976B",
+        "#E07F86",
+        "#F8BC7E"
+      ]
+    },
+    {
+      "id": "pal_052",
+      "name": "顶刊 #052",
+      "source": "journal",
+      "curated": false,
+      "colors": [
+        "#5EA0C7",
+        "#6BC179",
+        "#B4D7E5",
+        "#BEDEAB"
+      ]
+    },
+    {
+      "id": "pal_053",
+      "name": "顶刊 #053",
+      "source": "journal",
+      "curated": false,
+      "colors": [
+        "#6F8A91",
+        "#93AC93",
+        "#DEAA87",
+        "#E9DDAF"
+      ]
+    },
+    {
+      "id": "pal_054",
+      "name": "顶刊 #054",
+      "source": "journal",
+      "curated": false,
+      "colors": [
+        "#1999B2",
+        "#95BCE5",
+        "#E84445",
+        "#F39DA0"
+      ]
+    },
+    {
+      "id": "pal_055",
+      "name": "顶刊 #055",
+      "source": "journal",
+      "curated": false,
+      "colors": [
+        "#9BDCFC",
+        "#C9EFBE",
+        "#CAC8EF",
+        "#F0CFEA"
+      ]
+    },
+    {
+      "id": "pal_056",
+      "name": "顶刊 #056",
+      "source": "journal",
+      "curated": false,
+      "colors": [
+        "#91BFFA",
+        "#EAEAEA",
+        "#FF7F00",
+        "#FFE0C1"
+      ]
+    },
+    {
+      "id": "pal_057",
+      "name": "顶刊 #057",
+      "source": "journal",
+      "curated": false,
+      "colors": [
+        "#074166",
+        "#8CC5BE",
+        "#CC011F",
+        "#FADADD"
+      ]
+    },
+    {
+      "id": "pal_058",
+      "name": "顶刊 #058",
+      "source": "journal",
+      "curated": false,
+      "colors": [
+        "#59B78F",
+        "#6A8EC9",
+        "#7A378A",
+        "#E84446"
+      ]
+    },
+    {
+      "id": "pal_059",
+      "name": "顶刊 #059",
+      "source": "journal",
+      "curated": false,
+      "colors": [
+        "#75C298",
+        "#A0ADD0",
+        "#E47178",
+        "#F5DC75"
+      ]
+    },
+    {
+      "id": "pal_060",
+      "name": "顶刊 #060",
+      "source": "journal",
+      "curated": false,
+      "colors": [
+        "#8EC8ED",
+        "#AED594",
+        "#D693BE",
+        "#F5B3A5"
+      ]
+    },
+    {
+      "id": "pal_061",
+      "name": "顶刊 #061",
+      "source": "journal",
+      "curated": false,
+      "colors": [
+        "#0B0B09",
+        "#223474",
+        "#9CC7F1",
+        "#EED26E"
+      ]
+    },
+    {
+      "id": "pal_062",
+      "name": "顶刊 #062",
+      "source": "journal",
+      "curated": false,
+      "colors": [
+        "#1CC3C9",
+        "#70A0AA",
+        "#8194A0",
+        "#89909E"
+      ]
+    },
+    {
+      "id": "pal_063",
+      "name": "顶刊 #063",
+      "source": "journal",
+      "curated": false,
+      "colors": [
+        "#3D89A3",
+        "#5EC7D0",
+        "#838482",
+        "#F1D756"
+      ]
+    },
+    {
+      "id": "pal_064",
+      "name": "顶刊 #064",
+      "source": "journal",
+      "curated": false,
+      "colors": [
+        "#018A67",
+        "#1868B2",
+        "#DE582B",
+        "#F3A332"
+      ]
+    },
+    {
+      "id": "pal_065",
+      "name": "顶刊 #065",
+      "source": "journal",
+      "curated": false,
+      "colors": [
+        "#010101",
+        "#069DFF",
+        "#808080",
+        "#A4E048"
+      ]
+    },
+    {
+      "id": "pal_066",
+      "name": "顶刊 #066",
+      "source": "journal",
+      "curated": false,
+      "colors": [
+        "#0001A1",
+        "#037F77",
+        "#BABABA",
+        "#C5272D"
+      ]
+    },
+    {
+      "id": "pal_067",
+      "name": "顶刊 #067",
+      "source": "journal",
+      "curated": false,
+      "colors": [
+        "#32037D",
+        "#7C1A97",
+        "#C94E65",
+        "#D9995B"
+      ]
+    },
+    {
+      "id": "pal_068",
+      "name": "顶刊 #068",
+      "source": "journal",
+      "curated": false,
+      "colors": [
+        "#015493",
+        "#019092",
+        "#999999",
+        "#F4A99B"
+      ]
+    },
+    {
+      "id": "pal_069",
+      "name": "顶刊 #069",
+      "source": "journal",
+      "curated": false,
+      "colors": [
+        "#0095FF",
+        "#019092",
+        "#6FDCB5",
+        "#909090"
+      ]
+    },
+    {
+      "id": "pal_070",
+      "name": "顶刊 #070",
+      "source": "journal",
+      "curated": false,
+      "colors": [
+        "#2F2D54",
+        "#9193B4",
+        "#BD9AAD",
+        "#E8D2B3"
+      ]
+    },
+    {
+      "id": "pal_071",
+      "name": "顶刊 #071",
+      "source": "journal",
+      "curated": false,
+      "colors": [
+        "#7C9D97",
+        "#9CB0C3",
+        "#D6D6D6",
+        "#EAB080"
+      ]
+    },
+    {
+      "id": "pal_072",
+      "name": "顶刊 #072",
+      "source": "journal",
+      "curated": false,
+      "colors": [
+        "#4FBD81",
+        "#5DBFE9",
+        "#ADE0B4",
+        "#E7E6D4"
+      ]
+    },
+    {
+      "id": "pal_073",
+      "name": "顶刊 #073",
+      "source": "journal",
+      "curated": false,
+      "colors": [
+        "#237B9F",
+        "#71BFB2",
+        "#AD0B08",
+        "#EC817E",
+        "#FEE066"
+      ]
+    },
+    {
+      "id": "pal_074",
+      "name": "顶刊 #074",
+      "source": "journal",
+      "curated": false,
+      "colors": [
+        "#7399F4",
+        "#7AB656",
+        "#925EB0",
+        "#A5AEB7",
+        "#CC7C71"
+      ]
+    },
+    {
+      "id": "pal_075",
+      "name": "顶刊 #075",
+      "source": "journal",
+      "curated": false,
+      "colors": [
+        "#9BBBE1",
+        "#9D9EA3",
+        "#B7B7EB",
+        "#EAB883",
+        "#F09BA0"
+      ]
+    },
+    {
+      "id": "pal_076",
+      "name": "顶刊 #076",
+      "source": "journal",
+      "curated": false,
+      "colors": [
+        "#3E4F94",
+        "#3E90BF",
+        "#A6C0E3",
+        "#D8D3E7",
+        "#FAF9CB"
+      ]
+    },
+    {
+      "id": "pal_077",
+      "name": "顶刊 #077",
+      "source": "journal",
+      "curated": false,
+      "colors": [
+        "#000000",
+        "#0071BD",
+        "#C2272B",
+        "#DAE9E4",
+        "#FFF2D8"
+      ]
+    },
+    {
+      "id": "pal_078",
+      "name": "顶刊 #078",
+      "source": "journal",
+      "curated": false,
+      "colors": [
+        "#4C4D4F",
+        "#7A9590",
+        "#97A9B7",
+        "#AED6D5",
+        "#B86078"
+      ]
+    },
+    {
+      "id": "pal_079",
+      "name": "顶刊 #079",
+      "source": "journal",
+      "curated": false,
+      "colors": [
+        "#2673EF",
+        "#CD5257",
+        "#E8E8E8",
+        "#F2BA2F",
+        "#FAEADF"
+      ]
+    },
+    {
+      "id": "pal_080",
+      "name": "顶刊 #080",
+      "source": "journal",
+      "curated": false,
+      "colors": [
+        "#4F7D78",
+        "#CC141E",
+        "#D2D699",
+        "#FFD153",
+        "#FFECC2"
+      ]
+    },
+    {
+      "id": "pal_081",
+      "name": "顶刊 #081",
+      "source": "journal",
+      "curated": false,
+      "colors": [
+        "#95B6EC",
+        "#D3D3D3",
+        "#E98D83",
+        "#FFCBAA",
+        "#FFFBED"
+      ]
+    },
+    {
+      "id": "pal_082",
+      "name": "顶刊 #082",
+      "source": "journal",
+      "curated": false,
+      "colors": [
+        "#80D0C3",
+        "#9EAAC4",
+        "#A6DDEA",
+        "#F3A59A",
+        "#F9CDBF"
+      ]
+    },
+    {
+      "id": "pal_083",
+      "name": "顶刊 #083",
+      "source": "journal",
+      "curated": false,
+      "colors": [
+        "#000084",
+        "#870A4C",
+        "#95A8D2",
+        "#C3EAB5",
+        "#C5767B"
+      ]
+    },
+    {
+      "id": "pal_084",
+      "name": "顶刊 #084",
+      "source": "journal",
+      "curated": false,
+      "colors": [
+        "#0A87D7",
+        "#6F5B9B",
+        "#81AA2A",
+        "#AEA3CD",
+        "#B5711E"
+      ]
+    },
+    {
+      "id": "pal_085",
+      "name": "顶刊 #085",
+      "source": "journal",
+      "curated": false,
+      "colors": [
+        "#9BBBE1",
+        "#BABABC",
+        "#C8C2E4",
+        "#E0B77F",
+        "#F09BA0"
+      ]
+    },
+    {
+      "id": "pal_086",
+      "name": "顶刊 #086",
+      "source": "journal",
+      "curated": false,
+      "colors": [
+        "#074C9B",
+        "#4292C6",
+        "#BD0026",
+        "#FD8D3C",
+        "#FFFFB2"
+      ]
+    },
+    {
+      "id": "pal_087",
+      "name": "顶刊 #087",
+      "source": "journal",
+      "curated": false,
+      "colors": [
+        "#37AB78",
+        "#589FF3",
+        "#808080",
+        "#F3B169",
+        "#F94141"
+      ]
+    },
+    {
+      "id": "pal_088",
+      "name": "顶刊 #088",
+      "source": "journal",
+      "curated": false,
+      "colors": [
+        "#5B3660",
+        "#60966D",
+        "#63ADEE",
+        "#E90F44",
+        "#FFC839"
+      ]
+    },
+    {
+      "id": "pal_089",
+      "name": "顶刊 #089",
+      "source": "journal",
+      "curated": false,
+      "colors": [
+        "#A7D2BA",
+        "#ABC6E4",
+        "#C39398",
+        "#D0CADE",
+        "#FCDABA"
+      ]
+    },
+    {
+      "id": "pal_090",
+      "name": "顶刊 #090",
+      "source": "journal",
+      "curated": false,
+      "colors": [
+        "#4A4F7E",
+        "#719AAC",
+        "#72B063",
+        "#94C6CD",
+        "#B8DBB3",
+        "#E29135"
+      ]
+    },
+    {
+      "id": "pal_091",
+      "name": "顶刊 #091",
+      "source": "journal",
+      "curated": false,
+      "colors": [
+        "#3E608D",
+        "#4E1945",
+        "#8CBF87",
+        "#8D2F25",
+        "#909291",
+        "#CB9475"
+      ]
+    },
+    {
+      "id": "pal_092",
+      "name": "顶刊 #092",
+      "source": "journal",
+      "curated": false,
+      "colors": [
+        "#A0D0D0",
+        "#A7C0DF",
+        "#B7F5DE",
+        "#D5AABE",
+        "#DCA7EB",
+        "#EAE936"
+      ]
+    },
+    {
+      "id": "pal_093",
+      "name": "顶刊 #093",
+      "source": "journal",
+      "curated": false,
+      "colors": [
+        "#547BB4",
+        "#629C35",
+        "#6C61AF",
+        "#6F6F6F",
+        "#C0321A",
+        "#DD7C4F"
+      ]
+    },
+    {
+      "id": "pal_094",
+      "name": "顶刊 #094",
+      "source": "journal",
+      "curated": false,
+      "colors": [
+        "#257D8B",
+        "#68BED9",
+        "#BFDFD2",
+        "#EAA558",
+        "#ED8D5A",
+        "#EFCE87"
+      ]
+    },
+    {
+      "id": "pal_095",
+      "name": "顶刊 #095",
+      "source": "journal",
+      "curated": false,
+      "colors": [
+        "#156434",
+        "#218D42",
+        "#4583B6",
+        "#4DB748",
+        "#B02425",
+        "#FAA419"
+      ]
+    },
+    {
+      "id": "pal_096",
+      "name": "顶刊 #096",
+      "source": "journal",
+      "curated": false,
+      "colors": [
+        "#156434",
+        "#1F8E42",
+        "#4583B6",
+        "#4DB748",
+        "#B02425",
+        "#FAA419"
+      ]
+    },
+    {
+      "id": "pal_097",
+      "name": "顶刊 #097",
+      "source": "journal",
+      "curated": false,
+      "colors": [
+        "#79438E",
+        "#7EA4D1",
+        "#807C7D",
+        "#82AD7F",
+        "#C1565E",
+        "#DCA96A"
+      ]
+    },
+    {
+      "id": "pal_098",
+      "name": "顶刊 #098",
+      "source": "journal",
+      "curated": false,
+      "colors": [
+        "#000000",
+        "#32183C",
+        "#36659E",
+        "#40B7AD",
+        "#A21A54",
+        "#E7724F"
+      ]
+    },
+    {
+      "id": "pal_099",
+      "name": "顶刊 #099",
+      "source": "journal",
+      "curated": false,
+      "colors": [
+        "#B6B3D6",
+        "#CFCFD0",
+        "#DAD7E9",
+        "#E9687A",
+        "#F58F7A",
+        "#FDE2D8"
+      ]
+    },
+    {
+      "id": "pal_100",
+      "name": "顶刊 #100",
+      "source": "journal",
+      "curated": false,
+      "colors": [
+        "#1F77B4",
+        "#282973",
+        "#47A1A2",
+        "#708090",
+        "#DAA628",
+        "#F9BFCB"
+      ]
+    },
+    {
+      "id": "pal_101",
+      "name": "顶刊 #101",
+      "source": "journal",
+      "curated": false,
+      "colors": [
+        "#B2DBB9",
+        "#B8E5FA",
+        "#EEC186",
+        "#EEF0A7",
+        "#F7A6AC",
+        "#F7B7D2"
+      ]
+    },
+    {
+      "id": "pal_102",
+      "name": "顶刊 #102",
+      "source": "journal",
+      "curated": false,
+      "colors": [
+        "#099A63",
+        "#55A0FB",
+        "#91BFFA",
+        "#A09FA4",
+        "#AD07E3",
+        "#FEA0A0"
+      ]
+    },
+    {
+      "id": "pal_103",
+      "name": "顶刊 #103",
+      "source": "journal",
+      "curated": false,
+      "colors": [
+        "#3AB5B3",
+        "#5567B1",
+        "#80C66D",
+        "#954F97",
+        "#B3D5F1",
+        "#F0686C"
+      ]
+    },
+    {
+      "id": "pal_104",
+      "name": "顶刊 #104",
+      "source": "journal",
+      "curated": false,
+      "colors": [
+        "#3C9BC9",
+        "#76CBB4",
+        "#F88455",
+        "#FC757B",
+        "#FDCA93",
+        "#FFE59B"
+      ]
+    },
+    {
+      "id": "pal_105",
+      "name": "顶刊 #105",
+      "source": "journal",
+      "curated": false,
+      "colors": [
+        "#669A38",
+        "#6897CF",
+        "#EDEDEF",
+        "#F3ED99",
+        "#F58C86",
+        "#F6D586"
+      ]
+    },
+    {
+      "id": "pal_106",
+      "name": "顶刊 #106",
+      "source": "journal",
+      "curated": false,
+      "colors": [
+        "#3B5BA8",
+        "#73ABE4",
+        "#751A29",
+        "#759D3A",
+        "#AC4828",
+        "#CFA72D"
+      ]
+    },
+    {
+      "id": "pal_107",
+      "name": "顶刊 #107",
+      "source": "journal",
+      "curated": false,
+      "colors": [
+        "#45546A",
+        "#4770B5",
+        "#71AD48",
+        "#A3A3A3",
+        "#ED7D31",
+        "#FBBE0A"
+      ]
+    },
+    {
+      "id": "pal_108",
+      "name": "顶刊 #108",
+      "source": "journal",
+      "curated": false,
+      "colors": [
+        "#6AD1A3",
+        "#84ADDC",
+        "#88B6F1",
+        "#989898",
+        "#FF988B",
+        "#FFDE7B"
+      ]
+    },
+    {
+      "id": "pal_109",
+      "name": "顶刊 #109",
+      "source": "journal",
+      "curated": false,
+      "colors": [
+        "#8BABD3",
+        "#A58BD4",
+        "#ADDEAD",
+        "#D7B0B0",
+        "#DDAF70",
+        "#DE767C"
+      ]
+    },
+    {
+      "id": "pal_110",
+      "name": "顶刊 #110",
+      "source": "journal",
+      "curated": false,
+      "colors": [
+        "#377EB8",
+        "#BFBFBF",
+        "#D2EBD2",
+        "#E1F3FA",
+        "#E41A1C",
+        "#FFF0B1"
+      ]
+    },
+    {
+      "id": "pal_111",
+      "name": "顶刊 #111",
+      "source": "journal",
+      "curated": false,
+      "colors": [
+        "#36A9E1",
+        "#5C6572",
+        "#ADB2B9",
+        "#C2E5F6",
+        "#EB5B25",
+        "#F5AD92"
+      ]
+    },
+    {
+      "id": "pal_112",
+      "name": "顶刊 #112",
+      "source": "journal",
+      "curated": false,
+      "colors": [
+        "#80A3D5",
+        "#AA8873",
+        "#BF91D5",
+        "#D4C140",
+        "#FF8080",
+        "#FFBB80"
+      ]
+    },
+    {
+      "id": "pal_113",
+      "name": "顶刊 #113",
+      "source": "journal",
+      "curated": false,
+      "colors": [
+        "#478AC1",
+        "#8A9B6D",
+        "#98C9D5",
+        "#C198B3",
+        "#E4B78A",
+        "#FFEEC0"
+      ]
+    },
+    {
+      "id": "pal_114",
+      "name": "顶刊 #114",
+      "source": "journal",
+      "curated": false,
+      "colors": [
+        "#178642",
+        "#2356A7",
+        "#83B6E1",
+        "#A0D293",
+        "#ED342F",
+        "#F69A9B"
+      ]
+    },
+    {
+      "id": "pal_115",
+      "name": "顶刊 #115",
+      "source": "journal",
+      "curated": false,
+      "colors": [
+        "#000000",
+        "#345684",
+        "#878787",
+        "#A21549",
+        "#C3752B",
+        "#DAC1A2"
+      ]
+    },
+    {
+      "id": "pal_116",
+      "name": "顶刊 #116",
+      "source": "journal",
+      "curated": false,
+      "colors": [
+        "#496648",
+        "#8D8988",
+        "#9DBF83",
+        "#AC151C",
+        "#D2878C",
+        "#F5F291"
+      ]
+    },
+    {
+      "id": "pal_117",
+      "name": "顶刊 #117",
+      "source": "journal",
+      "curated": false,
+      "colors": [
+        "#391A53",
+        "#3B4293",
+        "#828387",
+        "#8F1B26",
+        "#91C6F2",
+        "#974F91"
+      ]
+    },
+    {
+      "id": "pal_118",
+      "name": "顶刊 #118",
+      "source": "journal",
+      "curated": false,
+      "colors": [
+        "#2481C4",
+        "#8A8A88",
+        "#C4C2DA",
+        "#C7C7C5",
+        "#DE061E",
+        "#F7D8D6"
+      ]
+    },
+    {
+      "id": "pal_119",
+      "name": "顶刊 #119",
+      "source": "journal",
+      "curated": false,
+      "colors": [
+        "#0C4E9B",
+        "#6B98C4",
+        "#C72228",
+        "#F5867F",
+        "#F98F34",
+        "#FFBC80"
+      ]
+    },
+    {
+      "id": "pal_120",
+      "name": "顶刊 #120",
+      "source": "journal",
+      "curated": false,
+      "colors": [
+        "#3B549D",
+        "#6BBC46",
+        "#9EAAD1",
+        "#B4DEA2",
+        "#D3272B",
+        "#F29091"
+      ]
+    },
+    {
+      "id": "pal_121",
+      "name": "顶刊 #121",
+      "source": "journal",
+      "curated": false,
+      "colors": [
+        "#000000",
+        "#23B2E0",
+        "#A5CC5B",
+        "#C2C2C2",
+        "#EEBEC0",
+        "#EF2C2B"
+      ]
+    },
+    {
+      "id": "pal_122",
+      "name": "顶刊 #122",
+      "source": "journal",
+      "curated": false,
+      "colors": [
+        "#000000",
+        "#338FEB",
+        "#5CA400",
+        "#8BCF02",
+        "#B31761",
+        "#E7308B"
+      ]
+    },
+    {
+      "id": "pal_123",
+      "name": "顶刊 #123",
+      "source": "journal",
+      "curated": false,
+      "colors": [
+        "#354898",
+        "#6B6B6B",
+        "#972D36",
+        "#C55645",
+        "#FAAE5F",
+        "#73ABCF"
+      ]
+    },
+    {
+      "id": "pal_124",
+      "name": "顶刊 #124",
+      "source": "journal",
+      "curated": false,
+      "colors": [
+        "#168676",
+        "#27447C",
+        "#4871B3",
+        "#991F22",
+        "#B88640",
+        "#E73C36"
+      ]
+    },
+    {
+      "id": "pal_125",
+      "name": "顶刊 #125",
+      "source": "journal",
+      "curated": false,
+      "colors": [
+        "#3E6790",
+        "#646774",
+        "#6483A4",
+        "#858892",
+        "#AF873E",
+        "#BD9E64"
+      ]
+    },
+    {
+      "id": "pal_126",
+      "name": "顶刊 #126",
+      "source": "journal",
+      "curated": false,
+      "colors": [
+        "#324C63",
+        "#386195",
+        "#3981AF",
+        "#5499BD",
+        "#6FB9D0",
+        "#91CDC8"
+      ]
+    },
+    {
+      "id": "pal_127",
+      "name": "顶刊 #127",
+      "source": "journal",
+      "curated": false,
+      "colors": [
+        "#80B1D3",
+        "#8DD1C6",
+        "#BDBADB",
+        "#F47F72",
+        "#FBB463",
+        "#FBF8B4"
+      ]
+    },
+    {
+      "id": "pal_128",
+      "name": "顶刊 #128",
+      "source": "journal",
+      "curated": false,
+      "colors": [
+        "#4485C7",
+        "#682487",
+        "#7ABBDB",
+        "#84BA42",
+        "#A51C36",
+        "#D4562E",
+        "#DBB428"
+      ]
+    },
+    {
+      "id": "pal_129",
+      "name": "顶刊 #129",
+      "source": "journal",
+      "curated": false,
+      "colors": [
+        "#979998",
+        "#C69287",
+        "#DDDDDF",
+        "#E4CD87",
+        "#E79A90",
+        "#EFBC91",
+        "#FAE5B8"
+      ]
+    },
+    {
+      "id": "pal_130",
+      "name": "顶刊 #130",
+      "source": "journal",
+      "curated": false,
+      "colors": [
+        "#004600",
+        "#18BECF",
+        "#78B428",
+        "#7F7F7F",
+        "#BCBD23",
+        "#C8E63C",
+        "#FFE494"
+      ]
+    },
+    {
+      "id": "pal_131",
+      "name": "顶刊 #131",
+      "source": "journal",
+      "curated": false,
+      "colors": [
+        "#000000",
+        "#098036",
+        "#4B57A2",
+        "#D3D3D3",
+        "#EE7D80",
+        "#F9BE80",
+        "#FCDFC0"
+      ]
+    },
+    {
+      "id": "pal_132",
+      "name": "顶刊 #132",
+      "source": "journal",
+      "curated": false,
+      "colors": [
+        "#349F2B",
+        "#666666",
+        "#66A61E",
+        "#A5761C",
+        "#B2DF8A",
+        "#CCCCCC",
+        "#E5AB02"
+      ]
+    },
+    {
+      "id": "pal_133",
+      "name": "顶刊 #133",
+      "source": "journal",
+      "curated": false,
+      "colors": [
+        "#00ADEF",
+        "#63BA45",
+        "#D7DCBE",
+        "#D9DDBA",
+        "#E69C81",
+        "#E6BA9D",
+        "#E7CEA5"
+      ]
+    },
+    {
+      "id": "pal_134",
+      "name": "顶刊 #134",
+      "source": "journal",
+      "curated": false,
+      "colors": [
+        "#9DD3AF",
+        "#C0E2CA",
+        "#D1B494",
+        "#D9EEDF",
+        "#E0C79F",
+        "#F1DEBD",
+        "#FFFBD5"
+      ]
+    },
+    {
+      "id": "pal_135",
+      "name": "顶刊 #135",
+      "source": "journal",
+      "curated": false,
+      "colors": [
+        "#581036",
+        "#6E8E9D",
+        "#777777",
+        "#97A4AA",
+        "#A65655",
+        "#B98E95",
+        "#F3EAE1"
+      ]
+    },
+    {
+      "id": "pal_136",
+      "name": "顶刊 #136",
+      "source": "journal",
+      "curated": false,
+      "colors": [
+        "#6295D7",
+        "#67AFD5",
+        "#6AB3A2",
+        "#7488C5",
+        "#95A938",
+        "#AD3688",
+        "#CA645F"
+      ]
+    },
+    {
+      "id": "pal_137",
+      "name": "顶刊 #137",
+      "source": "journal",
+      "curated": false,
+      "colors": [
+        "#87A4EA",
+        "#898CF3",
+        "#9881F3",
+        "#A1C6E0",
+        "#B6D3CF",
+        "#D0BEB0",
+        "#D7D1C5"
+      ]
+    },
+    {
+      "id": "pal_138",
+      "name": "顶刊 #138",
+      "source": "journal",
+      "curated": false,
+      "colors": [
+        "#34183E",
+        "#4D779B",
+        "#585D5E",
+        "#606060",
+        "#82093B",
+        "#C45C69",
+        "#CD3B42",
+        "#FFC04D"
+      ]
+    },
+    {
+      "id": "pal_139",
+      "name": "顶刊 #139",
+      "source": "journal",
+      "curated": false,
+      "colors": [
+        "#38917E",
+        "#3C518F",
+        "#4D0085",
+        "#989ED9",
+        "#A1D4A2",
+        "#A47DC0",
+        "#C6A550",
+        "#DB7272"
+      ]
+    },
+    {
+      "id": "pal_140",
+      "name": "顶刊 #140",
+      "source": "journal",
+      "curated": false,
+      "colors": [
+        "#92B9BE",
+        "#949B93",
+        "#A9D3AD",
+        "#CDE3A5",
+        "#E7F5F6",
+        "#F4F7FE",
+        "#F5DF4D",
+        "#F6F8F7"
+      ]
+    },
+    {
+      "id": "pal_141",
+      "name": "顶刊 #141",
+      "source": "journal",
+      "curated": false,
+      "colors": [
+        "#7DC69B",
+        "#9BD7F3",
+        "#D5EAD9",
+        "#D8EEFB",
+        "#DCD7EB",
+        "#F2A1A7",
+        "#FBDDDD",
+        "#FCE6CF"
+      ]
+    },
+    {
+      "id": "pal_142",
+      "name": "顶刊 #142",
+      "source": "journal",
+      "curated": false,
+      "colors": [
+        "#000000",
+        "#283D7E",
+        "#467D80",
+        "#4F8B57",
+        "#5291B2",
+        "#7347BA",
+        "#91CC7A",
+        "#D8A266"
+      ]
+    },
+    {
+      "id": "pal_143",
+      "name": "顶刊 #143",
+      "source": "journal",
+      "curated": false,
+      "colors": [
+        "#6C85F9",
+        "#939DE4",
+        "#A2C6D6",
+        "#BDD69F",
+        "#D9503D",
+        "#DEA441",
+        "#E9B9E1",
+        "#EBC98A"
+      ]
+    },
+    {
+      "id": "pal_144",
+      "name": "顶刊 #144",
+      "source": "journal",
+      "curated": false,
+      "colors": [
+        "#0000FF",
+        "#5E8FC5",
+        "#79C5CE",
+        "#B9DBF4",
+        "#CE6090",
+        "#EEF4FB",
+        "#F15A22",
+        "#F9A31A"
+      ]
+    },
+    {
+      "id": "pal_145",
+      "name": "顶刊 #145",
+      "source": "journal",
+      "curated": false,
+      "colors": [
+        "#8DAD95",
+        "#9DA190",
+        "#A6BA89",
+        "#C2D794",
+        "#C4A880",
+        "#D0FFB1",
+        "#DAD184",
+        "#EBA782"
+      ]
+    },
+    {
+      "id": "pal_146",
+      "name": "顶刊 #146",
+      "source": "journal",
+      "curated": false,
+      "colors": [
+        "#000000",
+        "#1D71B9",
+        "#5AAE61",
+        "#6BAFD6",
+        "#878787",
+        "#9970AC",
+        "#A5761C",
+        "#CBBBA1"
+      ]
+    },
+    {
+      "id": "pal_147",
+      "name": "顶刊 #147",
+      "source": "journal",
+      "curated": false,
+      "colors": [
+        "#4E606E",
+        "#6A8864",
+        "#9E5648",
+        "#A56B45",
+        "#B5BCC2",
+        "#B7C685",
+        "#BD8A99",
+        "#CDBB71"
+      ]
+    },
+    {
+      "id": "pal_148",
+      "name": "顶刊 #148",
+      "source": "journal",
+      "curated": false,
+      "colors": [
+        "#ABD1BC",
+        "#BED0F9",
+        "#CCCC99",
+        "#DBE4FB",
+        "#E3BBED",
+        "#EDC3A5",
+        "#F1F1F1",
+        "#FCB6A5",
+        "#FDEBAA"
+      ]
+    },
+    {
+      "id": "pal_149",
+      "name": "顶刊 #149",
+      "source": "journal",
+      "curated": false,
+      "colors": [
+        "#7789B7",
+        "#89AA7B",
+        "#9DACCB",
+        "#ACBF9F",
+        "#C6CCBC",
+        "#CBD7C3",
+        "#D6D6D6",
+        "#EB6969",
+        "#F0EEEF"
+      ]
+    },
+    {
+      "id": "pal_150",
+      "name": "顶刊 #150",
+      "source": "journal",
+      "curated": false,
+      "colors": [
+        "#008A45",
+        "#468BCA",
+        "#5F5F5E",
+        "#7DD2F6",
+        "#80C5A2",
+        "#B384BA",
+        "#D9C2DD",
+        "#F27873",
+        "#FFD373"
+      ]
+    },
+    {
+      "id": "pal_151",
+      "name": "顶刊 #151",
+      "source": "journal",
+      "curated": false,
+      "colors": [
+        "#666666",
+        "#808080",
+        "#9BADB2",
+        "#A02C2C",
+        "#CCBCBC",
+        "#CCCCCC",
+        "#E5DEDE",
+        "#F4E3D7",
+        "#FFB889"
+      ]
+    },
+    {
+      "id": "pal_152",
+      "name": "顶刊 #152",
+      "source": "journal",
+      "curated": false,
+      "colors": [
+        "#389AB3",
+        "#5CA9BB",
+        "#858786",
+        "#87BBAF",
+        "#CAC658",
+        "#E1B224",
+        "#E7C21C",
+        "#E97123",
+        "#ED2225"
+      ]
+    },
+    {
+      "id": "pal_153",
+      "name": "顶刊 #153",
+      "source": "journal",
+      "curated": false,
+      "colors": [
+        "#1D91C2",
+        "#205EA7",
+        "#205EA7",
+        "#38B6C4",
+        "#3BB6C5",
+        "#7ECBB9",
+        "#965478",
+        "#C8E2B2",
+        "#EAF0B2"
+      ]
+    },
+    {
+      "id": "pal_154",
+      "name": "顶刊 #154",
+      "source": "journal",
+      "curated": false,
+      "colors": [
+        "#008E8A",
+        "#176A7A",
+        "#2E4857",
+        "#39B086",
+        "#88CF73",
+        "#DDE554",
+        "#DFE662",
+        "#E00200",
+        "#F8AF62"
+      ]
+    },
+    {
+      "id": "pal_155",
+      "name": "顶刊 #155",
+      "source": "journal",
+      "curated": false,
+      "colors": [
+        "#5BA9BD",
+        "#95BE54",
+        "#9D6067",
+        "#A93935",
+        "#B0783D",
+        "#D5A6A0",
+        "#DBCC57",
+        "#DCDE8B",
+        "#E0BB6D"
+      ]
+    },
+    {
+      "id": "pal_156",
+      "name": "顶刊 #156",
+      "source": "journal",
+      "curated": false,
+      "colors": [
+        "#508D40",
+        "#65A8EC",
+        "#8C4E29",
+        "#96A4C7",
+        "#A9B233",
+        "#B7C6E5",
+        "#D38386",
+        "#DB9C4D",
+        "#DDA5C8"
+      ]
+    },
+    {
+      "id": "pal_157",
+      "name": "顶刊 #157",
+      "source": "journal",
+      "curated": false,
+      "colors": [
+        "#75B0B4",
+        "#806CAB",
+        "#869C76",
+        "#AD4641",
+        "#AFAFAD",
+        "#AFC9A6",
+        "#B4C4E5",
+        "#D19692",
+        "#DED0A1"
+      ]
+    },
+    {
+      "id": "pal_158",
+      "name": "顶刊 #158",
+      "source": "journal",
+      "curated": false,
+      "colors": [
+        "#00BBF9",
+        "#1E90FF",
+        "#22A884",
+        "#22A884",
+        "#2A788E",
+        "#4AAC44",
+        "#7AD151",
+        "#EB1C4A",
+        "#FF8C00"
+      ]
+    },
+    {
+      "id": "pal_159",
+      "name": "顶刊 #159",
+      "source": "journal",
+      "curated": false,
+      "colors": [
+        "#3D5DA8",
+        "#694F98",
+        "#B2B0D7",
+        "#B90978",
+        "#C2DCAF",
+        "#CE7A5E",
+        "#D6E1F5",
+        "#DBA43F",
+        "#ECDE93"
+      ]
+    },
+    {
+      "id": "pal_160",
+      "name": "顶刊 #160",
+      "source": "journal",
+      "curated": false,
+      "colors": [
+        "#291173",
+        "#356529",
+        "#611A44",
+        "#629586",
+        "#832F87",
+        "#858A2E",
+        "#95BEEC",
+        "#A75265",
+        "#CBC46A",
+        "#D5D5D5"
+      ]
+    },
+    {
+      "id": "pal_161",
+      "name": "顶刊 #161",
+      "source": "journal",
+      "curated": false,
+      "colors": [
+        "#40B0A6",
+        "#6D8EF7",
+        "#6E579A",
+        "#A38E89",
+        "#A5C8DD",
+        "#CD5582",
+        "#E1BE6A",
+        "#E1BE6A",
+        "#E89A7A",
+        "#EC6B2D"
+      ]
+    },
+    {
+      "id": "pal_162",
+      "name": "顶刊 #162",
+      "source": "journal",
+      "curated": false,
+      "colors": [
+        "#016450",
+        "#237B7A",
+        "#4592A5",
+        "#67A9CF",
+        "#7D4C99",
+        "#8AB6D7",
+        "#9FAAD1",
+        "#ADC4DE",
+        "#D0D1E6",
+        "#D0DAEB"
+      ]
+    },
+    {
+      "id": "pal_163",
+      "name": "顶刊 #163",
+      "source": "journal",
+      "curated": false,
+      "colors": [
+        "#2900F2",
+        "#75AAB8",
+        "#8985B7",
+        "#A04646",
+        "#A3C98E",
+        "#AE3019",
+        "#B3C4D4",
+        "#B58C9A",
+        "#CFC580",
+        "#DCCB59",
+        "#E8DF92"
+      ]
+    },
+    {
+      "id": "pal_164",
+      "name": "顶刊 #164",
+      "source": "journal",
+      "curated": false,
+      "colors": [
+        "#484848",
+        "#666666",
+        "#999999",
+        "#99D1D0",
+        "#9F6BBF",
+        "#A0B3DC",
+        "#BEA4BD",
+        "#CCCCCC",
+        "#CF66A5",
+        "#FAC5C6",
+        "#FCDFC7"
+      ]
+    },
+    {
+      "id": "pal_165",
+      "name": "顶刊 #165",
+      "source": "journal",
+      "curated": false,
+      "colors": [
+        "#858585",
+        "#93B190",
+        "#B6E2FB",
+        "#B9BB8E",
+        "#D1D1D1",
+        "#DB6A5D",
+        "#DFDEE1",
+        "#E1E3FF",
+        "#E4CAD1",
+        "#FCCFE7",
+        "#FF8901"
+      ]
+    },
+    {
+      "id": "pal_166",
+      "name": "顶刊 #166",
+      "source": "journal",
+      "curated": false,
+      "colors": [
+        "#596AAF",
+        "#75A6DE",
+        "#75AD8A",
+        "#7EB1A0",
+        "#A4C962",
+        "#B0CBE6",
+        "#B3D250",
+        "#C8795A",
+        "#D0813C",
+        "#D4C649",
+        "#DEBB5D"
+      ]
+    },
+    {
+      "id": "pal_167",
+      "name": "顶刊 #167",
+      "source": "journal",
+      "curated": false,
+      "colors": [
+        "#7895C1",
+        "#8074C8",
+        "#992224",
+        "#A8CBDF",
+        "#B54764",
+        "#D6EFF4",
+        "#E3625D",
+        "#EF8B67",
+        "#F0C284",
+        "#F2FAFC",
+        "#F5EBAE",
+        "#F7FBC9"
+      ]
+    },
+    {
+      "id": "pal_168",
+      "name": "顶刊 #168",
+      "source": "journal",
+      "curated": false,
+      "colors": [
+        "#0072BD",
+        "#08306B",
+        "#08519C",
+        "#2171B5",
+        "#6BAED6",
+        "#77AC30",
+        "#969696",
+        "#C6DBEF",
+        "#D95319",
+        "#EDB120",
+        "#FED976",
+        "#FFFFCC"
+      ]
+    },
+    {
+      "id": "pal_169",
+      "name": "顶刊 #169",
+      "source": "journal",
+      "curated": false,
+      "colors": [
+        "#5861AC",
+        "#6AB4C1",
+        "#6B7EB9",
+        "#70B48F",
+        "#72C3A3",
+        "#A5C2E2",
+        "#F28080",
+        "#FEA040",
+        "#FF6100",
+        "#FF7F00",
+        "#FFC080",
+        "#FFE0C1"
+      ]
+    },
+    {
+      "id": "pal_170",
+      "name": "顶刊 #170",
+      "source": "journal",
+      "curated": false,
+      "colors": [
+        "#2C6344",
+        "#308192",
+        "#5EA7B8",
+        "#5F9C61",
+        "#61496D",
+        "#A4C97C",
+        "#AED2E2",
+        "#B092B6",
+        "#C74D26",
+        "#CAC1D4",
+        "#E38D26",
+        "#F1CC74"
+      ]
+    },
+    {
+      "id": "pal_171",
+      "name": "顶刊 #171",
+      "source": "journal",
+      "curated": false,
+      "colors": [
+        "#4626F6",
+        "#6C0E0F",
+        "#7B1415",
+        "#8479F9",
+        "#9CAD8B",
+        "#CB181C",
+        "#CE403F",
+        "#D3D0FD",
+        "#DB8382",
+        "#DFE8D5",
+        "#EBCEC0",
+        "#ECD2D3"
+      ]
+    },
+    {
+      "id": "pal_172",
+      "name": "顶刊 #172",
+      "source": "journal",
+      "curated": false,
+      "colors": [
+        "#654E5E",
+        "#78828B",
+        "#A49193",
+        "#B5C9BE",
+        "#C89D94",
+        "#D3DCE3",
+        "#D6E3D2",
+        "#DECCA6",
+        "#E0DEDF",
+        "#EDE7D9",
+        "#EFE1D6",
+        "#F3E3E3"
+      ]
+    },
+    {
+      "id": "pal_173",
+      "name": "顶刊 #173",
+      "source": "journal",
+      "curated": false,
+      "colors": [
+        "#26445E",
+        "#474769",
+        "#4C7780",
+        "#73A5A2",
+        "#7C4D77",
+        "#B2B6C1",
+        "#B55384",
+        "#C76B60",
+        "#D68438",
+        "#D6E2E2",
+        "#E4A031",
+        "#F0EFED",
+        "#F3DBC1",
+        "#F6E2C1"
+      ]
+    },
+    {
+      "id": "pal_174",
+      "name": "顶刊 #174",
+      "source": "journal",
+      "curated": false,
+      "colors": [
+        "#0000FE",
+        "#00688B",
+        "#01008A",
+        "#1E90FF",
+        "#228B22",
+        "#566B30",
+        "#698B6A",
+        "#8370FE",
+        "#8B8378",
+        "#8B864E",
+        "#A020EF",
+        "#FE0000",
+        "#FF7F00",
+        "#FFB90F"
+      ]
+    },
+    {
+      "id": "pal_175",
+      "name": "顶刊 #175",
+      "source": "journal",
+      "curated": false,
+      "colors": [
+        "#000000",
+        "#262A85",
+        "#4C9140",
+        "#519475",
+        "#5B99E6",
+        "#5D2B84",
+        "#6A4C30",
+        "#ACCBE8",
+        "#BE3731",
+        "#C65537",
+        "#DDA43D",
+        "#EDDB31",
+        "#EDF4FA",
+        "#F1EBED"
+      ]
+    },
+    {
+      "id": "pal_176",
+      "name": "顶刊 #176",
+      "source": "journal",
+      "curated": false,
+      "colors": [
+        "#2D8875",
+        "#52AADC",
+        "#7C7979",
+        "#7FABD1",
+        "#91CCC0",
+        "#963B79",
+        "#97D0C5",
+        "#B5CE4E",
+        "#BD7795",
+        "#C7C1DE",
+        "#C89736",
+        "#D75B4E",
+        "#EC6E66",
+        "#EEB6D4",
+        "#F39865",
+        "#F7AC53"
+      ]
+    },
+    {
+      "id": "pal_177",
+      "name": "顶刊 #177",
+      "source": "journal",
+      "curated": false,
+      "colors": [
+        "#00A664",
+        "#3FA0C0",
+        "#4C6C43",
+        "#5086C4",
+        "#7C7CBA",
+        "#B55489",
+        "#C7B8BD",
+        "#D5D9E5",
+        "#D5D9E5",
+        "#D6E0C8",
+        "#D6E0C8",
+        "#DCE125",
+        "#F0A19A",
+        "#F9ED1D",
+        "#FEDEC5",
+        "#FFF0BC"
+      ]
+    },
+    {
+      "id": "pal_178",
+      "name": "pal_aaas",
+      "source": "ggsci",
+      "curated": false,
+      "colors": [
+        "#3B4992",
+        "#EE0000",
+        "#008B45",
+        "#631879",
+        "#008280",
+        "#BB0021",
+        "#5F559B",
+        "#A20056",
+        "#808180",
+        "#1B1919"
+      ]
+    },
+    {
+      "id": "pal_179",
+      "name": "pal_atlassian",
+      "source": "ggsci",
+      "curated": false,
+      "colors": [
+        "#4688EC",
+        "#94C748",
+        "#C97CF4",
+        "#FCA700",
+        "#1558BC",
+        "#964AC0",
+        "#42B2D7",
+        "#E06C00"
+      ]
+    },
+    {
+      "id": "pal_180",
+      "name": "pal_bmj",
+      "source": "ggsci",
+      "curated": false,
+      "colors": [
+        "#2A6EBB",
+        "#F0AB00",
+        "#C50084",
+        "#7D5CC6",
+        "#E37222",
+        "#69BE28",
+        "#00B2A9",
+        "#CD202C",
+        "#747678"
+      ]
+    },
+    {
+      "id": "pal_181",
+      "name": "pal_bs5",
+      "source": "ggsci",
+      "curated": false,
+      "colors": [
+        "#CEE1FF",
+        "#A3C8FD",
+        "#78AEFE",
+        "#4C94FC",
+        "#237AFF",
+        "#0363EA",
+        "#0A50B8",
+        "#073D8C",
+        "#04295F",
+        "#021533"
+      ]
+    },
+    {
+      "id": "pal_182",
+      "name": "pal_cosmic",
+      "source": "ggsci",
+      "curated": false,
+      "colors": [
+        "#2E2A2B",
+        "#CF4E9C",
+        "#8C57A2",
+        "#358DB9",
+        "#82581F",
+        "#2F509E",
+        "#E5614C",
+        "#97A1A7",
+        "#3DA873",
+        "#DC9445"
+      ]
+    },
+    {
+      "id": "pal_183",
+      "name": "pal_d3",
+      "source": "ggsci",
+      "curated": false,
+      "colors": [
+        "#1F77B4",
+        "#FF7F0E",
+        "#2CA02C",
+        "#D62728",
+        "#9467BD",
+        "#8C564B",
+        "#E377C2",
+        "#7F7F7F",
+        "#BCBD22",
+        "#17BECF"
+      ]
+    },
+    {
+      "id": "pal_184",
+      "name": "pal_flatui",
+      "source": "ggsci",
+      "curated": false,
+      "colors": [
+        "#C0392B",
+        "#D35400",
+        "#F39C12",
+        "#27AE60",
+        "#16A085",
+        "#2980B9",
+        "#8E44AD",
+        "#2C3E50",
+        "#7F8C8D",
+        "#BDC3C7"
+      ]
+    },
+    {
+      "id": "pal_185",
+      "name": "pal_frontiers",
+      "source": "ggsci",
+      "curated": false,
+      "colors": [
+        "#D51317",
+        "#F39200",
+        "#EFD500",
+        "#95C11F",
+        "#007B3D",
+        "#31B7BC",
+        "#0094CD",
+        "#164194",
+        "#6F286A",
+        "#706F6F"
+      ]
+    },
+    {
+      "id": "pal_186",
+      "name": "pal_futurama",
+      "source": "ggsci",
+      "curated": false,
+      "colors": [
+        "#FF6F00",
+        "#C71000",
+        "#008EA0",
+        "#8A4198",
+        "#5A9599",
+        "#FF6348",
+        "#84D7E1",
+        "#FF95A8",
+        "#3D3B25",
+        "#ADE2D0",
+        "#1A5354",
+        "#3F4041"
+      ]
+    },
+    {
+      "id": "pal_187",
+      "name": "pal_gsea",
+      "source": "ggsci",
+      "curated": false,
+      "colors": [
+        "#4500AC",
+        "#2600D1",
+        "#6B58EE",
+        "#8787FF",
+        "#C6C0FF",
+        "#D4D4FF",
+        "#FFBFE5",
+        "#FF8888",
+        "#FF707F",
+        "#FF5959",
+        "#EE3F3F",
+        "#D60C00"
+      ]
+    },
+    {
+      "id": "pal_188",
+      "name": "pal_igv",
+      "source": "ggsci",
+      "curated": false,
+      "colors": [
+        "#5050FF",
+        "#CE3D32",
+        "#749B58",
+        "#F0E685",
+        "#466983",
+        "#BA6338",
+        "#5DB1DD",
+        "#802268",
+        "#6BD76B",
+        "#D595A7",
+        "#924822",
+        "#837B8D",
+        "#C75127",
+        "#D58F5C",
+        "#7A65A5",
+        "#E4AF69",
+        "#3B1B53",
+        "#CDDEB7",
+        "#612A79",
+        "#AE1F63",
+        "#E7C76F",
+        "#5A655E",
+        "#CC9900",
+        "#99CC00",
+        "#A9A9A9",
+        "#CC9900",
+        "#99CC00",
+        "#33CC00",
+        "#00CC33",
+        "#00CC99",
+        "#0099CC",
+        "#0A47FF",
+        "#4775FF",
+        "#FFC20A",
+        "#FFD147",
+        "#990033",
+        "#991A00",
+        "#996600",
+        "#809900",
+        "#339900",
+        "#00991A",
+        "#009966",
+        "#008099",
+        "#003399",
+        "#1A0099",
+        "#660099",
+        "#990080",
+        "#D60047",
+        "#FF1463",
+        "#00D68F",
+        "#14FFB1"
+      ]
+    },
+    {
+      "id": "pal_189",
+      "name": "pal_iterm",
+      "source": "ggsci",
+      "curated": false,
+      "colors": [
+        "#00CDE8",
+        "#FFC739",
+        "#FF666D",
+        "#9DEAF6",
+        "#B3E03A",
+        "#A392E8"
+      ]
+    },
+    {
+      "id": "pal_190",
+      "name": "pal_jama",
+      "source": "ggsci",
+      "curated": false,
+      "colors": [
+        "#374E55",
+        "#DF8F44",
+        "#00A1D5",
+        "#B24745",
+        "#79AF97",
+        "#6A6599",
+        "#80796B"
+      ]
+    },
+    {
+      "id": "pal_191",
+      "name": "pal_jco",
+      "source": "ggsci",
+      "curated": false,
+      "colors": [
+        "#0073C2",
+        "#EFC000",
+        "#868686",
+        "#CD534C",
+        "#7AA6DC",
+        "#003C67",
+        "#8F7700",
+        "#3B3B3B",
+        "#A73030",
+        "#4A6990"
+      ]
+    },
+    {
+      "id": "pal_192",
+      "name": "pal_lancet",
+      "source": "ggsci",
+      "curated": false,
+      "colors": [
+        "#00468B",
+        "#ED0000",
+        "#42B540",
+        "#0099B4",
+        "#925E9F",
+        "#FDAF91",
+        "#AD002A",
+        "#ADB6B6",
+        "#1B1919"
+      ]
+    },
+    {
+      "id": "pal_193",
+      "name": "pal_locuszoom",
+      "source": "ggsci",
+      "curated": false,
+      "colors": [
+        "#D43F3A",
+        "#EEA236",
+        "#5CB85C",
+        "#46B8DA",
+        "#357EBD",
+        "#9632B8",
+        "#B8B8B8"
+      ]
+    },
+    {
+      "id": "pal_194",
+      "name": "pal_material",
+      "source": "ggsci",
+      "curated": false,
+      "colors": [
+        "#FFEBED",
+        "#FFCCD2",
+        "#EE9999",
+        "#E57272",
+        "#EE5250",
+        "#F34335",
+        "#E53934",
+        "#D22E2E",
+        "#C52727",
+        "#B71B1B"
+      ]
+    },
+    {
+      "id": "pal_195",
+      "name": "pal_nejm",
+      "source": "ggsci",
+      "curated": false,
+      "colors": [
+        "#BC3C29",
+        "#0072B5",
+        "#E18727",
+        "#20854E",
+        "#7876B1",
+        "#6F99AD",
+        "#FFDC91",
+        "#EE4C97"
+      ]
+    },
+    {
+      "id": "pal_196",
+      "name": "pal_npg",
+      "source": "ggsci",
+      "curated": false,
+      "colors": [
+        "#E64B35",
+        "#4DBBD5",
+        "#00A087",
+        "#3C5488",
+        "#F39B7F",
+        "#8491B4",
+        "#91D1C2",
+        "#DC0000",
+        "#7E6148",
+        "#B09C85"
+      ]
+    },
+    {
+      "id": "pal_197",
+      "name": "pal_observable",
+      "source": "ggsci",
+      "curated": false,
+      "colors": [
+        "#4269D0",
+        "#EFB118",
+        "#FF725C",
+        "#6CC5B0",
+        "#3CA951",
+        "#FF8AB7",
+        "#A463F2",
+        "#97BBF5",
+        "#9C6B4E",
+        "#9498A0"
+      ]
+    },
+    {
+      "id": "pal_198",
+      "name": "pal_primer",
+      "source": "ggsci",
+      "curated": false,
+      "colors": [
+        "#006EDB",
+        "#EB670F",
+        "#DF0C24",
+        "#179B9B",
+        "#30A147",
+        "#894CEB",
+        "#B88700",
+        "#CE2C85",
+        "#856D4C",
+        "#527A29",
+        "#D43511",
+        "#167E53",
+        "#9D615C",
+        "#64762D",
+        "#A830E8",
+        "#866E04",
+        "#808FA3"
+      ]
+    },
+    {
+      "id": "pal_199",
+      "name": "pal_rickandmorty",
+      "source": "ggsci",
+      "curated": false,
+      "colors": [
+        "#FAFD7C",
+        "#82491E",
+        "#24325F",
+        "#B7E4F9",
+        "#FB6467",
+        "#526E2D",
+        "#E762D7",
+        "#E89242",
+        "#FAE48B",
+        "#A6EEE6",
+        "#917C5D",
+        "#69C8EC"
+      ]
+    },
+    {
+      "id": "pal_200",
+      "name": "pal_simpsons",
+      "source": "ggsci",
+      "curated": false,
+      "colors": [
+        "#FED439",
+        "#709AE1",
+        "#8A9197",
+        "#D2AF81",
+        "#FD7446",
+        "#D5E4A2",
+        "#197EC0",
+        "#F05C3B",
+        "#46732E",
+        "#71D0F5",
+        "#370335",
+        "#075149",
+        "#C80813",
+        "#91331F",
+        "#1A9993",
+        "#FD8CC1"
+      ]
+    },
+    {
+      "id": "pal_201",
+      "name": "pal_startrek",
+      "source": "ggsci",
+      "curated": false,
+      "colors": [
+        "#CC0C00",
+        "#5C88DA",
+        "#84BD00",
+        "#FFCD00",
+        "#7C878E",
+        "#00B5E2",
+        "#00AF66"
+      ]
+    },
+    {
+      "id": "pal_202",
+      "name": "pal_tron",
+      "source": "ggsci",
+      "curated": false,
+      "colors": [
+        "#FF410D",
+        "#6EE2FF",
+        "#F7C530",
+        "#95CC5E",
+        "#D0DFE6",
+        "#F79D1E",
+        "#748AA6"
+      ]
+    },
+    {
+      "id": "pal_203",
+      "name": "pal_tw3",
+      "source": "ggsci",
+      "curated": false,
+      "colors": [
+        "#F8F9FC",
+        "#EFF3F8",
+        "#DEE5ED",
+        "#BBC6D5",
+        "#7C8CA3",
+        "#516075",
+        "#39475B",
+        "#222E40",
+        "#10182B",
+        "#010617"
+      ]
+    },
+    {
+      "id": "pal_204",
+      "name": "pal_uchicago",
+      "source": "ggsci",
+      "curated": false,
+      "colors": [
+        "#800000",
+        "#767676",
+        "#FFA319",
+        "#8A9045",
+        "#155F83",
+        "#C16622",
+        "#8F3931",
+        "#58593F",
+        "#350E20"
+      ]
+    },
+    {
+      "id": "pal_205",
+      "name": "pal_ucscgb",
+      "source": "ggsci",
+      "curated": false,
+      "colors": [
+        "#FF0000",
+        "#FF9900",
+        "#FFCC00",
+        "#00FF00",
+        "#6699FF",
+        "#CC33FF",
+        "#99991E",
+        "#999999",
+        "#FF00CC",
+        "#CC0000",
+        "#FFCCCC",
+        "#FFFF00",
+        "#CCFF00",
+        "#358000",
+        "#0000CC",
+        "#99CCFF",
+        "#00FFFF",
+        "#CCFFFF",
+        "#9900CC",
+        "#CC99FF",
+        "#996600",
+        "#666600",
+        "#666666",
+        "#CCCCCC",
+        "#79CC3D",
+        "#CCCC99"
+      ]
+    },
+    {
+      "id": "pal_206",
+      "name": "R3",
+      "source": "grdevices",
+      "curated": false,
+      "colors": [
+        "#000000",
+        "#FF0000",
+        "#00CD00",
+        "#0000FF",
+        "#00FFFF",
+        "#FF00FF",
+        "#FFFF00",
+        "#BEBEBE"
+      ]
+    },
+    {
+      "id": "pal_207",
+      "name": "R4",
+      "source": "grdevices",
+      "curated": false,
+      "colors": [
+        "#000000",
+        "#DF536B",
+        "#61D04F",
+        "#2297E6",
+        "#28E2E5",
+        "#CD0BBC",
+        "#F5C710",
+        "#9E9E9E"
+      ]
+    },
+    {
+      "id": "pal_208",
+      "name": "ggplot2",
+      "source": "grdevices",
+      "curated": false,
+      "colors": [
+        "#000000",
+        "#F8766D",
+        "#00BA38",
+        "#619CFF",
+        "#00BFC4",
+        "#F564E3",
+        "#B79F00",
+        "#9E9E9E"
+      ]
+    },
+    {
+      "id": "pal_209",
+      "name": "Okabe-Ito",
+      "source": "grdevices",
+      "curated": false,
+      "colors": [
+        "#000000",
+        "#E69F00",
+        "#56B4E9",
+        "#009E73",
+        "#F0E442",
+        "#0072B2",
+        "#D55E00",
+        "#CC79A7",
+        "#999999"
+      ]
+    },
+    {
+      "id": "pal_210",
+      "name": "Accent",
+      "source": "grdevices",
+      "curated": false,
+      "colors": [
+        "#7FC97F",
+        "#BEAED4",
+        "#FDC086",
+        "#FFFF99",
+        "#386CB0",
+        "#F0027F",
+        "#BF5B17",
+        "#666666"
+      ]
+    },
+    {
+      "id": "pal_211",
+      "name": "Dark 2",
+      "source": "grdevices",
+      "curated": false,
+      "colors": [
+        "#1B9E77",
+        "#D95F02",
+        "#7570B3",
+        "#E7298A",
+        "#66A61E",
+        "#E6AB02",
+        "#A6761D",
+        "#666666"
+      ]
+    },
+    {
+      "id": "pal_212",
+      "name": "Paired",
+      "source": "grdevices",
+      "curated": false,
+      "colors": [
+        "#A6CEE3",
+        "#1F78B4",
+        "#B2DF8A",
+        "#33A02C",
+        "#FB9A99",
+        "#E31A1C",
+        "#FDBF6F",
+        "#FF7F00",
+        "#CAB2D6",
+        "#6A3D9A",
+        "#FFFF99",
+        "#B15928"
+      ]
+    },
+    {
+      "id": "pal_213",
+      "name": "Pastel 1",
+      "source": "grdevices",
+      "curated": false,
+      "colors": [
+        "#FBB4AE",
+        "#B3CDE3",
+        "#CCEBC5",
+        "#DECBE4",
+        "#FED9A6",
+        "#FFFFCC",
+        "#E5D8BD",
+        "#FDDAEC",
+        "#F2F2F2"
+      ]
+    },
+    {
+      "id": "pal_214",
+      "name": "Pastel 2",
+      "source": "grdevices",
+      "curated": false,
+      "colors": [
+        "#B3E2CD",
+        "#FDCDAC",
+        "#CBD5E8",
+        "#F4CAE4",
+        "#E6F5C9",
+        "#FFF2AE",
+        "#F1E2CC",
+        "#CCCCCC"
+      ]
+    },
+    {
+      "id": "pal_215",
+      "name": "Set 1",
+      "source": "grdevices",
+      "curated": false,
+      "colors": [
+        "#E41A1C",
+        "#377EB8",
+        "#4DAF4A",
+        "#984EA3",
+        "#FF7F00",
+        "#FFFF33",
+        "#A65628",
+        "#F781BF",
+        "#999999"
+      ]
+    },
+    {
+      "id": "pal_216",
+      "name": "Set 2",
+      "source": "grdevices",
+      "curated": false,
+      "colors": [
+        "#66C2A5",
+        "#FC8D62",
+        "#8DA0CB",
+        "#E78AC3",
+        "#A6D854",
+        "#FFD92F",
+        "#E5C494",
+        "#B3B3B3"
+      ]
+    },
+    {
+      "id": "pal_217",
+      "name": "Set 3",
+      "source": "grdevices",
+      "curated": false,
+      "colors": [
+        "#8DD3C7",
+        "#FFFFB3",
+        "#BEBADA",
+        "#FB8072",
+        "#80B1D3",
+        "#FDB462",
+        "#B3DE69",
+        "#FCCDE5",
+        "#D9D9D9",
+        "#BC80BD",
+        "#CCEBC5",
+        "#FFED6F"
+      ]
+    },
+    {
+      "id": "pal_218",
+      "name": "Tableau 10",
+      "source": "grdevices",
+      "curated": false,
+      "colors": [
+        "#4E79A7",
+        "#F28E2B",
+        "#E15759",
+        "#76B7B2",
+        "#59A14F",
+        "#EDC948",
+        "#B07AA1",
+        "#FF9DA7",
+        "#9C755F",
+        "#BAB0AC"
+      ]
+    },
+    {
+      "id": "pal_220",
+      "name": "Polychrome 36",
+      "source": "grdevices",
+      "curated": false,
+      "colors": [
+        "#5A5156",
+        "#E4E1E3",
+        "#F6222E",
+        "#FE00FA",
+        "#16FF32",
+        "#3283FE",
+        "#FEAF16",
+        "#B00068",
+        "#1CFFCE",
+        "#90AD1C",
+        "#2ED9FF",
+        "#DEA0FD",
+        "#AA0DFE",
+        "#F8A19F",
+        "#325A9B",
+        "#C4451C",
+        "#1C8356",
+        "#85660D",
+        "#B10DA1",
+        "#FBE426",
+        "#1CBE4F",
+        "#FA0087",
+        "#FC1CBF",
+        "#F7E1A0",
+        "#C075A6",
+        "#782AB6",
+        "#AAF400",
+        "#BDCDFF",
+        "#822E1C",
+        "#B5EFB5",
+        "#7ED7D1",
+        "#1C7F93",
+        "#D85FF7",
+        "#683B79",
+        "#66B0FF",
+        "#3B00FB"
+      ]
+    },
+    {
+      "id": "pal_221",
+      "name": "Alphabet",
+      "source": "grdevices",
+      "curated": false,
+      "colors": [
+        "#AA0DFE",
+        "#3283FE",
+        "#85660D",
+        "#782AB6",
+        "#565656",
+        "#1C8356",
+        "#16FF32",
+        "#F7E1A0",
+        "#E2E2E2",
+        "#1CBE4F",
+        "#C4451C",
+        "#DEA0FD",
+        "#FE00FA",
+        "#325A9B",
+        "#FEAF16",
+        "#F8A19F",
+        "#90AD1C",
+        "#F6222E",
+        "#1CFFCE",
+        "#2ED9FF",
+        "#B10DA1",
+        "#C075A6",
+        "#FC1CBF",
+        "#B00068",
+        "#FBE426",
+        "#FA0087"
+      ]
+    }
+  ],
+  "colormaps": [
+    {
+      "id": "viridis",
+      "name": "Viridis (感知均匀)",
+      "kind": "sequential",
+      "stops": [
+        "#440154",
+        "#3B528B",
+        "#21918C",
+        "#5EC962",
+        "#FDE725"
+      ]
+    },
+    {
+      "id": "parula",
+      "name": "Parula (3D 二次曲面)",
+      "kind": "sequential",
+      "stops": [
+        "#352A87",
+        "#0363E1",
+        "#1485D4",
+        "#06A7C6",
+        "#38B99E",
+        "#92BF73",
+        "#D9BA56",
+        "#FCCE2E",
+        "#F9FB0E"
+      ]
+    },
+    {
+      "id": "coolwarm",
+      "name": "Coolwarm (3D 响应面)",
+      "kind": "diverging",
+      "stops": [
+        "#3B4CC0",
+        "#6282EA",
+        "#8DB0FE",
+        "#B9D0F9",
+        "#DDDCDC",
+        "#F5C4AC",
+        "#F4987A",
+        "#DD5F4B",
+        "#B40426"
+      ]
+    },
+    {
+      "id": "cividis",
+      "name": "Cividis (色盲安全)",
+      "kind": "sequential",
+      "stops": [
+        "#00204D",
+        "#414D6B",
+        "#7C7B78",
+        "#BCAF6F",
+        "#FFEA46"
+      ]
+    },
+    {
+      "id": "mako",
+      "name": "Mako (深青渐变)",
+      "kind": "sequential",
+      "stops": [
+        "#0B0405",
+        "#35264C",
+        "#3487A6",
+        "#56C6A9",
+        "#DEF5E5"
+      ]
+    },
+    {
+      "id": "plasma",
+      "name": "Plasma (高对比紫黄)",
+      "kind": "sequential",
+      "stops": [
+        "#0D0887",
+        "#7E03A8",
+        "#CC4778",
+        "#F89540",
+        "#F0F921"
+      ]
+    },
+    {
+      "id": "inferno",
+      "name": "Inferno (黑焰热感)",
+      "kind": "sequential",
+      "stops": [
+        "#000004",
+        "#57106E",
+        "#BB3754",
+        "#F98E09",
+        "#FCFFA4"
+      ]
+    },
+    {
+      "id": "magma",
+      "name": "Magma (岩浆紫金)",
+      "kind": "sequential",
+      "stops": [
+        "#000004",
+        "#51127C",
+        "#B73779",
+        "#FB8861",
+        "#FCFDBF"
+      ]
+    },
+    {
+      "id": "rocket",
+      "name": "Rocket (洋红暖白)",
+      "kind": "sequential",
+      "stops": [
+        "#03051A",
+        "#611F53",
+        "#CB1B4F",
+        "#F58860",
+        "#FAEBDD"
+      ]
+    },
+    {
+      "id": "crest",
+      "name": "Crest (浅绿深蓝)",
+      "kind": "sequential",
+      "stops": [
+        "#A5C882",
+        "#59A590",
+        "#2F7E91",
+        "#245683",
+        "#2C3172"
+      ]
+    },
+    {
+      "id": "ylgnbu",
+      "name": "YlGnBu (淡雅海洋)",
+      "kind": "sequential",
+      "stops": [
+        "#FFFFD9",
+        "#C7E9B4",
+        "#41B6C4",
+        "#225EA8",
+        "#081D58"
+      ]
+    },
+    {
+      "id": "ylorrd",
+      "name": "YlOrRd (暖阳递增)",
+      "kind": "sequential",
+      "stops": [
+        "#FFFFCC",
+        "#FED976",
+        "#FD8D3C",
+        "#E31A1C",
+        "#800026"
+      ]
+    },
+    {
+      "id": "blues",
+      "name": "Blues (经典科研蓝)",
+      "kind": "sequential",
+      "stops": [
+        "#F7FBFF",
+        "#C6DBEF",
+        "#6BAED6",
+        "#2171B5",
+        "#08306B"
+      ]
+    },
+    {
+      "id": "greens",
+      "name": "Greens (生态翠绿)",
+      "kind": "sequential",
+      "stops": [
+        "#F7FCF5",
+        "#C7E9C0",
+        "#74C476",
+        "#238B45",
+        "#00441B"
+      ]
+    },
+    {
+      "id": "pubugn",
+      "name": "PuBuGn (紫蓝青)",
+      "kind": "sequential",
+      "stops": [
+        "#FFF7FB",
+        "#D0D1E6",
+        "#67A9CF",
+        "#1C9099",
+        "#016450"
+      ]
+    },
+    {
+      "id": "turbo",
+      "name": "Turbo (高分辨光谱)",
+      "kind": "sequential",
+      "stops": [
+        "#30123B",
+        "#4686FB",
+        "#1AE4B6",
+        "#FABA39",
+        "#7A0403"
+      ]
+    },
+    {
+      "id": "rdbu",
+      "name": "RdBu (蓝白红发散)",
+      "kind": "diverging",
+      "stops": [
+        "#2166AC",
+        "#67A9CF",
+        "#F7F7F7",
+        "#EF8A62",
+        "#B2182B"
+      ]
+    },
+    {
+      "id": "puor",
+      "name": "PuOr (紫白橙发散)",
+      "kind": "diverging",
+      "stops": [
+        "#542788",
+        "#998EC3",
+        "#F7F7F7",
+        "#F1A340",
+        "#B35806"
+      ]
+    },
+    {
+      "id": "teal_rose",
+      "name": "TealRose (青白玫发散)",
+      "kind": "diverging",
+      "stops": [
+        "#006D77",
+        "#83C5BE",
+        "#F8F9FA",
+        "#E29578",
+        "#9E2A2B"
+      ]
+    },
+    {
+      "id": "spectral",
+      "name": "Spectral (光谱发散)",
+      "kind": "diverging",
+      "stops": [
+        "#5E4FA2",
+        "#66C2A5",
+        "#FFFFBF",
+        "#F46D43",
+        "#9E0142"
+      ]
+    },
+    {
+      "id": "piyg",
+      "name": "PiYG (品红绿发散)",
+      "kind": "diverging",
+      "stops": [
+        "#8E0152",
+        "#DE77AE",
+        "#F7F7F7",
+        "#7FBC41",
+        "#276419"
+      ]
+    },
+    {
+      "id": "prgn",
+      "name": "PRGn (紫绿发散)",
+      "kind": "diverging",
+      "stops": [
+        "#40004B",
+        "#9970AB",
+        "#F7F7F7",
+        "#5AAE61",
+        "#00441B"
+      ]
+    },
+    {
+      "id": "brbg",
+      "name": "BrBG (棕青发散)",
+      "kind": "diverging",
+      "stops": [
+        "#543005",
+        "#BF812D",
+        "#F5F5F5",
+        "#35978F",
+        "#003C30"
+      ]
+    },
+    {
+      "id": "rdylbu",
+      "name": "RdYlBu (蓝黄红发散)",
+      "kind": "diverging",
+      "stops": [
+        "#313695",
+        "#74ADD1",
+        "#FFFFBF",
+        "#F46D43",
+        "#A50026"
+      ]
+    },
+    {
+      "id": "vlag",
+      "name": "Vlag (柔和冰火)",
+      "kind": "diverging",
+      "stops": [
+        "#2369BD",
+        "#8FB2DC",
+        "#F6F6F6",
+        "#E1998F",
+        "#A9373B"
+      ]
+    }
+  ]
+}

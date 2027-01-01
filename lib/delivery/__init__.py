@@ -1,12 +1,57 @@
-"""提交形状的交付包：把工作区打包成「产物/提交作品/最新作品/」。
+"""Flat workspace deliverable packaging and compliance verification (`产物/`)."""
 
-产物根（默认 `<项目根>/产物/`）下有三层：
-  · `提交作品/最新作品/` —— 提交件（论文 PDF + `支撑材料/` + `原始数据/` +
-    `其余文件/`），`package`/`check` 的对象；
-  · `各阶段产物/最新产物/<阶段名>/` —— 每阶段跑完镜像一份，供按阶段翻账；
-  · `cache/` —— 回退快照。
-换一道题时两个「最新」由 `lib/web/server.py:_rotate_pointers()` 整目录改名成
-`<题目标识_日期_时间>/`，再建两个空的 —— 于是「当前」与「历史」永远分得清。
+from .checks import CandidateRejected, check, precheck_groups, report, require_compliant
+from .core import (
+    AI_STATEMENT_DIR,
+    AI_TOOLS_PDF,
+    BODY_PDF,
+    DELIVERABLES_DIR,
+    OTHER_DIR,
+    PAPER_DIR,
+    RAW_DATA_DIR,
+    SUPPORT_DIR,
+    ai_pdf_name,
+    ai_pdf_required,
+    body_pdf_name,
+    build_plan,
+    load_excludes,
+    load_manifest,
+    package,
+    provisional_items,
+    resolve_ai_statement_mode,
+    resolve_deliverables_dir,
+    resolve_source,
+    resolve_workspace_root,
+    submission_profile,
+    support_archive_name,
+)
 
-与 `lib/publication/`（版式与页数）分开：那边管论文本身，这边管**交付物的摆放**。
-"""
+__all__ = [
+    "AI_STATEMENT_DIR",
+    "AI_TOOLS_PDF",
+    "BODY_PDF",
+    "CandidateRejected",
+    "DELIVERABLES_DIR",
+    "OTHER_DIR",
+    "PAPER_DIR",
+    "RAW_DATA_DIR",
+    "SUPPORT_DIR",
+    "ai_pdf_name",
+    "ai_pdf_required",
+    "body_pdf_name",
+    "build_plan",
+    "check",
+    "load_excludes",
+    "load_manifest",
+    "package",
+    "precheck_groups",
+    "provisional_items",
+    "report",
+    "require_compliant",
+    "resolve_ai_statement_mode",
+    "resolve_deliverables_dir",
+    "resolve_source",
+    "resolve_workspace_root",
+    "submission_profile",
+    "support_archive_name",
+]

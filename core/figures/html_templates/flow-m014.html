@@ -1,0 +1,1249 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>多阶段评价—优化—传播闭环决策流程图</title>
+<style>
+  :root {
+    --canvas-bg: #FFFFFF;
+    --ink-primary: #141414;
+    --ink-secondary: #333333;
+    --ink-muted: #767676;
+    --grid-line: #E6E6E6;
+
+    /* c1: Soft Periwinkle Blue (Pill 1, Brand ring, Tree Scenario A) */
+    --c1: #7492BE;
+    --c1-soft: #DCE8FA;
+    --c1-tint: #D0DDF2;
+    --c1-ink: #1B2D47;
+
+    /* c2: Soft Mint/Sage Green (Pill 2, Competitive ring, Tree Scenario C) */
+    --c2: #8CB38C;
+    --c2-soft: #DCF5E5;
+    --c2-tint: #D1E3CE;
+    --c2-ink: #1E3E24;
+
+    /* c3: Warm Peach/Apricot (Pill 3, Core Model header & dashed border) */
+    --c3: #C9986A;
+    --c3-soft: #FEF5E9;
+    --c3-tint: #FADCC0;
+    --c3-ink: #4A3217;
+
+    /* c4: Soft Lavender (Pill 4, Model T2 header & borders) */
+    --c4: #A68BAF;
+    --c4-soft: #F3EEF6;
+    --c4-tint: #DED0E3;
+    --c4-ink: #382640;
+
+    /* c5: Soft Coral/Salmon (Pill 5, Model T3 header & borders, Scenario bar, Tree Scenario B) */
+    --c5: #D4857F;
+    --c5-soft: #FAD8DE;
+    --c5-tint: #F5B9B3;
+    --c5-ink: #4D211D;
+
+    /* c6: Soft Rose Pink (Pill 6, Sensitivity Analysis header & dashed border) */
+    --c6: #B97B9B;
+    --c6-soft: #FBF0F5;
+    --c6-tint: #F4C5DB;
+    --c6-ink: #471F34;
+
+    /* Native specialty accents faithful to original O-award diagram */
+    --y-fill: color-mix(in srgb, var(--c3) 28%, #ffffff);
+    --y-border: color-mix(in srgb, var(--c3) 76%, #ffffff);
+    --y-ring: color-mix(in srgb, var(--c3) 20%, #ffffff);
+    --tree-border: color-mix(in srgb, var(--c1) 52%, #0f172a);
+    --tree-blue: color-mix(in srgb, var(--c1) 48%, #ffffff);
+    --tree-green: color-mix(in srgb, var(--c2) 28%, #ffffff);
+    --tree-pink: var(--c5);
+    --tree-gray: #E6E6E6;
+    --gold-hi: color-mix(in srgb, var(--c3) 72%, #ffffff);
+    --gold-mid: var(--c3);
+    --gold-lo: var(--c3);
+    --cyan-hi: color-mix(in srgb, var(--c1) 76%, #ffffff);
+    --cyan-mid: var(--c1);
+    --cyan-lo: var(--c1);
+    --stair-top: #EBE7DE;
+    --stair-side: #CFCAC0;
+    --stair-line: #A7A297;
+  }
+
+  * {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+  }
+
+  body {
+    background: #FFFFFF;
+    font-family: "Times New Roman", "Noto Serif SC", "Source Han Serif SC", "STSong", "SimSun", Georgia, serif;
+    color: var(--ink-primary);
+    -webkit-font-smoothing: antialiased;
+  }
+
+  .fig {
+    position: relative;
+    width: 760px;
+    height: 928px;
+    background: var(--canvas-bg);
+    overflow: hidden;
+    box-sizing: border-box;
+  }
+
+  /* Academic Serif Math Typography (all text >= 11.8px -> >= 7.0pt at 160mm width) */
+  .math {
+    font-family: "Times New Roman", "Cambria Math", "STSong", "SimSun", Georgia, serif;
+    color: var(--ink-primary);
+  }
+  .math i {
+    font-style: italic;
+  }
+  .math sub, .math sup {
+    font-size: 11.8px;
+    line-height: 0;
+    font-style: italic;
+  }
+  .math sub { vertical-align: -0.22em; }
+  .math sup { vertical-align: 0.28em; }
+  .math .up { font-style: normal; }
+
+  /* Vertical Display Fraction */
+  .frac {
+    display: inline-flex;
+    flex-direction: column;
+    align-items: center;
+    vertical-align: middle;
+    margin: 0 2px;
+    line-height: 1.05;
+  }
+  .frac-num {
+    padding: 0 3px 1px 3px;
+    border-bottom: 1px solid var(--ink-primary);
+    font-size: 12px;
+    white-space: nowrap;
+  }
+  .frac-den {
+    padding: 1px 3px 0 3px;
+    font-size: 12px;
+    white-space: nowrap;
+  }
+
+  /* Display Summation Operator */
+  .sum-op {
+    display: inline-flex;
+    flex-direction: column;
+    align-items: center;
+    vertical-align: middle;
+    line-height: 0.85;
+    margin: 0 2px;
+  }
+  .sum-top, .sum-bot {
+    font-size: 11.8px;
+    line-height: 1;
+    font-style: italic;
+  }
+  .sum-sym {
+    font-size: 20px;
+    line-height: 0.9;
+    font-style: normal;
+  }
+
+  /* ============================================================
+     1. TOP ROADMAP RIBBON (7 Pastel Boxes + Thin Connecting Line)
+     ============================================================ */
+  .roadmap {
+    position: absolute;
+    left: 16px;
+    top: 14px;
+    width: 706px;
+    height: 45px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    z-index: 3;
+  }
+  .roadmap-line {
+    position: absolute;
+    left: 20px;
+    right: 20px;
+    top: 50%;
+    height: 1.2px;
+    background: color-mix(in srgb, var(--c1) 92%, #ffffff);
+    transform: translateY(-50%);
+    z-index: 0;
+  }
+  .rm-pill {
+    position: relative;
+    z-index: 1;
+    height: 44px;
+    border-radius: 6px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    font-size: 14.5px;
+    font-weight: 500;
+    line-height: 1.18;
+    color: var(--ink-primary);
+    border: 1.2px solid transparent;
+    padding: 0 4px;
+  }
+  .rm-1 { width: 92px; background: var(--c1-tint); border-color: var(--c1); }
+  .rm-2 { width: 98px; background: var(--c2-tint); border-color: var(--c2); }
+  .rm-3 { width: 74px; background: var(--c3-tint); border-color: var(--c3); }
+  .rm-4 { width: 92px; background: var(--c4-tint); border-color: var(--c4); }
+  .rm-5 { width: 88px; background: var(--c5-tint); border-color: var(--c5); }
+  .rm-6 { width: 98px; background: var(--c6-tint); border-color: var(--c6); }
+  .rm-7 { width: 98px; background: var(--y-fill);  border-color: var(--y-border); }
+
+  /* ============================================================
+     GENERIC DASHED ZONES (Pure White Interior, Header INSIDE Top)
+     ============================================================ */
+  .zone {
+    position: absolute;
+    border-radius: 36px;
+    border: 1.4px dashed var(--ink-muted);
+    background: var(--canvas-bg);
+    z-index: 2;
+  }
+  .zone-header {
+    position: absolute;
+    top: 5px;
+    left: 50%;
+    transform: translateX(-50%);
+    height: 29px;
+    padding: 0 22px;
+    border-radius: 6px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 16px;
+    font-weight: 500;
+    color: var(--ink-primary);
+    white-space: nowrap;
+    border: 1.2px solid transparent;
+    z-index: 4;
+  }
+
+  /* ============================================================
+     2. CORE MODEL ZONE
+     ============================================================ */
+  .zone-core {
+    left: 16px;
+    top: 76px;
+    width: 706px;
+    height: 248px;
+    border-color: var(--c3);
+  }
+  .zh-core {
+    min-width: 172px;
+    background: var(--c3-tint);
+    border-color: var(--c3);
+  }
+
+  /* Wheel positioned cleanly on the left with HTML satellite/center labels */
+  .core-wheel {
+    position: absolute;
+    left: 4px;
+    top: 10px;
+    width: 212px;
+    height: 228px;
+  }
+  .wheel-center {
+    position: absolute;
+    left: 68px;
+    top: 98px;
+    width: 70px;
+    height: 36px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    line-height: 1.18;
+    pointer-events: none;
+  }
+  .wc-main {
+    font-size: 13.2px;
+    font-weight: 700;
+    color: var(--ink-primary);
+  }
+  .wc-sub {
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--ink-secondary);
+  }
+  .wheel-sat {
+    position: absolute;
+    width: 40px;
+    height: 36px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    font-size: 12px;
+    line-height: 1.14;
+    color: var(--ink-primary);
+  }
+  .ws-1 { left: 10px;  top: 36px; }
+  .ws-2 { left: 64px;  top: 6px; }
+  .ws-3 { left: 167px; top: 66px; }
+  .ws-4 { left: 167px; top: 131px; }
+  .ws-5 { left: 10px;  top: 158px; }
+  .ws-6 { left: 64px;  top: 186px; }
+
+  /* Curly brace + 3 open-white floating equations */
+  .core-brace {
+    position: absolute;
+    left: 214px;
+    top: 46px;
+    width: 15px;
+    height: 176px;
+  }
+  .core-formulas {
+    position: absolute;
+    left: 232px;
+    top: 43px;
+    width: 226px;
+    height: 184px;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+  }
+  .cf-block {
+    padding: 1px 0;
+  }
+  .cf-title {
+    font-size: 14.2px;
+    font-weight: 500;
+    color: var(--ink-primary);
+    margin-bottom: 3px;
+  }
+  .cf-eq {
+    font-size: 13.2px;
+    color: var(--ink-primary);
+    line-height: 1.25;
+    white-space: nowrap;
+  }
+
+  /* Right: Dark Slate Dashed Strategic Adjustment Decision Tree (HTML Boxes + SVG Arrows) */
+  .core-tree {
+    position: absolute;
+    right: 9px;
+    top: 41px;
+    width: 232px;
+    height: 186px;
+    border: 1.4px dashed var(--tree-border);
+    border-radius: 22px;
+    background: #FFFFFF;
+    padding: 5px 5px 4px 5px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+  }
+  .tree-title {
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--ink-primary);
+    line-height: 1.15;
+    margin-bottom: 3px;
+  }
+  .tree-stage {
+    position: relative;
+    width: 220px;
+    height: 157px;
+  }
+  .tree-arrows {
+    position: absolute;
+    inset: 0;
+    width: 220px;
+    height: 157px;
+    pointer-events: none;
+  }
+  .tnode {
+    position: absolute;
+    border-radius: 3px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    font-size: 11.8px;
+    line-height: 1.22;
+    padding: 1px 2px;
+    white-space: nowrap;
+  }
+  .tn-blue  { background: var(--tree-blue);  color: var(--c1-ink); }
+  .tn-green { background: var(--tree-green); color: var(--c2-ink); }
+  .tn-pink  { background: var(--tree-pink);  color: var(--c5-ink); }
+  .tn-gray  { background: var(--tree-gray);  color: var(--ink-primary); border: 0.7px solid #C8C8C8; }
+  .tn-bold  { font-weight: 600; }
+
+  .tn-l1 { left: 1px;   top: 1px;   width: 65px; height: 25px; }
+  .tn-l2 { left: 1px;   top: 43px;  width: 65px; height: 39px; }
+  .tn-l3 { left: 1px;   top: 99px;  width: 65px; height: 47px; }
+
+  .tn-c1 { left: 82px;  top: 1px;   width: 56px; height: 22px; }
+  .tn-c2 { left: 82px;  top: 27px;  width: 56px; height: 22px; color: var(--ink-secondary); }
+  .tn-c3 { left: 77px;  top: 63px;  width: 66px; height: 37px; }
+  .tn-c4 { left: 77px;  top: 113px; width: 66px; height: 42px; }
+
+  .tn-r1 { left: 154px; top: 1px;   width: 65px; height: 25px; }
+  .tn-r2 { left: 154px; top: 43px;  width: 65px; height: 39px; }
+  .tn-r3 { left: 154px; top: 99px;  width: 65px; height: 47px; }
+
+  /* ============================================================
+     3A. MODEL T2 ZONE (Sharp White Inner Rectangles)
+     ============================================================ */
+  .zone-t2 {
+    left: 16px;
+    top: 348px;
+    width: 344px;
+    height: 252px;
+    border-color: var(--c4);
+  }
+  .zh-t2 {
+    top: 6px;
+    min-width: 120px;
+    background: var(--c4-tint);
+    border-color: var(--c4);
+  }
+  .t2-inner {
+    position: absolute;
+    inset: 42px 11px 12px 11px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+  .t2-box {
+    background: #FFFFFF;
+    border: 1.1px solid var(--c4);
+    border-radius: 0px;
+    padding: 5px 8px;
+  }
+  .t2-box-top {
+    height: 88px;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+  }
+  .t2-subtitle {
+    font-size: 14.5px;
+    font-weight: 500;
+    color: var(--ink-primary);
+    text-align: center;
+    line-height: 1.15;
+  }
+  .t2-eval-line1 {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 3px;
+    font-size: 13.4px;
+    line-height: 1.1;
+  }
+  .t2-eval-line2 {
+    font-size: 13.4px;
+    line-height: 1.2;
+    white-space: nowrap;
+  }
+  .t2-box-bot {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    gap: 6px;
+    padding: 4px 8px;
+  }
+  .opt-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .opt-label {
+    flex-shrink: 0;
+    width: 82px;
+    font-size: 13.8px;
+    font-weight: 500;
+    color: var(--ink-primary);
+    white-space: nowrap;
+  }
+  .opt-eq {
+    font-size: 12.8px;
+    color: var(--ink-primary);
+    line-height: 1.38;
+  }
+
+  /* ============================================================
+     3B. MODEL T3 ZONE (Two Sharp Side-by-Side White Rectangles)
+     ============================================================ */
+  .zone-t3 {
+    left: 378px;
+    top: 348px;
+    width: 344px;
+    height: 252px;
+    border-color: var(--c5);
+  }
+  .zh-t3 {
+    top: 4px;
+    min-width: 120px;
+    background: var(--c5-tint);
+    border-color: var(--c5);
+  }
+  .t3-inner {
+    position: absolute;
+    inset: 42px 10px 12px 10px;
+    display: flex;
+    gap: 8px;
+  }
+  .t3-box {
+    flex: 1;
+    background: #FFFFFF;
+    border: 1.1px solid var(--c5);
+    border-radius: 0px;
+    padding: 5px 4px 5px 4px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: space-between;
+  }
+  .t3-title {
+    font-size: 14.5px;
+    font-weight: 500;
+    color: var(--ink-primary);
+    line-height: 1.15;
+  }
+  .t3-eqs {
+    width: 100%;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 5px;
+    font-size: 12px;
+    color: var(--ink-primary);
+  }
+  .t3-eq-line {
+    display: block;
+    text-align: center;
+    white-space: nowrap;
+    line-height: 1.25;
+  }
+
+  /* ============================================================
+     4. SCENARIO TRIGGER BANNER (Clean Minimalist Dashed White Bar)
+     ============================================================ */
+  .scenario-bar {
+    position: absolute;
+    left: 16px;
+    top: 618px;
+    width: 706px;
+    height: 38px;
+    border-radius: 9px;
+    border: 1.3px dashed var(--c5);
+    background: #FFFFFF;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 16px;
+    font-weight: 500;
+    color: var(--ink-primary);
+    z-index: 3;
+  }
+
+  /* ============================================================
+     5A. SENSITIVITY ANALYSIS ZONE (2x2 Clean Scientific Plots)
+     ============================================================ */
+  .zone-sens {
+    left: 16px;
+    top: 675px;
+    width: 344px;
+    height: 241px;
+    border-color: var(--c6);
+  }
+  .zh-sens {
+    top: 4px;
+    min-width: 152px;
+    background: var(--c6-tint);
+    border-color: var(--c6);
+  }
+  .sens-grid {
+    position: absolute;
+    inset: 40px 12px 10px 12px;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    grid-template-rows: 1fr 1fr;
+    gap: 5px 8px;
+  }
+  .sens-item {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: space-between;
+  }
+  .sens-cap {
+    font-size: 12.2px;
+    font-weight: 400;
+    color: var(--ink-primary);
+    line-height: 1.15;
+  }
+
+  /* ============================================================
+     5B. MODEL EXPANSION ZONE (3D Beveled Architectural Staircase)
+     ============================================================ */
+  .zone-exp {
+    left: 378px;
+    top: 675px;
+    width: 344px;
+    height: 241px;
+    border-color: var(--y-border);
+  }
+  .zh-exp {
+    top: 4px;
+    min-width: 152px;
+    background: var(--y-fill);
+    border-color: var(--y-border);
+  }
+  .exp-inner {
+    position: absolute;
+    inset: 38px 10px 8px 10px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: space-between;
+  }
+  .exp-chart {
+    position: relative;
+    width: 324px;
+    height: 168px;
+  }
+  .exp-ylab {
+    position: absolute;
+    left: -17px;
+    top: 76px;
+    width: 64px;
+    text-align: center;
+    font-size: 12px;
+    color: #444444;
+    transform: rotate(-90deg);
+    white-space: nowrap;
+  }
+  .exp-xlab {
+    position: absolute;
+    left: 230px;
+    top: 139px;
+    width: 82px;
+    text-align: center;
+    font-size: 12px;
+    color: var(--ink-primary);
+    white-space: nowrap;
+  }
+  .exp-note {
+    position: absolute;
+    left: 204px;
+    top: 105px;
+    width: 112px;
+    text-align: center;
+    font-size: 11.8px;
+    color: #4A4A4A;
+    white-space: nowrap;
+  }
+  .exp-step {
+    position: absolute;
+    text-align: center;
+    font-size: 11.8px;
+    line-height: 1.12;
+    color: var(--ink-primary);
+    white-space: nowrap;
+  }
+  .es-1 { left: 39px;  top: 116px; width: 60px; }
+  .es-2 { left: 105px; top: 87px;  width: 60px; }
+  .es-3 { left: 171px; top: 56px;  width: 60px; }
+  .es-4 { left: 237px; top: 25px;  width: 72px; }
+  .exp-title {
+    font-size: 15.2px;
+    font-weight: 500;
+    color: var(--ink-primary);
+    line-height: 1.15;
+  }
+
+  /* ============================================================
+     6. SWEEPING GOLDEN & CYAN FLOW ARROWS OVERLAY + PLAIN LABELS
+     ============================================================ */
+  .flow-overlay {
+    position: absolute;
+    inset: 0;
+    width: 760px;
+    height: 928px;
+    pointer-events: none;
+    z-index: 6;
+  }
+  .arrow-label {
+    position: absolute;
+    z-index: 8;
+    font-size: 15.5px;
+    font-weight: 500;
+    color: var(--ink-primary);
+    line-height: 1.1;
+    white-space: nowrap;
+  }
+  .lbl-control {
+    left: 174px;
+    top: 280px;
+  }
+  .lbl-feedback {
+    left: 719px;
+    top: 334px;
+  }
+</style>
+</head>
+<body>
+<div class="fig">
+
+  <!-- 1. TOP ROADMAP RIBBON -->
+  <div class="roadmap">
+    <div class="roadmap-line"></div>
+    <div class="rm-pill rm-1" data-edit="1">问题分析</div>
+    <div class="rm-pill rm-2" data-edit="1">模型准备</div>
+    <div class="rm-pill rm-3" data-edit="1">核心<br>模型</div>
+    <div class="rm-pill rm-4" data-edit="1">模型 T2</div>
+    <div class="rm-pill rm-5" data-edit="1">模型 T3</div>
+    <div class="rm-pill rm-6" data-edit="1">敏感性分析</div>
+    <div class="rm-pill rm-7" data-edit="1">模型拓展</div>
+  </div>
+
+  <!-- 2. CORE MODEL ZONE -->
+  <div class="zone zone-core">
+    <div class="zone-header zh-core" data-edit="1">核心模型</div>
+
+    <!-- Left: 3-Band Segmented Wheel + 6 Soft Circular Satellite Bubbles -->
+    <div class="core-wheel">
+      <svg viewBox="0 0 212 228" width="212" height="228" xmlns="http://www.w3.org/2000/svg">
+        <defs>
+          <!-- Mid-band circular arc paths for curved band titles (r=51.5, cx=104, cy=116) -->
+          <path id="arcTxtBlue"   d="M 53 116 A 51.5 51.5 0 0 1 124 68" fill="none"/>
+          <path id="arcTxtGreen"  d="M 138 78 A 51.5 51.5 0 0 1 138 154" fill="none"/>
+          <path id="arcTxtYellow" d="M 57 132 A 51.5 51.5 0 0 0 119 165" fill="none"/>
+        </defs>
+
+        <!-- 6 Clean Radial Leader Lines stopping strictly between wheel outer edge (r=60) and satellite edge (r=21) -->
+        <line x1="58.0"  y1="77.5"  x2="46.1"  y2="67.5"  stroke="#A8B9D4" stroke-width="0.9"/>
+        <line x1="91.3"  y1="57.4"  x2="88.5"  y2="44.5"  stroke="#A8B9D4" stroke-width="0.9"/>
+        <line x1="160.0" y1="94.4"  x2="167.4" y2="91.6"  stroke="#9ACBB0" stroke-width="0.9"/>
+        <line x1="159.8" y1="138.2" x2="167.5" y2="141.2" stroke="#9ACBB0" stroke-width="0.9"/>
+        <line x1="57.4"  y1="153.8" x2="46.3"  y2="162.8" stroke="#D5C88B" stroke-width="0.9"/>
+        <line x1="90.7"  y1="174.5" x2="88.7"  y2="183.5" stroke="#D5C88B" stroke-width="0.9"/>
+
+        <!-- 3 Thick Pastel Curved Arrow Bands (r_inner=41.5, r_outer=60.5, cx=104, cy=116) -->
+        <!-- Band 1 (Top-Left Blue, clockwise) -->
+        <path d="M 44 124 A 60.5 60.5 0 0 1 126 60 L 121 55 L 135 63 L 122 73 L 123 68 A 42 42 0 0 0 62 121 Z"
+              fill="var(--c1-soft)" stroke="#C6D9F3" stroke-width="0.7"/>
+        <!-- Short tail/head dashed accents strictly outside curved text -->
+        <path d="M 52.5 117 A 51.5 51.5 0 0 1 55 103" fill="none" stroke="var(--c1)" stroke-width="0.9" stroke-dasharray="2.2,2" opacity="0.65"/>
+        <path d="M 107 65 A 51.5 51.5 0 0 1 121 67" fill="none" stroke="var(--c1)" stroke-width="0.9" stroke-dasharray="2.2,2" opacity="0.65"/>
+
+        <!-- Band 2 (Right Mint Green, clockwise) -->
+        <path d="M 139 67 A 60.5 60.5 0 0 1 139 165 L 142 170 L 127 165 L 132 151 L 135 154 A 42 42 0 0 0 129 80 Z"
+              fill="var(--c2-soft)" stroke="#B7E4CA" stroke-width="0.7"/>
+        <path d="M 137 76 A 51.5 51.5 0 0 1 144 85" fill="none" stroke="var(--c2)" stroke-width="0.9" stroke-dasharray="2.2,2" opacity="0.65"/>
+        <path d="M 145 147 A 51.5 51.5 0 0 1 138 156" fill="none" stroke="var(--c2)" stroke-width="0.9" stroke-dasharray="2.2,2" opacity="0.65"/>
+
+        <!-- Band 3 (Bottom-Left Pale Yellow, clockwise) -->
+        <path d="M 121 174 A 60.5 60.5 0 0 1 47 137 L 42 139 L 50 125 L 62 134 L 58 135 A 42 42 0 0 0 115 157 Z"
+              fill="var(--y-ring)" stroke="#EAE09D" stroke-width="0.7"/>
+        <path d="M 118 165 A 51.5 51.5 0 0 1 107 167" fill="none" stroke="#CBB754" stroke-width="0.9" stroke-dasharray="2.2,2" opacity="0.65"/>
+
+        <!-- Curved Band Labels (13.6px -> 8.12pt at 160mm width >= 8.0pt!) -->
+        <text font-size="13.6" fill="var(--c1-ink)" font-weight="500" dominant-baseline="central">
+          <textPath href="#arcTxtBlue" startOffset="49%" text-anchor="middle">品牌影响</textPath>
+        </text>
+        <text font-size="13.6" fill="var(--c2-ink)" font-weight="500" dominant-baseline="central">
+          <textPath href="#arcTxtGreen" startOffset="50%" text-anchor="middle">核心竞争</textPath>
+        </text>
+        <text font-size="13.6" fill="#5A4B16" font-weight="500" dominant-baseline="central">
+          <textPath href="#arcTxtYellow" startOffset="52%" text-anchor="middle">财务表现</textPath>
+        </text>
+
+        <!-- 6 Soft Circular Satellite Backgrounds (r=21) -->
+        <circle cx="30"  cy="54"  r="21" fill="var(--c1-soft)" stroke="#BFD3EE" stroke-width="0.8"/>
+        <circle cx="84"  cy="24"  r="21" fill="var(--c1-soft)" stroke="#BFD3EE" stroke-width="0.8"/>
+        <circle cx="187" cy="84"  r="21" fill="var(--c2-soft)" stroke="#B7E4CA" stroke-width="0.8"/>
+        <circle cx="187" cy="149" r="21" fill="var(--c2-soft)" stroke="#B7E4CA" stroke-width="0.8"/>
+        <circle cx="30"  cy="176" r="21" fill="var(--y-ring)"  stroke="#E9DF9B" stroke-width="0.8"/>
+        <circle cx="84"  cy="204" r="21" fill="var(--y-ring)"  stroke="#E9DF9B" stroke-width="0.8"/>
+      </svg>
+
+      <!-- Open White Center Label & 6 Editable Satellite Labels -->
+      <div class="wheel-center">
+        <div class="wc-main" data-edit="1">维度量化</div>
+        <div class="wc-sub" data-edit="1">指标体系</div>
+      </div>
+      <div class="wheel-sat ws-1" data-edit="1">商业<br>合作</div>
+      <div class="wheel-sat ws-2" data-edit="1">媒体<br>传播</div>
+      <div class="wheel-sat ws-3" data-edit="1">竞争<br>潜力</div>
+      <div class="wheel-sat ws-4" data-edit="1">综合<br>价值</div>
+      <div class="wheel-sat ws-5" data-edit="1">营业<br>收入</div>
+      <div class="wheel-sat ws-6" data-edit="1">债务<br>净额</div>
+    </div>
+
+    <!-- Center-Left: Sleek Black Curly Brace -->
+    <div class="core-brace">
+      <svg viewBox="0 0 15 176" width="15" height="176" xmlns="http://www.w3.org/2000/svg">
+        <path d="M 14 3 C 6.5 3, 8.5 15, 8.5 40 L 8.5 72 C 8.5 82, 4.5 87, 1 88 C 4.5 89, 8.5 94, 8.5 104 L 8.5 136 C 8.5 161, 6.5 173, 14 173"
+              fill="none" stroke="var(--ink-primary)" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"/>
+      </svg>
+    </div>
+
+    <!-- Center: 3 Floating Open-White Academic Formulas (NO boxed cards!) -->
+    <div class="core-formulas">
+      <div class="cf-block">
+        <div class="cf-title" data-edit="1">核心竞争资产</div>
+        <div class="cf-eq math" data-edit="1"><i>U</i><sub>Comp,t</sub> = <i>ω</i><sub>c1</sub><i>S</i><sub>val,t</sub> + (1 − <i>ω</i><sub>c1</sub>)<i>S</i><sub>rank,t</sub></div>
+      </div>
+      <div class="cf-block">
+        <div class="cf-title" data-edit="1">财务表现指标</div>
+        <div class="cf-eq math" data-edit="1"><i>U</i><sub>Fin,t</sub> = <i>ω</i><sub>f1</sub><i>S</i><sub>debt,t</sub> + <i>ω</i><sub>f2</sub><i>S</i><sub>prof,t</sub></div>
+      </div>
+      <div class="cf-block">
+        <div class="cf-title" data-edit="1">品牌影响指标</div>
+        <div class="cf-eq math" data-edit="1"><i>U</i><sub>Brand,t</sub> = <i>ω</i><sub>b1</sub><i>S</i><sub>comm,t</sub> + <i>ω</i><sub>b2</sub><i>S</i><sub>media,t</sub></div>
+      </div>
+    </div>
+
+    <!-- Right: Strategic Adjustment Decision Tree (Dark Slate Dashed Box, Staggered Center Column) -->
+    <div class="core-tree">
+      <div class="tree-title" data-edit="1">动态策略调控</div>
+      <div class="tree-stage">
+        <svg class="tree-arrows" viewBox="0 0 220 157" width="220" height="157" xmlns="http://www.w3.org/2000/svg">
+          <!-- Left horizontal blue block arrow -->
+          <polygon points="81,10 74,10 74,7 67,12 74,17 74,14 81,14" fill="var(--tree-blue)"/>
+          <!-- Right horizontal pink block arrow -->
+          <polygon points="139,10 146,10 146,7 153,12 146,17 146,14 139,14" fill="var(--tree-pink)"/>
+          <!-- Left col down blue arrows -->
+          <polygon points="31.5,27 35.5,27 35.5,35 38.5,35 33.5,42 28.5,35 31.5,35" fill="var(--tree-blue)"/>
+          <polygon points="31.5,83 35.5,83 35.5,91 38.5,91 33.5,98 28.5,91 31.5,91" fill="var(--tree-blue)"/>
+          <!-- Center col down green arrows -->
+          <polygon points="108,50 112,50 112,56 115,56 110,62 105,56 108,56" fill="var(--tree-green)"/>
+          <polygon points="108,101 112,101 112,106 115,106 110,112 105,106 108,106" fill="var(--tree-green)"/>
+          <!-- Right col down pink arrows -->
+          <polygon points="184.5,27 188.5,27 188.5,35 191.5,35 186.5,42 181.5,35 184.5,35" fill="var(--tree-pink)"/>
+          <polygon points="184.5,83 188.5,83 188.5,91 191.5,91 186.5,98 181.5,91 184.5,91" fill="var(--tree-pink)"/>
+        </svg>
+
+        <!-- Row 1: Conditions + Situations -->
+        <div class="tnode tn-blue tn-l1" data-edit="1">低险高潜</div>
+        <div class="tnode tn-gray tn-c1" data-edit="1">态势判别</div>
+        <div class="tnode tn-gray tn-c2" data-edit="1">常规情形</div>
+        <div class="tnode tn-pink tn-r1" data-edit="1">高险预警</div>
+
+        <!-- Row 2: Scenarios -->
+        <div class="tnode tn-blue tn-l2" data-edit="1"><span class="tn-bold">情景 A</span><span>进取模式</span></div>
+        <div class="tnode tn-green tn-c3" data-edit="1"><span class="tn-bold">情景 C</span><span>均衡模式</span></div>
+        <div class="tnode tn-pink tn-r2" data-edit="1"><span class="tn-bold">情景 B</span><span>稳健模式</span></div>
+
+        <!-- Row 3: Best Measures -->
+        <div class="tnode tn-blue tn-l3" data-edit="1"><span>加大投入</span><span class="tn-bold">↓α ↑β ↑γ</span></div>
+        <div class="tnode tn-green tn-c4" data-edit="1"><span>稳步扩张</span><span class="tn-bold">α = β = γ</span></div>
+        <div class="tnode tn-pink tn-r3" data-edit="1"><span>降本储备</span><span class="tn-bold">↑α ↓β</span></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 3A. MODEL T2 ZONE -->
+  <div class="zone zone-t2">
+    <div class="zone-header zh-t2" data-edit="1">模型 T2</div>
+    <div class="t2-inner">
+      <!-- Top Sharp Rectangle: Individual Evaluation -->
+      <div class="t2-box t2-box-top">
+        <div class="t2-subtitle" data-edit="1">核心个体评价</div>
+        <div class="t2-eval-line1 math">
+          <span data-edit="1"><i>S</i><sub>tech,i</sub> = <i>ω</i><sub>age</sub> · <span style="font-size:19px;vertical-align:-2px;">∑</span> <i>w</i><sub>j</sub><span class="up">Attr</span><sub>ij</sub></span>
+          <!-- Mini declining horizontal attribute bar list (faithful to original!) -->
+          <svg viewBox="0 0 34 26" width="34" height="26" xmlns="http://www.w3.org/2000/svg" style="flex-shrink:0;">
+            <rect x="2" y="1"  width="30" height="2" fill="#4B78B8"/>
+            <rect x="2" y="4"  width="27" height="2" fill="#5A8FC2"/>
+            <rect x="2" y="7"  width="24" height="2" fill="#67A4BE"/>
+            <rect x="2" y="10" width="21" height="2" fill="#75B8B4"/>
+            <rect x="2" y="13" width="18" height="2" fill="#83C9A6"/>
+            <rect x="2" y="16" width="15" height="2" fill="#95D699"/>
+            <rect x="2" y="19" width="12" height="2" fill="#AEDF8E"/>
+            <rect x="2" y="22" width="9"  height="2" fill="#C9E68B"/>
+          </svg>
+          <span data-edit="1"><i>S</i><sub>bus</sub></span>
+          <!-- Mini tabular commercial profile icon (faithful to original!) -->
+          <svg viewBox="0 0 32 26" width="32" height="26" xmlns="http://www.w3.org/2000/svg" style="flex-shrink:0;">
+            <rect x="1" y="1"  width="18" height="3.2" fill="#E8C99B" opacity="0.85"/>
+            <rect x="21" y="1" width="10" height="3.2" fill="#E6E6E6"/>
+            <rect x="1" y="6"  width="14" height="3.2" fill="#B5C9E2" opacity="0.85"/>
+            <rect x="21" y="6" width="10" height="3.2" fill="#EFEFEF"/>
+            <rect x="1" y="11" width="16" height="3.2" fill="#D4D4D4"/>
+            <rect x="21" y="11" width="8" height="3.2" fill="#E6E6E6"/>
+            <rect x="1" y="16" width="12" height="3.2" fill="#E8D8B8"/>
+            <rect x="21" y="16" width="9" height="3.2" fill="#EFEFEF"/>
+            <rect x="1" y="21" width="10" height="3.2" fill="#DCDCDC"/>
+            <rect x="21" y="21" width="7" height="3.2" fill="#E6E6E6"/>
+          </svg>
+        </div>
+        <div class="t2-eval-line2 math" data-edit="1">
+          <i>V</i><sub>tot,i</sub> = <i>λ</i>(<i>S</i><sub>tech,i</sub> · <i>R</i><sub>avail,i</sub>) + (1 − <i>λ</i>)<i>S</i><sub>bus,i</sub>
+        </div>
+      </div>
+
+      <!-- Bottom Sharp Rectangle: Objective Function + Constraints -->
+      <div class="t2-box t2-box-bot">
+        <div class="opt-row">
+          <div class="opt-label" data-edit="1">[ 目标函数 ]</div>
+          <div class="opt-eq math" data-edit="1">
+            <span class="up">max</span>
+            <span class="sum-op"><span class="sum-top">T</span><span class="sum-sym">∑</span><span class="sum-bot">t=1</span></span>
+            <i>δ</i><sup>t−1</sup>(<span class="up">Rev</span><sub>t</sub> − <span class="up">Cost</span><sub>t</sub>)
+          </div>
+        </div>
+        <div class="opt-row">
+          <div class="opt-label" data-edit="1">[ 约束条件 ]</div>
+          <svg viewBox="0 0 11 54" width="11" height="54" xmlns="http://www.w3.org/2000/svg" style="flex-shrink:0;">
+            <path d="M 10 2 C 5 2, 5.5 7, 5.5 16 L 5.5 22 C 5.5 25, 3 26.5, 1 27 C 3 27.5, 5.5 29, 5.5 32 L 5.5 38 C 5.5 47, 5 52, 10 52"
+                  fill="none" stroke="var(--ink-primary)" stroke-width="1.5" stroke-linecap="round"/>
+          </svg>
+          <div class="opt-eq math" data-edit="1">
+            <div>∑ <i>x</i><sub>it</sub><i>S</i><sub>i</sub> ≤ <i>C</i><sub>t</sub></div>
+            <div><i>N</i><sub>min</sub> ≤ ∑ <i>x</i><sub>it</sub> ≤ <i>N</i><sub>max</sub></div>
+            <div><i>V</i><sub>in</sub> + <i>D</i><sub>in</sub> ≤ <i>κ</i>(<i>V</i><sub>out</sub> + <i>D</i><sub>out</sub>)</div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 3B. MODEL T3 ZONE -->
+  <div class="zone zone-t3">
+    <div class="zone-header zh-t3" data-edit="1">模型 T3</div>
+    <div class="t3-inner">
+      <!-- Left Sharp Box: Market Spatial Density Heatmap -->
+      <div class="t3-box">
+        <div class="t3-title" data-edit="1">市场覆盖</div>
+        <svg viewBox="0 0 140 76" width="140" height="76" xmlns="http://www.w3.org/2000/svg">
+          <defs>
+            <linearGradient id="hmBg" x1="0%" y1="0%" x2="100%" y2="100%">
+              <stop offset="0%" stop-color="#4869AE"/>
+              <stop offset="50%" stop-color="#587EC0"/>
+              <stop offset="100%" stop-color="#4D71B5"/>
+            </linearGradient>
+            <radialGradient id="spotWarm" cx="50%" cy="50%" r="50%">
+              <stop offset="0%" stop-color="#FFFBE0" stop-opacity="0.98"/>
+              <stop offset="28%" stop-color="#F7E869" stop-opacity="0.88"/>
+              <stop offset="58%" stop-color="#6AC9A7" stop-opacity="0.52"/>
+              <stop offset="100%" stop-color="#4F74B8" stop-opacity="0"/>
+            </radialGradient>
+            <radialGradient id="spotHot" cx="50%" cy="50%" r="50%">
+              <stop offset="0%" stop-color="#D9402B" stop-opacity="0.95"/>
+              <stop offset="24%" stop-color="#F6A23C" stop-opacity="0.9"/>
+              <stop offset="50%" stop-color="#F6E868" stop-opacity="0.78"/>
+              <stop offset="76%" stop-color="#69C5A8" stop-opacity="0.4"/>
+              <stop offset="100%" stop-color="#4F74B8" stop-opacity="0"/>
+            </radialGradient>
+            <linearGradient id="cbarGrad" x1="0%" y1="0%" x2="100%" y2="0%">
+              <stop offset="0%" stop-color="#3E61A8"/>
+              <stop offset="25%" stop-color="#59A3C9"/>
+              <stop offset="50%" stop-color="#8FD4A4"/>
+              <stop offset="72%" stop-color="#F6E36D"/>
+              <stop offset="88%" stop-color="#EE874B"/>
+              <stop offset="100%" stop-color="#C93A2B"/>
+            </linearGradient>
+          </defs>
+          <!-- Sharp-cornered blue spatial heatmap -->
+          <rect x="6" y="2" width="128" height="63" fill="url(#hmBg)"/>
+          <!-- Left cluster hotspots -->
+          <circle cx="22" cy="18" r="14" fill="url(#spotWarm)"/>
+          <circle cx="23" cy="36" r="16" fill="url(#spotWarm)"/>
+          <circle cx="38" cy="45" r="13" fill="url(#spotWarm)"/>
+          <!-- Center-bottom minor hotspot -->
+          <circle cx="72" cy="47" r="9"  fill="url(#spotWarm)" opacity="0.75"/>
+          <!-- Right major cluster with red-hot core -->
+          <circle cx="80" cy="23" r="12" fill="url(#spotWarm)"/>
+          <circle cx="94" cy="33" r="18" fill="url(#spotWarm)"/>
+          <circle cx="106" cy="24" r="17" fill="url(#spotHot)"/>
+          <circle cx="116" cy="31" r="16" fill="url(#spotWarm)"/>
+          <circle cx="98" cy="46" r="10" fill="url(#spotWarm)" opacity="0.8"/>
+          <!-- Subtle point markers -->
+          <circle cx="22" cy="18" r="1.2" fill="#333"/>
+          <circle cx="94" cy="33" r="1.2" fill="#333"/>
+          <circle cx="106" cy="24" r="1.3" fill="#222"/>
+          <!-- Tapered horizontal rainbow colorbar right below heatmap -->
+          <polygon points="4,72 8,69.5 132,69.5 136,72 132,74.5 8,74.5" fill="url(#cbarGrad)"/>
+        </svg>
+        <div class="t3-eqs math">
+          <div class="t3-eq-line" data-edit="1">
+            <i>g</i><sub>i</sub>(<i>p</i>) =
+            <span class="frac">
+              <span class="frac-num"><i>w</i><sub>i</sub></span>
+              <span class="frac-den"><i>d</i><sub>i</sub>(<i>p</i>)<sup>α</sup> + <i>ε</i></span>
+            </span>
+          </div>
+          <div class="t3-eq-line" data-edit="1">
+            <i>I</i><sub>k</sub>(<i>p</i>) =
+            <span class="frac">
+              <span class="frac-num"><i>g</i><sub>k</sub>(<i>p</i>)</span>
+              <span class="frac-den"><span class="up">max</span><sub>q∈P</sub> <i>g</i><sub>k</sub>(<i>q</i>)</span>
+            </span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Right Sharp Box: Broadcasting Value Alluvial / Sankey Flow -->
+      <div class="t3-box">
+        <div class="t3-title" data-edit="1">传播价值</div>
+        <svg viewBox="0 0 144 68" width="144" height="68" xmlns="http://www.w3.org/2000/svg">
+          <rect x="2" y="1" width="140" height="66" fill="#FFFFFF"/>
+          <!-- Left-to-Center Criss-Crossing Translucent Pastel Alluvial Curves -->
+          <g fill="none" stroke-opacity="0.52">
+            <path d="M 10 5  C 36 5,  42 6,  68 6"  stroke="#EA859B" stroke-width="2.4"/>
+            <path d="M 10 9  C 36 9,  42 20, 68 20" stroke="#F0CC7A" stroke-width="2.0"/>
+            <path d="M 10 14 C 36 14, 42 8,  68 8"  stroke="#EA859B" stroke-width="1.8"/>
+            <path d="M 10 18 C 36 18, 42 33, 68 33" stroke="#CCE27B" stroke-width="2.2"/>
+            <path d="M 10 23 C 36 23, 42 12, 68 12" stroke="#F298A8" stroke-width="2.0"/>
+            <path d="M 10 28 C 36 28, 42 24, 68 24" stroke="#EBC773" stroke-width="2.4"/>
+            <path d="M 10 33 C 36 33, 42 44, 68 44" stroke="#7AD674" stroke-width="2.2"/>
+            <path d="M 10 38 C 36 38, 42 15, 68 15" stroke="#EE8E9E" stroke-width="1.6"/>
+            <path d="M 10 43 C 36 43, 42 54, 68 54" stroke="#ED8D71" stroke-width="2.4"/>
+            <path d="M 10 48 C 36 48, 42 36, 68 36" stroke="#C5DE78" stroke-width="1.9"/>
+            <path d="M 10 53 C 36 53, 42 62, 68 62" stroke="#85C1EA" stroke-width="2.2"/>
+            <path d="M 10 58 C 36 58, 42 46, 68 46" stroke="#7AD674" stroke-width="1.8"/>
+            <path d="M 10 62 C 36 62, 42 56, 68 56" stroke="#ED8D71" stroke-width="1.8"/>
+            <path d="M 10 64 C 36 64, 42 64, 68 64" stroke="#85C1EA" stroke-width="1.9"/>
+          </g>
+          <!-- Center-to-Right 6 Wide Smooth Solid-Pastel Ribbons -->
+          <path d="M 71 3  C 100 3,  106 8,  136 8  L 136 18 C 106 18, 100 15, 71 15 Z" fill="#EB849B" opacity="0.88"/>
+          <path d="M 71 17 C 100 17, 106 20, 136 20 L 136 29 C 106 29, 100 27, 71 27 Z" fill="#F1D084" opacity="0.9"/>
+          <path d="M 71 29 C 100 29, 106 32, 136 32 L 136 40 C 106 40, 100 38, 71 38 Z" fill="#D5E887" opacity="0.9"/>
+          <path d="M 71 40 C 100 40, 106 42, 136 42 L 136 49 C 106 49, 100 48, 71 48 Z" fill="#7ED877" opacity="0.88"/>
+          <path d="M 71 50 C 100 50, 106 52, 136 52 L 136 58 C 106 58, 100 57, 71 57 Z" fill="#EE9173" opacity="0.88"/>
+          <path d="M 71 59 C 100 59, 106 60, 136 60 L 136 65 C 106 65, 100 65, 71 65 Z" fill="#90C7ED" opacity="0.88"/>
+          <!-- Left Source Mini-Bars -->
+          <rect x="6" y="3"  width="4" height="8"  fill="#DF7B92"/>
+          <rect x="6" y="13" width="4" height="7"  fill="#E5C16E"/>
+          <rect x="6" y="22" width="4" height="8"  fill="#C5D977"/>
+          <rect x="6" y="32" width="4" height="8"  fill="#73C96C"/>
+          <rect x="6" y="42" width="4" height="10" fill="#E38568"/>
+          <rect x="6" y="54" width="4" height="11" fill="#7BB6E0"/>
+          <!-- Center 6 Colored Vertical Blocks -->
+          <rect x="67" y="3"  width="4.5" height="12" fill="#D94A6B"/>
+          <rect x="67" y="17" width="4.5" height="10" fill="#DEAF47"/>
+          <rect x="67" y="29" width="4.5" height="9"  fill="#B6CE4B"/>
+          <rect x="67" y="40" width="4.5" height="8"  fill="#47B842"/>
+          <rect x="67" y="50" width="4.5" height="7"  fill="#D96643"/>
+          <rect x="67" y="59" width="4.5" height="6"  fill="#4D9ED9"/>
+          <!-- Right Target Thin Vertical Edge Bar -->
+          <rect x="135.5" y="8"  width="2.5" height="10" fill="#D94A6B"/>
+          <rect x="135.5" y="20" width="2.5" height="9"  fill="#DEAF47"/>
+          <rect x="135.5" y="32" width="2.5" height="8"  fill="#B6CE4B"/>
+          <rect x="135.5" y="42" width="2.5" height="7"  fill="#47B842"/>
+          <rect x="135.5" y="52" width="2.5" height="6"  fill="#D96643"/>
+          <rect x="135.5" y="60" width="2.5" height="5"  fill="#4D9ED9"/>
+        </svg>
+        <div class="t3-eqs math" style="gap: 3px;">
+          <div class="t3-eq-line" data-edit="1">
+            <i>a</i><sub>i</sub>(<i>p</i>) =
+            <span class="frac">
+              <span class="frac-num"><i>g</i><sub>i</sub>(<i>p</i>)</span>
+              <span class="frac-den">∑<sub>k</sub> <i>g</i><sub>k</sub>(<i>p</i>)</span>
+            </span>
+            ∈ [0,1]
+          </div>
+          <div class="t3-eq-line" data-edit="1">
+            <i>P</i><sub>p,(i,j)</sub> = <i>a</i><sub>i</sub> + <i>a</i><sub>j</sub> − <i>a</i><sub>i</sub><i>a</i><sub>j</sub>
+          </div>
+          <div class="t3-eq-line" data-edit="1">
+            <i>R</i><sub>i,j</sub> = ∑<sub>p∈P</sub>&nbsp;<i>S</i>(<i>p</i>)·<i>P</i><sub>p,(i,j)</sub>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 4. SCENARIO TRIGGER BANNER (Clean White Dashed Bar, Zero Dots) -->
+  <div class="scenario-bar" data-edit="1">例如：当核心节点受损或外部突发冲击时</div>
+
+  <!-- 5A. SENSITIVITY ANALYSIS ZONE (2x2 Faithful Scientific Plots) -->
+  <div class="zone zone-sens">
+    <div class="zone-header zh-sens" data-edit="1">敏感性分析</div>
+    <div class="sens-grid">
+      <!-- Plot (a): Coral-red smooth downward-opening parabola -->
+      <div class="sens-item">
+        <svg viewBox="0 0 156 75" width="156" height="75" xmlns="http://www.w3.org/2000/svg">
+          <rect x="0.5" y="0.5" width="155" height="74" fill="#FFFFFF" stroke="#E4E4E4" stroke-width="0.9"/>
+          <line x1="22" y1="18" x2="149" y2="18" stroke="#F1F1F1" stroke-width="0.8"/>
+          <line x1="22" y1="34" x2="149" y2="34" stroke="#F1F1F1" stroke-width="0.8"/>
+          <line x1="22" y1="50" x2="149" y2="50" stroke="#F1F1F1" stroke-width="0.8"/>
+          <line x1="54" y1="8"  x2="54"  y2="66" stroke="#F1F1F1" stroke-width="0.8"/>
+          <line x1="86" y1="8"  x2="86"  y2="66" stroke="#F1F1F1" stroke-width="0.8"/>
+          <line x1="118" y1="8" x2="118" y2="66" stroke="#F1F1F1" stroke-width="0.8"/>
+          <line x1="22" y1="66" x2="149" y2="66" stroke="#A6A6A6" stroke-width="0.9"/>
+          <line x1="22" y1="8"  x2="22"  y2="66" stroke="#A6A6A6" stroke-width="0.9"/>
+          <line x1="54" y1="66" x2="54" y2="69" stroke="#A6A6A6" stroke-width="0.8"/>
+          <line x1="86" y1="66" x2="86" y2="69" stroke="#A6A6A6" stroke-width="0.8"/>
+          <line x1="118" y1="66" x2="118" y2="69" stroke="#A6A6A6" stroke-width="0.8"/>
+          <text x="17" y="16" text-anchor="end" font-size="13.8" fill="#666666">1</text>
+          <text x="17" y="68" text-anchor="end" font-size="13.8" fill="#666666">0</text>
+          <path d="M 24 44 Q 86 2 147 44" fill="none" stroke="#E55B6C" stroke-width="1.7" stroke-linecap="round"/>
+        </svg>
+        <div class="sens-cap" data-edit="1">(a) 权重扰动</div>
+      </div>
+
+      <!-- Plot (b): Warm apricot-orange smooth sigmoid S-curve -->
+      <div class="sens-item">
+        <svg viewBox="0 0 156 75" width="156" height="75" xmlns="http://www.w3.org/2000/svg">
+          <rect x="0.5" y="0.5" width="155" height="74" fill="#FFFFFF" stroke="#E4E4E4" stroke-width="0.9"/>
+          <line x1="22" y1="18" x2="149" y2="18" stroke="#F1F1F1" stroke-width="0.8"/>
+          <line x1="22" y1="34" x2="149" y2="34" stroke="#F1F1F1" stroke-width="0.8"/>
+          <line x1="22" y1="50" x2="149" y2="50" stroke="#F1F1F1" stroke-width="0.8"/>
+          <line x1="54" y1="8"  x2="54"  y2="66" stroke="#F1F1F1" stroke-width="0.8"/>
+          <line x1="86" y1="8"  x2="86"  y2="66" stroke="#F1F1F1" stroke-width="0.8"/>
+          <line x1="118" y1="8" x2="118" y2="66" stroke="#F1F1F1" stroke-width="0.8"/>
+          <line x1="22" y1="66" x2="149" y2="66" stroke="#A6A6A6" stroke-width="0.9"/>
+          <line x1="22" y1="8"  x2="22"  y2="66" stroke="#A6A6A6" stroke-width="0.9"/>
+          <line x1="54" y1="66" x2="54" y2="69" stroke="#A6A6A6" stroke-width="0.8"/>
+          <line x1="86" y1="66" x2="86" y2="69" stroke="#A6A6A6" stroke-width="0.8"/>
+          <line x1="118" y1="66" x2="118" y2="69" stroke="#A6A6A6" stroke-width="0.8"/>
+          <text x="17" y="16" text-anchor="end" font-size="13.8" fill="#666666">1</text>
+          <text x="17" y="68" text-anchor="end" font-size="13.8" fill="#666666">0</text>
+          <path d="M 23 64 L 68 64 C 86 64, 92 14, 114 11 L 147 11" fill="none" stroke="#F0A165" stroke-width="1.7" stroke-linecap="round"/>
+        </svg>
+        <div class="sens-cap" data-edit="1">(b) 阈值响应</div>
+      </div>
+
+      <!-- Plot (c): Soft butter-yellow smooth S-curve (NO green area fill!) -->
+      <div class="sens-item">
+        <svg viewBox="0 0 156 75" width="156" height="75" xmlns="http://www.w3.org/2000/svg">
+          <rect x="0.5" y="0.5" width="155" height="74" fill="#FFFFFF" stroke="#E4E4E4" stroke-width="0.9"/>
+          <line x1="22" y1="18" x2="149" y2="18" stroke="#F1F1F1" stroke-width="0.8"/>
+          <line x1="22" y1="34" x2="149" y2="34" stroke="#F1F1F1" stroke-width="0.8"/>
+          <line x1="22" y1="50" x2="149" y2="50" stroke="#F1F1F1" stroke-width="0.8"/>
+          <line x1="54" y1="8"  x2="54"  y2="66" stroke="#F1F1F1" stroke-width="0.8"/>
+          <line x1="86" y1="8"  x2="86"  y2="66" stroke="#F1F1F1" stroke-width="0.8"/>
+          <line x1="118" y1="8" x2="118" y2="66" stroke="#F1F1F1" stroke-width="0.8"/>
+          <line x1="22" y1="66" x2="149" y2="66" stroke="#A6A6A6" stroke-width="0.9"/>
+          <line x1="22" y1="8"  x2="22"  y2="66" stroke="#A6A6A6" stroke-width="0.9"/>
+          <line x1="54" y1="66" x2="54" y2="69" stroke="#A6A6A6" stroke-width="0.8"/>
+          <line x1="86" y1="66" x2="86" y2="69" stroke="#A6A6A6" stroke-width="0.8"/>
+          <line x1="118" y1="66" x2="118" y2="69" stroke="#A6A6A6" stroke-width="0.8"/>
+          <text x="17" y="16" text-anchor="end" font-size="13.8" fill="#666666">1</text>
+          <text x="17" y="68" text-anchor="end" font-size="13.8" fill="#666666">0</text>
+          <path d="M 23 64 L 42 63 C 62 61, 68 15, 92 11 L 147 11" fill="none" stroke="#E5DB63" stroke-width="1.7" stroke-linecap="round"/>
+        </svg>
+        <div class="sens-cap" data-edit="1">(c) 可行性演化</div>
+      </div>
+
+      <!-- Plot (d): Fresh lime-green symmetric double-trough W-wave -->
+      <div class="sens-item">
+        <svg viewBox="0 0 156 75" width="156" height="75" xmlns="http://www.w3.org/2000/svg">
+          <rect x="0.5" y="0.5" width="155" height="74" fill="#FFFFFF" stroke="#E4E4E4" stroke-width="0.9"/>
+          <line x1="22" y1="18" x2="149" y2="18" stroke="#F1F1F1" stroke-width="0.8"/>
+          <line x1="22" y1="34" x2="149" y2="34" stroke="#F1F1F1" stroke-width="0.8"/>
+          <line x1="22" y1="50" x2="149" y2="50" stroke="#F1F1F1" stroke-width="0.8"/>
+          <line x1="54" y1="8"  x2="54"  y2="66" stroke="#F1F1F1" stroke-width="0.8"/>
+          <line x1="86" y1="8"  x2="86"  y2="66" stroke="#F1F1F1" stroke-width="0.8"/>
+          <line x1="118" y1="8" x2="118" y2="66" stroke="#F1F1F1" stroke-width="0.8"/>
+          <line x1="22" y1="66" x2="149" y2="66" stroke="#A6A6A6" stroke-width="0.9"/>
+          <line x1="22" y1="8"  x2="22"  y2="66" stroke="#A6A6A6" stroke-width="0.9"/>
+          <line x1="54" y1="66" x2="54" y2="69" stroke="#A6A6A6" stroke-width="0.8"/>
+          <line x1="86" y1="66" x2="86" y2="69" stroke="#A6A6A6" stroke-width="0.8"/>
+          <line x1="118" y1="66" x2="118" y2="69" stroke="#A6A6A6" stroke-width="0.8"/>
+          <text x="17" y="16" text-anchor="end" font-size="13.8" fill="#666666">1</text>
+          <text x="17" y="68" text-anchor="end" font-size="13.8" fill="#666666">0</text>
+          <path d="M 24 22 C 31 19, 38 15, 44 21 C 52 29, 57 52, 66 52 C 74 52, 79 44, 86 44 C 93 44, 98 52, 106 52 C 115 52, 120 29, 128 21 C 134 15, 141 19, 147 22"
+                fill="none" stroke="#A5E072" stroke-width="1.7" stroke-linecap="round"/>
+        </svg>
+        <div class="sens-cap" data-edit="1">(d) 策略一致性</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 5B. MODEL EXPANSION ZONE (Architectural 3D-Beveled Stone Staircase) -->
+  <div class="zone zone-exp">
+    <div class="zone-header zh-exp" data-edit="1">模型拓展</div>
+    <div class="exp-inner">
+      <div class="exp-chart">
+        <svg viewBox="0 0 324 168" width="324" height="168" xmlns="http://www.w3.org/2000/svg">
+          <defs>
+            <marker id="stairAx" viewBox="0 0 8 8" refX="6" refY="4" markerWidth="5" markerHeight="5" orient="auto">
+              <path d="M 0 1 L 7 4 L 0 7 z" fill="#999999"/>
+            </marker>
+          </defs>
+
+          <!-- Ultra-subtle off-white architectural backdrop matching original -->
+          <rect x="6" y="4" width="312" height="160" fill="#FAFAFA"/>
+
+          <!-- Delicate Gray Axes -->
+          <line x1="26" y1="158" x2="310" y2="158" stroke="#A8A8A8" stroke-width="1.0" marker-end="url(#stairAx)"/>
+          <line x1="26" y1="158" x2="26"  y2="12"  stroke="#A8A8A8" stroke-width="1.0" marker-end="url(#stairAx)"/>
+
+          <!-- 3D Beveled Architectural Continuous Staircase Ribbon (Warm Stone/Off-White) -->
+          <!-- Step treads evenly spaced: y = 110, 79, 48, 17 (ample room under Step 1 for 3 lines!) -->
+          <polygon points="32,157 32,110 98,110 98,79 164,79 164,48 230,48 230,17 308,17 308,23 236,23 236,54 170,54 170,85 104,85 104,116 38,116 38,157"
+                   fill="var(--stair-side)" stroke="var(--stair-line)" stroke-width="0.6" stroke-linejoin="miter"/>
+          <polygon points="32,157 32,110 98,110 98,79 164,79 164,48 230,48 230,17 308,17 308,20.5 233.5,20.5 233.5,51.5 167.5,51.5 167.5,82.5 101.5,82.5 101.5,113.5 35.5,113.5 35.5,157"
+                   fill="var(--stair-top)" stroke="var(--stair-line)" stroke-width="0.7" stroke-linejoin="miter"/>
+
+          <!-- Smooth Solid Taupe-Gray Ascending Trend Curve (strictly above treads/text!) -->
+          <path d="M 38 109 C 110 99, 184 64, 248 9" fill="none" stroke="#8C8981" stroke-width="1.45" stroke-linecap="round"/>
+        </svg>
+
+        <!-- Editable HTML Axis Labels & 4 Nested Tier Labels -->
+        <div class="exp-ylab" data-edit="1">治理深度</div>
+        <div class="exp-xlab math" data-edit="1">时间 <i>t</i> (年)</div>
+        <div class="exp-note math" data-edit="1">各层级固定比例 <i>α</i><sub>k</sub></div>
+
+        <div class="exp-step es-1 math" data-edit="1"><i>α</i><sub>1</sub><br>0 &lt; <i>t</i> ≤ 1<br>绩效分红</div>
+        <div class="exp-step es-2 math" data-edit="1"><i>α</i><sub>2</sub><br>1 &lt; <i>t</i> ≤ 2<br>利润共享</div>
+        <div class="exp-step es-3 math" data-edit="1"><i>α</i><sub>3</sub><br>2 &lt; <i>t</i> ≤ 5<br>股权参与</div>
+        <div class="exp-step es-4 math" data-edit="1"><i>α</i><sub>4</sub><br><i>t</i> &gt; 5<br>长期股权</div>
+      </div>
+      <div class="exp-title" data-edit="1">多层级长期股权激励框架</div>
+    </div>
+  </div>
+
+  <!-- 6. SWEEPING GOLDEN CONTROL ARROWS & BRIGHT CYAN FEEDBACK ARROW -->
+  <svg class="flow-overlay" viewBox="0 0 760 928" width="760" height="928" xmlns="http://www.w3.org/2000/svg">
+    <defs>
+      <linearGradient id="goldArrowGrad" x1="0%" y1="0%" x2="35%" y2="100%">
+        <stop offset="0%" stop-color="var(--gold-hi)"/>
+        <stop offset="55%" stop-color="var(--gold-mid)"/>
+        <stop offset="100%" stop-color="var(--gold-lo)"/>
+      </linearGradient>
+      <linearGradient id="cyanArrowGrad" x1="20%" y1="100%" x2="80%" y2="0%">
+        <stop offset="0%" stop-color="var(--cyan-lo)"/>
+        <stop offset="50%" stop-color="var(--cyan-mid)"/>
+        <stop offset="100%" stop-color="var(--cyan-hi)"/>
+      </linearGradient>
+      <filter id="arrowShadow" x="-15%" y="-15%" width="130%" height="130%">
+        <feDropShadow dx="1.5" dy="2" stdDeviation="1.4" flood-color="#B08400" flood-opacity="0.28"/>
+      </filter>
+      <filter id="cyanShadow" x="-15%" y="-15%" width="130%" height="130%">
+        <feDropShadow dx="1" dy="1.5" stdDeviation="1.3" flood-color="#007CA8" flood-opacity="0.24"/>
+      </filter>
+    </defs>
+
+    <!-- Golden Control Arrow 1 (Left: starts inside Core below wheel -> kisses top edge of Model T2 header) -->
+    <path d="M 164 242 C 193 266, 204 297, 202 328 L 212 329 L 192 353 L 171 327 L 181 328 C 186 299, 180 268, 164 242 Z"
+          fill="url(#goldArrowGrad)" filter="url(#arrowShadow)"/>
+
+    <!-- Golden Control Arrow 2 (Middle: curves downward-right from Core -> top-left of Model T3 Market) -->
+    <path d="M 358 294 C 362 325, 384 354, 412 372 L 419 362 L 424 393 L 392 394 L 398 385 C 370 364, 353 332, 358 294 Z"
+          fill="url(#goldArrowGrad)" filter="url(#arrowShadow)"/>
+
+    <!-- Golden Control Arrow 3 (Right: starts cleanly below Core Strategy tree -> sweeps into Model T3 top-right) -->
+    <path d="M 490 301 C 554 303, 606 318, 634 348 L 646 341 L 632 379 L 593 367 L 605 361 C 587 332, 545 312, 490 301 Z"
+          fill="url(#goldArrowGrad)" filter="url(#arrowShadow)"/>
+
+    <!-- Bright Cyan Curved Feedback Arrow (Far Right: curves upward from Model T3 right edge -> Core Model right edge) -->
+    <path d="M 720 392 C 746 364, 749 328, 732 299 L 740 293 L 714 290 L 712 317 L 721 311 C 735 334, 734 364, 720 392 Z"
+          fill="url(#cyanArrowGrad)" filter="url(#cyanShadow)"/>
+  </svg>
+
+  <!-- Plain Serif Arrow Labels (NO boxed borders or background pill, faithful to original!) -->
+  <div class="arrow-label lbl-control" data-edit="1">调控</div>
+  <div class="arrow-label lbl-feedback" data-edit="1">反馈</div>
+
+</div>
+</body>
+</html>

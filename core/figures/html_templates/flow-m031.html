@@ -1,0 +1,362 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>分阶段研究路线与跨任务融合框架图</title>
+<style>
+  :root {
+    --canvas-bg: #ffffff;
+    --ink-primary: #111111;
+    --ink-secondary: #222222;
+    --ink-muted: #5a6b82;
+    --grid-line: #d6dbe3;
+
+    /* Exact eyedropped native palette from MCM O-award PNG (100% live-recolorable) */
+    --c1: #3d5b9d; --c1-soft: #f5f8fd; --c1-tint: #e4ecf8; --c1-ink: #111111;
+    --c2: #86afd7; --c2-soft: #f2f7fc; --c2-tint: #dceaf7; --c2-ink: #2c4a75;
+    --c3: #8296b2; --c3-soft: #f3f6fa; --c3-tint: #e3e9f2; --c3-ink: #5a6d8a;
+    --c4: #bdbdbd; --c4-soft: #f5f5f5; --c4-tint: #dcdcdc; --c4-ink: #555555;
+    --c5: #3d5b9d; --c5-soft: #f5f8fd; --c5-tint: #e4ecf8; --c5-ink: #111111;
+    --c6: #8296b2; --c6-soft: #f3f6fa; --c6-tint: #e3e9f2; --c6-ink: #5a6d8a;
+  }
+
+  * {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+  }
+
+  html, body {
+    background: var(--canvas-bg);
+    font-family: "Times New Roman", "Noto Serif SC", "Source Han Serif SC", "STSong", "SimSun", Georgia, serif;
+    color: var(--ink-primary);
+    -webkit-font-smoothing: antialiased;
+  }
+
+  .fig {
+    position: relative;
+    width: 840px;
+    height: 426px;
+    background: var(--canvas-bg);
+    overflow: hidden;
+  }
+
+  /* Full-canvas SVG connector layer */
+  .connectors {
+    position: absolute;
+    inset: 0;
+    width: 840px;
+    height: 426px;
+    pointer-events: none;
+    z-index: 2;
+  }
+
+  /* Standalone milestone icons (no circular halos) */
+  .icon-box {
+    position: absolute;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    z-index: 3;
+  }
+
+  /* Muted slate-blue bold serif stage titles */
+  .stage-title {
+    position: absolute;
+    text-align: center;
+    font-size: 16.5px;
+    font-weight: 700;
+    color: var(--c3);
+    line-height: 1.2;
+    letter-spacing: 0.3px;
+    z-index: 4;
+  }
+
+  /* Plain centered academic serif headings & notes */
+  .subhead {
+    position: absolute;
+    text-align: center;
+    font-size: 15.5px;
+    font-weight: 400;
+    color: var(--ink-primary);
+    line-height: 1.25;
+    z-index: 4;
+  }
+
+  .plain-text {
+    position: absolute;
+    text-align: center;
+    font-size: 15px;
+    font-weight: 400;
+    color: var(--ink-primary);
+    line-height: 1.46;
+    z-index: 4;
+  }
+
+  .plain-text-sm {
+    position: absolute;
+    text-align: center;
+    font-size: 15px;
+    font-weight: 400;
+    color: var(--ink-primary);
+    line-height: 1.3;
+    z-index: 4;
+  }
+
+  /* Rounded academic boxes: crisp royal-blue border, white OR pale-blue fill */
+  .node-box {
+    position: absolute;
+    border-radius: 11px;
+    border: 2.1px solid var(--c1);
+    padding: 3px 5px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    font-size: 15px;
+    font-weight: 400;
+    color: var(--ink-primary);
+    line-height: 1.28;
+    z-index: 4;
+  }
+
+  .node-white {
+    background: var(--canvas-bg);
+  }
+
+  .node-tint {
+    background: var(--c1-tint);
+  }
+
+  .node-bold {
+    font-weight: 700;
+  }
+
+  /* Sky-blue squircle ampersand badge */
+  .amp-badge {
+    position: absolute;
+    width: 30px;
+    height: 30px;
+    border-radius: 9px;
+    background: var(--c2);
+    color: #ffffff;
+    font-family: "Times New Roman", Georgia, serif;
+    font-size: 18px;
+    font-weight: 400;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    z-index: 4;
+  }
+</style>
+</head>
+<body>
+<div class="fig">
+
+  <!-- ==================== SVG CONNECTOR ARROWS ==================== -->
+  <svg class="connectors" viewBox="0 0 840 426" xmlns="http://www.w3.org/2000/svg">
+    <defs>
+      <!-- Main royal-blue crisp triangle arrowhead -->
+      <marker id="arr-main" viewBox="0 0 12 10" refX="10" refY="5" markerWidth="6.0" markerHeight="6.0" orient="auto">
+        <path d="M 1 1 L 11 5 L 1 9 Z" fill="var(--c1)"/>
+      </marker>
+      <!-- Sky-blue right arrowhead -->
+      <marker id="arr-sky-r" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="5.8" markerHeight="5.8" orient="auto">
+        <path d="M 1 1.3 L 9.5 5 L 1 8.7 Z" fill="var(--c2)"/>
+      </marker>
+      <!-- Sky-blue left arrowhead -->
+      <marker id="arr-sky-l" viewBox="0 0 10 10" refX="1" refY="5" markerWidth="5.8" markerHeight="5.8" orient="auto">
+        <path d="M 9 1.3 L 0.5 5 L 9 8.7 Z" fill="var(--c2)"/>
+      </marker>
+      <!-- Task 4&5 royal-blue upward-elbow arrowhead -->
+      <marker id="arr-t45" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="5.8" markerHeight="5.8" orient="auto">
+        <path d="M 1 1.2 L 9.2 5 L 1 8.8 Z" fill="var(--c1)"/>
+      </marker>
+    </defs>
+
+    <!-- Row 1 horizontal spine arrows (y = 26) -->
+    <line x1="138" y1="26" x2="378" y2="26" stroke="var(--c1)" stroke-width="2.3" marker-end="url(#arr-main)"/>
+    <line x1="458" y1="26" x2="696" y2="26" stroke="var(--c1)" stroke-width="2.3" marker-end="url(#arr-main)"/>
+
+    <!-- Task 1 Row 1 internal sky-blue arrows (y = 123) -->
+    <line x1="318" y1="123" x2="354" y2="123" stroke="var(--c2)" stroke-width="1.9" marker-start="url(#arr-sky-l)" marker-end="url(#arr-sky-r)"/>
+    <line x1="477" y1="123" x2="506" y2="123" stroke="var(--c2)" stroke-width="1.9" marker-end="url(#arr-sky-r)"/>
+
+    <!-- Row 2 horizontal spine arrows (y = 266) -->
+    <line x1="132" y1="266" x2="373" y2="266" stroke="var(--c1)" stroke-width="2.3" marker-end="url(#arr-main)"/>
+    <line x1="457" y1="266" x2="698" y2="266" stroke="var(--c1)" stroke-width="2.3" marker-end="url(#arr-main)"/>
+
+    <!-- Task 4 & 5 crisp 90-degree orthogonal upward elbow arrows into Cross Fusion -->
+    <polyline points="348,349 348,325 376,325" fill="none" stroke="var(--c1)" stroke-width="2.1" stroke-linejoin="miter" marker-end="url(#arr-t45)"/>
+    <polyline points="488,349 488,325 460,325" fill="none" stroke="var(--c1)" stroke-width="2.1" stroke-linejoin="miter" marker-end="url(#arr-t45)"/>
+  </svg>
+
+  <!-- ==================== ROW 1: PREPARE (cx = 92) ==================== -->
+  <!-- Icon 1: Orbiting Pac-Man with '+' & food dot -->
+  <div class="icon-box" style="left: 65px; top: 3px; width: 54px; height: 46px;">
+    <svg width="52" height="46" viewBox="0 0 56 50" xmlns="http://www.w3.org/2000/svg">
+      <path d="M 8 25 A 20 20 0 0 1 46.8 18.4" fill="none" stroke="var(--c3)" stroke-width="2.6" stroke-linecap="butt"/>
+      <path d="M 48 25 A 20 20 0 0 1 9.2 31.6" fill="none" stroke="var(--c3)" stroke-width="2.6" stroke-linecap="butt"/>
+      <circle cx="8" cy="25" r="3.4" fill="var(--canvas-bg)" stroke="var(--c3)" stroke-width="2.6"/>
+      <circle cx="48" cy="25" r="3.4" fill="var(--canvas-bg)" stroke="var(--c3)" stroke-width="2.6"/>
+      <path d="M 28 25 L 37.6 15.4 A 13.6 13.6 0 1 0 37.6 34.6 Z" fill="var(--c3)"/>
+      <line x1="18.3" y1="21.5" x2="24.9" y2="21.5" stroke="var(--canvas-bg)" stroke-width="2.5"/>
+      <line x1="21.6" y1="18.2" x2="21.6" y2="24.8" stroke="var(--canvas-bg)" stroke-width="2.5"/>
+      <circle cx="38.2" cy="25" r="3.3" fill="var(--c3)"/>
+    </svg>
+  </div>
+
+  <div class="stage-title" style="left: 20px; top: 53px; width: 144px;" data-edit="1">准备阶段</div>
+  <div class="plain-text" style="left: 14px; top: 78px; width: 156px;">
+    <div data-edit="1">多源数据采集</div>
+    <div data-edit="1">数据清洗与预处理</div>
+  </div>
+
+  <!-- ==================== ROW 1: TASK 1 (cx = 418) ==================== -->
+  <!-- Icon 2: Clean light-gray document page with 5 bars -->
+  <div class="icon-box" style="left: 398px; top: 3px; width: 40px; height: 46px;">
+    <svg width="38" height="46" viewBox="0 0 42 50" xmlns="http://www.w3.org/2000/svg">
+      <path d="M 4 2 H 29 L 38 11 V 48 H 4 Z" fill="var(--canvas-bg)" stroke="var(--c4-tint)" stroke-width="1.5" stroke-linejoin="round"/>
+      <path d="M 29 2 Q 30.2 9.2 32 10.2 L 38 11" fill="none" stroke="var(--c4-tint)" stroke-width="1.3" stroke-linejoin="round"/>
+      <rect x="8.5" y="9.8" width="17.5" height="3.8" fill="var(--c4)"/>
+      <rect x="8.5" y="17.4" width="25" height="3.8" fill="var(--c4)"/>
+      <rect x="8.5" y="25.0" width="25" height="3.8" fill="var(--c4)"/>
+      <rect x="8.5" y="32.6" width="25" height="3.8" fill="var(--c4)"/>
+      <rect x="8.5" y="40.2" width="25" height="3.8" fill="var(--c4)"/>
+    </svg>
+  </div>
+
+  <div class="stage-title" style="left: 350px; top: 53px; width: 136px;" data-edit="1">任务一</div>
+  <div class="subhead" style="left: 192px; top: 75px; width: 452px;" data-edit="1">目标核心指标预测与区间估计建模</div>
+
+  <!-- Task 1 Row 1: 3 white-filled boxes -->
+  <div class="node-box node-white" style="left: 184px; top: 99px; width: 132px; height: 48px;">
+    <div data-edit="1">PCA 降维与<br>冗余特征消除</div>
+  </div>
+  <div class="node-box node-white" style="left: 356px; top: 99px; width: 120px; height: 48px;">
+    <div data-edit="1">LSTM 时序<br>趋势特征融入</div>
+  </div>
+  <div class="node-box node-white" style="left: 508px; top: 99px; width: 142px; height: 48px;">
+    <div data-edit="1">XGBoost-Bootstrap<br>集成预测模型</div>
+  </div>
+
+  <!-- Task 1 Row 2: subheading + 2 pale-blue boxes + sky-blue '&' badge -->
+  <div class="subhead" style="left: 210px; top: 152px; width: 416px;" data-edit="1">预测模型精度与稳健性评估</div>
+
+  <div class="node-box node-tint" style="left: 256px; top: 175px; width: 138px; height: 48px;">
+    <div data-edit="1">评价指标体系<br>(RMSE, MAE 等)</div>
+  </div>
+
+  <div class="amp-badge" style="left: 403px; top: 184px;">&amp;</div>
+
+  <div class="node-box node-tint" style="left: 442px; top: 175px; width: 162px; height: 48px;">
+    <div data-edit="1">10折交叉验证<br>— R² 拟合优度曲线</div>
+  </div>
+
+  <!-- ==================== ROW 1: TASK 2 (cx = 742) ==================== -->
+  <!-- Icon 3: Split-face 3D isometric wireframe cube -->
+  <div class="icon-box" style="left: 716px; top: 4px; width: 52px; height: 44px;">
+    <svg width="48" height="44" viewBox="0 0 54 50" xmlns="http://www.w3.org/2000/svg">
+      <polygon points="27,4 45.5,13.2 27,22.4 8.5,13.2" fill="none" stroke="var(--c3)" stroke-width="2.7" stroke-linejoin="round"/>
+      <line x1="27" y1="4" x2="27" y2="22.4" stroke="var(--c3)" stroke-width="2.6"/>
+      <polygon points="7,16.5 24.5,25.2 24.5,45.5 7,36.8" fill="none" stroke="var(--c3)" stroke-width="2.7" stroke-linejoin="round"/>
+      <line x1="7" y1="36.8" x2="24.5" y2="28.0" stroke="var(--c3)" stroke-width="2.6"/>
+      <polygon points="47,16.5 29.5,25.2 29.5,45.5 47,36.8" fill="none" stroke="var(--c3)" stroke-width="2.7" stroke-linejoin="round"/>
+      <line x1="47" y1="36.8" x2="29.5" y2="28.0" stroke="var(--c3)" stroke-width="2.6"/>
+    </svg>
+  </div>
+
+  <div class="stage-title" style="left: 676px; top: 53px; width: 132px;" data-edit="1">任务二</div>
+
+  <div class="node-box node-tint" style="left: 666px; top: 76px; width: 156px; height: 49px;">
+    <div data-edit="1">“零值突破”事件<br>概率估计建模</div>
+  </div>
+
+  <div class="plain-text-sm" style="left: 658px; top: 130px; width: 172px;" data-edit="1">
+    基于 P 值评估显著性<br>并测算事件达成概率
+  </div>
+
+  <div class="node-box node-tint" style="left: 664px; top: 174px; width: 160px; height: 49px;">
+    <div class="node-bold" data-edit="1">左侧秩和检验</div>
+    <div data-edit="1">位置参数 θ = 1</div>
+  </div>
+
+  <!-- ==================== ROW 2: TASK 3 (cx = 92) ==================== -->
+  <!-- Icon 4: Sharp-cornered terminal command prompt window >_ -->
+  <div class="icon-box" style="left: 65px; top: 247px; width: 54px; height: 38px;">
+    <svg width="52" height="37" viewBox="0 0 56 40" xmlns="http://www.w3.org/2000/svg">
+      <rect x="3" y="3" width="50" height="34" fill="var(--canvas-bg)" stroke="var(--c3)" stroke-width="4.9"/>
+      <polyline points="14.5,12.5 23.2,20 14.5,27.5" fill="none" stroke="var(--c3)" stroke-width="4.5" stroke-linecap="butt" stroke-linejoin="miter"/>
+      <rect x="29.5" y="24.5" width="13.5" height="4.3" fill="var(--c3)"/>
+    </svg>
+  </div>
+
+  <div class="stage-title" style="left: 24px; top: 291px; width: 136px;" data-edit="1">任务三</div>
+
+  <div class="node-box node-tint" style="left: 20px; top: 315px; width: 144px; height: 46px;">
+    <div data-edit="1">相关性分析与<br>特征重要性评估</div>
+  </div>
+
+  <div class="plain-text" style="left: 8px; top: 368px; width: 168px;" data-edit="1">
+    Spearman 相关系数<br>与 SHAP 可解释分析
+  </div>
+
+  <!-- ==================== ROW 2: TASK 4 & 5 (cx = 418) ==================== -->
+  <!-- Icon 5: 5-node pentagram network graph (alternating hollow & solid nodes) -->
+  <div class="icon-box" style="left: 392px; top: 244px; width: 52px; height: 44px;">
+    <svg width="48" height="42" viewBox="0 0 54 48" xmlns="http://www.w3.org/2000/svg">
+      <line x1="24.5" y1="7.5" x2="42" y2="38.5" stroke="var(--c3)" stroke-width="2.9" stroke-linecap="round"/>
+      <line x1="42" y1="38.5" x2="8.5" y2="22.5" stroke="var(--c3)" stroke-width="2.9" stroke-linecap="round"/>
+      <line x1="8.5" y1="22.5" x2="46" y2="16.5" stroke="var(--c3)" stroke-width="2.9" stroke-linecap="round"/>
+      <line x1="46" y1="16.5" x2="20" y2="41.5" stroke="var(--c3)" stroke-width="2.9" stroke-linecap="round"/>
+      <line x1="20" y1="41.5" x2="24.5" y2="7.5" stroke="var(--c3)" stroke-width="2.9" stroke-linecap="round"/>
+      <circle cx="24.5" cy="7.5" r="7.0" fill="var(--canvas-bg)"/>
+      <circle cx="46" cy="16.5" r="7.0" fill="var(--canvas-bg)"/>
+      <circle cx="42" cy="38.5" r="7.0" fill="var(--canvas-bg)"/>
+      <circle cx="20" cy="41.5" r="7.0" fill="var(--canvas-bg)"/>
+      <circle cx="8.5" cy="22.5" r="7.0" fill="var(--canvas-bg)"/>
+      <circle cx="24.5" cy="7.5" r="3.9" fill="var(--canvas-bg)" stroke="var(--c3)" stroke-width="2.7"/>
+      <circle cx="46" cy="16.5" r="4.9" fill="var(--c3)"/>
+      <circle cx="42" cy="38.5" r="4.3" fill="var(--canvas-bg)" stroke="var(--c3)" stroke-width="2.7"/>
+      <circle cx="20" cy="41.5" r="4.8" fill="var(--c3)"/>
+      <circle cx="8.5" cy="22.5" r="3.9" fill="var(--canvas-bg)" stroke="var(--c3)" stroke-width="2.7"/>
+    </svg>
+  </div>
+
+  <div class="stage-title" style="left: 350px; top: 291px; width: 136px;" data-edit="1">任务四与五</div>
+  <div class="subhead" style="left: 368px; top: 315px; width: 100px;" data-edit="1">交叉融合</div>
+
+  <div class="node-box node-tint" style="left: 294px; top: 349px; width: 108px; height: 48px;">
+    <div data-edit="1">DID 双重<br>差分模型</div>
+  </div>
+
+  <div class="node-box node-tint" style="left: 434px; top: 349px; width: 108px; height: 48px;">
+    <div data-edit="1">机制拓展<br>与新洞察</div>
+  </div>
+
+  <!-- ==================== ROW 2: FINAL (cx = 742) ==================== -->
+  <!-- Icon 6: 3-cell honeycomb cluster with leaping dolphin silhouette -->
+  <div class="icon-box" style="left: 716px; top: 244px; width: 52px; height: 44px;">
+    <svg width="50" height="43" viewBox="0 0 58 50" xmlns="http://www.w3.org/2000/svg">
+      <!-- 3-lobe flat-top honeycomb outline -->
+      <path d="M 27.5 14.5 L 23.2 20.5 L 19.6 14.5 L 10.2 14.5 L 5.4 22.8 L 10.2 31.1 L 15.6 31.1 L 11.8 37.6 L 16.6 45.8 L 27.4 45.8 L 32.2 37.6 L 28.4 31.1 L 33.8 31.1 L 38.0 23.8"
+            fill="none" stroke="var(--c3)" stroke-width="3.4" stroke-linecap="butt" stroke-linejoin="miter"/>
+      <!-- White separation halo behind leaping dolphin -->
+      <path d="M 14.8 11.4 C 17.6 8.2 22.5 3.6 29.6 3.0 C 35.6 2.5 41.2 4.6 46.4 7.6 C 48.8 9.0 51.6 10.2 53.5 11.2 C 50.2 12.2 47.4 12.4 44.8 12.8 C 47.6 17.0 49.0 23.0 47.6 29.8 C 46.0 37.4 41.2 44.0 35.0 47.6 C 39.2 41.6 40.8 35.0 40.4 28.6 C 40.0 22.2 37.0 17.6 32.5 15.2 C 32.2 18.2 30.8 20.8 28.8 22.4 C 27.8 19.6 27.2 16.8 25.8 14.8 C 22.6 15.0 19.4 14.2 16.8 13.4 C 15.4 12.9 13.9 12.3 14.8 11.4 Z"
+            fill="var(--canvas-bg)" stroke="var(--canvas-bg)" stroke-width="3.2" stroke-linejoin="round"/>
+      <!-- Sleek leaping dolphin silhouette -->
+      <path d="M 14.8 11.4 C 17.6 8.2 22.5 3.6 29.6 3.0 C 35.6 2.5 41.2 4.6 46.4 7.6 C 48.8 9.0 51.6 10.2 53.5 11.2 C 50.2 12.2 47.4 12.4 44.8 12.8 C 47.6 17.0 49.0 23.0 47.6 29.8 C 46.0 37.4 41.2 44.0 35.0 47.6 C 39.2 41.6 40.8 35.0 40.4 28.6 C 40.0 22.2 37.0 17.6 32.5 15.2 C 32.2 18.2 30.8 20.8 28.8 22.4 C 27.8 19.6 27.2 16.8 25.8 14.8 C 22.6 15.0 19.4 14.2 16.8 13.4 C 15.4 12.9 13.9 12.3 14.8 11.4 Z"
+            fill="var(--c3)"/>
+    </svg>
+  </div>
+
+  <div class="stage-title" style="left: 676px; top: 291px; width: 132px;" data-edit="1">最终建议</div>
+  <div class="plain-text" style="left: 676px; top: 316px; width: 132px;">
+    <div data-edit="1">决策优化与</div>
+    <div data-edit="1">政策建议</div>
+  </div>
+
+</div>
+</body>
+</html>

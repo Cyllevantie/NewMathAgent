@@ -1,0 +1,1110 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>多任务耦合生态演化与综合优化总览图</title>
+<style>
+  :root {
+    --canvas-bg: #ffffff;
+    --ink-primary: #111111;
+    --ink-secondary: #222222;
+    --ink-muted: #7e7e7e;
+    --grid-line: #a8a6a6;
+
+    /* Task 1: Pale Ice Teal-Blue */
+    --c1: #9ac9ca;
+    --c1-soft: #eef6f7;
+    --c1-tint: #ddebee;
+    --c1-ink: #111111;
+
+    /* Task 2: Muted Olive-Sage Green */
+    --c2: #afb86e;
+    --c2-soft: #eef1e1;
+    --c2-tint: #dae0be;
+    --c2-ink: #111111;
+
+    /* Task 3: Warm Cream-Gold Yellow */
+    --c3: #fdd073;
+    --c3-soft: #fff5d7;
+    --c3-tint: #fbf2d6;
+    --c3-ink: #111111;
+
+    /* Task 4: Soft Gray-Lavender */
+    --c4: #b2a9c0;
+    --c4-soft: #e3e3e3;
+    --c4-tint: #dcd5e3;
+    --c4-ink: #111111;
+
+    /* Task 5: Bright Turquoise-Teal */
+    --c5: #2dbdb6;
+    --c5-soft: #e6f7f6;
+    --c5-tint: #c8ecea;
+    --c5-ink: #111111;
+
+    /* Sensitivity Analysis & Neutral Gray */
+    --c6: #a6a6a6;
+    --c6-soft: #f2f2f2;
+    --c6-tint: #dee9ec;
+    --c6-ink: #111111;
+
+    --accent-red: color-mix(in srgb, var(--c3) 32%, #0f172a);
+  }
+
+  * {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+  }
+
+  html, body {
+    background: var(--canvas-bg);
+    font-family: "Times New Roman", "Noto Serif SC", "Source Han Serif SC", "STSong", "SimSun", Georgia, serif;
+    color: var(--ink-primary);
+    -webkit-font-smoothing: antialiased;
+  }
+
+  .fig {
+    position: relative;
+    width: 800px;
+    height: 748px;
+    background: var(--canvas-bg);
+    overflow: hidden;
+  }
+
+  /* Crisp PowerPoint Long-Dash Sharp-Cornered Zone Borders */
+  .zone-borders {
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 800px;
+    height: 748px;
+    z-index: 2;
+    pointer-events: none;
+  }
+
+  /* Transparent Zone Layout Containers (Pure White Canvas) */
+  .zone {
+    position: absolute;
+    background: transparent;
+    z-index: 3;
+  }
+
+  .zone-t1 { left: 16px;  top: 15px;  width: 311px; height: 502px; }
+  .zone-t2 { left: 353px; top: 25px;  width: 432px; height: 183px; }
+  .zone-t3 { left: 366px; top: 230px; width: 249px; height: 291px; }
+  .zone-sa { left: 633px; top: 230px; width: 152px; height: 299px; }
+  .zone-t4 { left: 16px;  top: 529px; width: 599px; height: 209px; }
+  .zone-t5 { left: 646px; top: 572px; width: 132px; height: 152px; z-index: 4; }
+
+  /* Neutral Gray Floating Task Pill Badges */
+  .task-badge {
+    position: absolute;
+    z-index: 6;
+    background: var(--ink-muted);
+    color: #ffffff;
+    font-size: 14.5px;
+    font-weight: 700;
+    padding: 2.5px 11px;
+    border-radius: 999px;
+    line-height: 1.2;
+    letter-spacing: 0.2px;
+  }
+
+  .badge-t1 { left: 6px;   top: 4px; }
+  .badge-t2 { left: 342px; top: 12px; }
+  .badge-t3 { left: 342px; top: 504px; }
+  .badge-t4 { left: 6px;   top: 517px; }
+  .badge-t5 { left: 633px; top: 559px; }
+
+  /* Bold Black Serif Zone Titles */
+  .zone-title {
+    font-size: 15px;
+    font-weight: 700;
+    color: var(--ink-primary);
+    line-height: 1.24;
+    text-align: center;
+  }
+
+  .zone-t1 .zone-title {
+    margin: 5px 6px 5px 38px;
+  }
+
+  .zone-t2 .zone-title {
+    margin: 8px 8px 5px 14px;
+  }
+
+  .zone-t3 .zone-title {
+    margin: 6px 6px 5px;
+  }
+
+  .zone-sa .zone-title {
+    margin: 14px 4px 9px;
+  }
+
+  .zone-t4 .zone-title {
+    margin: 6px 10px 6px 58px;
+    text-align: left;
+  }
+
+  /* ==================== AUTHENTIC BOX STYLES ==================== */
+  /* Style A: Sharp borderless pastel rectangle with subtle PowerPoint drop shadow */
+  .box-shadow {
+    border: none;
+    border-radius: 0;
+    font-size: 14.5px;
+    font-weight: 400;
+    color: var(--ink-primary);
+    text-align: center;
+    line-height: 1.22;
+    box-shadow: 2px 3px 4px rgba(0, 0, 0, 0.22);
+  }
+
+  /* Style B: Sharp 1px black-bordered flat rectangle (NO shadow) */
+  .box-framed {
+    border: 1px solid var(--ink-primary);
+    border-radius: 0;
+    font-size: 14.5px;
+    font-weight: 400;
+    color: var(--ink-primary);
+    text-align: center;
+    line-height: 1.22;
+  }
+
+  /* Inner thin dashed sub-container (sharp 90° corners) */
+  .sub-dashed {
+    border: 1px dashed var(--ink-primary);
+    border-radius: 0;
+    background: transparent;
+  }
+
+  .sub-dashed-muted {
+    border: 1px dashed #666666;
+    border-radius: 0;
+    background: transparent;
+  }
+
+  /* Notched Arrow Wrapper */
+  .arr-v {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+  }
+
+  /* ==================== ZONE 1: TASK 1 ==================== */
+  .t1-body {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding: 0 10px;
+  }
+
+  .t1-box {
+    background: var(--c1-tint);
+  }
+
+  .t1-top {
+    width: 112px;
+    padding: 3px 8px;
+  }
+
+  .t1-pair-wrap {
+    width: 256px;
+    padding: 4px 6px;
+    display: flex;
+    gap: 8px;
+    align-items: stretch;
+  }
+
+  .t1-pair-wrap .t1-box {
+    flex: 1;
+    padding: 4px 4px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 38px;
+  }
+
+  .t1-wide {
+    width: 244px;
+    padding: 4px 8px;
+  }
+
+  .t1-mid {
+    width: 118px;
+    padding: 4px 8px;
+    white-space: nowrap;
+  }
+
+  .t1-dyn {
+    width: 244px;
+    padding: 3px 8px;
+  }
+
+  /* Heatmap section with centered V-notched arrow between the two 3x3 grids */
+  .t1-heat-section {
+    position: relative;
+    width: 274px;
+    margin-top: 6px;
+  }
+
+  .t1-mid-arrow {
+    position: absolute;
+    left: 50%;
+    top: -4px;
+    transform: translateX(-50%);
+    z-index: 4;
+  }
+
+  .t1-heat-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+  }
+
+  .heat-col {
+    width: 126px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+  }
+
+  .heat-grid {
+    display: grid;
+    grid-template-columns: repeat(3, 30px);
+    grid-template-rows: repeat(3, 30px);
+    border: 1px solid var(--ink-primary);
+    border-radius: 0;
+    background: #ffffff;
+  }
+
+  .heat-cell {
+    border-right: 1px solid var(--ink-primary);
+    border-bottom: 1px solid var(--ink-primary);
+  }
+  .heat-cell:nth-child(3n) { border-right: none; }
+  .heat-cell:nth-child(n+7) { border-bottom: none; }
+
+  .heat-cap {
+    margin-top: 5px;
+    font-size: 14.5px;
+    font-weight: 400;
+    font-style: italic;
+    color: var(--ink-primary);
+    text-align: center;
+    line-height: 1.2;
+    white-space: nowrap;
+  }
+
+  .t1-bottom-note {
+    margin-top: 1px;
+    font-size: 14.5px;
+    font-weight: 400;
+    color: var(--ink-primary);
+    text-align: center;
+    line-height: 1.2;
+    white-space: nowrap;
+  }
+
+  /* ==================== ZONE 2: TASK 2 ==================== */
+  .t2-cols {
+    display: flex;
+    justify-content: space-between;
+    align-items: stretch;
+    padding: 0 11px;
+    height: 140px;
+  }
+
+  .t2-left {
+    width: 198px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: space-between;
+  }
+
+  .t2-sdm-wrap {
+    width: 100%;
+    padding: 4px 5px;
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+  }
+
+  .t2-olive {
+    background: var(--c2-tint);
+  }
+
+  .t2-sage-light {
+    background: var(--c2-soft);
+  }
+
+  .t2-sdm-top {
+    width: 100%;
+    padding: 3px 3px;
+    white-space: nowrap;
+  }
+
+  .t2-glm-row {
+    display: flex;
+    justify-content: space-between;
+    gap: 22px;
+  }
+
+  .t2-glm-row .box-framed {
+    flex: 1;
+    padding: 2.5px 4px;
+  }
+
+  .t2-arrow-labeled {
+    position: relative;
+    width: 100%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  .t2-arrow-lbl {
+    position: absolute;
+    left: calc(50% + 18px);
+    font-size: 14.5px;
+    font-weight: 400;
+    color: var(--ink-primary);
+    white-space: nowrap;
+  }
+
+  .t2-out-box {
+    width: 192px;
+    padding: 4px 6px;
+  }
+
+  .t2-right {
+    width: 198px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: space-between;
+  }
+
+  .t2-tri-wrap {
+    width: 186px;
+    padding: 4px 5px;
+    display: flex;
+    justify-content: space-between;
+    gap: 5px;
+  }
+
+  .t2-tri-item {
+    flex: 1;
+    padding: 2.5px 2px;
+    font-size: 14.3px;
+    line-height: 1.15;
+    white-space: nowrap;
+  }
+
+  .t2-mid-box {
+    width: 192px;
+    padding: 3.5px 6px;
+  }
+
+  /* ==================== ZONE 3: TASK 3 ==================== */
+  .t3-body {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding: 0 11px;
+  }
+
+  .t3-cream {
+    background: var(--c3-tint);
+  }
+
+  .t3-bar {
+    width: 100%;
+    padding: 3.5px 6px;
+    margin-bottom: 6px;
+  }
+
+  .t3-split {
+    width: 100%;
+    display: flex;
+    justify-content: space-around;
+    align-items: flex-start;
+    margin-top: 5px;
+    padding: 0 4px;
+  }
+
+  .t3-branch {
+    width: 98px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+  }
+
+  .t3-species {
+    width: 72px;
+    padding: 3px 4px;
+  }
+
+  .t3-res {
+    width: 94px;
+    min-height: 54px;
+    padding: 5px 4px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    line-height: 1.26;
+  }
+
+  .t3-illust {
+    margin-top: 4px;
+    width: 72px;
+    height: 52px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  /* ==================== ZONE SA: SENSITIVITY ==================== */
+  .sa-body {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding: 0 7px;
+  }
+
+  .sa-blue {
+    background: var(--c6-tint);
+  }
+
+  .sa-group {
+    width: 136px;
+    padding: 5px 5px;
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+  }
+
+  .sa-item {
+    width: 100%;
+    padding: 3.5px 3px;
+    line-height: 1.2;
+  }
+
+  .sa-formula {
+    width: 136px;
+    padding: 7px 4px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 4px;
+    font-size: 14.3px;
+    line-height: 1.15;
+  }
+
+  .frac {
+    display: inline-flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 2px;
+    line-height: 1.08;
+  }
+
+  .frac .num {
+    border-bottom: 1.2px solid var(--ink-primary);
+    padding: 0 3px 3px;
+    white-space: nowrap;
+  }
+
+  .frac .den {
+    padding: 1px 3px 0;
+    white-space: nowrap;
+  }
+
+  .sa-target {
+    width: 132px;
+    padding: 5.5px 4px;
+  }
+
+  /* ==================== ZONE 4: TASK 4 ==================== */
+  .t4-body {
+    display: flex;
+    gap: 10px;
+    padding: 0 10px;
+    align-items: flex-start;
+  }
+
+  .t4-lav {
+    background: var(--c4-tint);
+  }
+
+  .t4-left {
+    width: 90px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    flex-shrink: 0;
+  }
+
+  .t4-dim {
+    width: 86px;
+    padding: 4.5px 4px;
+    line-height: 1.22;
+  }
+
+  .t4-scen-wrap {
+    width: 90px;
+    padding: 5px 5px;
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+  }
+
+  .t4-scen {
+    width: 100%;
+    padding: 2.5px 4px;
+  }
+
+  .t4-right {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+  }
+
+  .t4-constraints {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 10px;
+  }
+
+  .t4-con {
+    min-height: 52px;
+    padding: 4px 4px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    line-height: 1.24;
+  }
+
+  .t4-bracket {
+    width: 100%;
+    height: 29px;
+    display: block;
+  }
+
+  .t4-bottom {
+    display: flex;
+    align-items: center;
+  }
+
+  .t4-obj {
+    margin-left: 20px;
+    width: 326px;
+    background: var(--c4-tint);
+    border: 2px solid var(--grid-line);
+    border-radius: 0;
+    padding: 7px 5px;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    flex-shrink: 0;
+  }
+
+  .obj-row {
+    text-align: center;
+    font-size: 14.3px;
+    font-weight: 400;
+    color: var(--ink-primary);
+    line-height: 1.26;
+    white-space: nowrap;
+  }
+
+  .obj-int {
+    font-size: 20px;
+    vertical-align: -2px;
+    margin: 0 1px;
+  }
+
+  .t4-red-arrow {
+    flex: 1;
+    height: 20px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  .t4-solve {
+    width: 86px;
+    min-height: 68px;
+    background: var(--c4-soft);
+    padding: 5px 4px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 14.3px;
+    font-weight: 700;
+    font-style: italic;
+    line-height: 1.26;
+    flex-shrink: 0;
+  }
+
+  /* ==================== ZONE 5: TASK 5 ==================== */
+  .t5-body {
+    width: 100%;
+    height: 100%;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: flex-start;
+    padding-top: 0;
+  }
+
+  .t5-envelope {
+    margin-top: -7px;
+    margin-left: 3px;
+    width: 116px;
+    height: 98px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  .t5-label {
+    margin-top: 4px;
+    font-size: 14.8px;
+    font-weight: 700;
+    font-style: italic;
+    color: var(--ink-primary);
+    text-align: center;
+    line-height: 1.3;
+  }
+</style>
+</head>
+<body>
+<div class="fig">
+
+  <!-- Exact Long-Dash Sharp-Cornered Zone Borders -->
+  <svg class="zone-borders" viewBox="0 0 800 748" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+    <rect x="16"  y="15"  width="311" height="502" fill="none" stroke="var(--c1)" stroke-width="2.5" stroke-dasharray="17 6" shape-rendering="crispEdges"/>
+    <rect x="353" y="25"  width="432" height="183" fill="none" stroke="var(--c2)" stroke-width="2.5" stroke-dasharray="17 6" shape-rendering="crispEdges"/>
+    <rect x="366" y="230" width="249" height="291" fill="none" stroke="var(--c3)" stroke-width="2.5" stroke-dasharray="17 6" shape-rendering="crispEdges"/>
+    <rect x="633" y="230" width="152" height="299" fill="none" stroke="var(--c6)" stroke-width="2.5" stroke-dasharray="17 6" shape-rendering="crispEdges"/>
+    <rect x="16"  y="529" width="599" height="209" fill="none" stroke="var(--c4)" stroke-width="2.5" stroke-dasharray="17 6" shape-rendering="crispEdges"/>
+    <rect x="646" y="572" width="132" height="152" fill="none" stroke="var(--c5)" stroke-width="2.5" stroke-dasharray="17 6" shape-rendering="crispEdges"/>
+  </svg>
+
+  <!-- Floating Neutral Gray Task Badges -->
+  <div class="task-badge badge-t1" data-edit="1">任务 1</div>
+  <div class="task-badge badge-t2" data-edit="1">任务 2</div>
+  <div class="task-badge badge-t3" data-edit="1">任务 3</div>
+  <div class="task-badge badge-t4" data-edit="1">任务 4</div>
+  <div class="task-badge badge-t5" data-edit="1">任务 5</div>
+
+  <!-- ==================== ZONE 1: TASK 1 ==================== -->
+  <section class="zone zone-t1">
+    <h2 class="zone-title" data-edit="1">模型一：多阶段生态转型<br>演化系统 (FATE) 模型</h2>
+    <div class="t1-body">
+      <div class="box-shadow t1-box t1-top" data-edit="1">空间维度<br>建模</div>
+
+      <div class="arr-v" style="height:20px;">
+        <svg width="20" height="19" viewBox="0 0 20 19" xmlns="http://www.w3.org/2000/svg">
+          <polygon points="5.5,1 10,4.8 14.5,1 14.5,10 18.5,10 10,18 1.5,10 5.5,10" fill="var(--c3-soft)" stroke="var(--ink-primary)" stroke-width="1.1"/>
+        </svg>
+      </div>
+
+      <div class="sub-dashed-muted t1-pair-wrap">
+        <div class="box-shadow t1-box" data-edit="1">Lotka-Volterra</div>
+        <div class="box-shadow t1-box" data-edit="1">广义 Logistic<br>增长方程</div>
+      </div>
+
+      <div class="arr-v" style="height:20px;">
+        <svg width="20" height="19" viewBox="0 0 20 19" xmlns="http://www.w3.org/2000/svg">
+          <polygon points="5.5,1 10,4.8 14.5,1 14.5,10 18.5,10 10,18 1.5,10 5.5,10" fill="var(--c3-soft)" stroke="var(--ink-primary)" stroke-width="1.1"/>
+        </svg>
+      </div>
+
+      <div class="box-shadow t1-box t1-wide" data-edit="1">多营养层级耦合食物网</div>
+
+      <div class="arr-v" style="height:20px;">
+        <svg width="20" height="19" viewBox="0 0 20 19" xmlns="http://www.w3.org/2000/svg">
+          <polygon points="5.5,1 10,4.8 14.5,1 14.5,10 18.5,10 10,18 1.5,10 5.5,10" fill="var(--c3-soft)" stroke="var(--ink-primary)" stroke-width="1.1"/>
+        </svg>
+      </div>
+
+      <div class="box-shadow t1-box t1-mid" data-edit="1">外源化学干预</div>
+
+      <div class="arr-v" style="height:20px;">
+        <svg width="20" height="19" viewBox="0 0 20 19" xmlns="http://www.w3.org/2000/svg">
+          <polygon points="5.5,1 10,4.8 14.5,1 14.5,10 18.5,10 10,18 1.5,10 5.5,10" fill="var(--c3-soft)" stroke="var(--ink-primary)" stroke-width="1.1"/>
+        </svg>
+      </div>
+
+      <div class="box-shadow t1-box t1-dyn" data-edit="1">多营养层级动态种群<br>时空演化过程</div>
+
+      <!-- Dual 3x3 Heatmaps with Centered Vertical Notched Arrow -->
+      <div class="t1-heat-section">
+        <div class="t1-mid-arrow">
+          <svg width="20" height="21" viewBox="0 0 20 21" xmlns="http://www.w3.org/2000/svg">
+            <polygon points="5.5,1 10,5.2 14.5,1 14.5,11.5 18.5,11.5 10,20 1.5,11.5 5.5,11.5" fill="var(--c3-soft)" stroke="var(--ink-primary)" stroke-width="1.1"/>
+          </svg>
+        </div>
+
+        <div class="t1-heat-row">
+          <div class="heat-col">
+            <div class="heat-grid" aria-label="施加干预空间热图">
+              <div class="heat-cell" style="background:color-mix(in srgb, var(--c2) 52%, #ffffff);"></div>
+              <div class="heat-cell" style="background:color-mix(in srgb, var(--c2) 76%, #ffffff);"></div>
+              <div class="heat-cell" style="background:color-mix(in srgb, var(--c2) 92%, #0f172a);"></div>
+              <div class="heat-cell" style="background:color-mix(in srgb, var(--c2) 76%, #ffffff);"></div>
+              <div class="heat-cell" style="background:color-mix(in srgb, var(--c2) 92%, #0f172a);"></div>
+              <div class="heat-cell" style="background:color-mix(in srgb, var(--c2) 60%, #0f172a);"></div>
+              <div class="heat-cell" style="background:color-mix(in srgb, var(--c2) 60%, #0f172a);"></div>
+              <div class="heat-cell" style="background:color-mix(in srgb, var(--c2) 72%, #0f172a);"></div>
+              <div class="heat-cell" style="background:color-mix(in srgb, var(--c2) 52%, #ffffff);"></div>
+            </div>
+            <div class="heat-cap" data-edit="1">施加干预措施</div>
+          </div>
+
+          <div class="heat-col">
+            <div class="heat-grid" aria-label="无干预对照空间热图">
+              <div class="heat-cell" style="background:color-mix(in srgb, var(--c3) 72%, #ffffff);"></div>
+              <div class="heat-cell" style="background:color-mix(in srgb, var(--c2) 64%, #ffffff);"></div>
+              <div class="heat-cell" style="background:color-mix(in srgb, var(--c3) 76%, #ffffff);"></div>
+              <div class="heat-cell" style="background:color-mix(in srgb, var(--c3) 72%, #ffffff);"></div>
+              <div class="heat-cell" style="background:color-mix(in srgb, var(--c3) 72%, #ffffff);"></div>
+              <div class="heat-cell" style="background:color-mix(in srgb, var(--c2) 68%, #ffffff);"></div>
+              <div class="heat-cell" style="background:color-mix(in srgb, var(--c2) 64%, #ffffff);"></div>
+              <div class="heat-cell" style="background:color-mix(in srgb, var(--c3) 76%, #ffffff);"></div>
+              <div class="heat-cell" style="background:color-mix(in srgb, var(--c2) 76%, #ffffff);"></div>
+            </div>
+            <div class="heat-cap" data-edit="1">无干预对照情景</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="arr-v" style="height:21px; margin-top:2px;">
+        <svg width="20" height="20" viewBox="0 0 20 20" xmlns="http://www.w3.org/2000/svg">
+          <polygon points="5.5,1 10,5 14.5,1 14.5,11 18.5,11 10,19 1.5,11 5.5,11" fill="var(--c3-soft)" stroke="var(--ink-primary)" stroke-width="1.1"/>
+        </svg>
+      </div>
+
+      <div class="t1-bottom-note" data-edit="1">无干预条件下系统将失稳难以持续</div>
+    </div>
+  </section>
+
+  <!-- ==================== ZONE 2: TASK 2 ==================== -->
+  <section class="zone zone-t2">
+    <h2 class="zone-title" data-edit="1">多情景模拟下的物种回归响应分析</h2>
+    <div class="t2-cols">
+      <!-- Left Mini-Flow -->
+      <div class="t2-left">
+        <div class="sub-dashed t2-sdm-wrap">
+          <div class="box-framed t2-olive t2-sdm-top" data-edit="1">物种分布概率模型 (SDM)</div>
+          <div class="t2-glm-row">
+            <div class="box-framed t2-sage-light" data-edit="1">GLM</div>
+            <div class="box-framed t2-sage-light" data-edit="1">GAM</div>
+          </div>
+        </div>
+
+        <div class="t2-arrow-labeled" style="height:36px;">
+          <svg width="28" height="32" viewBox="0 0 28 32" xmlns="http://www.w3.org/2000/svg">
+            <polygon points="8,1 14,7.5 20,1 20,18.5 26,18.5 14,30.5 2,18.5 8,18.5" fill="var(--c3-soft)" stroke="var(--ink-primary)" stroke-width="1.1"/>
+          </svg>
+          <span class="t2-arrow-lbl" data-edit="1">预测</span>
+        </div>
+
+        <div class="box-framed t2-olive t2-out-box" data-edit="1">回归概率评估</div>
+      </div>
+
+      <!-- Right Mini-Flow -->
+      <div class="t2-right">
+        <div class="sub-dashed t2-tri-wrap">
+          <div class="box-framed t2-sage-light t2-tri-item" data-edit="1">主体 A</div>
+          <div class="box-framed t2-sage-light t2-tri-item" data-edit="1">主体 B</div>
+          <div class="box-framed t2-sage-light t2-tri-item" data-edit="1">主体 C</div>
+        </div>
+
+        <div class="t2-arrow-labeled" style="height:24px;">
+          <svg width="26" height="22" viewBox="0 0 26 22" xmlns="http://www.w3.org/2000/svg">
+            <polygon points="7.5,1 13,6 18.5,1 18.5,11.5 24,11.5 13,21 2,11.5 7.5,11.5" fill="var(--c3-soft)" stroke="var(--ink-primary)" stroke-width="1.1"/>
+          </svg>
+          <span class="t2-arrow-lbl" data-edit="1">耦合</span>
+        </div>
+
+        <div class="box-framed t2-olive t2-mid-box" data-edit="1">多情景动态仿真</div>
+
+        <div class="arr-v" style="height:24px;">
+          <svg width="26" height="22" viewBox="0 0 26 22" xmlns="http://www.w3.org/2000/svg">
+            <polygon points="7.5,1 13,6 18.5,1 18.5,11.5 24,11.5 13,21 2,11.5 7.5,11.5" fill="var(--c3-soft)" stroke="var(--ink-primary)" stroke-width="1.1"/>
+          </svg>
+        </div>
+
+        <div class="box-framed t2-olive t2-out-box" data-edit="1">情景仿真结果集</div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ==================== ZONE 3: TASK 3 ==================== -->
+  <section class="zone zone-t3">
+    <h2 class="zone-title" data-edit="1">干预依赖衰减与<br>生态多样性协同分析</h2>
+    <div class="t3-body">
+      <div class="box-framed t3-cream t3-bar" data-edit="1">干预依赖度衰减建模</div>
+      <div class="box-framed t3-cream t3-bar" data-edit="1">生态多样性协同效应</div>
+
+      <div class="t3-split">
+        <!-- Branch A: Bat -->
+        <div class="t3-branch">
+          <div class="box-framed t3-cream t3-species" data-edit="1">物种 A</div>
+          <div class="arr-v" style="height:20px;">
+            <svg width="16" height="17" viewBox="0 0 16 17" xmlns="http://www.w3.org/2000/svg">
+              <polygon points="4.5,1 8,4.2 11.5,1 11.5,9 14.8,9 8,16 1.2,9 4.5,9" fill="var(--c3-soft)" stroke="var(--ink-primary)" stroke-width="1"/>
+            </svg>
+          </div>
+          <div class="box-framed t3-cream t3-res" data-edit="1">系统韧性<br>显著增强</div>
+
+          <!-- Stylized Slate-Blue Bat Illustration -->
+          <div class="t3-illust" aria-hidden="true">
+            <svg width="68" height="52" viewBox="0 0 90 70" xmlns="http://www.w3.org/2000/svg">
+              <!-- Left wing -->
+              <path d="M40,32 C34,19 20,7 7,12 C13,17 15,24 14,31 C20,30 23,33 25,38 C29,34 33,35 36,40 Z" fill="#59687c" stroke="#364152" stroke-width="1.4" stroke-linejoin="round"/>
+              <path d="M36,33 C29,21 19,14 11,15" fill="none" stroke="#78889d" stroke-width="1.2" stroke-linecap="round"/>
+              <path d="M35,36 C27,28 21,26 16,29" fill="none" stroke="#3e4b5e" stroke-width="1.1"/>
+              <!-- Right wing (angled slightly down/back) -->
+              <path d="M51,37 C60,30 74,25 84,33 C78,39 77,46 80,53 C72,49 67,50 63,56 C59,51 55,50 51,53 Z" fill="#4f5e73" stroke="#364152" stroke-width="1.4" stroke-linejoin="round"/>
+              <path d="M54,40 C64,34 73,33 80,36" fill="none" stroke="#75859a" stroke-width="1.2" stroke-linecap="round"/>
+              <path d="M53,44 C62,41 68,42 74,47" fill="none" stroke="#394659" stroke-width="1.1"/>
+              <!-- Ears -->
+              <path d="M36,27 L34,13 L44,23 Z" fill="#59687c" stroke="#364152" stroke-width="1.3" stroke-linejoin="round"/>
+              <path d="M37,24 L36,16.5 L42,22.5 Z" fill="#8998ac"/>
+              <path d="M47,26 L56,16 L54,29 Z" fill="#59687c" stroke="#364152" stroke-width="1.3" stroke-linejoin="round"/>
+              <path d="M48.5,25.5 L54,19.5 L52.5,27.5 Z" fill="#8998ac"/>
+              <!-- Plump torso & head -->
+              <ellipse cx="45" cy="44" rx="11.5" ry="13.5" transform="rotate(-14 45 44)" fill="#5d6c80" stroke="#364152" stroke-width="1.4"/>
+              <ellipse cx="44.5" cy="46" rx="7.2" ry="8.5" transform="rotate(-14 44.5 46)" fill="#7c8ca1"/>
+              <circle cx="44" cy="31" r="10.5" fill="#637388" stroke="#364152" stroke-width="1.4"/>
+              <!-- Cute expressive eyes -->
+              <circle cx="39.5" cy="30.5" r="3" fill="#ffffff"/>
+              <circle cx="47.5" cy="32" r="3" fill="#ffffff"/>
+              <circle cx="39" cy="30.8" r="1.7" fill="#1b222c"/>
+              <circle cx="47" cy="32.2" r="1.7" fill="#1b222c"/>
+              <circle cx="38.4" cy="30" r="0.65" fill="#ffffff"/>
+              <circle cx="46.4" cy="31.4" r="0.65" fill="#ffffff"/>
+              <!-- Tiny nose & smiling fangs -->
+              <ellipse cx="43" cy="34.2" rx="1.6" ry="1" fill="#364152"/>
+              <path d="M39.5,36.2 Q43,38.4 46.5,37" fill="none" stroke="#26303d" stroke-width="1.2" stroke-linecap="round"/>
+              <polygon points="40.6,36.8 41.3,39 42.1,37.2" fill="#ffffff"/>
+              <polygon points="44.4,37.3 45.2,39.2 45.9,37.1" fill="#ffffff"/>
+              <!-- Tiny feet -->
+              <path d="M42,57 L40,61 M45,57 L44,61 M50,56 L51,60 M52.5,55.5 L54,59.5" stroke="#364152" stroke-width="1.5" stroke-linecap="round"/>
+            </svg>
+          </div>
+        </div>
+
+        <!-- Branch B: Kawaii Frog -->
+        <div class="t3-branch">
+          <div class="box-framed t3-cream t3-species" data-edit="1">物种 B</div>
+          <div class="arr-v" style="height:20px;">
+            <svg width="16" height="17" viewBox="0 0 16 17" xmlns="http://www.w3.org/2000/svg">
+              <polygon points="4.5,1 8,4.2 11.5,1 11.5,9 14.8,9 8,16 1.2,9 4.5,9" fill="var(--c3-soft)" stroke="var(--ink-primary)" stroke-width="1"/>
+            </svg>
+          </div>
+          <div class="box-framed t3-cream t3-res" data-edit="1">系统稳定性<br>相对减弱</div>
+
+          <!-- Kawaii Watercolor-Style Green Frog Illustration -->
+          <div class="t3-illust" aria-hidden="true">
+            <svg width="70" height="52" viewBox="0 0 92 70" xmlns="http://www.w3.org/2000/svg">
+              <!-- Soft green water/lilypad shadow & sparkle dots -->
+              <ellipse cx="46" cy="59" rx="34" ry="8.5" fill="#9bd674" fill-opacity="0.65"/>
+              <ellipse cx="46" cy="58" rx="26" ry="5.5" fill="#7fc15a" fill-opacity="0.5"/>
+              <circle cx="15" cy="56" r="2.2" fill="#b4e38d"/>
+              <circle cx="77" cy="55" r="2" fill="#b4e38d"/>
+              <circle cx="24" cy="64" r="1.5" fill="#96d16d"/>
+              <circle cx="69" cy="64" r="1.6" fill="#96d16d"/>
+              <!-- Folded hind legs -->
+              <ellipse cx="26" cy="49" rx="10.5" ry="7.5" transform="rotate(-18 26 49)" fill="#96d06b" stroke="#5b8d3c" stroke-width="1.3"/>
+              <ellipse cx="66" cy="49" rx="10.5" ry="7.5" transform="rotate(18 66 49)" fill="#96d06b" stroke="#5b8d3c" stroke-width="1.3"/>
+              <path d="M16,54 Q21,51 26,55 Q21,57 16,54 Z" fill="#8bc75f" stroke="#5b8d3c" stroke-width="1.1"/>
+              <path d="M76,54 Q71,51 66,55 Q71,57 76,54 Z" fill="#8bc75f" stroke="#5b8d3c" stroke-width="1.1"/>
+              <!-- Plump frog body & head -->
+              <ellipse cx="46" cy="44" rx="21" ry="15" fill="#a8dc7e" stroke="#5b8d3c" stroke-width="1.3"/>
+              <!-- Creamy white belly -->
+              <ellipse cx="46" cy="48.5" rx="13.5" ry="9.5" fill="#f6faeb"/>
+              <!-- Upper head + big protruding eye domes -->
+              <circle cx="33" cy="22" r="9.5" fill="#a8dc7e" stroke="#5b8d3c" stroke-width="1.3"/>
+              <circle cx="59" cy="22" r="9.5" fill="#a8dc7e" stroke="#5b8d3c" stroke-width="1.3"/>
+              <ellipse cx="46" cy="31" rx="21.5" ry="13.5" fill="#b4e38c" stroke="#5b8d3c" stroke-width="1.3"/>
+              <!-- Smooth neck cover -->
+              <ellipse cx="46" cy="35" rx="19" ry="9" fill="#b4e38c"/>
+              <!-- Glossy kawaii eyes -->
+              <circle cx="33" cy="22.5" r="6.2" fill="#ffffff"/>
+              <circle cx="59" cy="22.5" r="6.2" fill="#ffffff"/>
+              <circle cx="33.5" cy="23" r="4.3" fill="#2c3329"/>
+              <circle cx="58.5" cy="23" r="4.3" fill="#2c3329"/>
+              <circle cx="32" cy="21.3" r="1.6" fill="#ffffff"/>
+              <circle cx="57" cy="21.3" r="1.6" fill="#ffffff"/>
+              <circle cx="35" cy="24.6" r="0.8" fill="#ffffff"/>
+              <circle cx="60" cy="24.6" r="0.8" fill="#ffffff"/>
+              <!-- Rosy pink cheeks -->
+              <ellipse cx="29.5" cy="33.5" rx="4.2" ry="2.6" fill="#f5a3b7" fill-opacity="0.72"/>
+              <ellipse cx="62.5" cy="33.5" rx="4.2" ry="2.6" fill="#f5a3b7" fill-opacity="0.72"/>
+              <!-- Tiny nostrils & cute wide smile -->
+              <circle cx="43.5" cy="30.5" r="0.9" fill="#4f7c33"/>
+              <circle cx="48.5" cy="30.5" r="0.9" fill="#4f7c33"/>
+              <path d="M37.5,33.5 Q46,38.5 54.5,33.5" fill="none" stroke="#4f7c33" stroke-width="1.4" stroke-linecap="round"/>
+              <!-- Tucked front paws -->
+              <path d="M34,47 Q35,55 40,56" fill="none" stroke="#5b8d3c" stroke-width="2.2" stroke-linecap="round"/>
+              <path d="M58,47 Q57,55 52,56" fill="none" stroke="#5b8d3c" stroke-width="2.2" stroke-linecap="round"/>
+              <circle cx="39" cy="56" r="2.2" fill="#a8dc7e" stroke="#5b8d3c" stroke-width="1"/>
+              <circle cx="53" cy="56" r="2.2" fill="#a8dc7e" stroke="#5b8d3c" stroke-width="1"/>
+            </svg>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ==================== ZONE SA: SENSITIVITY ==================== -->
+  <section class="zone zone-sa">
+    <h2 class="zone-title" data-edit="1">敏感性分析</h2>
+    <div class="sa-body">
+      <div class="sub-dashed sa-group">
+        <div class="box-framed sa-blue sa-item" data-edit="1">单参数<br>扰动分析</div>
+        <div class="box-framed sa-blue sa-item" data-edit="1">多参数<br>混合扰动</div>
+      </div>
+
+      <div class="arr-v" style="height:22px;">
+        <svg width="20" height="20" viewBox="0 0 20 20" xmlns="http://www.w3.org/2000/svg">
+          <polygon points="5.5,1 10,5 14.5,1 14.5,11 18.5,11 10,19 1.5,11 5.5,11" fill="var(--c3-soft)" stroke="var(--ink-primary)" stroke-width="1.1"/>
+        </svg>
+      </div>
+
+      <div class="box-framed sa-blue sa-formula" data-edit="1">
+        <span><i>SSC</i> =</span>
+        <span class="frac">
+          <span class="num">Δ<i>Y</i>/<i>Y</i>₀</span>
+          <span class="den">Δ<i>X</i>/<i>X</i>₀</span>
+        </span>
+      </div>
+
+      <div class="arr-v" style="height:22px;">
+        <svg width="20" height="20" viewBox="0 0 20 20" xmlns="http://www.w3.org/2000/svg">
+          <polygon points="5.5,1 10,5 14.5,1 14.5,11 18.5,11 10,19 1.5,11 5.5,11" fill="var(--c3-soft)" stroke="var(--ink-primary)" stroke-width="1.1"/>
+        </svg>
+      </div>
+
+      <div class="box-framed sa-blue sa-target" data-edit="1">FATE 模型</div>
+    </div>
+  </section>
+
+  <!-- ==================== ZONE 4: TASK 4 ==================== -->
+  <section class="zone zone-t4">
+    <h2 class="zone-title" data-edit="1">模型二：综合优化管理与规划模型 (COMAP)</h2>
+    <div class="t4-body">
+      <!-- Left Scenario Column -->
+      <div class="t4-left">
+        <div class="box-framed t4-lav t4-dim" data-edit="1">六维关键<br>评价维度</div>
+
+        <div class="arr-v" style="height:21px;">
+          <svg width="20" height="19" viewBox="0 0 20 19" xmlns="http://www.w3.org/2000/svg">
+            <polygon points="5.5,1 10,5 14.5,1 14.5,10 18.5,10 10,18 1.5,10 5.5,10" fill="var(--c3-soft)" stroke="var(--ink-primary)" stroke-width="1.1"/>
+          </svg>
+        </div>
+
+        <div class="sub-dashed t4-scen-wrap">
+          <div class="box-framed t4-lav t4-scen" data-edit="1">情景 1</div>
+          <div class="box-framed t4-lav t4-scen" data-edit="1">情景 2</div>
+          <div class="box-framed t4-lav t4-scen" data-edit="1">情景 3</div>
+        </div>
+      </div>
+
+      <!-- Right Constraints + Orthogonal Collector + Objectives + Red Arrow + Solver -->
+      <div class="t4-right">
+        <div class="t4-constraints">
+          <div class="box-shadow t4-lav t4-con" data-edit="1">多样性保护<br>约束条件</div>
+          <div class="box-shadow t4-lav t4-con" data-edit="1">土壤养分动态<br>平衡约束</div>
+          <div class="box-shadow t4-lav t4-con" data-edit="1">化学干预衰减<br>路径约束</div>
+          <div class="box-shadow t4-lav t4-con" data-edit="1">多维资源<br>配置约束</div>
+        </div>
+
+        <!-- Crisp Black Orthogonal Collector Bracket -->
+        <svg class="t4-bracket" viewBox="0 0 479 29" preserveAspectRatio="none" xmlns="http://www.w3.org/2000/svg">
+          <defs>
+            <marker id="arr-blk" markerWidth="7" markerHeight="7" refX="6" refY="3.5" orient="auto">
+              <path d="M0,1 L6.5,3.5 L0,6 Z" fill="var(--ink-primary)"/>
+            </marker>
+          </defs>
+          <path d="M56,0 L56,14.5 L423,14.5 L423,0" fill="none" stroke="var(--ink-primary)" stroke-width="1.2"/>
+          <line x1="178" y1="0" x2="178" y2="14.5" stroke="var(--ink-primary)" stroke-width="1.2"/>
+          <line x1="301" y1="0" x2="301" y2="14.5" stroke="var(--ink-primary)" stroke-width="1.2"/>
+          <line x1="183" y1="14.5" x2="183" y2="27.5" stroke="var(--ink-primary)" stroke-width="1.2" marker-end="url(#arr-blk)"/>
+        </svg>
+
+        <div class="t4-bottom">
+          <div class="t4-obj">
+            <div class="obj-row" data-edit="1"><i>max F</i>₁ = <span class="obj-int">∫</span>₀ᵀ (<i>w</i>₁<i>B</i>(<i>t</i>) + <i>w</i>₂<i>D</i>(<i>t</i>) − <i>w</i>₃<i>P</i>(<i>t</i>)) d<i>t</i></div>
+            <div class="obj-row" data-edit="1"><i>max F</i>₂ = <span class="obj-int">∫</span>₀ᵀ (<i>Y</i>(<i>t</i>)<i>R</i>(<i>t</i>) − <i>C</i>(<i>t</i>)) d<i>t</i></div>
+          </div>
+
+          <div class="t4-red-arrow">
+            <svg width="48" height="16" viewBox="0 0 48 16" xmlns="http://www.w3.org/2000/svg">
+              <defs>
+                <marker id="arr-red" markerWidth="7" markerHeight="7" refX="6" refY="3.5" orient="auto">
+                  <path d="M0,1 L6.5,3.5 L0,6 Z" fill="var(--accent-red)"/>
+                </marker>
+              </defs>
+              <line x1="46" y1="8" x2="4" y2="8" stroke="var(--accent-red)" stroke-width="1.7" marker-end="url(#arr-red)"/>
+            </svg>
+          </div>
+
+          <div class="box-shadow t4-solve" data-edit="1">双目标<br>COMAP<br>耦合求解</div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ==================== ZONE 5: TASK 5 ==================== -->
+  <section class="zone zone-t5">
+    <div class="t5-body">
+      <!-- Tilted Painterly Sage-Green Open Envelope with Vintage Peeking Letters -->
+      <div class="t5-envelope" aria-label="政策建议信">
+        <svg width="116" height="98" viewBox="0 0 116 98" xmlns="http://www.w3.org/2000/svg">
+          <g transform="rotate(-13 58 52)">
+            <!-- Soft drop shadow under envelope -->
+            <rect x="20" y="40" width="76" height="48" rx="2" fill="#000000" fill-opacity="0.08" transform="translate(2,3)"/>
+            <!-- Open back green triangular flap -->
+            <polygon points="18,42 58,12 98,42 98,87 18,87" fill="#8bb067"/>
+            <!-- Darker inner pocket shadow -->
+            <polygon points="21,43 58,17 95,43 95,84 21,84" fill="#6f8f4f"/>
+            <!-- Peeking vintage letters / cards -->
+            <!-- Left dark kraft card -->
+            <rect x="25" y="16" width="36" height="42" rx="1" transform="rotate(-8 43 37)" fill="#6d4c33"/>
+            <line x1="30" y1="25" x2="53" y2="22" stroke="#8f6d52" stroke-width="1.2"/>
+            <line x1="31" y1="30" x2="51" y2="27.5" stroke="#8f6d52" stroke-width="1.2"/>
+            <!-- Middle warm tan parchment letter -->
+            <rect x="36" y="14" width="42" height="46" rx="1" transform="rotate(3 57 37)" fill="#d8b07b"/>
+            <line x1="43" y1="23" x2="70" y2="24" stroke="#9e7645" stroke-width="1.2" stroke-opacity="0.65"/>
+            <line x1="43" y1="29" x2="68" y2="30" stroke="#9e7645" stroke-width="1.2" stroke-opacity="0.65"/>
+            <line x1="43" y1="35" x2="64" y2="36" stroke="#9e7645" stroke-width="1.2" stroke-opacity="0.65"/>
+            <!-- Right cream note card -->
+            <rect x="50" y="20" width="40" height="42" rx="1" transform="rotate(11 70 41)" fill="#f4e6ca"/>
+            <line x1="57" y1="30" x2="81" y2="34" stroke="#bba889" stroke-width="1.1"/>
+            <line x1="56" y1="36" x2="79" y2="40" stroke="#bba889" stroke-width="1.1"/>
+            <!-- Front envelope side flaps -->
+            <polygon points="18,42 56,64 18,87" fill="#a2c67c"/>
+            <polygon points="98,42 60,64 98,87" fill="#9bc074"/>
+            <!-- Front bottom triangular flap with filled bevel highlight (no crossing stroke) -->
+            <polygon points="18,87 58,52 98,87" fill="#c7e1a5"/>
+            <polygon points="19.8,87 58,53.6 96.2,87" fill="#b4d48e"/>
+            <!-- Cursive-style white decorative "Letter" cleanly inside bottom flap -->
+            <text x="58" y="80" text-anchor="middle" fill="#ffffff" fill-opacity="0.95" font-family="Georgia, 'Times New Roman', serif" font-style="italic" font-size="15" letter-spacing="0.3">Letter</text>
+          </g>
+        </svg>
+      </div>
+
+      <div class="t5-label" data-edit="1">致决策者的<br>政策建议信</div>
+    </div>
+  </section>
+
+</div>
+</body>
+</html>

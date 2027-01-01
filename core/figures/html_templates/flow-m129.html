@@ -1,0 +1,382 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>双源预处理驱动的四层网络影响与演化研究框架</title>
+<style>
+  :root {
+    --canvas-bg: #FFFFFF;
+    --ink-primary: #000000;
+    --ink-secondary: #2E5496;
+    --ink-muted: #595959;
+    --grid-line: #A5A5A5;
+
+    /* c1: Office Accent Blue (Outer Dashed Frame, Side Cards, Primary Headers & Brace) */
+    --c1: #5B9BD4;
+    --c1-soft: #BCD6ED;
+    --c1-tint: #8FAADC;
+    --c1-ink: #2E5496;
+
+    /* c2: Office Gold Yellow (Zone 4 Evolution Dashed Frame) */
+    --c2: #FFD966;
+    --c2-soft: #FFF9E6;
+    --c2-tint: #FFE598;
+    --c2-ink: #7F6000;
+
+    /* c3: Office Soft Green (Zone 1 SNA Dashed Frame) */
+    --c3: #A9D18E;
+    --c3-soft: #F2F8EE;
+    --c3-tint: #C5E0B4;
+    --c3-ink: #385723;
+
+    /* c4: Office Peach Orange (Zone 2 Similarity Dashed Frame) */
+    --c4: #F4B083;
+    --c4-soft: #FDF3EC;
+    --c4-tint: #F8CBAD;
+    --c4-ink: #833C0C;
+
+    /* c5: Office Neutral Gray (Zone 3 Dashed Frame & Flat Grey Header Bars) */
+    --c5: #A5A6A5;
+    --c5-soft: #E7E6E6;
+    --c5-tint: #D9D9D9;
+    --c5-ink: #262626;
+
+    /* c6: Soft Sky Blue Border Accent (Side Boxes Outline) */
+    --c6: #9DC3E6;
+    --c6-soft: #EDF4FB;
+    --c6-tint: #BDD7EE;
+    --c6-ink: #1F4E79;
+  }
+
+  * {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+  }
+
+  html, body {
+    background: var(--canvas-bg);
+    font-family: "Calibri", "Arial", "Noto Sans SC", "Microsoft YaHei", "PingFang SC", sans-serif;
+    color: var(--ink-primary);
+    -webkit-font-smoothing: antialiased;
+  }
+
+  .fig {
+    position: relative;
+    width: 840px;
+    height: 392px;
+    background: var(--canvas-bg);
+    overflow: hidden;
+  }
+
+  /* Dashed frames layer (crisp 90-degree corners matching Office/PowerPoint dashes) */
+  .frames-svg {
+    position: absolute;
+    inset: 0;
+    width: 840px;
+    height: 392px;
+    pointer-events: none;
+    z-index: 1;
+  }
+
+  /* Connectors, arrows & curly brace layer */
+  .wires-svg {
+    position: absolute;
+    inset: 0;
+    width: 840px;
+    height: 392px;
+    pointer-events: none;
+    z-index: 5;
+  }
+
+  /* Common node geometry */
+  .node {
+    position: absolute;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    white-space: nowrap;
+    line-height: 1;
+    font-size: 15px;
+    z-index: 3;
+  }
+
+  /* Side column: Data Processing (light sky blue, regular black text) */
+  .side-proc {
+    background: var(--c1-soft);
+    border: 1px solid var(--c6);
+    border-radius: 7px;
+    color: var(--ink-primary);
+    font-weight: 400;
+    font-size: 15.2px;
+  }
+
+  /* Side column: Dataset boxes (periwinkle blue, bold black text) */
+  .side-data {
+    background: var(--c1-tint);
+    border: 1px solid var(--c6);
+    border-radius: 5px;
+    color: var(--ink-primary);
+    font-weight: 700;
+    font-size: 15.2px;
+  }
+
+  /* Plus signs between right-side dataset cards */
+  .plus-sign {
+    position: absolute;
+    left: 754px;
+    width: 20px;
+    height: 16px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 15.5px;
+    font-weight: 700;
+    color: var(--ink-primary);
+    line-height: 1;
+    z-index: 3;
+  }
+
+  /* Flat light-gray header / sub-header bars */
+  .grey-bar {
+    background: var(--c5-soft);
+    border: 1px solid var(--c5);
+    border-radius: 4px;
+    font-weight: 700;
+    font-size: 15px;
+    padding: 0 6px;
+  }
+
+  .grey-blue {
+    color: var(--c1-ink);
+  }
+
+  .grey-black {
+    color: var(--ink-primary);
+  }
+
+  /* Crisp white black-bordered leaf boxes (centered, regular black text) */
+  .leaf-box {
+    background: var(--canvas-bg);
+    border: 1.15px solid var(--ink-primary);
+    border-radius: 4px;
+    color: var(--ink-primary);
+    font-weight: 400;
+    font-size: 15px;
+    padding: 0 5px;
+  }
+</style>
+</head>
+<body>
+<div class="fig">
+
+  <!-- ================= DASHED FRAMES LAYER (SHARP 90° CORNERS) ================= -->
+  <svg class="frames-svg" viewBox="0 0 840 392" xmlns="http://www.w3.org/2000/svg">
+    <!-- Outer blue dashed framework -->
+    <rect x="135" y="8" width="559" height="376" fill="none" stroke="var(--c1)" stroke-width="2" stroke-dasharray="15 6"/>
+
+    <!-- Zone 1: Green dashed rectangle (SNA) -->
+    <rect x="140.5" y="13" width="548" height="162" fill="none" stroke="var(--c3)" stroke-width="1.5" stroke-dasharray="10.5 4.5"/>
+
+    <!-- Zone 2: Peach/Orange dashed rectangle (Similarity) -->
+    <rect x="140.5" y="179" width="548" height="86" fill="none" stroke="var(--c4)" stroke-width="1.5" stroke-dasharray="10.5 4.5"/>
+
+    <!-- Zone 3: Medium gray dashed rectangle (Sliding Window) -->
+    <rect x="140.5" y="269" width="548" height="53" fill="none" stroke="var(--c5)" stroke-width="1.5" stroke-dasharray="10.5 4.5"/>
+
+    <!-- Zone 4: Gold yellow dashed rectangle (Evolution) -->
+    <rect x="140.5" y="326" width="548" height="53" fill="none" stroke="var(--c2)" stroke-width="1.5" stroke-dasharray="10.5 4.5"/>
+
+    <!-- Zone 1 inner left blue dashed sub-group -->
+    <rect x="154" y="85" width="202" height="56" fill="none" stroke="var(--c1-tint)" stroke-width="1.2" stroke-dasharray="5.5 4.5"/>
+
+    <!-- Zone 1 inner right 5-item blue dashed sub-group -->
+    <rect x="382" y="44" width="300" height="128" fill="none" stroke="var(--c1-tint)" stroke-width="1.2" stroke-dasharray="5.5 4.5"/>
+
+    <!-- Zone 2 inner right 2-item blue dashed sub-group -->
+    <rect x="420" y="207.5" width="262" height="53.5" fill="none" stroke="var(--c1-tint)" stroke-width="1.2" stroke-dasharray="5.5 4.5"/>
+  </svg>
+
+  <!-- ================= LEFT COLUMN ================= -->
+  <div class="node side-proc" style="left: 12px; top: 125px; width: 117px; height: 47px;">
+    <span data-edit="1">数据预处理</span>
+  </div>
+
+  <div class="node side-data" style="left: 12px; top: 216px; width: 117px; height: 41px;">
+    <span data-edit="1">关联关系数据</span>
+  </div>
+
+  <!-- ================= RIGHT COLUMN ================= -->
+  <div class="node side-data" style="left: 700px; top: 62px; width: 128px; height: 29px;">
+    <span data-edit="1">主体属性数据</span>
+  </div>
+
+  <div class="plus-sign" style="top: 93px;">+</div>
+
+  <div class="node side-data" style="left: 700px; top: 112px; width: 128px; height: 29px;">
+    <span data-edit="1">时序统计数据</span>
+  </div>
+
+  <div class="plus-sign" style="top: 143px;">+</div>
+
+  <div class="node side-data" style="left: 700px; top: 162px; width: 128px; height: 29px;">
+    <span data-edit="1">全量特征数据</span>
+  </div>
+
+  <div class="node side-proc" style="left: 700px; top: 217px; width: 128px; height: 46px;">
+    <span data-edit="1">数据预处理</span>
+  </div>
+
+  <!-- ================= ZONE 1: SNA NETWORK ANALYSIS ================= -->
+  <div class="node grey-bar grey-blue" style="left: 156px; top: 18px; width: 526px; height: 21.5px;">
+    <span data-edit="1">基于 SNA 的关联影响网络分析</span>
+  </div>
+
+  <!-- Zone 1 Left Sub-Column -->
+  <div class="node grey-bar grey-black" style="left: 156px; top: 53px; width: 198px; height: 21px;">
+    <span data-edit="1">影响关系类型</span>
+  </div>
+
+  <div class="node leaf-box" style="left: 161px; top: 90px; width: 188px; height: 21px;">
+    <span data-edit="1">跨时段演化影响</span>
+  </div>
+
+  <div class="node leaf-box" style="left: 161px; top: 115px; width: 188px; height: 21px;">
+    <span data-edit="1">跨类别扩散影响</span>
+  </div>
+
+  <div class="node grey-bar grey-black" style="left: 156px; top: 151px; width: 198px; height: 20.5px;">
+    <span data-edit="1">SNA 网络结构分析</span>
+  </div>
+
+  <!-- Zone 1 Right 5-Item Sub-Column -->
+  <div class="node leaf-box" style="left: 390px; top: 48px; width: 284px; height: 21px;">
+    <span data-edit="1">度中心性</span>
+  </div>
+
+  <div class="node leaf-box" style="left: 390px; top: 72.5px; width: 284px; height: 21px;">
+    <span data-edit="1">改进特征向量中心性</span>
+  </div>
+
+  <div class="node leaf-box" style="left: 390px; top: 97px; width: 284px; height: 21px;">
+    <span data-edit="1">帕累托法则与关键节点</span>
+  </div>
+
+  <div class="node leaf-box" style="left: 390px; top: 121.5px; width: 284px; height: 21px;">
+    <span data-edit="1">幂律分布检验</span>
+  </div>
+
+  <div class="node leaf-box" style="left: 390px; top: 146px; width: 284px; height: 21px;">
+    <span data-edit="1">核心子网络分析</span>
+  </div>
+
+  <!-- ================= ZONE 2: MULTI-DIMENSIONAL SIMILARITY ================= -->
+  <div class="node grey-bar grey-blue" style="left: 156px; top: 183.5px; width: 243px; height: 21px;">
+    <span data-edit="1">多维特征相似度分析</span>
+  </div>
+
+  <div class="node grey-bar grey-black" style="left: 156px; top: 215.5px; width: 243px; height: 21px;">
+    <span data-edit="1">类别核心判别特征</span>
+  </div>
+
+  <div class="node grey-bar grey-black" style="left: 156px; top: 240px; width: 243px; height: 21px;">
+    <span data-edit="1">类别特征时序演化</span>
+  </div>
+
+  <div class="node grey-bar grey-black" style="left: 435px; top: 183.5px; width: 240px; height: 21px;">
+    <span data-edit="1">多维相似度</span>
+  </div>
+
+  <div class="node leaf-box" style="left: 435px; top: 211.5px; width: 240px; height: 21px;">
+    <span data-edit="1">全局综合相似度</span>
+  </div>
+
+  <div class="node leaf-box" style="left: 435px; top: 236px; width: 240px; height: 21px;">
+    <span data-edit="1">局部特征相似度</span>
+  </div>
+
+  <!-- ================= ZONE 3: SLIDING WINDOW MODEL ================= -->
+  <div class="node grey-bar grey-blue" style="left: 156px; top: 273px; width: 526px; height: 21.5px;">
+    <span data-edit="1">基于滑动窗口的长短期影响评估模型</span>
+  </div>
+
+  <div class="node leaf-box" style="left: 155px; top: 296.5px; width: 291px; height: 21.5px;">
+    <span data-edit="1">核心节点对追随者的实际传导效应</span>
+  </div>
+
+  <div class="node leaf-box" style="left: 446.5px; top: 296.5px; width: 236.5px; height: 21.5px;">
+    <span data-edit="1">多维特征的扩散传染性</span>
+  </div>
+
+  <!-- ================= ZONE 4: SYSTEM EVOLUTION ================= -->
+  <div class="node grey-bar grey-blue" style="left: 156px; top: 341.5px; width: 152px; height: 22px;">
+    <span data-edit="1">系统演化机制</span>
+  </div>
+
+  <div class="node leaf-box" style="left: 326px; top: 329.5px; width: 134px; height: 21px;">
+    <span data-edit="1">结构性突变</span>
+  </div>
+
+  <div class="node leaf-box" style="left: 465px; top: 329.5px; width: 218px; height: 21px;">
+    <span data-edit="1">动态影响力指标</span>
+  </div>
+
+  <div class="node leaf-box" style="left: 326px; top: 354px; width: 357px; height: 21px;">
+    <span data-edit="1">社会、政策与技术等外部因素影响</span>
+  </div>
+
+  <!-- ================= CONNECTORS, ARROWS & CURLY BRACE ================= -->
+  <svg class="wires-svg" viewBox="0 0 840 392" xmlns="http://www.w3.org/2000/svg">
+    <defs>
+      <!-- Sharp Office stealth black arrowhead (for side pipes & Zone 1 short arrows) -->
+      <marker id="arr-blk" viewBox="0 0 10 10" refX="7.8" refY="5" markerWidth="5.5" markerHeight="5.5" orient="auto">
+        <path d="M 0.5 1.2 L 9.2 5 L 0.5 8.8 L 2.2 5 Z" fill="var(--ink-primary)"/>
+      </marker>
+      <!-- Slightly fuller black arrowhead for the bold S-curve in Zone 1 -->
+      <marker id="arr-curve" viewBox="0 0 10 10" refX="7.2" refY="5" markerWidth="5.6" markerHeight="5.6" orient="auto">
+        <path d="M 0.5 1.0 L 9.2 5 L 0.5 9.0 L 2.0 5 Z" fill="var(--ink-primary)"/>
+      </marker>
+      <!-- Sharp Office blue arrowhead (Zone 1 top & Zone 2 arrows) -->
+      <marker id="arr-blue" viewBox="0 0 10 10" refX="7.8" refY="5" markerWidth="5.5" markerHeight="5.5" orient="auto">
+        <path d="M 0.5 1.2 L 9.2 5 L 0.5 8.8 L 2.2 5 Z" fill="var(--c1-ink)"/>
+      </marker>
+    </defs>
+
+    <!-- Left side: 关联关系数据 -> 数据预处理 -->
+    <line x1="70.5" y1="216" x2="70.5" y2="174.5" stroke="var(--ink-primary)" stroke-width="1.65" marker-end="url(#arr-blk)"/>
+
+    <!-- Left side: 数据预处理 -> Main Frame (crisp 90° orthogonal elbow) -->
+    <polyline points="70.5,125 70.5,80 131.5,80" fill="none" stroke="var(--ink-primary)" stroke-width="1.65" stroke-linejoin="miter" marker-end="url(#arr-blk)"/>
+
+    <!-- Right side: 全量特征数据 -> 数据预处理 -->
+    <line x1="764" y1="191" x2="764" y2="214.5" stroke="var(--ink-primary)" stroke-width="1.65" marker-end="url(#arr-blk)"/>
+
+    <!-- Right side: 数据预处理 -> Main Frame (crisp 90° orthogonal elbow) -->
+    <polyline points="764,263 764,316 697.5,316" fill="none" stroke="var(--ink-primary)" stroke-width="1.65" stroke-linejoin="miter" marker-end="url(#arr-blk)"/>
+
+    <!-- Zone 1: Top header -> 影响关系类型 (blue) -->
+    <line x1="255" y1="39.5" x2="255" y2="50.8" stroke="var(--c1-ink)" stroke-width="1.6" marker-end="url(#arr-blue)"/>
+
+    <!-- Zone 1: 影响关系类型 -> inner left dashed group (black) -->
+    <line x1="255" y1="74" x2="255" y2="83" stroke="var(--ink-primary)" stroke-width="1.5" marker-end="url(#arr-blk)"/>
+
+    <!-- Zone 1: inner left dashed group -> SNA 网络结构分析 (black) -->
+    <line x1="255" y1="141" x2="255" y2="149" stroke="var(--ink-primary)" stroke-width="1.5" marker-end="url(#arr-blk)"/>
+
+    <!-- Zone 1: Bold black S-curve from SNA 网络结构分析 -> 5-item dashed box -->
+    <path d="M 354 161.5 C 367.5 161.5, 364 111, 379.5 103.5" fill="none" stroke="var(--ink-primary)" stroke-width="2.4" stroke-linecap="round" marker-end="url(#arr-curve)"/>
+
+    <!-- Zone 2: 多维特征相似度分析 -> 类别核心判别特征 (blue) -->
+    <line x1="277.5" y1="204.5" x2="277.5" y2="213.3" stroke="var(--c1-ink)" stroke-width="1.6" marker-end="url(#arr-blue)"/>
+
+    <!-- Zone 2: 多维特征相似度分析 -> 多维相似度 (blue) -->
+    <line x1="399" y1="194" x2="432.5" y2="194" stroke="var(--c1-ink)" stroke-width="1.7" marker-end="url(#arr-blue)"/>
+
+    <!-- Zone 4: Crisp blue curly brace { -->
+    <path d="M 322 330.5 C 318 330.5, 317.5 334, 317.5 339.5 L 317.5 346.5 C 317.5 350, 316 352.5, 313 352.5 C 316 352.5, 317.5 355, 317.5 358.5 L 317.5 365.5 C 317.5 371, 318 374.5, 322 374.5" fill="none" stroke="var(--c1-ink)" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/>
+  </svg>
+
+</div>
+</body>
+</html>

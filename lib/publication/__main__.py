@@ -3,7 +3,7 @@ import json
 import sys
 from pathlib import Path
 from .checks import bind_map, inspect, render_pdf_pages
-from lib.visualization.evidence import write_json
+from lib.utils.workspace_io import write_json
 
 # Windows 默认 GBK 控制台下，`check` 的 JSON 含「①」这类字符会在 print 时抛
 # UnicodeEncodeError —— 恰好把“检查结果”变成一行 traceback。与 healthcheck /
@@ -19,6 +19,7 @@ def main():
     parser.add_argument("--root", type=Path, default=Path.cwd())
     sub = parser.add_subparsers(dest="action", required=True)
     sub.add_parser("check", help="Read-only; suitable for final verification")
+    sub.add_parser("prepare", help="Bind the compiled PDF to the active contest page policy")
     sub.add_parser("report", help="Writing stage: save reports/PUBLICATION_CHECK.json")
     mapping = sub.add_parser("map", help="Bind explicitly checked physical page ranges to current PDF")
     mapping.add_argument("spec", type=Path)
@@ -29,6 +30,14 @@ def main():
     render.add_argument("--prefix", type=str, default="page")
     render.add_argument("--pages", type=str, default=None, help="1-based page spec, e.g. 1,3-5")
     args = parser.parse_args()
+    if args.action == "prepare":
+        from .prepare import prepare
+        try:
+            prepare(args.root)
+        except ValueError as exc:
+            print(str(exc))
+            return 1
+        return 0
     if args.action == "map":
         bind_map(args.root, args.spec)
         return 0

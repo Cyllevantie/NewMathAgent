@@ -1,0 +1,548 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>ESE三系统耦合风险评估与策略调控框架</title>
+<style>
+  :root {
+    --canvas-bg: #ffffff;
+    --ink-primary: #111111;
+    --ink-secondary: #222222;
+    --ink-muted: #555555;
+    --grid-line: #8c8c8c;
+
+    /* Economic System (Sky Blue) */
+    --c1: #5a8dee;
+    --c1-soft: #dae7fe;
+    --c1-tint: #abcefe;
+    --c1-ink: #111111;
+
+    /* Social System (Mint Teal) */
+    --c2: #2bb59e;
+    --c2-soft: #cfefe9;
+    --c2-tint: #b1e7de;
+    --c2-ink: #111111;
+
+    /* Ecological System (Warm Amber) */
+    --c3: #e5a93c;
+    --c3-soft: #feebd0;
+    --c3-tint: #fee1b2;
+    --c3-ink: #111111;
+
+    /* RL / LPRA (Periwinkle Lavender) */
+    --c4: #9faefe;
+    --c4-soft: #ebedfe;
+    --c4-tint: #d6dbfe;
+    --c4-ink: #111111;
+
+    /* ESE / New RL / Optimal (Pastel Coral Pink) */
+    --c5: #f06868;
+    --c5-soft: #feebeb;
+    --c5-tint: #febfbd;
+    --c5-ink: #111111;
+
+    /* I-ESE / Strategies (Pastel Peach) */
+    --c6: #e69d75;
+    --c6-soft: #feefe6;
+    --c6-tint: #fedecb;
+    --c6-ink: #111111;
+
+    /* Auxiliary exact native fills */
+    --neutral-light: #eaeaea;
+    --neutral-mid: #d6d6d6;
+    --sens-bg: #edf3fe;
+    --strat3-bg: #fef5e8;
+    --new-rl-bg: color-mix(in srgb, var(--c5) 28%, #ffffff);
+    --k1-bg: color-mix(in srgb, var(--c1) 20%, #ffffff);
+    --k2-bg: color-mix(in srgb, var(--c1) 24%, #ffffff);
+    --k3-bg: color-mix(in srgb, var(--c1) 40%, #ffffff);
+    --k4-bg: color-mix(in srgb, var(--c1) 48%, #ffffff);
+  }
+
+  * {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+  }
+
+  html, body {
+    background: var(--canvas-bg);
+    font-family: "Times New Roman", "Noto Serif SC", "Source Han Serif SC", "STSong", "SimSun", Georgia, serif;
+    color: var(--ink-primary);
+    -webkit-font-smoothing: antialiased;
+  }
+
+  .fig {
+    position: relative;
+    width: 840px;
+    height: 440px;
+    background: var(--canvas-bg);
+    overflow: hidden;
+  }
+
+  .wire-layer {
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 840px;
+    height: 440px;
+    pointer-events: none;
+  }
+
+  /* Crisp Visio-style academic sharp rectangles */
+  .box {
+    position: absolute;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    border-radius: 1px;
+    font-size: 13.4px;
+    font-weight: 700;
+    line-height: 1.22;
+    color: var(--ink-primary);
+    padding: 1px 3px;
+    box-shadow: 0 1.5px 2.5px rgba(0, 0, 0, 0.13);
+  }
+
+  .sys-banner {
+    position: absolute;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    height: 24px;
+    border-radius: 1px;
+    font-size: 13.6px;
+    font-weight: 700;
+    color: var(--ink-primary);
+    box-shadow: 0 1.5px 2.5px rgba(0, 0, 0, 0.13);
+  }
+
+  /* Diagonal-rounded cards (top-right & bottom-left rounded, top-left & bottom-right sharp) */
+  .diag-card {
+    position: absolute;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    border-radius: 0 12px 0 12px;
+    font-size: 13.3px;
+    font-weight: 700;
+    line-height: 1.15;
+    color: var(--ink-primary);
+    padding: 0 6px;
+    box-shadow: 0 1.5px 2.5px rgba(0, 0, 0, 0.12);
+  }
+
+  .node-neutral {
+    background: var(--neutral-light);
+    border: 1px solid #c5c5c5;
+  }
+  .node-comm {
+    background: var(--neutral-mid);
+    border: 1px solid #bdbdbd;
+  }
+  .node-sens {
+    background: var(--sens-bg);
+    border: 1px solid color-mix(in srgb, var(--c1) 36%, #ffffff);
+  }
+
+  .node-c1-soft {
+    background: var(--c1-soft);
+    border: 1px solid color-mix(in srgb, var(--c1) 40%, #ffffff);
+  }
+  .node-c1-tint {
+    background: var(--c1-tint);
+    border: 1px solid color-mix(in srgb, var(--c1) 64%, #ffffff);
+  }
+
+  .node-c2-soft {
+    background: var(--c2-soft);
+    border: 1px solid color-mix(in srgb, var(--c2) 40%, #ffffff);
+  }
+  .node-c2-tint {
+    background: var(--c2-tint);
+    border: 1px solid color-mix(in srgb, var(--c2) 52%, #ffffff);
+  }
+
+  .node-c3-soft {
+    background: var(--c3-soft);
+    border: 1px solid color-mix(in srgb, var(--c6) 56%, #ffffff);
+  }
+  .node-c3-tint {
+    background: var(--c3-tint);
+    border: 1px solid color-mix(in srgb, var(--c3) 60%, #ffffff);
+  }
+  .node-strat3 {
+    background: var(--strat3-bg);
+    border: 1px solid color-mix(in srgb, var(--c6) 44%, #ffffff);
+  }
+
+  .node-c4-tint {
+    background: var(--c4-tint);
+    border: 1px solid color-mix(in srgb, var(--c4) 68%, #ffffff);
+  }
+  .node-c4-solid {
+    background: var(--c4);
+    border: 1px solid color-mix(in srgb, var(--c4) 88%, #0f172a);
+  }
+
+  .node-c5-tint {
+    background: var(--c5-tint);
+    border: 1px solid color-mix(in srgb, var(--c5) 60%, #ffffff);
+  }
+  .node-c5-soft {
+    background: var(--c5-soft);
+    border: 1px solid #dec8c8;
+  }
+
+  .node-c6-tint {
+    background: var(--c6-tint);
+    border: 1px solid color-mix(in srgb, var(--c6) 60%, #ffffff);
+  }
+  .node-c6-soft {
+    background: var(--c6-soft);
+    border: 1px solid color-mix(in srgb, var(--c6) 52%, #ffffff);
+  }
+
+  .k-card {
+    border: 1px solid color-mix(in srgb, var(--c1) 48%, #ffffff);
+    border-radius: 0 13px 0 13px;
+  }
+
+  /* Plain academic regular serif floating annotations (NO pill boxes) */
+  .lbl-plain {
+    position: absolute;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    font-size: 13.0px;
+    font-weight: 400;
+    line-height: 1.18;
+    color: var(--ink-primary);
+  }
+
+  .lbl-bold {
+    position: absolute;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    font-size: 13.4px;
+    font-weight: 700;
+    line-height: 1.18;
+    color: var(--ink-primary);
+  }
+</style>
+</head>
+<body>
+<div class="fig" id="fig-root">
+
+  <!-- ============ LAYER 1: BACKDROP COUPLING ARCS, DASHED ZONES, BLOCK ARROWS & POLYGONS ============ -->
+  <svg class="wire-layer" viewBox="0 0 840 440" xmlns="http://www.w3.org/2000/svg">
+    <defs>
+      <filter id="soft-shadow" x="-10%" y="-10%" width="125%" height="125%">
+        <feDropShadow dx="0" dy="1.2" stdDeviation="1.3" flood-color="#000000" flood-opacity="0.14"/>
+      </filter>
+      <marker id="arr-c1" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="5.2" markerHeight="5.2" orient="auto">
+        <path d="M0,1.2 L9,5 L0,8.8 L2.2,5 z" fill="var(--c1)"/>
+      </marker>
+      <marker id="arr-c2" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="5.2" markerHeight="5.2" orient="auto">
+        <path d="M0,1.2 L9,5 L0,8.8 L2.2,5 z" fill="var(--c2)"/>
+      </marker>
+      <marker id="arr-c3" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="5.2" markerHeight="5.2" orient="auto">
+        <path d="M0,1.2 L9,5 L0,8.8 L2.2,5 z" fill="var(--c3)"/>
+      </marker>
+      <marker id="arr-c5" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="5.2" markerHeight="5.2" orient="auto">
+        <path d="M0,1.2 L9,5 L0,8.8 L2.2,5 z" fill="var(--c5)"/>
+      </marker>
+    </defs>
+
+    <!-- Subtle double-headed circular coupling halo arcs behind the 3 systems (faithful O-award motif) -->
+    <!-- Left pale warm peach curved arc -->
+    <g opacity="0.62">
+      <path d="M 176,66 C 138,118 138,236 176,288" fill="none" stroke="var(--c3-tint)" stroke-width="11" stroke-linecap="butt"/>
+      <polygon points="184,56 164,63 181,77" fill="var(--c3-tint)"/>
+      <polygon points="184,298 164,291 181,277" fill="var(--c3-tint)"/>
+    </g>
+    <!-- Right pale sky-blue curved arc -->
+    <g opacity="0.72">
+      <path d="M 458,66 C 498,118 498,236 458,288" fill="none" stroke="var(--c1-soft)" stroke-width="11" stroke-linecap="butt"/>
+      <polygon points="448,58 467,61 454,77" fill="var(--c1-soft)"/>
+      <polygon points="448,296 467,293 454,277" fill="var(--c1-soft)"/>
+    </g>
+
+    <!-- Three Medium-Gray Long-Dashed System Containers -->
+    <rect x="166" y="20" width="298" height="94" rx="10" ry="10"
+          fill="none" stroke="var(--grid-line)" stroke-width="1.6" stroke-dasharray="10,4"/>
+    <rect x="166" y="134" width="298" height="84" rx="10" ry="10"
+          fill="none" stroke="var(--grid-line)" stroke-width="1.6" stroke-dasharray="10,4"/>
+    <rect x="166" y="238" width="298" height="92" rx="10" ry="10"
+          fill="none" stroke="var(--grid-line)" stroke-width="1.6" stroke-dasharray="10,4"/>
+
+    <!-- Bottom Dashed Wrapper for Urban <-> Rural Row -->
+    <rect x="398" y="391" width="288" height="41" rx="8" ry="8"
+          fill="none" stroke="var(--grid-line)" stroke-width="1.6" stroke-dasharray="9,4"/>
+
+    <!-- Left Spine: Gray Down Block Arrow (Radiation -> ESE) -->
+    <path d="M 90,117 L 98,117 L 98,136 L 104,136 L 94,148 L 84,136 L 90,136 Z"
+          fill="#c9c9c9"/>
+
+    <!-- Left Spine: Bidirectional Pastel Peach (down) & Pink (up) Block Arrows (ESE <-> I-ESE) -->
+    <path d="M 85,193 L 91,193 L 91,224 L 95,224 L 88,234 L 81,224 L 85,224 Z"
+          fill="var(--c3-tint)"/>
+    <path d="M 101,193 L 108,203 L 104,203 L 104,234 L 98,234 L 98,203 L 94,203 Z"
+          fill="var(--c5-tint)"/>
+
+    <!-- Left Spine: Stacked Double Inverted Gray Triangles (I-ESE -> Three Strategies) -->
+    <polygon points="80,313 108,313 94,337" fill="#d6d6d6" stroke="#a6a6a6" stroke-width="1"/>
+    <polygon points="80,295 108,295 94,319" fill="#d6d6d6" stroke="#a6a6a6" stroke-width="1"/>
+
+    <!-- Left Spine: Tapered Solid Blue Down Arrow (Three Strategies -> Sensitivity) -->
+    <polygon points="92,380 96,380 96,386 99,386 94,394 89,386 92,386" fill="var(--c1)"/>
+
+    <!-- Red 3-Branch Bracket (ESE Model -> 3 Dashed System Containers) -->
+    <path d="M 140,171 L 152,171 Q 155,171 155,167 L 155,70 Q 155,66 159,66 L 164,66"
+          fill="none" stroke="var(--c5)" stroke-width="1.35" marker-end="url(#arr-c5)"/>
+    <line x1="152" y1="171" x2="164" y2="171" stroke="var(--c5)" stroke-width="1.35" marker-end="url(#arr-c5)"/>
+    <path d="M 152,171 Q 155,171 155,175 L 155,279 Q 155,283 159,283 L 164,283"
+          fill="none" stroke="var(--c5)" stroke-width="1.35" marker-end="url(#arr-c5)"/>
+
+    <!-- Inter-System Vertical Bidirectional Pastel Arrows (Economic <-> Social) -->
+    <!-- Left Down (pale blue) -->
+    <path d="M 304,109 L 310,109 L 310,129 L 314,129 L 307,139 L 300,129 L 304,129 Z"
+          fill="var(--c1-tint)"/>
+    <!-- Right Up (pale mint) -->
+    <path d="M 321,109 L 328,119 L 324,119 L 324,139 L 318,139 L 318,119 L 314,119 Z"
+          fill="var(--c2-tint)"/>
+
+    <!-- Inter-System Vertical Bidirectional Pastel Arrows (Social <-> Ecological) -->
+    <!-- Left Down (pale mint) -->
+    <path d="M 304,213 L 310,213 L 310,233 L 314,233 L 307,243 L 300,233 L 304,233 Z"
+          fill="var(--c2-tint)"/>
+    <!-- Right Up (pale amber) -->
+    <path d="M 321,213 L 328,223 L 324,223 L 324,243 L 318,243 L 318,223 L 314,223 Z"
+          fill="var(--c3-light)"/>
+
+    <!-- Internal Orthogonal System Arrows -->
+    <!-- System 1: Economic (Blue orthogonal) -->
+    <line x1="252" y1="53" x2="262" y2="53" stroke="var(--c1)" stroke-width="1.25" marker-end="url(#arr-c1)"/>
+    <path d="M 355,53 L 361,53 L 361,90 L 355,90" fill="none" stroke="var(--c1)" stroke-width="1.25"/>
+    <line x1="361" y1="71.5" x2="369" y2="71.5" stroke="var(--c1)" stroke-width="1.25" marker-end="url(#arr-c1)"/>
+
+    <!-- System 2: Social (Teal orthogonal merge, NO arrows from Social System) -->
+    <path d="M 355,159 L 361,159 L 361,193 L 355,193" fill="none" stroke="var(--c2)" stroke-width="1.25"/>
+    <line x1="361" y1="176" x2="369" y2="176" stroke="var(--c2)" stroke-width="1.25" marker-end="url(#arr-c2)"/>
+
+    <!-- System 3: Ecological (Amber orthogonal merge + short right arrow) -->
+    <path d="M 252,263 L 258,263 L 258,297 L 252,297" fill="none" stroke="var(--c3)" stroke-width="1.25"/>
+    <line x1="258" y1="280" x2="264" y2="280" stroke="var(--c3)" stroke-width="1.25" marker-end="url(#arr-c3)"/>
+    <line x1="355" y1="280" x2="369" y2="280" stroke="var(--c3)" stroke-width="1.25" marker-end="url(#arr-c3)"/>
+
+    <!-- Striped Borderless Pastel Block Arrows (Systems -> Risk Levels) -->
+    <!-- Row 1: Pale lavender-blue at y=71.5 -->
+    <g fill="var(--c4-light)">
+      <rect x="470" y="64" width="3.5" height="15"/>
+      <rect x="476" y="64" width="4" height="15"/>
+      <polygon points="482.5,64 486.5,64 486.5,59 496.5,71.5 486.5,84 486.5,79 482.5,79"/>
+    </g>
+    <!-- Row 2: Pale mint at y=176 -->
+    <g fill="var(--c2-tint)">
+      <rect x="470" y="168.5" width="3.5" height="15"/>
+      <rect x="476" y="168.5" width="4" height="15"/>
+      <polygon points="482.5,168.5 486.5,168.5 486.5,163.5 496.5,176 486.5,188.5 486.5,183.5 482.5,183.5"/>
+    </g>
+    <!-- Row 3: Pale warm amber at y=280 -->
+    <g fill="var(--c3-tint)">
+      <rect x="470" y="272.5" width="3.5" height="15"/>
+      <rect x="476" y="272.5" width="4" height="15"/>
+      <polygon points="482.5,272.5 486.5,272.5 486.5,267.5 496.5,280 486.5,292.5 486.5,287.5 482.5,287.5"/>
+    </g>
+
+    <!-- AHP Blue Rounded-Corner Orthogonal Merge Bracket (3 Risk Levels -> RL) -->
+    <path d="M 590,71.5 L 611,71.5 Q 615,71.5 615,75.5 L 615,276 Q 615,280 611,280 L 590,280"
+          fill="none" stroke="var(--c1)" stroke-width="1.35"/>
+    <line x1="590" y1="176" x2="621" y2="176" stroke="var(--c1)" stroke-width="1.35" marker-end="url(#arr-c1)"/>
+
+    <!-- Top-Right Parallelogram (N Regions) -->
+    <polygon points="694,44 790,44 762,78 666,78"
+             fill="var(--c4-soft)" stroke="var(--c1-light)" stroke-width="1" filter="url(#soft-shadow)"/>
+
+    <!-- Upper Vertical Soft-Amber Block Arrow (Regions -> K-means) -->
+    <path d="M 723,83 L 733,83 L 733,130 L 739,130 L 728,144 L 717,130 L 723,130 Z"
+          fill="var(--c3-soft)"/>
+
+    <!-- Striped Pastel Lavender Right Arrow (RL -> 4 Cluster Cards, behind K-means) -->
+    <g fill="var(--c4-tint)">
+      <rect x="708" y="168.5" width="4" height="15"/>
+      <rect x="715" y="168.5" width="5" height="15"/>
+      <polygon points="723,168.5 734,168.5 734,163 747,176 734,189 734,183.5 723,183.5"/>
+    </g>
+
+    <!-- Lower Vertical Soft-Amber Block Arrow (K-means -> LPRA Model) -->
+    <path d="M 723,209 L 733,209 L 733,251 L 739,251 L 728,265 L 717,251 L 723,251 Z"
+          fill="var(--c3-soft)"/>
+
+    <!-- Thick Curved Lavender Quarter-Circle Arrow: Application I (LPRA -> Protected Land) -->
+    <path d="M 722,306 L 734,306 C 734,348 716,371 694,372 L 694,379 L 681,366 L 694,353 L 694,360 C 710,359 722,340 722,306 Z"
+          fill="#e4e6f6"/>
+
+    <!-- Thin Merge Bracket: 3 Strategy Cards -> New RL -->
+    <path d="M 286,361 L 292,361 L 292,417 L 286,417" fill="none" stroke="var(--c1-mid)" stroke-width="1.2"/>
+    <line x1="286" y1="389" x2="298" y2="389" stroke="var(--c3-mid)" stroke-width="1.2"/>
+
+    <!-- Vertical Chamfered Hexagon for "新 RL" -->
+    <polygon points="306,348 322,348 330,358 330,420 322,430 306,430 298,420 298,358"
+             fill="var(--new-rl-bg)" stroke="var(--c5-light)" stroke-width="1" filter="url(#soft-shadow)"/>
+
+    <!-- Application II: Thick Gray 270° C-Loop + Overlaid Soft-Pink Right Arrow -->
+    <path d="M 382,374 A 24,24 0 1,0 380,410 L 380,416 L 392,404 L 380,392 L 380,398 A 15,15 0 1,1 382,381 Z"
+          fill="#bababa"/>
+    <polygon points="347,399 374,399 382,406 374,413 347,413 353,406"
+             fill="var(--c5-tint)"/>
+
+    <!-- Bottom Row 1: Triple Gray Chevron LEFT (Protected Land -> Suburban) -->
+    <g fill="#9e9e9e">
+      <polygon points="560,357 553,357 546,366 553,375 560,375 553,366"/>
+      <polygon points="549,357 542,357 535,366 542,375 549,375 542,366"/>
+      <polygon points="538,357 531,357 524,366 531,375 538,375 531,366"/>
+    </g>
+
+    <!-- Bottom Row 2: Triple Gray Chevron RIGHT (Urban -> Rural) -->
+    <g fill="#9e9e9e">
+      <polygon points="524,402 531,402 538,411.5 531,421 524,421 531,411.5"/>
+      <polygon points="535,402 542,402 549,411.5 542,421 535,421 542,411.5"/>
+      <polygon points="546,402 553,402 560,411.5 553,421 546,421 553,411.5"/>
+    </g>
+
+    <!-- Bottom Row 2: Double Soft-Pink Chevron RIGHT (Rural -> Optimal Strategies) -->
+    <g fill="var(--c5-tint)">
+      <polygon points="691,402 699,402 707,411.5 699,421 691,421 699,411.5"/>
+      <polygon points="704,402 712,402 720,411.5 712,421 704,421 712,411.5"/>
+    </g>
+  </svg>
+
+  <!-- ============ LAYER 2: LEFT SPINE NODES ============ -->
+  <div class="box node-neutral" style="left:48px; top:64px; width:92px; height:48px;" data-edit="1">
+    <span>辐射亮度</span>
+    <span>观测指标</span>
+  </div>
+
+  <div class="box node-c5-tint" style="left:48px; top:154px; width:92px; height:34px;" data-edit="1">ESE 模型</div>
+
+  <div class="lbl-plain" style="left:10px; top:196px; width:66px; height:36px;" data-edit="1">
+    <span>曲线拟合</span>
+    <span>建立关联</span>
+  </div>
+
+  <div class="box node-c6-tint" style="left:48px; top:240px; width:92px; height:48px;" data-edit="1">
+    <span>I-ESE</span>
+    <span>互联耦合模型</span>
+  </div>
+
+  <div class="diag-card node-c6-soft" style="left:48px; top:348px; width:92px; height:32px;" data-edit="1">三类调控策略</div>
+
+  <div class="box node-sens" style="left:48px; top:394px; width:92px; height:36px;" data-edit="1">
+    <span>灵敏度</span>
+    <span>分析</span>
+  </div>
+
+  <!-- ============ LAYER 3: SYSTEM 1 (ECONOMIC) ============ -->
+  <div class="sys-banner node-c1-tint" style="left:252px; top:8px; width:126px;" data-edit="1">经济子系统</div>
+
+  <div class="box node-c1-soft" style="left:174px; top:39px; width:78px; height:28px;" data-edit="1">人口规模</div>
+  <div class="box node-c1-soft" style="left:263px; top:39px; width:92px; height:28px;" data-edit="1">Logistic 方程</div>
+  <div class="box node-c1-soft" style="left:174px; top:76px; width:181px; height:28px;" data-edit="1">产业结构：I, II, III</div>
+  <div class="box node-c1-soft" style="left:370px; top:39px; width:86px; height:65px;" data-edit="1">
+    <span>经济压力</span>
+    <span>(EC)</span>
+  </div>
+
+  <!-- ============ LAYER 4: SYSTEM 2 (SOCIAL) ============ -->
+  <div class="box node-c2-tint" style="left:174px; top:145px; width:80px; height:62px;" data-edit="1">社会子系统</div>
+  <div class="box node-c2-soft" style="left:265px; top:145px; width:90px; height:28px;" data-edit="1">五类用地格局</div>
+  <div class="box node-c2-soft" style="left:265px; top:179px; width:90px; height:28px;" data-edit="1">临界亮度阈值</div>
+  <div class="box node-c2-soft" style="left:370px; top:145px; width:86px; height:62px;" data-edit="1">
+    <span>社会压力</span>
+    <span>(SC)</span>
+  </div>
+
+  <!-- ============ LAYER 5: SYSTEM 3 (ECOLOGICAL) ============ -->
+  <div class="box node-c3-soft" style="left:174px; top:249px; width:78px; height:28px;" data-edit="1">动物与人类</div>
+  <div class="box node-c3-soft" style="left:174px; top:283px; width:78px; height:28px;" data-edit="1">植物群落</div>
+  <div class="box node-c3-soft" style="left:265px; top:249px; width:90px; height:62px;" data-edit="1">
+    <span>临界阈值与</span>
+    <span>指示函数</span>
+  </div>
+  <div class="box node-c3-soft" style="left:370px; top:249px; width:86px; height:62px;" data-edit="1">
+    <span>生态压力</span>
+    <span>(EN)</span>
+  </div>
+
+  <div class="sys-banner node-c3-tint" style="left:252px; top:317px; width:126px;" data-edit="1">生态子系统</div>
+
+  <!-- ============ LAYER 6: RISK LEVELS & AHP ============ -->
+  <div class="box node-c1-tint" style="left:500px; top:39px; width:90px; height:65px;" data-edit="1">
+    <span>经济风险</span>
+    <span>等级 (ECR)</span>
+  </div>
+  <div class="box node-c2-tint" style="left:500px; top:145px; width:90px; height:62px;" data-edit="1">
+    <span>社会风险</span>
+    <span>等级 (SCR)</span>
+  </div>
+  <div class="box node-c3-tint" style="left:500px; top:249px; width:90px; height:62px;" data-edit="1">
+    <span>生态风险</span>
+    <span>等级 (ENR)</span>
+  </div>
+
+  <div class="lbl-plain" style="left:590px; top:157px; width:26px; height:16px;" data-edit="1">AHP</div>
+
+  <!-- ============ LAYER 7: RIGHT COLUMN — REGIONS, RL, K-MEANS, LPRA ============ -->
+  <div class="lbl-bold" style="left:678px; top:45px; width:100px; height:32px;" data-edit="1">N 个区域样本</div>
+
+  <div class="box node-c4-tint" style="left:622px; top:145px; width:78px; height:62px;" data-edit="1">
+    <span>综合风险</span>
+    <span>等级 (RL)</span>
+  </div>
+
+  <div class="lbl-plain" style="left:701px; top:148px; width:54px; height:16px;" data-edit="1">K-means</div>
+  <div class="lbl-plain" style="left:701px; top:188px; width:54px; height:16px;" data-edit="1">聚类算法</div>
+
+  <div class="diag-card k-card" style="left:756px; top:104px; width:76px; height:30px; background:var(--k1-bg);" data-edit="1">轻度风险</div>
+  <div class="diag-card k-card" style="left:756px; top:142px; width:76px; height:30px; background:var(--k2-bg);" data-edit="1">中度风险</div>
+  <div class="diag-card k-card" style="left:756px; top:180px; width:76px; height:30px; background:var(--k3-bg);" data-edit="1">重度风险</div>
+  <div class="diag-card k-card" style="left:756px; top:218px; width:76px; height:30px; background:var(--k4-bg);" data-edit="1">极重风险</div>
+
+  <div class="box node-c4-solid" style="left:684px; top:270px; width:88px; height:34px;" data-edit="1">LPRA 模型</div>
+
+  <div class="lbl-plain" style="left:674px; top:324px; width:44px; height:16px;" data-edit="1">应用Ⅰ</div>
+
+  <!-- ============ LAYER 8: BOTTOM STRATEGIES & APPLICATIONS ============ -->
+  <div class="diag-card node-c1-soft" style="left:148px; top:349px; width:138px; height:24px;" data-edit="1">Ⅰ：直接调控 EC</div>
+  <div class="diag-card node-c2-soft" style="left:148px; top:377px; width:138px; height:24px;" data-edit="1">Ⅱ：直接调控 SC</div>
+  <div class="diag-card node-strat3" style="left:148px; top:405px; width:138px; height:24px;" data-edit="1">Ⅲ：直接调控 EN</div>
+
+  <div class="lbl-bold" style="left:298px; top:369px; width:32px; height:40px;" data-edit="1">
+    <span>新</span>
+    <span>RL</span>
+  </div>
+
+  <div class="lbl-plain" style="left:344px; top:383px; width:40px; height:16px;" data-edit="1">应用Ⅱ</div>
+
+  <div class="box node-comm" style="left:405px; top:350px; width:112px; height:32px;" data-edit="1">郊区社区</div>
+  <div class="box node-comm" style="left:567px; top:350px; width:112px; height:32px;" data-edit="1">保护区选址</div>
+
+  <div class="box node-comm" style="left:405px; top:396px; width:112px; height:31px;" data-edit="1">城市社区</div>
+  <div class="box node-comm" style="left:567px; top:396px; width:112px; height:31px;" data-edit="1">乡村社区</div>
+
+  <div class="lbl-plain" style="left:679px; top:379px; width:52px; height:16px;" data-edit="1">GE Cube</div>
+
+  <div class="box node-c5-soft" style="left:726px; top:396px; width:106px; height:31px;" data-edit="1">最优调控策略</div>
+
+</div>
+</body>
+</html>

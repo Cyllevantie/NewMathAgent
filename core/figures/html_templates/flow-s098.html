@@ -1,0 +1,692 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>双阶段对称与非对称量化计算管线架构图</title>
+<style>
+  :root {
+    --canvas-bg: #FFFFFF;
+    --ink-primary: #1E293B;
+    --ink-secondary: #475569;
+
+    /* Primary accent: Soft lavender / purple for learning-based activation quantization */
+    --c1: #7C5CE0;
+    --c1-soft: #E6DCFA;   /* lightest wash (symmetric boxes) */
+    --c1-tint: #BFA8F5;   /* richer wash (asymmetric boxes) */
+    --c1-ink: #3B2278;
+
+    /* Secondary accent: Muted academic blue for matrix grid tiles */
+    --c2: #6488BA;
+    --c2-soft: #EEF3FA;
+    --c2-tint: #D3E0F2;
+    --c2-ink: #1F3B63;
+
+    /* Tertiary accent: Muted academic amber for matrix grid tiles */
+    --c3: #D9A441;
+    --c3-soft: #FCF6E6;
+    --c3-tint: #F7E5B7;
+    --c3-ink: #6B4708;
+
+    /* Neutral slate for input card and dash-dotted module frames */
+    --c4: #64748B;
+    --c4-soft: #E7E9ED;
+    --c4-tint: #CBD5E1;
+    --c4-ink: #334155;
+
+    /* Auxiliary palette slots for live theme compatibility */
+    --c5: #4F7D8A;
+    --c5-soft: #EAF2F4;
+    --c5-tint: #CBE0E5;
+    --c5-ink: #1E424D;
+
+    --c6: #8C6D8A;
+    --c6-soft: #F4EFF4;
+    --c6-tint: #DFD2DE;
+    --c6-ink: #4A3048;
+  }
+
+  * {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+  }
+
+  html, body {
+    width: 1080px;
+    height: 790px;
+    background: var(--canvas-bg, #FFFFFF);
+    color: var(--ink-primary, #1E293B);
+    font-family: "Microsoft YaHei", "PingFang SC", "Noto Sans CJK SC", "Segoe UI", Arial, sans-serif;
+    overflow: hidden;
+  }
+
+  .fig {
+    position: relative;
+    width: 1080px;
+    height: 790px;
+    background: var(--canvas-bg, #FFFFFF);
+    overflow: hidden;
+  }
+
+  /* Full-bleed crisp inline SVG layer for zone frames, arrows, and multiplication nodes */
+  svg.scene {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 1080px;
+    height: 790px;
+    display: block;
+    pointer-events: none;
+  }
+
+  /* Base card styles */
+  .node {
+    position: absolute;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    line-height: 1.32;
+    border: 2.2px solid var(--ink-primary, #1E293B);
+    color: var(--ink-primary, #1E293B);
+    padding: 6px 10px;
+  }
+
+  /* Top quantized embedding input card */
+  .node-input {
+    left: 210px;
+    top: 12px;
+    width: 216px;
+    height: 68px;
+    border-radius: 2px;
+    background: var(--c4-soft, #E7E9ED);
+  }
+  .node-input .title {
+    font-size: 17px;
+    font-weight: 700;
+    letter-spacing: 0.4px;
+    color: var(--ink-primary, #1E293B);
+  }
+  .node-input .sub {
+    font-size: 14px;
+    color: var(--ink-secondary, #475569);
+    margin-top: 2px;
+  }
+
+  /* Symmetric learning-based activation quantization boxes */
+  .node-sym {
+    border-radius: 16px;
+    background: var(--c1-soft, #E6DCFA);
+  }
+  .node-sym .l1 {
+    font-size: 15.5px;
+    font-weight: 700;
+    color: var(--ink-primary, #1E293B);
+  }
+  .node-sym .l2 {
+    font-size: 14.5px;
+    font-weight: 500;
+    color: var(--ink-primary, #1E293B);
+    margin-top: 1px;
+  }
+  .node-sym .l3 {
+    font-size: 14px;
+    color: var(--c1-ink, #3B2278);
+    margin-top: 1px;
+  }
+
+  /* Asymmetric learning-based activation quantization boxes */
+  .node-asym {
+    border-radius: 12px;
+    background: var(--c1-tint, #BFA8F5);
+  }
+  .node-asym .l1 {
+    font-size: 15.5px;
+    font-weight: 700;
+    color: var(--ink-primary, #1E293B);
+  }
+  .node-asym .l2 {
+    font-size: 14px;
+    font-weight: 500;
+    color: var(--c1-ink, #3B2278);
+    margin-top: 2px;
+  }
+
+  /* Weight-matrix quantized grid cards */
+  .node-mat {
+    border-radius: 2px;
+    background: var(--canvas-bg, #FFFFFF);
+    padding: 0;
+    overflow: hidden;
+  }
+  .node-mat svg.mat-grid {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    display: block;
+    pointer-events: none;
+  }
+  .node-mat .mat-text {
+    position: relative;
+    z-index: 2;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    line-height: 1.32;
+    padding: 6px 8px;
+  }
+  .node-mat .ml1 {
+    font-size: 14px;
+    font-weight: 700;
+    color: var(--ink-primary, #1E293B);
+  }
+  .node-mat .ml2 {
+    font-size: 15px;
+    font-weight: 600;
+    color: var(--ink-primary, #1E293B);
+    margin-top: 1px;
+  }
+  .node-mat .ml3 {
+    font-size: 14px;
+    font-weight: 500;
+    color: var(--ink-secondary, #475569);
+    margin-top: 2px;
+  }
+  .node-mat .ml2-lg {
+    font-size: 16px;
+    font-weight: 700;
+    color: var(--ink-primary, #1E293B);
+    margin-top: 2px;
+  }
+
+  /* Crisp math typography */
+  .m {
+    font-family: "Times New Roman", "STIX Two Math", Georgia, serif;
+    font-style: italic;
+    font-weight: 600;
+  }
+  .mb {
+    font-family: "Times New Roman", "STIX Two Math", Georgia, serif;
+    font-style: normal;
+    font-weight: 700;
+  }
+  sub, sup {
+    font-size: 78%;
+    font-weight: 600;
+    line-height: 0;
+    position: relative;
+    vertical-align: baseline;
+  }
+  sup { top: -0.45em; }
+  sub { bottom: -0.22em; }
+
+  /* Standalone annotations and module titles */
+  .zone-title {
+    position: absolute;
+    font-size: 18px;
+    font-weight: 700;
+    letter-spacing: 0.5px;
+    color: var(--ink-primary, #1E293B);
+    line-height: 1.25;
+  }
+  .op-label {
+    position: absolute;
+    font-size: 15px;
+    font-weight: 500;
+    color: var(--ink-secondary, #475569);
+    line-height: 1.2;
+    font-family: "Segoe UI", "Microsoft YaHei", Arial, sans-serif;
+  }
+  .output-title {
+    position: absolute;
+    left: 764px;
+    top: 753px;
+    width: 240px;
+    text-align: center;
+    font-size: 17px;
+    font-weight: 700;
+    letter-spacing: 0.5px;
+    color: var(--ink-primary, #1E293B);
+    line-height: 1.25;
+  }
+</style>
+</head>
+<body>
+<div class="fig">
+
+  <!-- Background Zone Frames, Arrows, and Multiplication Nodes -->
+  <svg class="scene" viewBox="0 0 1080 790" width="1080" height="790" xmlns="http://www.w3.org/2000/svg">
+
+    <!-- Left Dash-Dotted Zone: Self-Attention Module -->
+    <g data-edit="illustration" aria-label="自注意力模块边界框">
+      <rect x="16" y="102" width="636" height="672" rx="52" ry="52"
+            fill="none"
+            stroke="var(--c4, #64748B)"
+            stroke-width="2.4"
+            stroke-dasharray="16 6 3 6"
+            stroke-linecap="round"/>
+    </g>
+
+    <!-- Right Dash-Dotted Zone: Feed-Forward Network Module -->
+    <g data-edit="illustration" aria-label="前馈网络模块边界框">
+      <rect x="704" y="82" width="360" height="624" rx="50" ry="50"
+            fill="none"
+            stroke="var(--c4, #64748B)"
+            stroke-width="2.4"
+            stroke-dasharray="16 6 3 6"
+            stroke-linecap="round"/>
+    </g>
+
+    <!-- Dotted arrow from Input Box to Top Symmetric Quant Box -->
+    <g data-edit="arrow">
+      <line x1="318" y1="80" x2="318" y2="116"
+            stroke="var(--ink-primary, #1E293B)"
+            stroke-width="2.2"
+            stroke-dasharray="3 4"/>
+      <polygon points="318,124 313,113 323,113"
+               fill="var(--ink-primary, #1E293B)"/>
+    </g>
+
+    <!-- Three fanning arrows from L1 bottom to Q / K / V matrix cards -->
+    <g data-edit="arrow">
+      <!-- To Q -->
+      <line x1="224" y1="201" x2="138" y2="239"
+            stroke="var(--ink-primary, #1E293B)"
+            stroke-width="2.1"/>
+      <polygon points="131,242 138.8,233.2 142.8,242.2"
+               fill="var(--ink-primary, #1E293B)"/>
+      <!-- To K -->
+      <line x1="318" y1="206" x2="318" y2="234"
+            stroke="var(--ink-primary, #1E293B)"
+            stroke-width="2.1"/>
+      <polygon points="318,242 313,231 323,231"
+               fill="var(--ink-primary, #1E293B)"/>
+      <!-- To V -->
+      <line x1="412" y1="201" x2="499" y2="239"
+            stroke="var(--ink-primary, #1E293B)"
+            stroke-width="2.1"/>
+      <polygon points="507,242 495.1,242.4 499.1,233.4"
+               fill="var(--ink-primary, #1E293B)"/>
+    </g>
+
+    <!-- Three vertical arrows from Q / K / V matrix cards to L3 symmetric boxes -->
+    <g data-edit="arrow">
+      <line x1="131" y1="342" x2="131" y2="366" stroke="var(--ink-primary, #1E293B)" stroke-width="2.1"/>
+      <polygon points="131,374 126,363 136,363" fill="var(--ink-primary, #1E293B)"/>
+
+      <line x1="318" y1="342" x2="318" y2="366" stroke="var(--ink-primary, #1E293B)" stroke-width="2.1"/>
+      <polygon points="318,374 313,363 323,363" fill="var(--ink-primary, #1E293B)"/>
+
+      <line x1="507" y1="342" x2="507" y2="366" stroke="var(--ink-primary, #1E293B)" stroke-width="2.1"/>
+      <polygon points="507,374 502,363 512,363" fill="var(--ink-primary, #1E293B)"/>
+    </g>
+
+    <!-- Orthogonal arrows from L3-Q and L3-K into first multiplication node -->
+    <g data-edit="arrow">
+      <polyline points="131,456 131,488 201,488"
+                fill="none" stroke="var(--ink-primary, #1E293B)" stroke-width="2.1"/>
+      <polygon points="209,488 198,483 198,493" fill="var(--ink-primary, #1E293B)"/>
+
+      <polyline points="318,456 318,488 249,488"
+                fill="none" stroke="var(--ink-primary, #1E293B)" stroke-width="2.1"/>
+      <polygon points="241,488 252,483 252,493" fill="var(--ink-primary, #1E293B)"/>
+    </g>
+
+    <!-- First Multiplication Node (Q * K^T) -->
+    <g data-edit="illustration" aria-label="矩阵乘法 QK">
+      <circle cx="225" cy="488" r="16"
+              fill="var(--canvas-bg, #FFFFFF)"
+              stroke="var(--ink-primary, #1E293B)"
+              stroke-width="2.2"/>
+      <line x1="213.7" y1="476.7" x2="236.3" y2="499.3"
+            stroke="var(--ink-primary, #1E293B)" stroke-width="2.1"/>
+      <line x1="236.3" y1="476.7" x2="213.7" y2="499.3"
+            stroke="var(--ink-primary, #1E293B)" stroke-width="2.1"/>
+    </g>
+
+    <!-- Arrow from first multiplication node down to L4 asymmetric box -->
+    <g data-edit="arrow">
+      <line x1="225" y1="504" x2="225" y2="522"
+            stroke="var(--ink-primary, #1E293B)" stroke-width="2.1"/>
+      <polygon points="225,530 220,519 230,519" fill="var(--ink-primary, #1E293B)"/>
+    </g>
+
+    <!-- Orthogonal arrows from L4 asymmetric box and L3-V into second multiplication node -->
+    <g data-edit="arrow">
+      <polyline points="225,590 225,620 342,620"
+                fill="none" stroke="var(--ink-primary, #1E293B)" stroke-width="2.1"/>
+      <polygon points="350,620 339,615 339,625" fill="var(--ink-primary, #1E293B)"/>
+
+      <polyline points="507,456 507,620 390,620"
+                fill="none" stroke="var(--ink-primary, #1E293B)" stroke-width="2.1"/>
+      <polygon points="382,620 393,615 393,625" fill="var(--ink-primary, #1E293B)"/>
+    </g>
+
+    <!-- Second Multiplication Node (Attn * V) -->
+    <g data-edit="illustration" aria-label="矩阵乘法 AV">
+      <circle cx="366" cy="620" r="16"
+              fill="var(--canvas-bg, #FFFFFF)"
+              stroke="var(--ink-primary, #1E293B)"
+              stroke-width="2.2"/>
+      <line x1="354.7" y1="608.7" x2="377.3" y2="631.3"
+            stroke="var(--ink-primary, #1E293B)" stroke-width="2.1"/>
+      <line x1="377.3" y1="608.7" x2="354.7" y2="631.3"
+            stroke="var(--ink-primary, #1E293B)" stroke-width="2.1"/>
+    </g>
+
+    <!-- Arrow from second multiplication node down to L5 symmetric box -->
+    <g data-edit="arrow">
+      <line x1="366" y1="636" x2="366" y2="654"
+            stroke="var(--ink-primary, #1E293B)" stroke-width="2.1"/>
+      <polygon points="366,662 361,651 371,651" fill="var(--ink-primary, #1E293B)"/>
+    </g>
+
+    <!-- Horizontal arrow from L5 to output FC matrix card -->
+    <g data-edit="arrow">
+      <line x1="456" y1="703" x2="484" y2="703"
+            stroke="var(--ink-primary, #1E293B)" stroke-width="2.1"/>
+      <polygon points="492,703 481,698 481,708" fill="var(--ink-primary, #1E293B)"/>
+    </g>
+
+    <!-- Short rightward exit arrow from output FC matrix card -->
+    <g data-edit="arrow">
+      <line x1="614" y1="703" x2="636" y2="703"
+            stroke="var(--ink-primary, #1E293B)" stroke-width="2.1"/>
+      <polygon points="644,703 633,698 633,708" fill="var(--ink-primary, #1E293B)"/>
+    </g>
+
+    <!-- Inter-module rightward arrow between Self-Attention and Feed-Forward Network -->
+    <g data-edit="arrow">
+      <line x1="660" y1="432" x2="689" y2="432"
+            stroke="var(--ink-primary, #1E293B)" stroke-width="2.4"/>
+      <polygon points="698,432 686,426 686,438" fill="var(--ink-primary, #1E293B)"/>
+    </g>
+
+    <!-- Short entry arrow into Right Zone top symmetric box -->
+    <g data-edit="arrow">
+      <line x1="726" y1="142" x2="774" y2="142"
+            stroke="var(--ink-primary, #1E293B)" stroke-width="2.1"/>
+      <polygon points="782,142 771,137 771,147" fill="var(--ink-primary, #1E293B)"/>
+    </g>
+
+    <!-- Vertical chain inside Feed-Forward Network Module -->
+    <g data-edit="arrow">
+      <!-- R1 -> R2 -->
+      <line x1="884" y1="184" x2="884" y2="202"
+            stroke="var(--ink-primary, #1E293B)" stroke-width="2.1"/>
+      <polygon points="884,210 879,199 889,199" fill="var(--ink-primary, #1E293B)"/>
+
+      <!-- R2 -> R3 (ReLU transition) -->
+      <line x1="884" y1="326" x2="884" y2="358"
+            stroke="var(--ink-primary, #1E293B)" stroke-width="2.1"/>
+      <polygon points="884,366 879,355 889,355" fill="var(--ink-primary, #1E293B)"/>
+
+      <!-- R3 -> R4 -->
+      <line x1="884" y1="430" x2="884" y2="448"
+            stroke="var(--ink-primary, #1E293B)" stroke-width="2.1"/>
+      <polygon points="884,456 879,445 889,445" fill="var(--ink-primary, #1E293B)"/>
+
+      <!-- Exit arrow below FFN zone to output label -->
+      <line x1="884" y1="706" x2="884" y2="739"
+            stroke="var(--ink-primary, #1E293B)" stroke-width="2.3"/>
+      <polygon points="884,748 878.5,736 889.5,736" fill="var(--ink-primary, #1E293B)"/>
+    </g>
+  </svg>
+
+  <!-- ==================== Top Input Node ==================== -->
+  <div class="node node-input" data-edit="card">
+    <span class="title">量化嵌入输入</span>
+    <span class="sub">嵌入特征 <span class="mb">X</span><sub>q</sub></span>
+  </div>
+
+  <!-- ==================== Left Zone: Self-Attention ==================== -->
+  <!-- L1: Top Symmetric Activation Quant -->
+  <div class="node node-sym" data-edit="card" style="left:216px; top:124px; width:204px; height:82px;">
+    <span class="l1">学习型对称</span>
+    <span class="l2">激活量化</span>
+    <span class="l3">对称区间 [−<span class="m">α</span>, +<span class="m">α</span>]</span>
+  </div>
+
+  <!-- L2-Q: Weight Matrix Grid Card Q -->
+  <div class="node node-mat" data-edit="card" style="left:64px; top:242px; width:134px; height:100px;">
+    <svg class="mat-grid" viewBox="0 0 134 100" preserveAspectRatio="none" aria-hidden="true">
+      <rect x="0" y="0" width="134" height="100" fill="var(--canvas-bg, #FFFFFF)"/>
+      <rect x="0" y="0" width="22" height="20" fill="var(--c2-soft, #EEF3FA)"/>
+      <rect x="44" y="0" width="23" height="20" fill="var(--c3-tint, #F7E5B7)"/>
+      <rect x="89" y="0" width="22" height="20" fill="var(--c2-tint, #D3E0F2)"/>
+      <rect x="111" y="0" width="23" height="20" fill="var(--c3-soft, #FCF6E6)"/>
+      <rect x="0" y="20" width="22" height="20" fill="var(--c3-tint, #F7E5B7)"/>
+      <rect x="111" y="20" width="23" height="20" fill="var(--c2-tint, #D3E0F2)"/>
+      <rect x="0" y="40" width="22" height="20" fill="var(--c2-tint, #D3E0F2)"/>
+      <rect x="22" y="40" width="22" height="20" fill="var(--c2-soft, #EEF3FA)"/>
+      <rect x="111" y="40" width="23" height="20" fill="var(--c3-soft, #FCF6E6)"/>
+      <rect x="0" y="60" width="22" height="20" fill="var(--c2-soft, #EEF3FA)"/>
+      <rect x="111" y="60" width="23" height="20" fill="var(--c3-tint, #F7E5B7)"/>
+      <rect x="22" y="80" width="22" height="20" fill="var(--c3-tint, #F7E5B7)"/>
+      <rect x="44" y="80" width="23" height="20" fill="var(--c2-soft, #EEF3FA)"/>
+      <rect x="67" y="80" width="22" height="20" fill="var(--c3-soft, #FCF6E6)"/>
+      <rect x="89" y="80" width="22" height="20" fill="var(--c2-tint, #D3E0F2)"/>
+    </svg>
+    <div class="mat-text">
+      <span class="ml1">统计型量化</span>
+      <span class="ml2">权重矩阵 <span class="mb">Q</span></span>
+      <span class="ml3"><span class="m">d</span> × <span class="m">d</span><sub>k</sub></span>
+    </div>
+  </div>
+
+  <!-- L2-K: Weight Matrix Grid Card K -->
+  <div class="node node-mat" data-edit="card" style="left:251px; top:242px; width:134px; height:100px;">
+    <svg class="mat-grid" viewBox="0 0 134 100" preserveAspectRatio="none" aria-hidden="true">
+      <rect x="0" y="0" width="134" height="100" fill="var(--canvas-bg, #FFFFFF)"/>
+      <rect x="0" y="0" width="22" height="20" fill="var(--c2-tint, #D3E0F2)"/>
+      <rect x="22" y="0" width="22" height="20" fill="var(--c3-soft, #FCF6E6)"/>
+      <rect x="89" y="0" width="22" height="20" fill="var(--c3-tint, #F7E5B7)"/>
+      <rect x="111" y="0" width="23" height="20" fill="var(--c2-soft, #EEF3FA)"/>
+      <rect x="0" y="20" width="22" height="20" fill="var(--c3-soft, #FCF6E6)"/>
+      <rect x="111" y="20" width="23" height="20" fill="var(--c3-tint, #F7E5B7)"/>
+      <rect x="0" y="40" width="22" height="20" fill="var(--c2-tint, #D3E0F2)"/>
+      <rect x="111" y="40" width="23" height="20" fill="var(--c2-tint, #D3E0F2)"/>
+      <rect x="0" y="60" width="22" height="20" fill="var(--c3-tint, #F7E5B7)"/>
+      <rect x="111" y="60" width="23" height="20" fill="var(--c2-soft, #EEF3FA)"/>
+      <rect x="0" y="80" width="22" height="20" fill="var(--c2-soft, #EEF3FA)"/>
+      <rect x="44" y="80" width="23" height="20" fill="var(--c2-tint, #D3E0F2)"/>
+      <rect x="67" y="80" width="22" height="20" fill="var(--c3-tint, #F7E5B7)"/>
+      <rect x="111" y="80" width="23" height="20" fill="var(--c2-tint, #D3E0F2)"/>
+    </svg>
+    <div class="mat-text">
+      <span class="ml1">统计型量化</span>
+      <span class="ml2">权重矩阵 <span class="mb">K</span></span>
+      <span class="ml3"><span class="m">d</span> × <span class="m">d</span><sub>k</sub></span>
+    </div>
+  </div>
+
+  <!-- L2-V: Weight Matrix Grid Card V -->
+  <div class="node node-mat" data-edit="card" style="left:440px; top:242px; width:134px; height:100px;">
+    <svg class="mat-grid" viewBox="0 0 134 100" preserveAspectRatio="none" aria-hidden="true">
+      <rect x="0" y="0" width="134" height="100" fill="var(--canvas-bg, #FFFFFF)"/>
+      <rect x="22" y="0" width="22" height="20" fill="var(--c2-tint, #D3E0F2)"/>
+      <rect x="67" y="0" width="22" height="20" fill="var(--c3-tint, #F7E5B7)"/>
+      <rect x="111" y="0" width="23" height="20" fill="var(--c2-tint, #D3E0F2)"/>
+      <rect x="0" y="20" width="22" height="20" fill="var(--c2-soft, #EEF3FA)"/>
+      <rect x="111" y="20" width="23" height="20" fill="var(--c3-tint, #F7E5B7)"/>
+      <rect x="0" y="40" width="22" height="20" fill="var(--c3-tint, #F7E5B7)"/>
+      <rect x="111" y="40" width="23" height="20" fill="var(--c2-tint, #D3E0F2)"/>
+      <rect x="0" y="60" width="22" height="20" fill="var(--c2-tint, #D3E0F2)"/>
+      <rect x="89" y="60" width="22" height="20" fill="var(--c2-soft, #EEF3FA)"/>
+      <rect x="111" y="60" width="23" height="20" fill="var(--c3-soft, #FCF6E6)"/>
+      <rect x="0" y="80" width="22" height="20" fill="var(--c3-soft, #FCF6E6)"/>
+      <rect x="44" y="80" width="23" height="20" fill="var(--c3-tint, #F7E5B7)"/>
+      <rect x="67" y="80" width="22" height="20" fill="var(--c2-tint, #D3E0F2)"/>
+      <rect x="111" y="80" width="23" height="20" fill="var(--c2-soft, #EEF3FA)"/>
+    </svg>
+    <div class="mat-text">
+      <span class="ml1">统计型量化</span>
+      <span class="ml2">权重矩阵 <span class="mb">V</span></span>
+      <span class="ml3"><span class="m">d</span> × <span class="m">d</span><sub>v</sub></span>
+    </div>
+  </div>
+
+  <!-- L3: Three Parallel Symmetric Activation Quant Boxes -->
+  <div class="node node-sym" data-edit="card" style="left:45px; top:374px; width:172px; height:82px;">
+    <span class="l1">学习型对称</span>
+    <span class="l2">激活量化</span>
+    <span class="l3">查询特征 <span class="mb">Q</span><sub>q</sub></span>
+  </div>
+  <div class="node node-sym" data-edit="card" style="left:232px; top:374px; width:172px; height:82px;">
+    <span class="l1">学习型对称</span>
+    <span class="l2">激活量化</span>
+    <span class="l3">键特征 <span class="mb">K</span><sub>q</sub></span>
+  </div>
+  <div class="node node-sym" data-edit="card" style="left:421px; top:374px; width:172px; height:82px;">
+    <span class="l1">学习型对称</span>
+    <span class="l2">激活量化</span>
+    <span class="l3">值特征 <span class="mb">V</span><sub>q</sub></span>
+  </div>
+
+  <!-- Softmax annotation next to arrow below first multiply node -->
+  <div class="op-label" data-edit="text" style="left:244px; top:506px;">Softmax</div>
+
+  <!-- L4: Asymmetric Activation Quant Box {0, 1, ...} -->
+  <div class="node node-asym" data-edit="card" style="left:63px; top:530px; width:324px; height:60px;">
+    <span class="l1">学习型非对称激活量化</span>
+    <span class="l2">非负离散域 {0, 1, …, 2<sup><span class="m">b</span></sup>−1}</span>
+  </div>
+
+  <!-- L5: Bottom Symmetric Activation Quant Box -->
+  <div class="node node-sym" data-edit="card" style="left:276px; top:662px; width:180px; height:82px;">
+    <span class="l1">学习型对称</span>
+    <span class="l2">激活量化</span>
+    <span class="l3">上下文聚合输出</span>
+  </div>
+
+  <!-- L6: Output FC Weight Matrix Grid Card -->
+  <div class="node node-mat" data-edit="card" style="left:492px; top:652px; width:122px; height:102px;">
+    <svg class="mat-grid" viewBox="0 0 122 102" preserveAspectRatio="none" aria-hidden="true">
+      <rect x="0" y="0" width="122" height="102" fill="var(--canvas-bg, #FFFFFF)"/>
+      <rect x="0" y="0" width="24" height="20" fill="var(--c2-tint, #D3E0F2)"/>
+      <rect x="49" y="0" width="24" height="20" fill="var(--c3-tint, #F7E5B7)"/>
+      <rect x="98" y="0" width="24" height="20" fill="var(--c2-soft, #EEF3FA)"/>
+      <rect x="0" y="20" width="24" height="21" fill="var(--c3-tint, #F7E5B7)"/>
+      <rect x="98" y="20" width="24" height="21" fill="var(--c2-tint, #D3E0F2)"/>
+      <rect x="0" y="41" width="24" height="20" fill="var(--c2-soft, #EEF3FA)"/>
+      <rect x="98" y="41" width="24" height="20" fill="var(--c3-tint, #F7E5B7)"/>
+      <rect x="0" y="61" width="24" height="21" fill="var(--c2-tint, #D3E0F2)"/>
+      <rect x="98" y="61" width="24" height="21" fill="var(--c3-soft, #FCF6E6)"/>
+      <rect x="24" y="82" width="25" height="20" fill="var(--c3-tint, #F7E5B7)"/>
+      <rect x="73" y="82" width="25" height="20" fill="var(--c2-tint, #D3E0F2)"/>
+    </svg>
+    <div class="mat-text">
+      <span class="ml1">统计型量化</span>
+      <span class="ml2">权重矩阵</span>
+      <span class="ml2-lg"><span class="mb">FC</span></span>
+    </div>
+  </div>
+
+  <!-- Left Zone Title -->
+  <div class="zone-title" data-edit="text" style="left:62px; top:734px;">自注意力模块</div>
+
+  <!-- ==================== Right Zone: Feed-Forward Network ==================== -->
+  <!-- R1: Top Symmetric Activation Quant -->
+  <div class="node node-sym" data-edit="card" style="left:782px; top:100px; width:204px; height:84px;">
+    <span class="l1">学习型对称</span>
+    <span class="l2">激活量化</span>
+    <span class="l3">前馈输入特征</span>
+  </div>
+
+  <!-- R2: Wide FC1 Weight Matrix Grid Card -->
+  <div class="node node-mat" data-edit="card" style="left:744px; top:210px; width:280px; height:116px;">
+    <svg class="mat-grid" viewBox="0 0 280 116" preserveAspectRatio="none" aria-hidden="true">
+      <rect x="0" y="0" width="280" height="116" fill="var(--canvas-bg, #FFFFFF)"/>
+      <rect x="0" y="0" width="28" height="23" fill="var(--c2-tint, #D3E0F2)"/>
+      <rect x="56" y="0" width="28" height="23" fill="var(--c3-soft, #FCF6E6)"/>
+      <rect x="112" y="0" width="28" height="23" fill="var(--c2-soft, #EEF3FA)"/>
+      <rect x="168" y="0" width="28" height="23" fill="var(--c3-tint, #F7E5B7)"/>
+      <rect x="252" y="0" width="28" height="23" fill="var(--c2-tint, #D3E0F2)"/>
+
+      <rect x="0" y="23" width="28" height="23" fill="var(--c3-tint, #F7E5B7)"/>
+      <rect x="28" y="23" width="28" height="23" fill="var(--c2-soft, #EEF3FA)"/>
+      <rect x="224" y="23" width="28" height="23" fill="var(--c3-tint, #F7E5B7)"/>
+      <rect x="252" y="23" width="28" height="23" fill="var(--c2-soft, #EEF3FA)"/>
+
+      <rect x="0" y="46" width="28" height="24" fill="var(--c2-soft, #EEF3FA)"/>
+      <rect x="252" y="46" width="28" height="24" fill="var(--c3-tint, #F7E5B7)"/>
+
+      <rect x="0" y="70" width="28" height="23" fill="var(--c2-tint, #D3E0F2)"/>
+      <rect x="28" y="70" width="28" height="23" fill="var(--c3-tint, #F7E5B7)"/>
+      <rect x="224" y="70" width="28" height="23" fill="var(--c2-tint, #D3E0F2)"/>
+      <rect x="252" y="70" width="28" height="23" fill="var(--c3-soft, #FCF6E6)"/>
+
+      <rect x="0" y="93" width="28" height="23" fill="var(--c3-soft, #FCF6E6)"/>
+      <rect x="84" y="93" width="28" height="23" fill="var(--c2-tint, #D3E0F2)"/>
+      <rect x="140" y="93" width="28" height="23" fill="var(--c3-tint, #F7E5B7)"/>
+      <rect x="196" y="93" width="28" height="23" fill="var(--c2-soft, #EEF3FA)"/>
+      <rect x="252" y="93" width="28" height="23" fill="var(--c2-tint, #D3E0F2)"/>
+    </svg>
+    <div class="mat-text">
+      <span class="ml1">统计型权重</span>
+      <span class="ml2-lg">量化全连接 <span class="mb">FC</span><sub>1</sub></span>
+      <span class="ml3">升维映射 <span class="m">d</span> → <span class="m">d</span><sub>ff</sub></span>
+    </div>
+  </div>
+
+  <!-- ReLU annotation -->
+  <div class="op-label" data-edit="text" style="left:896px; top:336px;">ReLU</div>
+
+  <!-- R3: Wide Asymmetric Activation Quant Box {0, 1, ...} -->
+  <div class="node node-asym" data-edit="card" style="left:719px; top:366px; width:330px; height:64px;">
+    <span class="l1">学习型非对称激活量化</span>
+    <span class="l2">非负离散域 {0, 1, …, 2<sup><span class="m">b</span></sup>−1}</span>
+  </div>
+
+  <!-- R4: Tall FC2 Weight Matrix Grid Card -->
+  <div class="node node-mat" data-edit="card" style="left:807px; top:456px; width:154px; height:196px;">
+    <svg class="mat-grid" viewBox="0 0 154 196" preserveAspectRatio="none" aria-hidden="true">
+      <rect x="0" y="0" width="154" height="196" fill="var(--canvas-bg, #FFFFFF)"/>
+      <rect x="0" y="0" width="24" height="28" fill="var(--c2-tint, #D3E0F2)"/>
+      <rect x="24" y="0" width="24" height="28" fill="var(--c3-soft, #FCF6E6)"/>
+      <rect x="106" y="0" width="24" height="28" fill="var(--c2-soft, #EEF3FA)"/>
+      <rect x="130" y="0" width="24" height="28" fill="var(--c3-tint, #F7E5B7)"/>
+
+      <rect x="0" y="28" width="24" height="28" fill="var(--c3-tint, #F7E5B7)"/>
+      <rect x="58" y="28" width="26" height="28" fill="var(--c2-soft, #EEF3FA)"/>
+      <rect x="130" y="28" width="24" height="28" fill="var(--c2-tint, #D3E0F2)"/>
+
+      <rect x="0" y="56" width="24" height="28" fill="var(--c2-soft, #EEF3FA)"/>
+      <rect x="130" y="56" width="24" height="28" fill="var(--c3-tint, #F7E5B7)"/>
+
+      <rect x="0" y="84" width="24" height="28" fill="var(--c2-tint, #D3E0F2)"/>
+      <rect x="130" y="84" width="24" height="28" fill="var(--c2-soft, #EEF3FA)"/>
+
+      <rect x="0" y="112" width="24" height="28" fill="var(--c3-soft, #FCF6E6)"/>
+      <rect x="130" y="112" width="24" height="28" fill="var(--c3-tint, #F7E5B7)"/>
+
+      <rect x="0" y="140" width="24" height="28" fill="var(--c3-tint, #F7E5B7)"/>
+      <rect x="58" y="140" width="26" height="28" fill="var(--c3-soft, #FCF6E6)"/>
+      <rect x="84" y="140" width="22" height="28" fill="var(--c2-soft, #EEF3FA)"/>
+      <rect x="130" y="140" width="24" height="28" fill="var(--c2-tint, #D3E0F2)"/>
+
+      <rect x="0" y="168" width="24" height="28" fill="var(--c2-tint, #D3E0F2)"/>
+      <rect x="58" y="168" width="26" height="28" fill="var(--c2-tint, #D3E0F2)"/>
+      <rect x="130" y="168" width="24" height="28" fill="var(--c3-tint, #F7E5B7)"/>
+    </svg>
+    <div class="mat-text">
+      <span class="ml1">统计型权重</span>
+      <span class="ml2">量化矩阵</span>
+      <span class="ml2-lg"><span class="mb">FC</span><sub>2</sub></span>
+      <span class="ml3">降维映射 <span class="m">d</span><sub>ff</sub> → <span class="m">d</span></span>
+    </div>
+  </div>
+
+  <!-- Right Zone Title -->
+  <div class="zone-title" data-edit="text" style="left:704px; width:360px; top:668px; text-align:center;">前馈网络模块</div>
+
+  <!-- Bottom Output Label -->
+  <div class="output-title" data-edit="text">模块输出特征</div>
+
+</div>
+</body>
+</html>

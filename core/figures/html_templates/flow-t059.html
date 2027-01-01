@@ -1,0 +1,615 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>五环交错多任务协同建模全景图</title>
+<style>
+:root {
+    --canvas-bg: #f7f7f7;
+    --ink-primary: #1a1a1a;
+    --ink-secondary: #333333;
+    --ink-muted: #666666;
+    --grid-line: #e2e2e2;
+
+    /* Ring 1 (Top-Left, Blue) */
+    --c1: #0093dd;
+    --c1-mid: #74b7e5;
+    --c1-tint: #a5ceee;
+    --c1-soft: #d5effa;
+    --c1-ink: #1b6296;
+
+    /* Ring 2 (Bottom-Left, Orange) */
+    --c2: #e67816;
+    --c2-mid: #ea781c;
+    --c2-tint: #fccf8e;
+    --c2-soft: #ff9c63;
+    --c2-ink: #1a1a1a;
+
+    /* Ring 3 (Bottom-Right, Green) */
+    --c3: #018d36;
+    --c3-mid: #408955;
+    --c3-lime: color-mix(in srgb, var(--c3) 56%, #ffffff);
+    --c3-tint: #d5e6c6;
+    --c3-soft: #e2f2e8;
+    --c3-ink: #1f5c35;
+
+    /* Ring 4 (Top-Right, Red) */
+    --c4: #da251c;
+    --c4-mid: #f49596;
+    --c4-tint: #fae6ea;
+    --c4-soft: #f9eded;
+    --c4-ink: #c67c8a;
+
+    /* Ring 5 (Top-Middle, Black/Charcoal) */
+    --c5: #1f1a17;
+    --c5-mid: #686868;
+    --c5-tint: #888888;
+    --c5-soft: #e9e9e9;
+    --c5-ink: #1a1a1a;
+
+    /* Bottom Problem 3 Bar (Deep Brown) */
+    --c6: #5e3b27;
+    --c6-tint: #8b3a15;
+    --c6-soft: #f7f7f7;
+    --c6-ink: #8b3a15;
+  }
+
+  * {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+  }
+
+  html, body {
+    margin: 0;
+    padding: 0;
+    background: var(--canvas-bg);
+    font-family: "Times New Roman", "Noto Serif SC", "Source Han Serif SC", "STSong", "SimSun", Georgia, serif;
+    -webkit-font-smoothing: antialiased;
+    color: var(--ink-primary);
+  }
+
+  .fig {
+    width: 800px;
+    height: 450px;
+    position: relative;
+    overflow: hidden;
+    background: var(--canvas-bg);
+    background-image:
+      repeating-linear-gradient(
+        -45deg,
+        rgba(0, 0, 0, 0.012) 0px,
+        rgba(0, 0, 0, 0.012) 2px,
+        transparent 2px,
+        transparent 6px
+      );
+  }
+
+  /* ==================== LAYERS ==================== */
+  .rings-svg,
+  .links-svg {
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 800px;
+    height: 364px;
+    pointer-events: none;
+  }
+  .rings-svg { z-index: 1; }
+  .links-svg { z-index: 12; }
+
+  /* ==================== COMMON NODE STYLES ==================== */
+  .nd {
+    position: absolute;
+    z-index: 8;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    border-radius: 0px;
+    line-height: 1.15;
+    font-size: 12.1px;
+    font-weight: 700;
+    font-style: italic;
+    padding: 1px 2px;
+    white-space: nowrap;
+  }
+
+  .nd-txt {
+    position: absolute;
+    z-index: 9;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    line-height: 1.15;
+    font-size: 12.1px;
+    font-weight: 700;
+    font-style: italic;
+    color: var(--ink-primary);
+    white-space: nowrap;
+  }
+
+  /* Semi-transparent sharp rectangular ring titles */
+  .ring-head {
+    position: absolute;
+    z-index: 10;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    border-radius: 0px;
+    line-height: 1.2;
+    font-style: normal;
+    font-weight: 500;
+    font-size: 12.5px;
+    letter-spacing: 0.3px;
+  }
+
+  /* ---- Ring 1: Blue ---- */
+  .rh-c1 {
+    background: var(--c1-soft);
+    color: var(--c1-ink);
+    opacity: 0.92;
+  }
+  .c1-mid {
+    background: var(--c1-mid);
+    color: #ffffff;
+  }
+  .c1-mid-dark {
+    background: var(--c1-mid);
+    color: var(--ink-primary);
+  }
+  .c1-light {
+    background: var(--c1-tint);
+    color: var(--ink-primary);
+  }
+  .c1-light-box {
+    background: var(--c1-tint);
+    color: var(--ink-primary);
+    border: 1.2px solid var(--c1-ink);
+  }
+  .c1-deep {
+    background: var(--c1-ink);
+    color: #ffffff;
+  }
+  .c1-muted {
+    background: color-mix(in srgb, var(--c1) 28%, #ffffff);
+    color: var(--ink-primary);
+  }
+
+  /* ---- Ring 5: Black/Charcoal ---- */
+  .rh-c5 {
+    background: var(--c5-mid);
+    color: var(--ink-primary);
+    opacity: 0.92;
+  }
+  .c5-ind-frame {
+    position: absolute;
+    z-index: 8;
+    background: #0c0c0c;
+    padding: 4px 4px;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    gap: 4px;
+  }
+  .c5-ind-bar {
+    flex: 1 1 auto;
+    background: var(--c5-tint);
+    color: #ffffff;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 12.2px;
+    font-weight: 600;
+    font-style: italic;
+    letter-spacing: 0.4px;
+    line-height: 1;
+    white-space: nowrap;
+  }
+  .c5-out {
+    background: var(--c5-tint);
+    color: #ffffff;
+    font-weight: 600;
+  }
+
+  /* ---- Ring 4: Red/Rose ---- */
+  .rh-c4 {
+    background: var(--c4-tint);
+    color: var(--c4-ink);
+    opacity: 0.92;
+  }
+  .c4-rose {
+    background: var(--c4-mid);
+    color: var(--ink-primary);
+  }
+  .c4-rose-w {
+    background: var(--c4-mid);
+    color: #ffffff;
+  }
+  .c4-pale {
+    background: var(--c4-soft);
+    color: var(--ink-primary);
+    align-items: flex-start;
+    text-align: left;
+    padding: 2px 5px;
+    line-height: 1.15;
+  }
+  .c4-pale-c {
+    background: var(--c4-soft);
+    color: var(--ink-primary);
+    align-items: center;
+    text-align: center;
+    padding: 2px 4px;
+  }
+  .c4-impact {
+    background: color-mix(in srgb, var(--c4) 16%, #ffffff);
+    color: var(--ink-primary);
+  }
+
+  /* ---- Ring 2: Orange ---- */
+  .rh-c2 {
+    background: var(--c2-tint);
+    color: var(--c2-ink);
+    opacity: 0.88;
+  }
+  .c2-solid {
+    background: var(--c2-mid);
+    color: #ffffff;
+    font-weight: 600;
+  }
+  .c2-stack {
+    position: absolute;
+    z-index: 8;
+    background: var(--c2-mid);
+    padding: 3px 3px;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    gap: 3px;
+  }
+  .c2-srow {
+    flex: 1 1 auto;
+    background: var(--c2-soft);
+    color: var(--ink-primary);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    font-size: 12.2px;
+    font-weight: 700;
+    font-style: italic;
+    line-height: 1.1;
+    padding: 0 2px;
+    white-space: nowrap;
+  }
+
+  /* ---- Ring 3: Green ---- */
+  .rh-c3 {
+    background: var(--c3-tint);
+    color: var(--c3-ink);
+    opacity: 0.90;
+  }
+  .c3-dark {
+    background: var(--c3-mid);
+    color: #ffffff;
+    font-weight: 600;
+  }
+  .c3-ex {
+    background: var(--c3-soft);
+    color: var(--ink-primary);
+    align-items: flex-start;
+    text-align: left;
+    padding: 1px 4px;
+    font-size: 12.2px;
+    font-weight: 700;
+    font-style: italic;
+    line-height: 1.1;
+  }
+  .c3-vars {
+    position: absolute;
+    z-index: 8;
+    background: var(--c3-mid);
+    padding: 2.5px;
+    display: flex;
+    flex-direction: column;
+  }
+  .c3-vars-in {
+    flex: 1 1 auto;
+    background: var(--c3-lime);
+    color: #ffffff;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: space-evenly;
+    text-align: center;
+    font-size: 12.2px;
+    font-weight: 700;
+    font-style: italic;
+    line-height: 1.15;
+    padding: 1px 2px;
+    white-space: nowrap;
+  }
+  .c3-lime {
+    background: var(--c3-lime);
+    color: #ffffff;
+    font-weight: 700;
+  }
+
+  /* ==================== BOTTOM PROBLEM 3 BAR & INSIGHT LINE ==================== */
+  .p3-bar {
+    position: absolute;
+    left: 0;
+    top: 364px;
+    width: 800px;
+    height: 27px;
+    background: var(--c6);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    z-index: 15;
+  }
+  .p3-bar-title {
+    font-family: "Times New Roman", "Noto Serif SC", "Source Han Serif SC", "STSong", "SimSun", Georgia, serif;
+    font-size: 14.5px;
+    font-weight: 500;
+    color: #f3ece6;
+    letter-spacing: 0.8px;
+    line-height: 1;
+  }
+
+  .p3-insight-row {
+    position: absolute;
+    left: 0;
+    top: 391px;
+    width: 800px;
+    height: 59px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 0 24px 8px 24px;
+    z-index: 15;
+  }
+  .p3-insight {
+    font-family: "Times New Roman", "Noto Serif SC", "Source Han Serif SC", "STSong", "SimSun", Georgia, serif;
+    font-size: 16.5px;
+    font-weight: 600;
+    color: var(--c6-ink);
+    letter-spacing: 0.6px;
+    text-align: center;
+    line-height: 1.25;
+  }
+
+  svg { display: block; }
+</style>
+</head>
+<body>
+<div class="fig">
+
+  <!-- ==================== LAYER 1: 5 INTERLOCKING ELLIPTICAL OLYMPIC RINGS ==================== -->
+  <svg class="rings-svg" viewBox="0 0 800 364" xmlns="http://www.w3.org/2000/svg">
+    <!-- Top row rings -->
+    <ellipse cx="160" cy="107" rx="108" ry="98.5" fill="none" stroke="var(--c1)" stroke-width="7.2"/>
+    <ellipse cx="396" cy="107" rx="108" ry="98.5" fill="none" stroke="var(--c5)" stroke-width="7.2"/>
+    <ellipse cx="645" cy="107" rx="108" ry="98.5" fill="none" stroke="var(--c4)" stroke-width="7.2"/>
+
+    <!-- Bottom row rings -->
+    <ellipse cx="274" cy="253" rx="108" ry="98.5" fill="none" stroke="var(--c2)" stroke-width="7.2"/>
+    <ellipse cx="525" cy="253" rx="108" ry="98.5" fill="none" stroke="var(--c3)" stroke-width="7.2"/>
+
+    <!-- Authentic Olympic ring weave overpasses -->
+    <path d="M 164 205.4 A 108 98.5 0 0 0 205 196.4" fill="none" stroke="var(--c1)" stroke-width="7.2" stroke-linecap="butt"/>
+    <path d="M 332 186.1 A 108 98.5 0 0 0 385 204.9" fill="none" stroke="var(--c5)" stroke-width="7.2" stroke-linecap="butt"/>
+    <path d="M 408 204.8 A 108 98.5 0 0 0 460 186.1" fill="none" stroke="var(--c5)" stroke-width="7.2" stroke-linecap="butt"/>
+    <path d="M 559 166.1 A 108 98.5 0 0 0 607 199.1" fill="none" stroke="var(--c4)" stroke-width="7.2" stroke-linecap="butt"/>
+  </svg>
+
+  <!-- ==================== LAYER 2: CRISP BLACK CONNECTORS & DASHED BRACES ==================== -->
+  <svg class="links-svg" viewBox="0 0 800 364" xmlns="http://www.w3.org/2000/svg">
+    <defs>
+      <marker id="arr-k" markerWidth="6" markerHeight="6" refX="5" refY="3" orient="auto">
+        <path d="M0.5 0.6 L5.5 3 L0.5 5.4 Z" fill="var(--ink-primary)"/>
+      </marker>
+      <marker id="arr-ks" markerWidth="6" markerHeight="6" refX="1" refY="3" orient="auto">
+        <path d="M5.5 0.6 L0.5 3 L5.5 5.4 Z" fill="var(--ink-primary)"/>
+      </marker>
+      <marker id="arr-b" markerWidth="6" markerHeight="6" refX="5" refY="3" orient="auto">
+        <path d="M0.5 0.6 L5.5 3 L0.5 5.4 Z" fill="var(--c1-ink)"/>
+      </marker>
+    </defs>
+
+    <!-- ===== RING 1 (BLUE · 问题一 任务 1.1) ===== -->
+    <!-- 相关性分析 -> MLR -->
+    <line x1="103" y1="73" x2="112" y2="73" stroke="var(--ink-primary)" stroke-width="1.05" marker-end="url(#arr-k)"/>
+    <!-- MLR <-> FNN -->
+    <line x1="133" y1="86" x2="133" y2="96" stroke="var(--ink-primary)" stroke-width="1.05" marker-start="url(#arr-ks)" marker-end="url(#arr-k)"/>
+    <!-- FNN -> 输入层 -->
+    <line x1="133" y1="120" x2="133" y2="128" stroke="var(--ink-primary)" stroke-width="1.05" marker-end="url(#arr-k)"/>
+    <!-- 输入层 <- 双隐层 -> 输出层 -->
+    <line x1="112" y1="138" x2="103" y2="144" stroke="var(--c1-ink)" stroke-width="1.1" stroke-dasharray="3 2" marker-end="url(#arr-b)"/>
+    <line x1="103" y1="158" x2="112" y2="164" stroke="var(--c1-ink)" stroke-width="1.1" stroke-dasharray="3 2" marker-end="url(#arr-b)"/>
+    <!-- MLR right dashed bracket to feature cluster -->
+    <path d="M 161 59 L 157 59 L 157 88 L 161 88" fill="none" stroke="var(--c1-ink)" stroke-width="1.1" stroke-dasharray="3 2"/>
+    <!-- Feature cluster -> 产出发生率 -->
+    <line x1="215" y1="99" x2="215" y2="109" stroke="var(--ink-primary)" stroke-width="1.05" marker-end="url(#arr-k)"/>
+    <!-- 产出发生率 -> 产出预测 -->
+    <line x1="221" y1="131" x2="221" y2="152" stroke="var(--ink-primary)" stroke-width="1.05" marker-end="url(#arr-k)"/>
+    <!-- 输出层 -> 产出预测 -->
+    <line x1="173" y1="164" x2="188" y2="164" stroke="var(--ink-primary)" stroke-width="1.05" marker-end="url(#arr-k)"/>
+
+    <!-- ===== RING 5 (BLACK · 问题一 任务 1.3) ===== -->
+    <!-- 识别指标 -> 指标权重 -->
+    <line x1="358" y1="68" x2="375" y2="68" stroke="var(--ink-primary)" stroke-width="1.05" marker-end="url(#arr-k)"/>
+    <!-- 指标权重 -> 重要性评分 -->
+    <line x1="399" y1="83" x2="399" y2="103" stroke="var(--ink-primary)" stroke-width="1.05" marker-end="url(#arr-k)"/>
+    <!-- 重要性评分 -> 优先级分级 -->
+    <line x1="428" y1="112" x2="443" y2="96" stroke="var(--ink-primary)" stroke-width="1.05" marker-end="url(#arr-k)"/>
+    <!-- 重要性评分 -> 影响度评估 -->
+    <line x1="428" y1="125" x2="443" y2="141" stroke="var(--ink-primary)" stroke-width="1.05" marker-end="url(#arr-k)"/>
+
+    <!-- ===== RING 4 (RED · 问题二 任务 2.2) ===== -->
+    <!-- 筛选对象 -> 重点投向 -->
+    <line x1="598" y1="71" x2="609" y2="71" stroke="var(--ink-primary)" stroke-width="1.05" marker-end="url(#arr-k)"/>
+    <!-- 重点投向 -> 预期效能 -->
+    <line x1="683" y1="71" x2="692" y2="71" stroke="var(--ink-primary)" stroke-width="1.05" marker-end="url(#arr-k)"/>
+
+    <!-- ===== RING 2 (ORANGE · 问题一 任务 1.2) ===== -->
+    <!-- Right dashed bracket uniting RF + LR -> 首次突破对象概率预测 -->
+    <path d="M 267 209 L 271 209 L 271 239 L 267 239" fill="none" stroke="var(--ink-primary)" stroke-width="1.15" stroke-dasharray="3.5 2"/>
+    <line x1="271" y1="224" x2="285" y2="224" stroke="var(--ink-primary)" stroke-width="1.05" marker-end="url(#arr-k)"/>
+    <!-- 概率估计 < V-split to 蒙特卡洛模拟 & 泊松二项分布 -->
+    <path d="M 267 302 L 257 316 L 267 330" fill="none" stroke="var(--ink-primary)" stroke-width="1.25"/>
+
+    <!-- ===== RING 3 (GREEN · 问题二 任务 2.1) ===== -->
+    <!-- 文献参考 -> 典型案例 -->
+    <line x1="484" y1="205" x2="498" y2="215" stroke="var(--ink-primary)" stroke-width="1.05" marker-end="url(#arr-k)"/>
+    <!-- 指标突变 -> 典型案例 -->
+    <line x1="484" y1="230" x2="498" y2="222" stroke="var(--ink-primary)" stroke-width="1.05" marker-end="url(#arr-k)"/>
+    <!-- 典型案例 right vertical dashed divider line to 3 cases -->
+    <line x1="540" y1="199" x2="540" y2="246" stroke="var(--ink-primary)" stroke-width="1.15" stroke-dasharray="3.5 2.5"/>
+    <!-- 变量箱 right dashed bracket -> 目标产出 Y -->
+    <path d="M 498 250 L 501 250 L 501 285 L 498 285" fill="none" stroke="var(--ink-primary)" stroke-width="1.15" stroke-dasharray="3 2"/>
+    <line x1="501" y1="268" x2="508" y2="268" stroke="var(--ink-primary)" stroke-width="1.05" marker-end="url(#arr-k)"/>
+    <!-- 断点回归模型 -> 回归系数估计 -->
+    <line x1="501" y1="306" x2="509" y2="306" stroke="var(--ink-primary)" stroke-width="1.05" marker-end="url(#arr-k)"/>
+    <!-- 回归系数估计 -> 贡献度量化 -->
+    <line x1="540" y1="319" x2="540" y2="327" stroke="var(--ink-primary)" stroke-width="1.05" marker-end="url(#arr-k)"/>
+  </svg>
+
+  <!-- ==================== RING 1 CONTENT (BLUE · 问题一 任务 1.1) ==================== -->
+  <div class="ring-head rh-c1" style="left:116px; top:14px; width:88px; height:33px;" data-edit="1">
+    <span>问题一</span>
+    <span>任务 1.1</span>
+  </div>
+
+  <div class="nd-txt" style="left:60px; top:59px; width:42px; height:28px;" data-edit="1">相关性<br>分析</div>
+  <div class="nd c1-mid" style="left:114px; top:58px; width:39px; height:27px;" data-edit="1">MLR<br>模型</div>
+  <div class="nd c1-mid" style="left:114px; top:98px; width:39px; height:22px;" data-edit="1">FNN</div>
+  <div class="nd c1-mid-dark" style="left:114px; top:130px; width:58px; height:17px;" data-edit="1">输入层</div>
+  <div class="nd-txt" style="left:62px; top:139px; width:40px; height:28px; color:var(--c1-ink);" data-edit="1">双隐<br>含层</div>
+  <div class="nd c1-mid-dark" style="left:114px; top:155px; width:58px; height:17px;" data-edit="1">输出层</div>
+
+  <!-- Right 2x2 feature cluster (kept cleanly inside Blue ring interior, x <= 253) -->
+  <div class="nd c1-light" style="left:163px; top:52px; width:52px; height:20px;" data-edit="1">竞争度</div>
+  <div class="nd c1-light-box" style="left:219px; top:52px; width:34px; height:20px;" data-edit="1">区位</div>
+  <div class="nd c1-light" style="left:163px; top:78px; width:52px; height:19px;" data-edit="1">人才池</div>
+  <div class="nd c1-light-box" style="left:219px; top:78px; width:34px; height:19px;" data-edit="1">动量</div>
+
+  <!-- Award winning rate & Medal counts & Predict interval -->
+  <div class="nd c1-light" style="left:184px; top:111px; width:64px; height:19px;" data-edit="1">产出发生率</div>
+  <div class="nd c1-muted" style="left:176px; top:134px; width:40px; height:17px;" data-edit="1">区间</div>
+  <div class="nd c1-deep" style="left:190px; top:154px; width:56px; height:19px;" data-edit="1">产出预测</div>
+  <div class="nd-txt" style="left:156px; top:176px; width:52px; height:16px; color:var(--c1-ink);" data-edit="1">预测区间</div>
+
+  <!-- ==================== RING 5 CONTENT (BLACK · 问题一 任务 1.3) ==================== -->
+  <div class="ring-head rh-c5" style="left:353px; top:14px; width:86px; height:34px;" data-edit="1">
+    <span>问题一</span>
+    <span>任务 1.3</span>
+  </div>
+
+  <div class="nd-txt" style="left:307px; top:53px; width:52px; height:28px;" data-edit="1">识别<br>核心指标</div>
+  <div class="nd-txt" style="left:375px; top:53px; width:50px; height:28px;" data-edit="1">指标<br>权重分配</div>
+
+  <div class="c5-ind-frame" style="left:315px; top:84px; width:46px; height:84px;">
+    <div class="c5-ind-bar" data-edit="1">NMD</div>
+    <div class="c5-ind-bar" data-edit="1">GCP</div>
+    <div class="c5-ind-bar" data-edit="1">LAS</div>
+    <div class="c5-ind-bar" data-edit="1">ASD</div>
+  </div>
+
+  <div class="nd-txt" style="left:368px; top:105px; width:62px; height:28px;" data-edit="1">计算综合<br>重要性分</div>
+
+  <div class="nd c5-out" style="left:431px; top:76px; width:63px; height:19px;" data-edit="1">优先级分级</div>
+  <div class="nd c5-out" style="left:427px; top:143px; width:63px; height:19px;" data-edit="1">影响度评估</div>
+
+  <!-- ==================== RING 4 CONTENT (RED · 问题二 任务 2.2) ==================== -->
+  <div class="ring-head rh-c4" style="left:602px; top:14px; width:86px; height:33px;" data-edit="1">
+    <span>问题二</span>
+    <span>任务 2.2</span>
+  </div>
+
+  <!-- Header row (shifted slightly left so 预期效能 clears the Red ring arc comfortably) -->
+  <div class="nd c4-rose" style="left:550px; top:56px; width:47px; height:29px;" data-edit="1">筛选<br>对象组</div>
+  <div class="nd c4-pale-c" style="left:610px; top:56px; width:72px; height:29px;" data-edit="1">识别重点<br>投向领域</div>
+  <div class="nd c4-impact" style="left:693px; top:61px; width:48px; height:20px;" data-edit="1">预期效能</div>
+
+  <!-- Row 1 -->
+  <div class="nd c4-rose-w" style="left:550px; top:92px; width:47px; height:20px;" data-edit="1">对象甲</div>
+  <div class="nd c4-pale" style="left:610px; top:88px; width:74px; height:29px;" data-edit="1">高潜优势域<br>协同拓展域</div>
+
+  <!-- Row 2 -->
+  <div class="nd c4-rose-w" style="left:550px; top:121px; width:47px; height:20px;" data-edit="1">对象乙</div>
+  <div class="nd c4-pale" style="left:610px; top:121px; width:74px; height:20px;" data-edit="1">核心主干域</div>
+
+  <!-- Row 3 -->
+  <div class="nd c4-rose-w" style="left:550px; top:147px; width:47px; height:20px;" data-edit="1">对象丙</div>
+  <div class="nd c4-pale" style="left:610px; top:145px; width:74px; height:42px;" data-edit="1">成长增量域<br>新兴突破域<br>特色细分域</div>
+
+  <!-- ==================== RING 2 CONTENT (ORANGE · 问题一 任务 1.2) ==================== -->
+  <div class="ring-head rh-c2" style="left:228px; top:163px; width:88px; height:33px;" data-edit="1">
+    <span>问题一</span>
+    <span>任务 1.2</span>
+  </div>
+
+  <div class="nd c2-solid" style="left:181px; top:200px; width:84px; height:19px;" data-edit="1">随机森林 RF</div>
+  <div class="nd c2-solid" style="left:181px; top:225px; width:84px; height:19px;" data-edit="1">逻辑回归 LR</div>
+
+  <div class="nd c2-solid" style="left:287px; top:205px; width:86px; height:36px; line-height:1.2;" data-edit="1">首次突破对象<br>概率预测模型</div>
+
+  <div class="c2-stack" style="left:178px; top:247px; width:90px; height:57px;">
+    <div class="c2-srow" data-edit="1">项目竞争强度</div>
+    <div class="c2-srow" data-edit="1">历史参与经验</div>
+    <div class="c2-srow" data-edit="1">覆盖项目数量</div>
+  </div>
+
+  <div class="nd c2-solid" style="left:194px; top:307px; width:62px; height:20px;" data-edit="1">概率估计</div>
+  <div class="nd c2-solid" style="left:269px; top:292px; width:92px; height:19px;" data-edit="1">蒙特卡洛模拟</div>
+  <div class="nd c2-solid" style="left:269px; top:314px; width:74px; height:28px; line-height:1.15;" data-edit="1">泊松二项<br>概率分布</div>
+
+  <!-- ==================== RING 3 CONTENT (GREEN · 问题二 任务 2.1) ==================== -->
+  <div class="ring-head rh-c3" style="left:476px; top:163px; width:84px; height:33px;" data-edit="1">
+    <span>问题二</span>
+    <span>任务 2.1</span>
+  </div>
+
+  <div class="nd c3-dark" style="left:431px; top:198px; width:52px; height:18px;" data-edit="1">文献参考</div>
+  <div class="nd c3-dark" style="left:431px; top:220px; width:52px; height:18px;" data-edit="1">指标突变</div>
+  <div class="nd c3-dark" style="left:499px; top:204px; width:39px; height:29px; line-height:1.15;" data-edit="1">典型<br>案例</div>
+
+  <!-- 3 typical case pale green rows -->
+  <div class="nd c3-ex" style="left:543px; top:197px; width:78px; height:17px;" data-edit="1">案例A·跃升</div>
+  <div class="nd c3-ex" style="left:543px; top:215px; width:78px; height:17px;" data-edit="1">案例B·重构</div>
+  <div class="nd c3-ex" style="left:543px; top:233px; width:78px; height:17px;" data-edit="1">案例C·突破</div>
+
+  <!-- Nested lime-in-dark-green variable box -->
+  <div class="c3-vars" style="left:423px; top:242px; width:74px; height:52px;">
+    <div class="c3-vars-in">
+      <span data-edit="1">时间变量 t</span>
+      <span data-edit="1">核心介入 D</span>
+      <span data-edit="1">交互项 D·t</span>
+    </div>
+  </div>
+
+  <div class="nd c3-lime" style="left:509px; top:259px; width:64px; height:18px;" data-edit="1">产出指标 Y</div>
+
+  <div class="nd c3-dark" style="left:433px; top:297px; width:67px; height:26px; line-height:1.15;" data-edit="1">断点回归<br>RDD 模型</div>
+  <div class="nd c3-dark" style="left:510px; top:294px; width:60px; height:25px; line-height:1.15;" data-edit="1">回归系数<br>显著估计</div>
+  <div class="nd c3-dark" style="left:510px; top:328px; width:60px; height:18px;" data-edit="1">贡献量化</div>
+
+  <!-- ==================== PROBLEM 3 FULL-WIDTH BROWN BAR & INSIGHT ==================== -->
+  <div class="p3-bar">
+    <div class="p3-bar-title" data-edit="1">问题三</div>
+  </div>
+
+  <div class="p3-insight-row">
+    <div class="p3-insight" data-edit="1">拓展洞察：核心节点辐射对邻近区域绩效产出率的溢出效应机制</div>
+  </div>
+
+</div>
+</body>
+</html>

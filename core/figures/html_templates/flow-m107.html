@@ -1,0 +1,513 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>flow-m107</title>
+<style>
+  :root {
+    --canvas-bg: #FFFFFF;
+    --ink-primary: #141414;
+    --ink-secondary: #2B2B2B;
+    --ink-muted: #595959;
+    --grid-line: #E6E6E6;
+
+    /* Primary structural royal blue (dashed frames) + steel blue (top headers) */
+    --c1: #0776C0;
+    --c1-soft: #EDF5FB;
+    --c1-tint: #9DB7D9;
+    --c1-ink: #141414;
+
+    /* Mint green (sub-header bars & conclusion block arrow) */
+    --c2: #76B383;
+    --c2-soft: #EEF8F0;
+    --c2-tint: #C4E9CB;
+    --c2-ink: #141414;
+
+    /* Warm butter yellow (all modeling & analysis node boxes) */
+    --c3: #C5BA6E;
+    --c3-soft: #F7F2CA;
+    --c3-tint: #EFE8A7;
+    --c3-ink: #141414;
+
+    /* Supporting palette slots for live recoloring compatibility */
+    --c4: #4E78A0;
+    --c4-soft: #EFF4F9;
+    --c4-tint: #9DB7D9;
+    --c4-ink: #141414;
+
+    --c5: #8A9BA8;
+    --c5-soft: #F4F6F8;
+    --c5-tint: #DCE3E9;
+    --c5-ink: #141414;
+
+    --c6: #5C8F6A;
+    --c6-soft: #F0F7F2;
+    --c6-tint: #C4E9CB;
+    --c6-ink: #141414;
+  }
+
+  * {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+  }
+
+  body {
+    background: #FFFFFF;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 100vh;
+    font-family: "Times New Roman", "Noto Serif SC", "Source Han Serif SC", "STSong", "SimSun", Georgia, serif;
+  }
+
+  .fig {
+    position: relative;
+    width: 840px;
+    height: 372px;
+    background: var(--canvas-bg);
+    overflow: hidden;
+    color: var(--ink-primary);
+  }
+
+  .svg-bg {
+    position: absolute;
+    left: 156px;
+    top: 14px;
+    width: 478px;
+    height: 353px;
+    pointer-events: none;
+    z-index: 0;
+  }
+
+  .svg-frames {
+    position: absolute;
+    inset: 0;
+    width: 840px;
+    height: 372px;
+    pointer-events: none;
+    z-index: 2;
+  }
+
+  .svg-arrows {
+    position: absolute;
+    inset: 0;
+    width: 840px;
+    height: 372px;
+    pointer-events: none;
+    z-index: 5;
+  }
+
+  /* Far-left unboxed italic serif label above the horizontal split line */
+  .left-input-label {
+    position: absolute;
+    left: 4px;
+    top: 158px;
+    width: 116px;
+    height: 44px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    font-size: 14.5px;
+    font-style: italic;
+    font-weight: 400;
+    line-height: 1.42;
+    color: var(--ink-primary);
+    z-index: 4;
+  }
+
+  /* Steel-blue column header bars (problem one .. problem four) */
+  .col-header {
+    position: absolute;
+    height: 18px;
+    border-radius: 3px;
+    background: var(--c1-tint);
+    border: 0.8px solid var(--ink-secondary);
+    color: var(--c1-ink);
+    font-size: 13px;
+    font-style: italic;
+    font-weight: 400;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    line-height: 1;
+    padding-bottom: 1px;
+    z-index: 4;
+  }
+
+  /* Mint-green sub-header bars INSIDE dashed blue boxes */
+  .sub-pill {
+    position: absolute;
+    height: 18px;
+    border-radius: 4px;
+    background: var(--c2-tint);
+    border: 0.8px solid var(--ink-secondary);
+    color: var(--c2-ink);
+    font-size: 13px;
+    font-style: italic;
+    font-weight: 400;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    line-height: 1;
+    padding-bottom: 1px;
+    white-space: nowrap;
+    z-index: 4;
+  }
+
+  /* Warm butter-yellow rounded academic nodes with crisp thin dark outlines */
+  .node {
+    position: absolute;
+    border-radius: 6px;
+    background: var(--c3-tint);
+    border: 0.8px solid var(--ink-secondary);
+    color: var(--c3-ink);
+    font-size: 13.5px;
+    font-style: italic;
+    font-weight: 400;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    line-height: 1.18;
+    padding: 0 3px;
+    z-index: 3;
+  }
+
+  .node.r-lg {
+    border-radius: 9px;
+  }
+
+  .node.r-sm {
+    border-radius: 5px;
+    font-size: 13px;
+    line-height: 1.05;
+    padding-bottom: 1px;
+  }
+
+  .node.compact {
+    border-radius: 9px;
+    font-size: 13px;
+    line-height: 1.12;
+    padding: 0 2px;
+  }
+
+  .node.tall {
+    border-radius: 7px;
+    writing-mode: vertical-rl;
+    text-orientation: upright;
+    letter-spacing: 2px;
+    font-size: 13.5px;
+    font-style: italic;
+    padding: 3px 3px 3px 0;
+  }
+
+  .node.tall-lg {
+    border-radius: 7px;
+    writing-mode: vertical-rl;
+    text-orientation: upright;
+    letter-spacing: 5px;
+    font-size: 14px;
+    font-style: italic;
+    padding: 4px 3px 4px 0;
+  }
+
+  /* Conclusion bridge text above green block arrow */
+  .bridge-label {
+    position: absolute;
+    left: 639px;
+    top: 152px;
+    width: 76px;
+    height: 20px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    font-size: 14.5px;
+    font-style: italic;
+    font-weight: 400;
+    color: var(--ink-primary);
+    z-index: 4;
+  }
+
+  /* Problem 4 Charter cover interior */
+  .charter-box {
+    position: absolute;
+    left: 726px;
+    top: 130px;
+    width: 108px;
+    height: 138px;
+    background: var(--canvas-bg);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: flex-start;
+    padding-top: 8px;
+    z-index: 1;
+  }
+
+  .policy-word {
+    margin-top: 6px;
+    font-size: 15px;
+    font-style: italic;
+    font-weight: 400;
+    color: var(--ink-primary);
+    line-height: 1.2;
+    text-align: center;
+    z-index: 4;
+  }
+</style>
+</head>
+<body>
+<div class="fig">
+
+  <!-- Subtle light-gray circular globe silhouette behind Columns 1–3 (original aesthetic) -->
+  <svg class="svg-bg" viewBox="0 0 478 353" xmlns="http://www.w3.org/2000/svg">
+    <defs>
+      <clipPath id="globe-clip">
+        <circle cx="240" cy="180" r="168"/>
+      </clipPath>
+    </defs>
+    <g clip-path="url(#globe-clip)" opacity="0.54">
+      <!-- Outer soft circular globe rim & light ocean silhouette -->
+      <circle cx="240" cy="180" r="168" fill="none" stroke="var(--grid-line)" stroke-width="13"/>
+      <!-- Stylized pale-gray world landmasses matching original faint earth watermark -->
+      <!-- Western hemisphere (Americas) -->
+      <path d="M98,64 C118,52 148,50 174,60 C186,65 182,82 172,94 C160,108 144,116 138,132 C133,146 146,158 142,172 C138,184 126,188 122,202 C118,216 138,228 150,244 C164,262 162,286 148,306 C136,322 118,326 112,310 C106,294 114,270 106,248 C96,222 76,198 76,162 C76,124 82,76 98,64 Z" fill="var(--grid-line)"/>
+      <!-- Europe & Eurasia -->
+      <path d="M214,42 C246,32 292,38 332,58 C364,74 392,102 396,134 C398,154 384,174 366,182 C346,190 326,180 308,168 C292,158 282,144 264,142 C246,140 232,148 218,136 C204,124 198,100 202,76 C204,60 206,46 214,42 Z" fill="var(--grid-line)"/>
+      <!-- Africa -->
+      <path d="M222,156 C244,148 274,154 290,174 C306,194 300,224 286,252 C274,276 262,302 246,304 C230,306 220,282 214,254 C208,226 196,204 202,180 C205,168 212,160 222,156 Z" fill="var(--grid-line)"/>
+      <!-- Oceania / South-East -->
+      <path d="M328,226 C348,218 376,226 382,246 C388,266 372,286 350,284 C330,282 316,264 318,246 C319,236 322,229 328,226 Z" fill="var(--grid-line)"/>
+      <!-- Subtle lower-left & lower-right earth arcs -->
+      <path d="M134,316 C176,336 228,342 284,334 C312,330 338,318 358,302 C336,332 292,348 240,348 C192,348 156,336 134,316 Z" fill="var(--grid-line)"/>
+    </g>
+  </svg>
+
+  <!-- Crisp SVG Blue Dashed Frames (sharp 90-degree corners, exact original dash weights) -->
+  <svg class="svg-frames" viewBox="0 0 840 372" xmlns="http://www.w3.org/2000/svg">
+    <!-- Outer heavy royal-blue dashed U-frame enclosing Problems 1–3 (tucked under top headers) -->
+    <polyline points="157,18 157,367 633,367 633,18"
+              fill="none" stroke="var(--c1)" stroke-width="4.4" stroke-dasharray="15 7.5" stroke-linejoin="miter"/>
+
+    <!-- Column 1 inner dashed sub-boxes -->
+    <rect x="166" y="74" width="134" height="123" fill="none" stroke="var(--c1)" stroke-width="2.1" stroke-dasharray="9 5"/>
+    <rect x="166" y="211" width="134" height="79" fill="none" stroke="var(--c1)" stroke-width="2.1" stroke-dasharray="9 5"/>
+
+    <!-- Column 2 inner dashed sub-boxes -->
+    <rect x="328" y="24" width="134" height="47" fill="none" stroke="var(--c1)" stroke-width="2.1" stroke-dasharray="9 5"/>
+    <rect x="328" y="108" width="134" height="182" fill="none" stroke="var(--c1)" stroke-width="2.1" stroke-dasharray="9 5"/>
+
+    <!-- Column 3 inner dashed sub-boxes -->
+    <rect x="490" y="24" width="133" height="47" fill="none" stroke="var(--c1)" stroke-width="2.1" stroke-dasharray="9 5"/>
+    <rect x="490" y="81" width="133" height="104" fill="none" stroke="var(--c1)" stroke-width="2.1" stroke-dasharray="9 5"/>
+
+    <!-- Problem 4 dashed royal-blue border (left, bottom, right tucked under Problem 4 header bar) -->
+    <polyline points="726,128 726,268 834,268 834,128"
+              fill="none" stroke="var(--c1)" stroke-width="2.2" stroke-dasharray="9 5" stroke-linejoin="miter"/>
+  </svg>
+
+  <!-- Far-left Unboxed Input Text -->
+  <div class="left-input-label" data-edit="1">各研究主体<br>相关参数</div>
+
+  <!-- Top Steel-Blue Column Header Bars -->
+  <div class="col-header" style="left:158px; top:3px; width:153px;" data-edit="1">问题一</div>
+  <div class="col-header" style="left:319px; top:3px; width:153px;" data-edit="1">问题二</div>
+  <div class="col-header" style="left:480px; top:3px; width:153px;" data-edit="1">问题三</div>
+  <div class="col-header" style="left:726px; top:112px; width:108px;" data-edit="1">问题四</div>
+
+  <!-- ============== COLUMN 1: PROBLEM 1 ============== -->
+  <div class="node r-lg" style="left:173px; top:24px; width:120px; height:36px;" data-edit="1">系统公平性<br>概念界定</div>
+
+  <!-- Sub-box A: Indicator Selection (vertical bars) -->
+  <div class="sub-pill" style="left:174px; top:79px; width:118px;" data-edit="1">指标筛选</div>
+  <div class="node tall" style="left:174px; top:103px; width:30px; height:87px;" data-edit="1">原始数据</div>
+  <div class="node tall" style="left:218px; top:103px; width:30px; height:87px;" data-edit="1">因子分析</div>
+  <div class="node tall" style="left:262px; top:103px; width:30px; height:87px;" data-edit="1">泰尔指数</div>
+
+  <!-- Sub-box B: Historical & Regional Analyses -->
+  <div class="sub-pill" style="left:174px; top:216px; width:118px;" data-edit="1">指标对比筛选</div>
+  <div class="node r-lg" style="left:174px; top:240px; width:55px; height:43px;" data-edit="1">历史<br>分析</div>
+  <div class="node r-lg" style="left:237px; top:240px; width:55px; height:43px;" data-edit="1">区域<br>分析</div>
+
+  <!-- Bottom nodes -->
+  <div class="node" style="left:172px; top:304px; width:122px; height:25px;" data-edit="1">灵敏度分析</div>
+  <div class="node" style="left:172px; top:338px; width:122px; height:25px;" data-edit="1">基尼系数</div>
+
+  <!-- ============== COLUMN 2: PROBLEM 2 ============== -->
+  <!-- Sub-box C: Development Trend -->
+  <div class="sub-pill" style="left:336px; top:27px; width:118px;" data-edit="1">演化趋势</div>
+  <div class="node r-sm" style="left:336px; top:48px; width:118px; height:19px;" data-edit="1">博弈模型</div>
+
+  <!-- System -->
+  <div class="node r-sm" style="left:334px; top:80px; width:122px; height:19px;" data-edit="1">系统构建</div>
+
+  <!-- Sub-box D: Fairness Optimization Model -->
+  <div class="sub-pill" style="left:336px; top:113px; width:118px;" data-edit="1">公平优化模型</div>
+  <div class="node compact" style="left:336px; top:136px; width:64px; height:33px;" data-edit="1">多目标<br>规划</div>
+  <div class="node compact" style="left:336px; top:174px; width:64px; height:33px;" data-edit="1">泰尔指数</div>
+  <div class="node compact" style="left:336px; top:212px; width:64px; height:33px;" data-edit="1">合作博弈<br>模型</div>
+  <div class="node compact" style="left:336px; top:250px; width:64px; height:33px;" data-edit="1">Shapley<br>模型</div>
+
+  <div class="node tall-lg" style="left:423px; top:136px; width:31px; height:147px;" data-edit="1">泰尔指数</div>
+
+  <!-- Bottom nodes -->
+  <div class="node" style="left:334px; top:304px; width:122px; height:25px;" data-edit="1">情景模拟仿真</div>
+  <div class="node" style="left:334px; top:338px; width:122px; height:25px;" data-edit="1">影响效应分析</div>
+
+  <!-- ============== COLUMN 3: PROBLEM 3 ============== -->
+  <!-- Sub-box E: Influence Method -->
+  <div class="sub-pill" style="left:498px; top:27px; width:117px;" data-edit="1">影响机制</div>
+  <div class="node r-sm" style="left:498px; top:48px; width:117px; height:19px;" data-edit="1">路径分析</div>
+
+  <!-- Sub-box F: Change of Conditions -->
+  <div class="sub-pill" style="left:498px; top:86px; width:117px;" data-edit="1">条件变化</div>
+  <div class="node r-sm" style="left:498px; top:109px; width:117px; height:21px;" data-edit="1">新兴主体崛起</div>
+  <div class="node r-sm" style="left:498px; top:134px; width:117px; height:21px;" data-edit="1">资源诅咒效应</div>
+  <div class="node r-sm" style="left:498px; top:159px; width:117px; height:21px;" data-edit="1">利益集团博弈</div>
+
+  <!-- Bottom nodes -->
+  <div class="node" style="left:494px; top:199px; width:125px; height:25px;" data-edit="1">情景模拟仿真</div>
+  <div class="node" style="left:494px; top:234px; width:125px; height:25px;" data-edit="1">影响效应分析</div>
+
+  <!-- ============== MIDDLE BRIDGE ============== -->
+  <div class="bridge-label" data-edit="1">研究结论</div>
+
+  <!-- ============== COLUMN 4: POLICY CHARTER COVER ============== -->
+  <div class="charter-box">
+    <!-- Miniature charter cover masthead engraving (fine typographic print simulation, no micro-text) -->
+    <svg width="92" height="26" viewBox="0 0 92 26" xmlns="http://www.w3.org/2000/svg">
+      <!-- Row 1: formal top charter headline (micro-lettering rhythm) -->
+      <line x1="6" y1="4" x2="86" y2="4" stroke="var(--ink-secondary)" stroke-width="1.65" stroke-dasharray="1.7 0.75 1.3 0.75 1.9 0.75 1.4 0.75 1.7 0.75 1.5 2.1 1.6 0.75 1.4 2.1 1.6 0.75 1.4 0.75 1.5 2.1 1.7 0.75 1.5 0.75 1.4 0.75 1.8 0.75 1.4 0.75 1.6 2.1 1.8 0.75 1.5 0.75 1.6 0.75 1.4 0.75 1.7 0.75 1.5 0.75 1.6"/>
+      <!-- Row 2: short conjunction line -->
+      <line x1="41" y1="9.5" x2="51" y2="9.5" stroke="var(--ink-secondary)" stroke-width="1.1" stroke-dasharray="1.4 0.8 1.5 0.8 1.4"/>
+      <!-- Row 3: secondary charter line -->
+      <line x1="27" y1="14.8" x2="65" y2="14.8" stroke="var(--ink-secondary)" stroke-width="1.3" stroke-dasharray="1.5 0.75 1.4 0.75 1.6 0.75 1.3 0.75 1.6 0.75 1.4 2.0 1.4 0.75 1.5 2.0 1.5 0.75 1.4 0.75 1.6"/>
+      <!-- Row 4: sub-headline line -->
+      <line x1="11" y1="20.2" x2="81" y2="20.2" stroke="var(--ink-secondary)" stroke-width="1.35" stroke-dasharray="1.5 0.75 1.4 0.75 1.7 0.75 1.3 0.75 1.6 0.75 1.4 0.75 1.7 0.75 1.4 0.75 1.5 2.0 1.6 0.75 1.4 0.75 1.5 0.75 1.4 2.0 1.4 0.75 1.3 2.0 1.5 0.75 1.6 0.75 1.4 0.75 1.5 0.75 1.6"/>
+    </svg>
+
+    <!-- Monochrome UN-style Globe & Olive Laurel Wreath Emblem -->
+    <svg width="52" height="40" viewBox="0 0 58 44" xmlns="http://www.w3.org/2000/svg" style="margin-top:5px;">
+      <!-- Polar azimuthal projection globe -->
+      <g stroke="var(--ink-secondary)" fill="none">
+        <circle cx="29" cy="19.5" r="12.5" stroke-width="0.9"/>
+        <circle cx="29" cy="19.5" r="9.2" stroke-width="0.5"/>
+        <circle cx="29" cy="19.5" r="5.8" stroke-width="0.5"/>
+        <circle cx="29" cy="19.5" r="2.4" stroke-width="0.45"/>
+        <!-- Radial meridians -->
+        <line x1="29" y1="7" x2="29" y2="32" stroke-width="0.48"/>
+        <line x1="16.5" y1="19.5" x2="41.5" y2="19.5" stroke-width="0.48"/>
+        <line x1="20.2" y1="10.7" x2="37.8" y2="28.3" stroke-width="0.42"/>
+        <line x1="37.8" y1="10.7" x2="20.2" y2="28.3" stroke-width="0.42"/>
+      </g>
+      <!-- Tiny stylized landmass ink patches inside globe -->
+      <path d="M23,13 C25,11 28,12 27,15 C26,17 22,16 23,13 Z" fill="var(--ink-secondary)" opacity="0.68"/>
+      <path d="M31,12 C34,12 37,15 36,18 C34,20 31,18 30,15 Z" fill="var(--ink-secondary)" opacity="0.68"/>
+      <path d="M21,21 C24,20 27,22 26,25 C24,27 21,25 21,21 Z" fill="var(--ink-secondary)" opacity="0.68"/>
+      <path d="M31,21 C34,21 37,23 36,26 C34,27 31,26 31,23 Z" fill="var(--ink-secondary)" opacity="0.68"/>
+
+      <!-- Left olive branch arc + paired laurel leaves -->
+      <path d="M16.5,8.5 C9.5,14.5 9.5,27.5 18.5,34.5 C22.5,37.5 27.5,38.5 33,38.2"
+            fill="none" stroke="var(--ink-secondary)" stroke-width="1.0" stroke-linecap="round"/>
+      <g fill="var(--ink-secondary)">
+        <ellipse cx="13.5" cy="11.2" rx="2.3" ry="1.0" transform="rotate(-38 13.5 11.2)"/>
+        <ellipse cx="11.4" cy="15.2" rx="2.4" ry="1.0" transform="rotate(-18 11.4 15.2)"/>
+        <ellipse cx="10.8" cy="19.6" rx="2.4" ry="1.0" transform="rotate(4 10.8 19.6)"/>
+        <ellipse cx="11.6" cy="24.2" rx="2.4" ry="1.0" transform="rotate(24 11.6 24.2)"/>
+        <ellipse cx="13.8" cy="28.6" rx="2.4" ry="1.0" transform="rotate(40 13.8 28.6)"/>
+        <ellipse cx="17.2" cy="32.4" rx="2.4" ry="1.0" transform="rotate(52 17.2 32.4)"/>
+        <ellipse cx="21.8" cy="35.3" rx="2.3" ry="0.95" transform="rotate(64 21.8 35.3)"/>
+        <!-- Inner left leaves -->
+        <ellipse cx="15.2" cy="14.2" rx="1.9" ry="0.85" transform="rotate(28 15.2 14.2)"/>
+        <ellipse cx="13.8" cy="18.6" rx="1.9" ry="0.85" transform="rotate(42 13.8 18.6)"/>
+        <ellipse cx="14.2" cy="23.2" rx="1.9" ry="0.85" transform="rotate(55 14.2 23.2)"/>
+        <ellipse cx="16.2" cy="27.6" rx="1.9" ry="0.85" transform="rotate(68 16.2 27.6)"/>
+        <ellipse cx="19.8" cy="31.2" rx="1.9" ry="0.85" transform="rotate(80 19.8 31.2)"/>
+      </g>
+
+      <!-- Right olive branch arc + paired laurel leaves (mirror) -->
+      <path d="M41.5,8.5 C48.5,14.5 48.5,27.5 39.5,34.5 C35.5,37.5 30.5,38.5 25,38.2"
+            fill="none" stroke="var(--ink-secondary)" stroke-width="1.0" stroke-linecap="round"/>
+      <g fill="var(--ink-secondary)">
+        <ellipse cx="44.5" cy="11.2" rx="2.3" ry="1.0" transform="rotate(38 44.5 11.2)"/>
+        <ellipse cx="46.6" cy="15.2" rx="2.4" ry="1.0" transform="rotate(18 46.6 15.2)"/>
+        <ellipse cx="47.2" cy="19.6" rx="2.4" ry="1.0" transform="rotate(-4 47.2 19.6)"/>
+        <ellipse cx="46.4" cy="24.2" rx="2.4" ry="1.0" transform="rotate(-24 46.4 24.2)"/>
+        <ellipse cx="44.2" cy="28.6" rx="2.4" ry="1.0" transform="rotate(-40 44.2 28.6)"/>
+        <ellipse cx="40.8" cy="32.4" rx="2.4" ry="1.0" transform="rotate(-52 40.8 32.4)"/>
+        <ellipse cx="36.2" cy="35.3" rx="2.3" ry="0.95" transform="rotate(-64 36.2 35.3)"/>
+        <!-- Inner right leaves -->
+        <ellipse cx="42.8" cy="14.2" rx="1.9" ry="0.85" transform="rotate(-28 42.8 14.2)"/>
+        <ellipse cx="44.2" cy="18.6" rx="1.9" ry="0.85" transform="rotate(-42 44.2 18.6)"/>
+        <ellipse cx="43.8" cy="23.2" rx="1.9" ry="0.85" transform="rotate(-55 43.8 23.2)"/>
+        <ellipse cx="41.8" cy="27.6" rx="1.9" ry="0.85" transform="rotate(-68 41.8 27.6)"/>
+        <ellipse cx="38.2" cy="31.2" rx="1.9" ry="0.85" transform="rotate(-80 38.2 31.2)"/>
+      </g>
+    </svg>
+
+    <!-- Prominent centered italic serif Policy label -->
+    <div class="policy-word" data-edit="1">政策建议</div>
+
+    <!-- Subtle bottom charter footer imprint simulation -->
+    <svg width="56" height="10" viewBox="0 0 56 10" xmlns="http://www.w3.org/2000/svg" style="margin-top:17px;">
+      <line x1="8" y1="5" x2="48" y2="5" stroke="var(--ink-secondary)" stroke-width="1.2" stroke-dasharray="1.4 0.7 1.3 0.7 1.5 1.8 1.4 0.7 1.5 0.7 1.3 0.7 1.6 0.7 1.4 0.7 1.5 0.7 1.4 2.2 1.4 0.7 1.4 0.7 1.4 0.7 1.4"/>
+    </svg>
+  </div>
+
+  <!-- ============== CRISP THIN BLACK ARROWS & MINT BLOCK ARROW ============== -->
+  <svg class="svg-arrows" viewBox="0 0 840 372" xmlns="http://www.w3.org/2000/svg">
+    <defs>
+      <marker id="arr-ink" markerWidth="6.5" markerHeight="6.5" refX="5.8" refY="3.25" orient="auto">
+        <path d="M0.6,1.1 L6.0,3.25 L0.6,5.4 L1.7,3.25 Z" fill="var(--ink-primary)"/>
+      </marker>
+    </defs>
+
+    <!-- Far-left horizontal underline + diagonal branching arrows to Col 1 Sub-box A & B -->
+    <line x1="4" y1="204" x2="120" y2="204" stroke="var(--ink-primary)" stroke-width="0.95"/>
+    <line x1="120" y1="204" x2="165" y2="143" stroke="var(--ink-primary)" stroke-width="0.95" marker-end="url(#arr-ink)"/>
+    <line x1="120" y1="204" x2="165" y2="251" stroke="var(--ink-primary)" stroke-width="0.95" marker-end="url(#arr-ink)"/>
+
+    <!-- Column 1 vertical arrows -->
+    <line x1="233" y1="60" x2="233" y2="73" stroke="var(--ink-primary)" stroke-width="0.95" marker-end="url(#arr-ink)"/>
+    <line x1="233" y1="197" x2="233" y2="210" stroke="var(--ink-primary)" stroke-width="0.95" marker-end="url(#arr-ink)"/>
+    <line x1="233" y1="290" x2="233" y2="303" stroke="var(--ink-primary)" stroke-width="0.95" marker-end="url(#arr-ink)"/>
+    <line x1="233" y1="329" x2="233" y2="337" stroke="var(--ink-primary)" stroke-width="0.95" marker-end="url(#arr-ink)"/>
+
+    <!-- Column 1 Sub-box A plain horizontal connecting lines between the 3 tall vertical bars -->
+    <line x1="204" y1="146.5" x2="218" y2="146.5" stroke="var(--ink-primary)" stroke-width="0.9"/>
+    <line x1="248" y1="146.5" x2="262" y2="146.5" stroke="var(--ink-primary)" stroke-width="0.9"/>
+
+    <!-- Column 1 -> Column 2 diagonal arrows (from right side of Sub-box A to Col 2 Sub-box C & Row 2 Theil index) -->
+    <line x1="300" y1="146.5" x2="327" y2="48" stroke="var(--ink-primary)" stroke-width="0.95" marker-end="url(#arr-ink)"/>
+    <line x1="300" y1="146.5" x2="335" y2="190.5" stroke="var(--ink-primary)" stroke-width="0.95" marker-end="url(#arr-ink)"/>
+
+    <!-- Column 2 vertical arrows -->
+    <line x1="395" y1="71" x2="395" y2="79" stroke="var(--ink-primary)" stroke-width="0.95" marker-end="url(#arr-ink)"/>
+    <line x1="395" y1="99" x2="395" y2="107" stroke="var(--ink-primary)" stroke-width="0.95" marker-end="url(#arr-ink)"/>
+    <line x1="395" y1="290" x2="395" y2="303" stroke="var(--ink-primary)" stroke-width="0.95" marker-end="url(#arr-ink)"/>
+    <line x1="395" y1="329" x2="395" y2="337" stroke="var(--ink-primary)" stroke-width="0.95" marker-end="url(#arr-ink)"/>
+
+    <!-- Column 2 Sub-box D 4 internal horizontal arrows -> tall vertical Theil index bar -->
+    <line x1="400" y1="152.5" x2="422" y2="152.5" stroke="var(--ink-primary)" stroke-width="0.9" marker-end="url(#arr-ink)"/>
+    <line x1="400" y1="190.5" x2="422" y2="190.5" stroke="var(--ink-primary)" stroke-width="0.9" marker-end="url(#arr-ink)"/>
+    <line x1="400" y1="228.5" x2="422" y2="228.5" stroke="var(--ink-primary)" stroke-width="0.9" marker-end="url(#arr-ink)"/>
+    <line x1="400" y1="266.5" x2="422" y2="266.5" stroke="var(--ink-primary)" stroke-width="0.9" marker-end="url(#arr-ink)"/>
+
+    <!-- Column 2 -> Column 3 diagonal arrow -->
+    <line x1="462" y1="201" x2="489" y2="132" stroke="var(--ink-primary)" stroke-width="0.95" marker-end="url(#arr-ink)"/>
+
+    <!-- Column 3 vertical arrows (note: no arrow between Sub-box E and Sub-box F, matching original) -->
+    <line x1="556.5" y1="185" x2="556.5" y2="198" stroke="var(--ink-primary)" stroke-width="0.95" marker-end="url(#arr-ink)"/>
+    <line x1="556.5" y1="224" x2="556.5" y2="233" stroke="var(--ink-primary)" stroke-width="0.95" marker-end="url(#arr-ink)"/>
+
+    <!-- Conclusion mint-green block arrow with crisp thin dark outline -->
+    <polygon points="647,183 696,183 696,175 709,188.5 696,202 696,194 647,194"
+             fill="var(--c2-tint)" stroke="var(--ink-secondary)" stroke-width="0.85" stroke-linejoin="miter"/>
+  </svg>
+
+</div>
+</body>
+</html>

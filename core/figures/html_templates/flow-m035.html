@@ -1,0 +1,533 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>flow-m035 四象限多模型协同网络与安全韧性框架</title>
+<style>
+  :root {
+    --canvas-bg: #ffffff;
+    --ink-primary: #000000;
+    --ink-secondary: #222222;
+    --ink-muted: #7d7c77;
+    --grid-line: #8ca96e;
+
+    --c1: #1f4e78;
+    --c1-soft: #eef2f7;
+    --c1-tint: #efdae9;
+    --c1-ink: #223089;
+
+    --c2: #538234;
+    --c2-soft: #eff6eb;
+    --c2-tint: #c5e0b3;
+    --c2-ink: #2d4d18;
+
+    --c3: #8aa3b7;
+    --c3-soft: #edecfb;
+    --c3-tint: #bdd7ee;
+    --c3-ink: #1e3a5f;
+
+    --c4: #a8d18d;
+    --c4-soft: #f2f8ed;
+    --c4-tint: #c9eae1;
+    --c4-ink: #8ca96e;
+
+    --c5: #c55a11;
+    --c5-soft: #e6d7d2;
+    --c5-tint: #e6cc99;
+    --c5-ink: #7a370a;
+
+    --c6: #fd877a;
+    --c6-soft: #fdecec;
+    --c6-tint: #fecfd1;
+    --c6-ink: #b84a40;
+  }
+
+  * {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+  }
+
+  body {
+    margin: 0;
+    background: var(--canvas-bg);
+    font-family: "Times New Roman", "Noto Serif SC", "Source Han Serif SC", "STSong", "SimSun", Georgia, serif;
+    color: var(--ink-primary);
+    -webkit-font-smoothing: antialiased;
+  }
+
+  .fig {
+    position: relative;
+    width: 840px;
+    height: 476px;
+    background: var(--canvas-bg);
+    overflow: hidden;
+  }
+
+  /* ==================== External Quadrant Titles ==================== */
+  .q-head {
+    position: absolute;
+    color: var(--ink-primary);
+    font-weight: 700;
+    font-style: normal;
+    font-size: 17px;
+    line-height: 1.22;
+    letter-spacing: 0.1px;
+  }
+  .q-head-tl { left: 6px;   top: 4px;   width: 416px; }
+  .q-head-tr { left: 448px; top: 4px;   width: 388px; }
+  .q-head-bl { left: 6px;   top: 448px; width: 416px; }
+  .q-head-br { left: 454px; top: 448px; width: 382px; }
+
+  .q-head-line {
+    display: block;
+    white-space: nowrap;
+  }
+
+  /* ==================== Four Sharp-Corner Dashed Zones ==================== */
+  .zone {
+    position: absolute;
+    border-radius: 0;
+  }
+  .z1 { left: 6px;   top: 50px;  width: 394px; height: 172px; background: var(--c5-soft); }
+  .z2 { left: 448px; top: 50px;  width: 384px; height: 172px; background: var(--c2-soft); }
+  .z3 { left: 6px;   top: 244px; width: 394px; height: 196px; background: var(--c3-soft); }
+  .z4 { left: 448px; top: 244px; width: 384px; height: 196px; background: var(--c6-soft); }
+
+  .wire-svg {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    pointer-events: none;
+    overflow: visible;
+  }
+
+  /* Shared flat sharp-corner academic box */
+  .flat-box {
+    position: absolute;
+    border-radius: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    font-weight: 700;
+    font-style: italic;
+    line-height: 1.18;
+  }
+
+  /* ==================== Q1: Model I ==================== */
+  .q1-navy {
+    left: 10px;
+    width: 155px;
+    height: 20px;
+    background: var(--c1);
+    color: #ffffff;
+    font-size: 13.5px;
+  }
+  .q1-n1 { top: 11px; }
+  .q1-n2 { top: 35px; left: 13px; width: 152px; }
+  .q1-n3 { top: 59px; height: 21px; }
+
+  .q1-gray {
+    left: 206px;
+    top: 28px;
+    width: 172px;
+    height: 28px;
+    background: var(--ink-muted);
+    color: #ffffff;
+    font-size: 14.5px;
+  }
+
+  .q1-ewm-label {
+    position: absolute;
+    left: 50px;
+    top: 83px;
+    font-size: 13.5px;
+    font-weight: 700;
+    font-style: italic;
+    color: var(--ink-primary);
+    line-height: 1.15;
+    white-space: nowrap;
+  }
+
+  .q1-ewm-box {
+    position: absolute;
+    left: 18px;
+    top: 101px;
+    width: 180px;
+    height: 66px;
+    background: var(--c4-soft);
+    border: 1.4px dashed var(--c4-ink);
+    border-radius: 0;
+    padding: 3px 5px;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    align-items: center;
+  }
+  .q1-ewm-row {
+    width: 100%;
+    display: flex;
+    justify-content: center;
+    gap: 5px;
+  }
+  .ewm-chip {
+    height: 17.5px;
+    background: var(--c4);
+    color: var(--ink-primary);
+    border-radius: 0;
+    font-size: 13px;
+    font-weight: 700;
+    font-style: italic;
+    line-height: 1;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    padding: 0 8px;
+    white-space: nowrap;
+  }
+  .ewm-chip.r2 {
+    flex: 1 1 0;
+    padding: 0 3px;
+  }
+  .ewm-chip.r3 {
+    padding: 0 18px;
+  }
+
+  .q1-orange {
+    left: 218px;
+    top: 109px;
+    width: 160px;
+    height: 52px;
+    background: var(--c5);
+    color: #ffffff;
+    font-size: 13.5px;
+    line-height: 1.2;
+  }
+  .q1-orange-line {
+    display: block;
+  }
+
+  /* ==================== Q2: Model II ==================== */
+  .q2-sit {
+    position: absolute;
+    left: 44px;
+    top: 10px;
+    width: 146px;
+    text-align: center;
+    font-size: 13.5px;
+    font-weight: 700;
+    font-style: italic;
+    color: var(--ink-primary);
+    line-height: 1.2;
+  }
+
+  .q2-cyan {
+    top: 50px;
+    height: 34px;
+    background: var(--c4-tint);
+    color: var(--ink-primary);
+    font-size: 13.5px;
+    line-height: 1.15;
+  }
+  .q2-cyan-l { left: 26px;  width: 74px; }
+  .q2-cyan-r { left: 135px; width: 92px; }
+
+  .q2-tan {
+    left: 12px;
+    top: 106px;
+    width: 92px;
+    height: 36px;
+    background: var(--c5-tint);
+    color: #ffffff;
+    font-size: 14px;
+    line-height: 1.18;
+  }
+
+  .q2-lgreen {
+    left: 122px;
+    width: 114px;
+    background: var(--c2-tint);
+    color: var(--ink-primary);
+    font-size: 13.5px;
+    line-height: 1.14;
+  }
+  .q2-lg1 { top: 90px;  height: 30px; }
+  .q2-lg2 { top: 133px; height: 28px; }
+
+  .q2-dgreen {
+    background: var(--c2);
+    color: #ffffff;
+    font-size: 13.5px;
+    line-height: 1.15;
+  }
+  .q2-dg1 { left: 247px; top: 90px;  width: 63px;  height: 30px; }
+  .q2-dg2 { left: 318px; top: 90px;  width: 55px;  height: 30px; }
+  .q2-dg3 { left: 247px; top: 133px; width: 126px; height: 28px; }
+
+  /* ==================== Q3: Model III ==================== */
+  .q3-pink {
+    left: 16px;
+    width: 86px;
+    height: 23px;
+    background: var(--c1-tint);
+    color: var(--c1-ink);
+    font-size: 14px;
+  }
+  .q3-p1 { top: 48px; }
+  .q3-p2 { top: 75px; }
+
+  .q3-blue {
+    left: 116px;
+    width: 105px;
+    height: 30px;
+    background: var(--c3-tint);
+    color: var(--ink-primary);
+    font-size: 14.5px;
+  }
+  .q3-b1 { top: 26px; }
+  .q3-b2 { top: 73px; }
+
+  .q3-opt {
+    left: 262px;
+    top: 43px;
+    width: 106px;
+    height: 35px;
+    background: var(--c3-tint);
+    color: var(--ink-primary);
+    font-size: 16px;
+  }
+
+  .q3-inf {
+    left: 262px;
+    top: 132px;
+    width: 106px;
+    height: 32px;
+    background: var(--c3-tint);
+    color: var(--ink-primary);
+    font-size: 16px;
+  }
+
+  .q3-plain-actor {
+    position: absolute;
+    left: 24px;
+    top: 116px;
+    width: 72px;
+    text-align: center;
+    font-size: 13.5px;
+    font-weight: 700;
+    font-style: italic;
+    color: var(--c1-ink);
+    line-height: 1.22;
+  }
+
+  .q3-plain-impact {
+    position: absolute;
+    left: 124px;
+    top: 116px;
+    width: 84px;
+    text-align: center;
+    font-size: 13.5px;
+    font-weight: 700;
+    font-style: italic;
+    color: var(--ink-primary);
+    line-height: 1.22;
+  }
+
+  .q3-plain-disrupt {
+    position: absolute;
+    left: 124px;
+    top: 168px;
+    width: 84px;
+    text-align: center;
+    font-size: 13.5px;
+    font-weight: 700;
+    font-style: italic;
+    color: var(--ink-primary);
+    line-height: 1.2;
+  }
+
+  /* ==================== Q4: Safety Insight ==================== */
+  .q4-bar {
+    left: 14px;
+    width: 230px;
+    height: 26px;
+    background: var(--c6-tint);
+    color: var(--ink-primary);
+    font-size: 14.5px;
+  }
+  .q4-b1 { top: 38px; }
+  .q4-b2 { top: 78px; }
+  .q4-b3 { top: 119px; }
+
+  .q4-safety {
+    position: absolute;
+    left: 306px;
+    top: 81px;
+    width: 72px;
+    text-align: left;
+    font-size: 16.5px;
+    font-weight: 700;
+    font-style: italic;
+    color: var(--c6);
+    line-height: 1.2;
+    white-space: nowrap;
+  }
+</style>
+</head>
+<body>
+<div class="fig" role="img" aria-label="四象限多模型协同网络与安全韧性框架">
+
+  <!-- ==================== Top Headers ==================== -->
+  <div class="q-head q-head-tl">
+    <span class="q-head-line" data-edit="1">Model I:</span>
+    <span class="q-head-line" data-edit="1">自适应网络流量仿真模型</span>
+  </div>
+  <div class="q-head q-head-tr">
+    <span class="q-head-line" data-edit="1">Model II:</span>
+    <span class="q-head-line" data-edit="1">聚类分析与网络升级优化模型</span>
+  </div>
+
+  <!-- ==================== QUADRANT 1: Top-Left ==================== -->
+  <div class="zone z1">
+    <svg class="wire-svg" viewBox="0 0 394 172" xmlns="http://www.w3.org/2000/svg">
+      <defs>
+        <marker id="arr-blk-q1" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+          <path d="M 1 1.5 L 8.5 5 L 1 8.5 z" fill="var(--ink-primary)"/>
+        </marker>
+      </defs>
+      <!-- Outer thick black dashed frame -->
+      <rect x="1.5" y="1.5" width="391" height="169" fill="none" stroke="var(--ink-primary)" stroke-width="2.9" stroke-dasharray="11.7 8.8"/>
+      <!-- Dashed right bracket next to 3 navy bars -->
+      <path d="M 169 12 L 177 12 L 177 77 L 169 77" fill="none" stroke="var(--ink-primary)" stroke-width="1.5" stroke-dasharray="4 3"/>
+      <!-- Horizontal black arrow from bracket to gray simulation box -->
+      <line x1="181" y1="43" x2="203" y2="43" stroke="var(--ink-primary)" stroke-width="1.35" marker-end="url(#arr-blk-q1)"/>
+      <!-- Straight diagonal black arrow from EWM label to gray simulation box -->
+      <line x1="162" y1="90" x2="201" y2="61" stroke="var(--ink-primary)" stroke-width="1.35" marker-end="url(#arr-blk-q1)"/>
+      <!-- Solid black horizontal line from EWM sub-box to orange output box (no arrowhead) -->
+      <line x1="198" y1="135" x2="218" y2="135" stroke="var(--ink-primary)" stroke-width="1.5"/>
+    </svg>
+
+    <div class="flat-box q1-navy q1-n1" data-edit="1">图论网络方法：</div>
+    <div class="flat-box q1-navy q1-n2" data-edit="1">流量平衡方程</div>
+    <div class="flat-box q1-navy q1-n3" data-edit="1">Dijkstra 算法</div>
+
+    <div class="flat-box q1-gray" data-edit="1">网络仿真模拟模型</div>
+
+    <div class="q1-ewm-label" data-edit="1">熵权法 (EWM)：</div>
+
+    <div class="q1-ewm-box">
+      <div class="q1-ewm-row">
+        <span class="ewm-chip" data-edit="1">核心指标</span>
+      </div>
+      <div class="q1-ewm-row">
+        <span class="ewm-chip r2" data-edit="1">判断矩阵</span>
+        <span class="ewm-chip r2" data-edit="1">标准化数据</span>
+      </div>
+      <div class="q1-ewm-row">
+        <span class="ewm-chip r3" data-edit="1">熵值与指标权重</span>
+      </div>
+    </div>
+
+    <div class="flat-box q1-orange">
+      <span class="q1-orange-line" data-edit="1">网络流量</span>
+      <span class="q1-orange-line" data-edit="1">通行容量</span>
+      <span class="q1-orange-line" data-edit="1">高峰时段</span>
+    </div>
+  </div>
+
+  <!-- ==================== QUADRANT 2: Top-Right ==================== -->
+  <div class="zone z2">
+    <svg class="wire-svg" viewBox="0 0 384 172" xmlns="http://www.w3.org/2000/svg">
+      <defs>
+        <marker id="arr-blk-q2" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+          <path d="M 1 1.5 L 8.5 5 L 1 8.5 z" fill="var(--ink-primary)"/>
+        </marker>
+      </defs>
+      <!-- Outer thick black dashed frame -->
+      <rect x="1.5" y="1.5" width="381" height="169" fill="none" stroke="var(--ink-primary)" stroke-width="2.9" stroke-dasharray="11.7 8.8"/>
+      <!-- Vertical black downward arrow between two cyan boxes -->
+      <line x1="117" y1="47" x2="117" y2="85" stroke="var(--ink-primary)" stroke-width="1.35" marker-end="url(#arr-blk-q2)"/>
+      <!-- Dashed olive-green left bracket hugging the two light-green boxes -->
+      <path d="M 120 105 L 111 105 L 111 147 L 120 147" fill="none" stroke="var(--c4-ink)" stroke-width="1.6" stroke-dasharray="4 3"/>
+    </svg>
+
+    <div class="q2-sit" data-edit="1">系统网络当前<br>运行现状</div>
+
+    <div class="flat-box q2-cyan q2-cyan-l" data-edit="1">数据<br>预处理</div>
+    <div class="flat-box q2-cyan q2-cyan-r" data-edit="1">数据<br>标准化</div>
+
+    <div class="flat-box q2-tan" data-edit="1">网络升级<br>优化方案</div>
+
+    <div class="flat-box q2-lgreen q2-lg1" data-edit="1">综合评价<br>排名体系</div>
+    <div class="flat-box q2-lgreen q2-lg2" data-edit="1">聚类分析</div>
+
+    <div class="flat-box q2-dgreen q2-dg1" data-edit="1">客流量</div>
+    <div class="flat-box q2-dgreen q2-dg2" data-edit="1">设施点</div>
+    <div class="flat-box q2-dgreen q2-dg3" data-edit="1">相关性对比分析</div>
+  </div>
+
+  <!-- ==================== QUADRANT 3: Bottom-Left ==================== -->
+  <div class="zone z3">
+    <svg class="wire-svg" viewBox="0 0 394 196" xmlns="http://www.w3.org/2000/svg">
+      <defs>
+        <marker id="arr-blk-q3" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+          <path d="M 1 1.5 L 8.5 5 L 1 8.5 z" fill="var(--ink-primary)"/>
+        </marker>
+      </defs>
+      <!-- Outer thick black dashed frame -->
+      <rect x="1.5" y="1.5" width="391" height="193" fill="none" stroke="var(--ink-primary)" stroke-width="2.9" stroke-dasharray="11.7 8.8"/>
+      <!-- Black V converging chevron touching Optimization left center -->
+      <path d="M 223 41 L 261 60 L 223 88" fill="none" stroke="var(--ink-primary)" stroke-width="1.65" stroke-linejoin="miter"/>
+      <!-- Short horizontal black arrow from actor to stakeholder impact -->
+      <line x1="99" y1="132" x2="122" y2="132" stroke="var(--ink-primary)" stroke-width="1.35" marker-end="url(#arr-blk-q3)"/>
+      <!-- Slate-blue smooth parenthesis arc + short horizontal dash -->
+      <path d="M 211 113 Q 236 149 215 186" fill="none" stroke="var(--c3)" stroke-width="2.2" stroke-linecap="round"/>
+      <line x1="237" y1="148" x2="250" y2="148" stroke="var(--c3)" stroke-width="2.0" stroke-linecap="round"/>
+    </svg>
+
+    <div class="flat-box q3-pink q3-p1" data-edit="1">客流需求</div>
+    <div class="flat-box q3-pink q3-p2" data-edit="1">时空分布</div>
+
+    <div class="flat-box q3-blue q3-b1" data-edit="1">主干网络</div>
+    <div class="flat-box q3-blue q3-b2" data-edit="1">接驳网络</div>
+
+    <div class="flat-box q3-opt" data-edit="1">协同优化</div>
+
+    <div class="q3-plain-actor" data-edit="1">核心群体<br>其他主体</div>
+    <div class="q3-plain-impact" data-edit="1">利益相关<br>群体影响</div>
+    <div class="q3-plain-disrupt" data-edit="1">外部扰动</div>
+
+    <div class="flat-box q3-inf" data-edit="1">综合影响</div>
+  </div>
+
+  <!-- ==================== QUADRANT 4: Bottom-Right ==================== -->
+  <div class="zone z4">
+    <svg class="wire-svg" viewBox="0 0 384 196" xmlns="http://www.w3.org/2000/svg">
+      <!-- Outer thick black dashed frame -->
+      <rect x="1.5" y="1.5" width="381" height="193" fill="none" stroke="var(--ink-primary)" stroke-width="2.9" stroke-dasharray="11.7 8.8"/>
+      <!-- Soft coral-pink smooth parenthesis arc + connected horizontal stem -->
+      <path d="M 268 56 Q 292 92 268 128" fill="none" stroke="var(--c6)" stroke-opacity="0.72" stroke-width="2.2" stroke-linecap="round"/>
+      <line x1="280" y1="92" x2="303" y2="92" stroke="var(--c6)" stroke-opacity="0.72" stroke-width="1.9" stroke-linecap="round"/>
+    </svg>
+
+    <div class="flat-box q4-bar q4-b1" data-edit="1">基础设施定期维护</div>
+    <div class="flat-box q4-bar q4-b2" data-edit="1">运行安全实时监控</div>
+    <div class="flat-box q4-bar q4-b3" data-edit="1">创新模型算法应用</div>
+
+    <div class="q4-safety" data-edit="1">安全韧性</div>
+  </div>
+
+  <!-- ==================== Bottom Headers ==================== -->
+  <div class="q-head q-head-bl">
+    <span class="q-head-line" data-edit="1">Model III: 多模态耦合协同优化模型</span>
+  </div>
+  <div class="q-head q-head-br">
+    <span class="q-head-line" data-edit="1">基于网络系统的安全韧性启示</span>
+  </div>
+
+</div>
+</body>
+</html>

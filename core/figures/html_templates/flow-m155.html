@@ -1,0 +1,376 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>CAFE四阶段表征关联评价预测框架图</title>
+<style>
+  :root {
+    --canvas-bg: #ffffff;
+    --ink-primary: #000000;
+    --ink-secondary: #393838;
+    --ink-muted: #575757;
+    --grid-line: #8c8c8c;
+
+    /* c1: 主虚线外框、阶段首字母、跨阶段主箭头、CAFE标识 (深绯红) */
+    --c1: #c00000;
+    --c1-soft: #fff5f5;
+    --c1-tint: #fde8e8;
+    --c1-ink: #8b0000;
+
+    /* c2: 外部输入/关键影响因素/决策目标实心终端节点 (珊瑚红) */
+    --c2: #e36e5f;
+    --c2-soft: #fdf2f0;
+    --c2-tint: #f8d8d3;
+    --c2-ink: #000000;
+
+    /* c3: 四阶段虚线子框中性灰 */
+    --c3: #8c8c8c;
+    --c3-soft: #ffffff;
+    --c3-tint: #f2f2f2;
+    --c3-ink: #000000;
+
+    /* c4: 内部辅助圆角灰标签底色 */
+    --c4: #d9d9d9;
+    --c4-soft: #f5f5f5;
+    --c4-tint: #e3e3e3;
+    --c4-ink: #575757;
+
+    /* c5: 内部灰箭头与加号块 */
+    --c5: #aaa8a7;
+    --c5-soft: #f3f3f3;
+    --c5-tint: #d8d8d8;
+    --c5-ink: #7f7f7f;
+
+    /* c6: 外部输入输出深灰箭头 */
+    --c6: #393838;
+    --c6-soft: #f4f4f4;
+    --c6-tint: #e5e5e5;
+    --c6-ink: #1a1a1a;
+  }
+
+  * {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+  }
+
+  html, body {
+    margin: 0;
+    padding: 0;
+    background: var(--canvas-bg);
+    font-family: "Calibri", "Arial", "Noto Sans SC", "Microsoft YaHei", "PingFang SC", sans-serif;
+    color: var(--ink-primary);
+    -webkit-font-smoothing: antialiased;
+  }
+
+  .fig {
+    position: relative;
+    width: 840px;
+    height: 284px;
+    background: var(--canvas-bg);
+    overflow: hidden;
+  }
+
+  /* 底层虚线框 SVG */
+  .frames-svg {
+    position: absolute;
+    inset: 0;
+    width: 840px;
+    height: 284px;
+    pointer-events: none;
+    z-index: 1;
+  }
+
+  /* 顶层矢量箭头与加号 SVG */
+  .arrows-svg {
+    position: absolute;
+    inset: 0;
+    width: 840px;
+    height: 284px;
+    pointer-events: none;
+    z-index: 4;
+  }
+
+  /* 实心无边框珊瑚色终端节点 */
+  .coral-box {
+    position: absolute;
+    background: var(--c2);
+    border: none;
+    border-radius: 7px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    color: var(--c2-ink);
+    font-size: 15px;
+    font-weight: 700;
+    line-height: 1.22;
+    z-index: 3;
+  }
+
+  .io-given {
+    left: 10px;
+    top: 11px;
+    width: 74px;
+    height: 44px;
+  }
+
+  .io-profile {
+    left: 10px;
+    top: 129px;
+    width: 74px;
+    height: 44px;
+  }
+
+  .io-factor {
+    left: 439px;
+    top: 200px;
+    width: 132px;
+    height: 40px;
+    border-radius: 7px;
+  }
+
+  .io-target {
+    left: 764px;
+    top: 11px;
+    width: 68px;
+    height: 130px;
+    border-radius: 9px;
+    font-size: 15px;
+    line-height: 1.32;
+  }
+
+  /* 左侧竖向箭头两侧无框文字标签 */
+  .side-label {
+    position: absolute;
+    width: 22px;
+    height: 46px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    font-size: 15px;
+    font-weight: 700;
+    line-height: 1.32;
+    color: var(--ink-primary);
+    z-index: 3;
+  }
+
+  .side-left  { left: 17px; top: 69px; }
+  .side-right { left: 55px; top: 69px; }
+
+  /* 阶段斜体标题（行内红色大首字母 + 左对齐双行黑斜体） */
+  .stage-hd {
+    position: absolute;
+    text-align: left;
+    font-size: 15px;
+    font-weight: 700;
+    font-style: italic;
+    line-height: 1.22;
+    color: var(--ink-primary);
+    z-index: 3;
+  }
+
+  .stage-init {
+    color: var(--c1);
+    font-size: 19.5px;
+    font-weight: 800;
+    font-style: italic;
+    line-height: 1;
+    margin-right: 2px;
+  }
+
+  .hd-c { left: 122px; top: 28px; width: 120px; }
+  .hd-a { left: 286px; top: 28px; width: 122px; }
+  .hd-e { left: 449px; top: 28px; width: 112px; }
+  .hd-f { left: 605px; top: 28px; width: 126px; }
+
+  /* 标准直角黑框白底方法矩形 */
+  .method-box {
+    position: absolute;
+    background: var(--canvas-bg);
+    border: 1.25px solid var(--ink-primary);
+    border-radius: 0px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    font-size: 15px;
+    font-weight: 700;
+    line-height: 1.16;
+    color: var(--ink-primary);
+    z-index: 3;
+  }
+
+  /* 内部无边框浅灰圆角辅助标签 */
+  .gray-pill {
+    position: absolute;
+    background: var(--c4-tint);
+    border: none;
+    border-radius: 6px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    font-size: 15px;
+    font-weight: 700;
+    line-height: 1.16;
+    color: var(--ink-muted);
+    z-index: 3;
+  }
+
+  /* C 阶段内部 */
+  .c-gpr { left: 122px; top: 75px;  width: 120px; height: 35px; }
+  .c-err { left: 134px; top: 135px; width: 96px;  height: 30px; }
+
+  /* A 阶段内部 */
+  .a-m1 { left: 286px; top: 75px;  width: 122px; height: 35px; }
+  .a-m2 { left: 286px; top: 122px; width: 122px; height: 35px; }
+  .a-m3 { left: 286px; top: 169px; width: 122px; height: 35px; }
+  .a-m4 { left: 286px; top: 216px; width: 122px; height: 35px; }
+
+  /* E 阶段内部 */
+  .e-m1 { left: 449px; top: 75px;  width: 112px; height: 35px; }
+  .e-m2 { left: 449px; top: 122px; width: 112px; height: 35px; }
+
+  /* F 阶段内部 */
+  .f-p1    { left: 605px; top: 74px;  width: 68px;  height: 44px; }
+  .f-p2    { left: 678px; top: 74px;  width: 50px;  height: 36px; }
+  .f-arima { left: 605px; top: 129px; width: 126px; height: 35px; }
+  .f-ref   { left: 605px; top: 171px; width: 70px;  height: 38px; }
+  .f-gpr   { left: 605px; top: 216px; width: 126px; height: 35px; }
+
+  /* 左下角 CAFE 框架标识 */
+  .cafe-brand {
+    position: absolute;
+    left: 115px;
+    top: 194px;
+    width: 140px;
+    text-align: left;
+    z-index: 3;
+  }
+
+  .cafe-acronym {
+    font-size: 28px;
+    font-weight: 800;
+    font-style: italic;
+    letter-spacing: 0.5px;
+    color: var(--c1);
+    line-height: 1.05;
+  }
+
+  .cafe-word {
+    font-size: 17.5px;
+    font-weight: 800;
+    font-style: italic;
+    letter-spacing: 0.4px;
+    color: var(--ink-primary);
+    margin-top: 5px;
+    line-height: 1.15;
+  }
+</style>
+</head>
+<body>
+<div class="fig">
+  <!-- 底层精确长虚线外框与四阶段虚线框 -->
+  <svg class="frames-svg" viewBox="0 0 840 284" xmlns="http://www.w3.org/2000/svg">
+    <!-- 外层红长虚线主框 (直角) -->
+    <rect x="97" y="12" width="655" height="258" fill="none" stroke="var(--c1)" stroke-width="2" stroke-dasharray="13 5" />
+    <!-- 四个灰色长虚线阶段框 (直角) -->
+    <rect x="111" y="25" width="142" height="148" fill="none" stroke="var(--grid-line)" stroke-width="1.6" stroke-dasharray="13 5" />
+    <rect x="275" y="25" width="144" height="234" fill="none" stroke="var(--grid-line)" stroke-width="1.6" stroke-dasharray="13 5" />
+    <rect x="439" y="25" width="132" height="146" fill="none" stroke="var(--grid-line)" stroke-width="1.6" stroke-dasharray="13 5" />
+    <rect x="594" y="25" width="148" height="234" fill="none" stroke="var(--grid-line)" stroke-width="1.6" stroke-dasharray="13 5" />
+  </svg>
+
+  <!-- 左侧输入节点与竖向箭头两侧标签 -->
+  <div class="coral-box io-given" data-edit="1">原始<br>数据</div>
+  <div class="side-label side-left" data-edit="1">聚<br>合</div>
+  <div class="side-label side-right" data-edit="1">筛<br>选</div>
+  <div class="coral-box io-profile" data-edit="1">特征<br>画像</div>
+
+  <!-- C：历史演化特征表征 -->
+  <div class="stage-hd hd-c"><span class="stage-init">C</span><span data-edit="1">历史演化<br>特征表征</span></div>
+  <div class="method-box c-gpr" data-edit="1">高斯过程回归</div>
+  <div class="gray-pill c-err" data-edit="1">误差分析</div>
+
+  <!-- 左下角 CAFE 框架标识 -->
+  <div class="cafe-brand">
+    <div class="cafe-acronym" data-edit="1">CAFE</div>
+    <div class="cafe-word" data-edit="1">综合建模框架</div>
+  </div>
+
+  <!-- A：相似性关联分析 -->
+  <div class="stage-hd hd-a"><span class="stage-init">A</span><span data-edit="1">相似性<br>关联分析</span></div>
+  <div class="method-box a-m1" data-edit="1">灰色关联分析</div>
+  <div class="method-box a-m2" data-edit="1">皮尔逊相关分析</div>
+  <div class="method-box a-m3" data-edit="1">偏相关分析</div>
+  <div class="method-box a-m4" data-edit="1">相似性度量</div>
+
+  <!-- E：特征画像综合评价 -->
+  <div class="stage-hd hd-e"><span class="stage-init">E</span><span data-edit="1">特征画像<br>综合评价</span></div>
+  <div class="method-box e-m1" data-edit="1">熵权法</div>
+  <div class="method-box e-m2" data-edit="1">TOPSIS</div>
+
+  <!-- E 下方关键影响因素 -->
+  <div class="coral-box io-factor" data-edit="1">关键影响因素</div>
+
+  <!-- F：特征画像时序预测 -->
+  <div class="stage-hd hd-f"><span class="stage-init">F</span><span data-edit="1">特征画像<br>时序预测</span></div>
+  <div class="gray-pill f-p1" data-edit="1">时间衰减<br>权重</div>
+  <div class="gray-pill f-p2" data-edit="1">滑动<br>窗口</div>
+  <div class="method-box f-arima" data-edit="1">自回归移动平均</div>
+  <div class="gray-pill f-ref" data-edit="1">空间维度<br>修正</div>
+  <div class="method-box f-gpr" data-edit="1">高斯过程回归</div>
+
+  <!-- 右侧输出节点 -->
+  <div class="coral-box io-target" data-edit="1">决策目标<br>与<br>行动方案</div>
+
+  <!-- 顶层矢量箭头与加号块 -->
+  <svg class="arrows-svg" viewBox="0 0 840 284" xmlns="http://www.w3.org/2000/svg">
+    <defs>
+      <marker id="arr-red" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="5.4" markerHeight="5.4" orient="auto">
+        <path d="M 0.2 1.2 L 9.4 5 L 0.2 8.8 Z" fill="var(--c1)" />
+      </marker>
+      <marker id="arr-dark" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="5.4" markerHeight="5.4" orient="auto">
+        <path d="M 0.2 1.2 L 9.4 5 L 0.2 8.8 Z" fill="var(--ink-secondary)" />
+      </marker>
+      <marker id="arr-gray" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="5.2" markerHeight="5.2" orient="auto">
+        <path d="M 0.2 1.2 L 9.4 5 L 0.2 8.8 Z" fill="var(--c5)" />
+      </marker>
+    </defs>
+
+    <!-- 原始数据 → 特征画像（直连竖向深灰箭头） -->
+    <line x1="47" y1="55" x2="47" y2="128" stroke="var(--ink-secondary)" stroke-width="1.8" marker-end="url(#arr-dark)" />
+
+    <!-- 特征画像 → 阶段 C（穿过红虚线外框） -->
+    <line x1="84" y1="151" x2="110" y2="151" stroke="var(--ink-secondary)" stroke-width="1.8" marker-end="url(#arr-dark)" />
+
+    <!-- 跨阶段红色水平箭头（统一上主轴 y=64） -->
+    <line x1="254" y1="64" x2="274" y2="64" stroke="var(--c1)" stroke-width="1.8" marker-end="url(#arr-red)" />
+    <line x1="420" y1="64" x2="438" y2="64" stroke="var(--c1)" stroke-width="1.8" marker-end="url(#arr-red)" />
+    <line x1="572" y1="64" x2="593" y2="64" stroke="var(--c1)" stroke-width="1.8" marker-end="url(#arr-red)" />
+
+    <!-- 阶段 F → 决策目标与行动方案（穿过红虚线外框，y=64） -->
+    <line x1="742" y1="64" x2="763" y2="64" stroke="var(--ink-secondary)" stroke-width="1.8" marker-end="url(#arr-dark)" />
+
+    <!-- 关键影响因素 → 阶段 A（向左深灰箭头，y=220） -->
+    <line x1="439" y1="220" x2="420" y2="220" stroke="var(--ink-secondary)" stroke-width="1.8" marker-end="url(#arr-dark)" />
+
+    <!-- 阶段 C 内部：误差分析 → 高斯过程回归（向上灰箭头） -->
+    <line x1="182" y1="135" x2="182" y2="111" stroke="var(--c5)" stroke-width="1.8" marker-end="url(#arr-gray)" />
+
+    <!-- 阶段 F 内部上方：滑动窗口向下 + 时间衰减权重水平汇入 → 自回归移动平均（垂直主干对齐 x=703） -->
+    <line x1="673" y1="114" x2="703" y2="114" stroke="var(--c5)" stroke-width="1.7" />
+    <line x1="703" y1="110" x2="703" y2="128.5" stroke="var(--c5)" stroke-width="1.7" marker-end="url(#arr-gray)" />
+
+    <!-- 阶段 F 内部下方：空间维度修正 L 形直角拐弯向上 → 自回归移动平均（垂直主干对齐 x=703） -->
+    <path d="M 675 190 L 703 190 L 703 165" fill="none" stroke="var(--c5)" stroke-width="1.7" stroke-linejoin="miter" marker-end="url(#arr-gray)" />
+
+    <!-- 阶段 F 内部灰块加号（无圆框，几何十字块，中心 (722, 190)） -->
+    <path d="M 719.4 181 H 724.6 V 187.4 H 731 V 192.6 H 724.6 V 199 H 719.4 V 192.6 H 713 V 187.4 H 719.4 Z"
+          fill="var(--c5)" stroke="var(--c5-ink)" stroke-width="1" stroke-linejoin="miter" />
+  </svg>
+</div>
+</body>
+</html>

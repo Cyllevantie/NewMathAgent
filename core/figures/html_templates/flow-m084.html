@@ -1,0 +1,280 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>四阶段泳道双向汇流建模路线图</title>
+<style>
+  :root {
+    --canvas-bg: #ffffff;
+    --ink-primary: #262626;
+    --ink-secondary: #3a3a3a;
+    --ink-muted: #7a7a7a;
+    --grid-line: #a3a3a3;
+
+    --c1: #cfe3ee;
+    --c1-soft: #eef5f9;
+    --c1-tint: #cfe3ee;
+    --c1-ink: #262626;
+
+    --c2: #bedeed;
+    --c2-soft: #e9f3f9;
+    --c2-tint: #bedeed;
+    --c2-ink: #262626;
+
+    --c3: #94d3f2;
+    --c3-soft: #e1f3fc;
+    --c3-tint: #94d3f2;
+    --c3-ink: #262626;
+
+    --c4: #6dabde;
+    --c4-soft: #dceaf7;
+    --c4-tint: #6dabde;
+    --c4-ink: #262626;
+
+    --c5: #4f8ec9;
+    --c5-soft: #e4eef8;
+    --c5-tint: #8ab8e3;
+    --c5-ink: #262626;
+
+    --c6: #3a3a3a;
+    --c6-soft: #f2f2f2;
+    --c6-tint: #d9d9d9;
+    --c6-ink: #262626;
+  }
+
+  * {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+  }
+
+  html, body {
+    margin: 0;
+    padding: 0;
+    background: var(--canvas-bg);
+    font-family: "Times New Roman", "Noto Serif SC", "Source Han Serif SC", "STSong", "SimSun", Georgia, serif;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  .fig {
+    position: relative;
+    width: 800px;
+    height: 454px;
+    background: var(--canvas-bg);
+    overflow: hidden;
+  }
+
+  /* Full-canvas SVG for dashed horizontal dividers and crisp orthogonal arrows */
+  .wires {
+    position: absolute;
+    inset: 0;
+    width: 800px;
+    height: 454px;
+    pointer-events: none;
+    z-index: 2;
+  }
+
+  /* Flat borderless subtly-rounded blocks (exact 1:1 original style) */
+  .blk {
+    position: absolute;
+    border-radius: 3.5px;
+    border: none;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    padding: 3px 6px;
+    z-index: 3;
+    color: var(--ink-primary);
+    font-size: 14.4px;
+    font-weight: 700;
+    line-height: 1.30;
+    letter-spacing: 0.15px;
+  }
+
+  /* Progressive 4-tier blue monochrome fills */
+  .r1 { background: var(--c1-tint); }
+  .r2 { background: var(--c2-tint); }
+  .r3 { background: var(--c3-tint); }
+  .r4 { background: var(--c4-tint); }
+
+  /* Row 1: Indicator Construction */
+  .s1 { left: 31px; top: 28px; width: 120px; height: 51px; }
+  .bar-r1 {
+    left: 176px;
+    top: 28px;
+    width: 577px;
+    height: 51px;
+    flex-direction: row;
+    padding: 0 18px;
+    gap: 0;
+    white-space: nowrap;
+  }
+  .bar-r1 .sep {
+    display: inline-block;
+    margin-right: 7px;
+  }
+
+  /* Row 2: Explanation of Changes */
+  .s2    { left: 31px;  top: 100px; width: 120px; height: 126px; line-height: 1.44; }
+  .n2-l1 { left: 176px; top: 96px;  width: 170px; height: 31px;  }
+  .n2-l2 { left: 176px; top: 136px; width: 170px; height: 51px;  line-height: 1.34; }
+  .n2-l3 { left: 176px; top: 196px; width: 170px; height: 30px;  }
+  .n2-mid{ left: 394px; top: 100px; width: 88px;  height: 123px; line-height: 1.40; }
+  .n2-r1 { left: 528px; top: 96px;  width: 225px; height: 44px;  line-height: 1.26; }
+  .n2-r2 { left: 528px; top: 159px; width: 225px; height: 67px;  line-height: 1.30; }
+
+  /* Row 3: Prediction of Distribution */
+  .s3    { left: 31px;  top: 245px; width: 120px; height: 84px; line-height: 1.44; }
+  .n3-l1 { left: 176px; top: 245px; width: 298px; height: 36px; }
+  .n3-l2 { left: 176px; top: 293px; width: 298px; height: 36px; }
+  .n3-mid{ left: 508px; top: 245px; width: 66px;  height: 84px; line-height: 1.38; }
+  .n3-r1 { left: 595px; top: 245px; width: 158px; height: 84px; line-height: 1.38; }
+
+  /* Row 4: Classification of Word Difficulty */
+  .s4   { left: 31px;  top: 351px; width: 120px; height: 73px; line-height: 1.36; }
+  .n4-1 { left: 176px; top: 351px; width: 126px; height: 73px; line-height: 1.36; }
+  .n4-2 { left: 326px; top: 351px; width: 90px;  height: 73px; line-height: 1.38; }
+  .n4-3 { left: 442px; top: 351px; width: 88px;  height: 73px; line-height: 1.38; }
+  .n4-4 { left: 556px; top: 351px; width: 78px;  height: 73px; line-height: 1.38; }
+  .n4-5 { left: 660px; top: 351px; width: 93px;  height: 73px; line-height: 1.36; }
+
+  .txt-line {
+    display: block;
+  }
+</style>
+</head>
+<body>
+<div class="fig">
+
+  <!-- Horizontal Dashed Dividers & Orthogonal Arrow Connectors -->
+  <svg class="wires" viewBox="0 0 800 454" xmlns="http://www.w3.org/2000/svg">
+    <defs>
+      <marker id="arr" markerUnits="userSpaceOnUse" viewBox="0 0 12 8.4" refX="11.2" refY="4.2" markerWidth="11.5" markerHeight="8.0" orient="auto">
+        <path d="M 0 0 L 12 4.2 L 0 8.4 Z" fill="var(--ink-secondary)"/>
+      </marker>
+    </defs>
+
+    <!-- 5 horizontal gray dashed divider lines -->
+    <g stroke="var(--grid-line)" stroke-width="1.25" stroke-dasharray="5.5,2.2">
+      <line x1="15" y1="18"  x2="783" y2="18"/>
+      <line x1="15" y1="89"  x2="785" y2="89"/>
+      <line x1="15" y1="235" x2="785" y2="235"/>
+      <line x1="15" y1="339" x2="785" y2="339"/>
+      <line x1="15" y1="436" x2="783" y2="436"/>
+    </g>
+
+    <!-- Orthogonal crisp dark charcoal connectors (sharp 90° miter corners, no junction dots) -->
+    <g fill="none" stroke="var(--ink-secondary)" stroke-width="2.0" stroke-linecap="butt" stroke-linejoin="miter">
+      <!-- Row 2: 3-into-1 left merge bracket -> T2PL Model -->
+      <path d="M 346 111.5 H 370 V 211 H 346"/>
+      <line x1="346" y1="161.5" x2="393" y2="161.5" marker-end="url(#arr)"/>
+
+      <!-- Row 2: 1-into-2 right fork bracket from T2PL Model -->
+      <line x1="482" y1="161.5" x2="505" y2="161.5"/>
+      <path d="M 505 161.5 V 118 H 527" marker-end="url(#arr)"/>
+      <path d="M 505 161.5 V 192.5 H 527" marker-end="url(#arr)"/>
+
+      <!-- Row 3: 2-into-1 left merge bracket -> P&S Model -->
+      <path d="M 474 263 H 489 V 311 H 474"/>
+      <line x1="489" y1="287" x2="507" y2="287" marker-end="url(#arr)"/>
+      <!-- Row 3: Right -> P&S Model -->
+      <line x1="595" y1="287" x2="575" y2="287" marker-end="url(#arr)"/>
+
+      <!-- Row 4: Converging 5-box chain toward center box -->
+      <line x1="302" y1="387.5" x2="325" y2="387.5" marker-end="url(#arr)"/>
+      <line x1="416" y1="387.5" x2="441" y2="387.5" marker-end="url(#arr)"/>
+      <line x1="556" y1="387.5" x2="531" y2="387.5" marker-end="url(#arr)"/>
+      <line x1="660" y1="387.5" x2="635" y2="387.5" marker-end="url(#arr)"/>
+
+      <!-- Global right-side vertical bus: Row 1 -> Row 2 (R2) & Row 4 (Box 5) -->
+      <path d="M 753 53.5 H 783 V 387.5 H 754" marker-end="url(#arr)"/>
+      <line x1="783" y1="192.5" x2="754" y2="192.5" marker-end="url(#arr)"/>
+    </g>
+  </svg>
+
+  <!-- ==================== ROW 1: 指标构建 ==================== -->
+  <div class="blk r1 s1">
+    <span class="txt-line" data-edit="1">指标体系<br>构建</span>
+  </div>
+
+  <div class="blk r1 bar-r1">
+    <span data-edit="1">熟悉度特征</span><span class="sep">，</span><span data-edit="1">结构组成特征</span><span class="sep">，</span><span data-edit="1">关联度指标</span><span class="sep">，</span><span data-edit="1">混淆度指标</span>
+  </div>
+
+  <!-- ==================== ROW 2: 变化解释 ==================== -->
+  <div class="blk r2 s2">
+    <span class="txt-line" data-edit="1">演化变化<br>机理<br>解释</span>
+  </div>
+
+  <div class="blk r2 n2-l1">
+    <span class="txt-line" data-edit="1">目标群体规模</span>
+  </div>
+  <div class="blk r2 n2-l2">
+    <span class="txt-line" data-edit="1">普通参与群体</span>
+    <span class="txt-line" data-edit="1">核心忠诚群体</span>
+  </div>
+  <div class="blk r2 n2-l3">
+    <span class="txt-line" data-edit="1">流失群体特征</span>
+  </div>
+
+  <div class="blk r2 n2-mid">
+    <span class="txt-line" data-edit="1">T2PL<br>模型</span>
+  </div>
+
+  <div class="blk r2 n2-r1">
+    <span class="txt-line" data-edit="1">有效汇报样本量的<br>动态变化规律</span>
+  </div>
+  <div class="blk r2 n2-r2">
+    <span class="txt-line" data-edit="1">高难度模式下<br>汇报结果占比的<br>动态变化规律</span>
+  </div>
+
+  <!-- ==================== ROW 3: 分布预测 ==================== -->
+  <div class="blk r3 s3">
+    <span class="txt-line" data-edit="1">结果分布<br>模拟<br>预测</span>
+  </div>
+
+  <div class="blk r3 n3-l1">
+    <span class="txt-line" data-edit="1">模拟参与主体的博弈与决策策略</span>
+  </div>
+  <div class="blk r3 n3-l2">
+    <span class="txt-line" data-edit="1">测度参与主体的结果分享意愿概率</span>
+  </div>
+
+  <div class="blk r3 n3-mid">
+    <span class="txt-line" data-edit="1">P&amp;S<br>模型</span>
+  </div>
+
+  <div class="blk r3 n3-r1">
+    <span class="txt-line" data-edit="1">模拟观测<br>汇报得分的<br>概率分布</span>
+  </div>
+
+  <!-- ==================== ROW 4: 难度分类 ==================== -->
+  <div class="blk r4 s4">
+    <span class="txt-line" data-edit="1">目标对象<br>难度等级<br>分类</span>
+  </div>
+
+  <div class="blk r4 n4-1">
+    <span class="txt-line" data-edit="1">观测汇报<br>得分的<br>概率分布</span>
+  </div>
+
+  <div class="blk r4 n4-2">
+    <span class="txt-line" data-edit="1">K-Means<br>聚类分析</span>
+  </div>
+
+  <div class="blk r4 n4-3">
+    <span class="txt-line" data-edit="1">目标难度<br>等级</span>
+  </div>
+
+  <div class="blk r4 n4-4">
+    <span class="txt-line" data-edit="1">随机森林<br>模型</span>
+  </div>
+
+  <div class="blk r4 n4-5">
+    <span class="txt-line" data-edit="1">目标对象<br>多维属性<br>特征</span>
+  </div>
+
+</div>
+</body>
+</html>

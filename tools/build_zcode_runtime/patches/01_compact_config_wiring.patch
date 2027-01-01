@@ -1,0 +1,222 @@
+﻿diff --git a/apps/zcode-cli/packages/adapters/src/config/config-merger.ts b/apps/zcode-cli/packages/adapters/src/config/config-merger.ts
+index 05c63c1d..4a5bf678 100644
+--- a/apps/zcode-cli/packages/adapters/src/config/config-merger.ts
++++ b/apps/zcode-cli/packages/adapters/src/config/config-merger.ts
+@@ -44,6 +44,7 @@ export function mergeConfigs(...configs: PrioritizedConfig[]): RuntimeConfigPatc
+         : inputConfig;
+     const previousHooks = result.hooks;
+     const previousPlugins = result.plugins;
++    const previousCompact = result.compact;
+     // 修复原因：下面的展开发生在 Object.assign 之后，那时 result.skillOverrides 已是本层的值，
+     // 用户和项目各停用一个 skill 时只剩项目的那个。开关按路径合并，先留下低优先级层的值。
+     // 其余嵌套字段（permission、network、storage 等）同样被整体替换，改动会改变权限与存储的
+@@ -68,6 +69,9 @@ export function mergeConfigs(...configs: PrioritizedConfig[]): RuntimeConfigPatc
+     if (config.features) {
+       result.features = { ...result.features, ...config.features };
+     }
++    if (config.compact) {
++      result.compact = { ...previousCompact, ...config.compact };
++    }
+     if (config.memory) {
+       result.memory = { ...result.memory, ...config.memory };
+     }
+diff --git a/apps/zcode-cli/packages/adapters/src/config/index.ts b/apps/zcode-cli/packages/adapters/src/config/index.ts
+index 20fbfda7..6daf9a14 100644
+--- a/apps/zcode-cli/packages/adapters/src/config/index.ts
++++ b/apps/zcode-cli/packages/adapters/src/config/index.ts
+@@ -127,6 +127,10 @@ class ConfigStore {
+       if (config.features.mcp !== undefined)
+         this.set(ConfigKey.FeatureMcp, config.features.mcp, scope);
+     }
++    if (config.compact) {
++      const previous = this.get(ConfigKey.Compact) ?? DefaultConfig.compact ?? {};
++      this.set(ConfigKey.Compact, { ...previous, ...config.compact }, scope);
++    }
+     if (config.memory) {
+       if (config.memory.use !== undefined) this.set(ConfigKey.MemoryUse, config.memory.use, scope);
+     }
+@@ -288,6 +292,7 @@ export class ConfigPortImpl implements ConfigPort {
+         skill: this.store.get(ConfigKey.FeatureSkill) ?? true,
+         mcp: this.store.get(ConfigKey.FeatureMcp) ?? true,
+       },
++      compact: this.store.get(ConfigKey.Compact) ?? DefaultConfig.compact,
+       memory: {
+         use: this.store.get(ConfigKey.MemoryUse) ?? DefaultConfig.memory.use,
+       },
+@@ -405,6 +410,8 @@ function getDefaultValue(key: ConfigKey): unknown {
+       return defaults.features.skill;
+     case ConfigKey.FeatureMcp:
+       return defaults.features.mcp;
++    case ConfigKey.Compact:
++      return defaults.compact;
+     case ConfigKey.MemoryUse:
+       return defaults.memory.use;
+     case ConfigKey.McpServers:
+diff --git a/apps/zcode-cli/packages/adapters/src/config/schema.ts b/apps/zcode-cli/packages/adapters/src/config/schema.ts
+index 1496d244..499855af 100644
+--- a/apps/zcode-cli/packages/adapters/src/config/schema.ts
++++ b/apps/zcode-cli/packages/adapters/src/config/schema.ts
+@@ -294,6 +294,19 @@ export const hooksSchema = z
+   })
+   .strict();
+ 
++const compactSchema = z
++  .object({
++    enabled: z.boolean().optional(),
++    mode: z.enum(["live_plus_hard", "native", "off"]).optional(),
++    hardThresholdTokens: z.number().int().positive().optional(),
++    liveCutMinTokens: z.number().int().nonnegative().optional(),
++    keepRounds: z.number().int().positive().optional(),
++    pointerTokens: z.number().int().positive().optional(),
++    shadowDir: z.string().optional(),
++    pinAnchorsFile: z.string().optional(),
++  })
++  .strict();
++
+ export const ZCodeConfigFileSchema = z
+   .object({
+     $schema: z.string().optional(),
+@@ -302,6 +315,7 @@ export const ZCodeConfigFileSchema = z
+     storage: storageSchema.optional(),
+     network: networkSchema.optional(),
+     features: featuresSchema.optional(),
++    compact: compactSchema.optional(),
+     memory: memorySchema.optional(),
+     mcp: mcpSchema.optional(),
+     plugins: pluginsSchema.optional(),
+@@ -458,6 +472,7 @@ function parsedConfigFileToRuntimePatch(parsed: ZCodeConfigFile): RuntimeConfigP
+   if (parsed.storage) config.storage = parsed.storage;
+   if (parsed.network) config.network = parsed.network;
+   if (parsed.features) config.features = parsed.features;
++  if (parsed.compact) config.compact = parsed.compact;
+   if (parsed.memory) config.memory = parsed.memory;
+   if (parsed.mcp) config.mcp = parsed.mcp;
+   if (parsed.plugins) config.plugins = normalizePluginConfig(parsed.plugins);
+diff --git a/apps/zcode-cli/packages/bootstrap/src/app/runtime-config.ts b/apps/zcode-cli/packages/bootstrap/src/app/runtime-config.ts
+index 5a36e503..bdff1df8 100644
+--- a/apps/zcode-cli/packages/bootstrap/src/app/runtime-config.ts
++++ b/apps/zcode-cli/packages/bootstrap/src/app/runtime-config.ts
+@@ -102,8 +102,32 @@ export function resolveAppRuntimeConfig(input: {
+   }
+   const runtimeBuiltInModelSelectionOverrides =
+     options.runtimeConfig?.subagents?.builtInModelSelectionOverrides ?? {};
++  const fileCompact = configResult.config.compact;
++  const featureCompactEnabled = configResult.config.features.compact;
++  const overrideCompact = options.runtimeConfig?.compact;
++  const effectiveCompactMode = overrideCompact?.mode ?? fileCompact?.mode ?? "native";
++  const effectiveCompactEnabled =
++    effectiveCompactMode === "off"
++      ? false
++      : (overrideCompact?.enabled ?? fileCompact?.enabled ?? featureCompactEnabled);
++  const resolvedCompact: AgentRuntimeConfig["compact"] = {
++    ...fileCompact,
++    ...overrideCompact,
++    enabled: effectiveCompactEnabled,
++    mode: effectiveCompactMode,
++    ...(effectiveCompactMode === "live_plus_hard" && effectiveCompactEnabled
++      ? {
++          microcompact: {
++            ...overrideCompact?.microcompact,
++            enabled: true,
++          },
++        }
++      : {}),
++  };
++
+   const runtimeConfig: AgentRuntimeConfig = {
+     ...options.runtimeConfig,
++    compact: resolvedCompact,
+     genUiOutputRoot: (options.env ?? process.env)[GEN_UI_OUTPUT_ROOT_ENV],
+     bashTimeoutPolicy:
+       options.runtimeConfig?.bashTimeoutPolicy ??
+diff --git a/apps/zcode-cli/packages/contracts/src/compact/index.ts b/apps/zcode-cli/packages/contracts/src/compact/index.ts
+index f125336f..d568bc83 100644
+--- a/apps/zcode-cli/packages/contracts/src/compact/index.ts
++++ b/apps/zcode-cli/packages/contracts/src/compact/index.ts
+@@ -239,12 +239,16 @@ export const microcompactBoundaryPayloadSchema = z
+   .object({
+     trigger: z.enum([MicrocompactTrigger.TimeBased, MicrocompactTrigger.TokenPressure]),
+     strategy: z.enum([MicrocompactStrategy.LocalToolResultClear]),
++    compactKind: z.enum(["live_cut", "native"]).optional(),
+     preMicrocompactTokenCount: z.number().int().nonnegative(),
+     postMicrocompactTokenCount: z.number().int().nonnegative(),
+     tokensSaved: z.number().int().nonnegative(),
+     clearedToolCallIds: z.array(z.string().min(1)),
+     keptToolCallIds: z.array(z.string().min(1)),
+     clearedMessageCount: z.number().int().nonnegative(),
++    floorIndex: z.number().int().nonnegative().optional(),
++    shadowFile: z.string().optional(),
++    pointerCount: z.number().int().nonnegative().optional(),
+     traceId: z.string().min(1),
+     turnId: z.string().min(1).optional(),
+   })
+diff --git a/apps/zcode-cli/packages/contracts/src/config/index.ts b/apps/zcode-cli/packages/contracts/src/config/index.ts
+index 735a21c7..48ad3c97 100644
+--- a/apps/zcode-cli/packages/contracts/src/config/index.ts
++++ b/apps/zcode-cli/packages/contracts/src/config/index.ts
+@@ -36,6 +36,7 @@ export const ConfigKey = {
+   FeatureMemory: "features.memory",
+   FeatureSkill: "features.skill",
+   FeatureMcp: "features.mcp",
++  Compact: "compact",
+ 
+   // Memory
+   MemoryUse: "memory.use",
+@@ -148,7 +149,9 @@ export type ConfigValue<K extends ConfigKey> = K extends "modelStream.idleTimeou
+                                                 ? UiLocale
+                                                 : K extends "ui.theme"
+                                                   ? UiThemePreference
+-                                                  : unknown;
++                                                  : K extends "compact"
++                                                    ? CompactConfig
++                                                    : unknown;
+ 
+ // ============================================================
+ // Config Scope
+@@ -199,6 +202,19 @@ export interface SkillCommandOverride {
+ // Runtime Config
+ // ============================================================
+ 
++export type CompactRuntimeMode = "live_plus_hard" | "native" | "off";
++
++export interface CompactConfig {
++  enabled?: boolean;
++  mode?: CompactRuntimeMode;
++  hardThresholdTokens?: number;
++  liveCutMinTokens?: number;
++  keepRounds?: number;
++  pointerTokens?: number;
++  shadowDir?: string;
++  pinAnchorsFile?: string;
++}
++
+ export interface RuntimeConfig {
+   modelStream: ModelStreamConfig;
+   permission: {
+@@ -226,6 +242,7 @@ export interface RuntimeConfig {
+     skill: boolean;
+     mcp: boolean;
+   };
++  compact?: CompactConfig;
+   memory: {
+     use: boolean;
+   };
+@@ -263,6 +280,7 @@ export interface RuntimeConfigPatch {
+   storage?: Partial<RuntimeConfig["storage"]>;
+   network?: Partial<RuntimeConfig["network"]>;
+   features?: Partial<RuntimeConfig["features"]>;
++  compact?: Partial<CompactConfig>;
+   memory?: Partial<RuntimeConfig["memory"]>;
+   mcp?: Partial<RuntimeConfig["mcp"]>;
+   plugins?: Partial<RuntimeConfig["plugins"]>;
+@@ -313,6 +331,10 @@ export const DefaultRuntimeConfig: RuntimeConfig = {
+     skill: true,
+     mcp: true,
+   },
++  compact: {
++    enabled: true,
++    mode: "native",
++  },
+   memory: {
+     use: true,
+   },

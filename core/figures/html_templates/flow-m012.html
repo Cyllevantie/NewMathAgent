@@ -1,0 +1,800 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>随机驱动多场耦合与协同优化架构</title>
+<style>
+  :root {
+    --canvas-bg: #ffffff;
+    --ink-primary: #111111;
+    --ink-secondary: #262626;
+    --ink-muted: #4b5563;
+    --grid-line: #cbd5e1;
+
+    --c1: #4371c3;
+    --c1-soft: #dae3f3;
+    --c1-tint: #b3c6e6;
+    --c1-ink: #203864;
+
+    --c2: #f2b822;
+    --c2-soft: #fff2cc;
+    --c2-tint: #ffd966;
+    --c2-ink: #7e5f00;
+
+    --c3: #70ad47;
+    --c3-soft: #e2f0d9;
+    --c3-tint: #c5e0b4;
+    --c3-ink: #538134;
+
+    --c4: #9966ff;
+    --c4-soft: #ccccff;
+    --c4-tint: #b5b5ff;
+    --c4-ink: #794ce2;
+
+    --c5: #ed7d31;
+    --c5-soft: #fce4d6;
+    --c5-tint: #f4b183;
+    --c5-ink: #c55a11;
+
+    --c6: #00b050;
+    --c6-soft: #e2f5ea;
+    --c6-tint: #a9e2c1;
+    --c6-ink: #007a37;
+  }
+
+  * {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+  }
+
+  body {
+    background: #ffffff;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    min-height: 100vh;
+    font-family: "Times New Roman", "Noto Serif SC", "Source Han Serif SC", "STSong", "SimSun", Georgia, serif;
+    color: var(--ink-primary);
+    -webkit-font-smoothing: antialiased;
+  }
+
+  .fig {
+    position: relative;
+    width: 800px;
+    height: 458px;
+    background: var(--canvas-bg);
+    overflow: hidden;
+    padding: 6px 8px;
+  }
+
+  /* Outer sharp 90-degree long-dashed blue frame */
+  .outer-frame {
+    position: relative;
+    width: 784px;
+    height: 446px;
+    padding: 9px 10px 7px 10px;
+    display: flex;
+    flex-direction: column;
+    background: var(--canvas-bg);
+  }
+
+  .outer-dash-svg {
+    position: absolute;
+    inset: 0;
+    width: 784px;
+    height: 446px;
+    pointer-events: none;
+    z-index: 1;
+  }
+
+  /* Upper 3-column horizontal flow */
+  .upper-row {
+    position: relative;
+    display: flex;
+    align-items: stretch;
+    width: 764px;
+    height: 334px;
+    z-index: 2;
+  }
+
+  .zone {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    box-shadow: 2px 3px 6px rgba(0, 0, 0, 0.26);
+  }
+
+  /* Zone 1: Left Panel */
+  .zone-left {
+    width: 274px;
+    background: var(--c1-soft);
+    border: 1.2px solid var(--ink-secondary);
+    border-radius: 11px;
+    padding: 6px 6px 5px 6px;
+  }
+
+  .zone-title {
+    font-size: 16.5px;
+    font-weight: 700;
+    text-align: center;
+    line-height: 1.2;
+    letter-spacing: 0.2px;
+  }
+
+  .zone-left .zone-title {
+    color: var(--c1);
+    margin-bottom: 5px;
+  }
+
+  .sub-block {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+  }
+
+  .sub-block + .sub-block {
+    margin-top: 6px;
+  }
+
+  /* Dashed rounded header pill inside Left Zone */
+  .pill-header {
+    width: 204px;
+    height: 42px;
+    border-radius: 7px;
+    background: var(--c1-tint);
+    border: 1.3px dashed var(--c1-ink);
+    display: flex;
+    align-items: center;
+    padding: 2px 8px 2px 9px;
+    gap: 8px;
+  }
+
+  .pill-header.compact {
+    height: 40px;
+  }
+
+  .pill-icon {
+    width: 24px;
+    height: 24px;
+    flex-shrink: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  .pill-text {
+    flex: 1;
+    text-align: left;
+    line-height: 1.2;
+    color: var(--ink-primary);
+  }
+
+  .pill-text-main {
+    font-size: 14.5px;
+    font-weight: 400;
+    color: var(--ink-primary);
+  }
+
+  .pill-text-sub {
+    font-size: 14.3px;
+    font-weight: 400;
+    color: var(--ink-primary);
+  }
+
+  /* Angled upward block arrows */
+  .up-arrows-svg {
+    width: 260px;
+    height: 16px;
+    display: block;
+    margin: 1px 0;
+  }
+
+  /* 3 sharp-cornered, transparent-fill, thin-black-bordered detail boxes */
+  .triple-boxes {
+    display: flex;
+    justify-content: flex-start;
+    align-items: flex-start;
+    gap: 4px;
+  }
+
+  .triple-boxes.sub1 {
+    width: 252px;
+    align-self: flex-start;
+  }
+
+  .triple-boxes.sub2 {
+    width: 260px;
+    align-self: flex-start;
+  }
+
+  .detail-box {
+    background: transparent;
+    border: 1px solid var(--ink-secondary);
+    border-radius: 0;
+    padding: 3px 3px 3px 4px;
+    text-align: left;
+    font-size: 14.3px;
+    font-weight: 400;
+    line-height: 1.22;
+    color: var(--ink-primary);
+  }
+
+  .sub1 .col-1 { width: 76px; }
+  .sub1 .col-2 { width: 88px; }
+  .sub1 .col-3 { width: 80px; }
+
+  .sub2 .col-1 { width: 78px; }
+  .sub2 .col-2 { width: 88px; }
+  .sub2 .col-3 { width: 86px; }
+
+  .box-strong {
+    font-weight: 700;
+    color: var(--ink-primary);
+  }
+
+  .formula-line {
+    white-space: nowrap;
+  }
+
+  .math-var {
+    display: inline-block;
+    font-family: "Times New Roman", Georgia, serif;
+    font-style: italic;
+    font-size: 14.8px;
+    line-height: 1.1;
+    padding-right: 0.8px;
+  }
+
+  .math-op {
+    display: inline-block;
+    font-family: "Times New Roman", Georgia, serif;
+    font-style: normal;
+    font-size: 14.5px;
+    line-height: 1.1;
+    margin: 0 1px;
+  }
+
+  .math-sup {
+    display: inline-block;
+    font-family: "Times New Roman", Georgia, serif;
+    font-style: normal;
+    font-size: 14.3px;
+    line-height: 1;
+    vertical-align: 0.24em;
+    margin-left: 1.2px;
+    margin-right: 1px;
+  }
+
+  .math-sub {
+    display: inline-block;
+    font-family: "Times New Roman", Georgia, serif;
+    font-style: italic;
+    font-size: 14.3px;
+    line-height: 1;
+    vertical-align: -0.16em;
+    margin-left: 0.8px;
+    margin-right: 1.5px;
+  }
+
+  /* Narrow inter-panel gaps (notched bridge arrows straddle across borders) */
+  .panel-gap-1 {
+    width: 10px;
+    flex-shrink: 0;
+  }
+
+  .panel-gap-2 {
+    width: 10px;
+    flex-shrink: 0;
+  }
+
+  .bridge-arrow {
+    position: absolute;
+    top: 142px;
+    z-index: 20;
+    pointer-events: none;
+  }
+
+  .bridge-arrow-1 {
+    left: 261px;
+  }
+
+  .bridge-arrow-2 {
+    left: 534px;
+  }
+
+  /* Zone 2: Center Core Model Panel (signature thick black border) */
+  .zone-center {
+    width: 266px;
+    background: var(--c2-soft);
+    border: 2.3px solid #000000;
+    border-radius: 13px;
+    padding: 8px 10px 6px 10px;
+    align-items: center;
+    box-shadow: 2px 3px 7px rgba(0, 0, 0, 0.28);
+  }
+
+  .core-banner {
+    width: 220px;
+    height: 33px;
+    background: var(--c2-tint);
+    border: 1px solid var(--ink-secondary);
+    border-radius: 5px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 16.5px;
+    font-weight: 700;
+    color: var(--c2-ink);
+    letter-spacing: 0.3px;
+  }
+
+  .core-subtitle {
+    font-size: 15.2px;
+    font-weight: 400;
+    color: var(--ink-primary);
+    text-align: center;
+    margin-top: 13px;
+    line-height: 1.25;
+  }
+
+  .triad-stage {
+    position: relative;
+    width: 242px;
+    height: 236px;
+    margin-top: 4px;
+  }
+
+  .triad-svg {
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 242px;
+    height: 236px;
+    pointer-events: none;
+  }
+
+  .module-node {
+    position: absolute;
+    width: 78px;
+    height: 74px;
+    border-radius: 50%;
+    background: var(--c2-tint);
+    border: 1.1px solid var(--ink-secondary);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    font-size: 14.8px;
+    font-weight: 700;
+    color: var(--c2-ink);
+    line-height: 1.2;
+    z-index: 2;
+  }
+
+  .node-top {
+    left: 82px;
+    top: 14px;
+  }
+
+  .node-bl {
+    left: 6px;
+    top: 124px;
+  }
+
+  .node-br {
+    left: 158px;
+    top: 124px;
+  }
+
+  .coupling-label {
+    position: absolute;
+    font-size: 14.4px;
+    font-weight: 400;
+    color: var(--ink-primary);
+    line-height: 1.1;
+    z-index: 3;
+    text-align: center;
+    white-space: nowrap;
+  }
+
+  .cpl-left {
+    left: 14px;
+    top: 76px;
+    transform: rotate(-53deg);
+  }
+
+  .cpl-right {
+    right: 14px;
+    top: 76px;
+    transform: rotate(53deg);
+  }
+
+  .cpl-bottom {
+    left: 50%;
+    transform: translateX(-50%);
+    top: 201px;
+  }
+
+  /* Zone 3: Right Optimization Panel */
+  .zone-right {
+    width: 204px;
+    background: var(--c3-soft);
+    border: 1.2px solid var(--ink-secondary);
+    border-radius: 11px;
+    padding: 7px 4px 12px 6px;
+  }
+
+  .zone-right .zone-title {
+    color: var(--c3-ink);
+    margin-bottom: 8px;
+  }
+
+  .opt-list {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    padding: 4px 0 6px 0;
+  }
+
+  .opt-row {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+  }
+
+  .check-icon {
+    width: 32px;
+    height: 32px;
+    flex-shrink: 0;
+    display: block;
+  }
+
+  .opt-box {
+    position: relative;
+    background: transparent;
+    padding: 6px 6px 6px 8px;
+    text-align: left;
+    line-height: 1.32;
+  }
+
+  .opt-box.w-std {
+    width: 132px;
+  }
+
+  .opt-box.w-wide {
+    width: 151px;
+  }
+
+  .opt-dash-svg {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    pointer-events: none;
+  }
+
+  .opt-line {
+    font-size: 14.5px;
+    font-weight: 400;
+    color: var(--ink-primary);
+    white-space: nowrap;
+  }
+
+  /* Bottom convergence connector band */
+  .connector-band {
+    width: 764px;
+    height: 30px;
+    position: relative;
+    z-index: 2;
+  }
+
+  .connector-svg {
+    width: 764px;
+    height: 30px;
+    display: block;
+  }
+
+  /* Bottom sharp 90-degree lavender Scalability Panel */
+  .zone-bottom {
+    position: relative;
+    width: 744px;
+    height: 66px;
+    margin: 0 auto;
+    background: var(--c4-soft);
+    padding: 4px 14px 4px 14px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    z-index: 2;
+  }
+
+  .bottom-dash-svg {
+    position: absolute;
+    inset: 0;
+    width: 744px;
+    height: 66px;
+    pointer-events: none;
+  }
+
+  .bottom-title {
+    font-size: 15.2px;
+    font-weight: 400;
+    color: var(--c4-ink);
+    line-height: 1.24;
+    margin-bottom: 1px;
+  }
+
+  .case-block {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 1px;
+  }
+
+  .case-line {
+    font-size: 14.3px;
+    font-weight: 400;
+    color: var(--c4-ink);
+    line-height: 1.3;
+    white-space: nowrap;
+  }
+</style>
+</head>
+<body>
+<div class="fig">
+  <div class="outer-frame">
+    <!-- Crisp sharp-corner long-dashed outer blue frame -->
+    <svg class="outer-dash-svg" viewBox="0 0 784 446" xmlns="http://www.w3.org/2000/svg">
+      <rect x="1" y="1" width="782" height="444" fill="none" stroke="var(--c1)" stroke-width="2" stroke-dasharray="15 6"/>
+    </svg>
+
+    <!-- Upper 3-column horizontal flow -->
+    <div class="upper-row">
+      <!-- Left Zone: Stochastic External Driver Modeling -->
+      <div class="zone zone-left">
+        <div class="zone-title" data-edit="1">随机外部驱动建模</div>
+
+        <!-- Sub-block 1 -->
+        <div class="sub-block">
+          <div class="pill-header">
+            <div class="pill-icon">
+              <svg width="24" height="22" viewBox="0 0 26 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+                <polyline points="2.5,2.5 2.5,21 24,21" stroke="var(--ink-primary)" stroke-width="2.5" stroke-linecap="square" stroke-linejoin="miter"/>
+                <polyline points="6.5,7.2 12,12.8 15.5,9.8 21.2,15.5" stroke="var(--ink-primary)" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"/>
+                <polygon points="23.6,17.2 18.2,16.4 22.1,12.2" fill="var(--ink-primary)"/>
+              </svg>
+            </div>
+            <div class="pill-text">
+              <div class="pill-text-main" data-edit="1">用户需求波动</div>
+              <div class="pill-text-sub" data-edit="1">(OU 随机过程)</div>
+            </div>
+          </div>
+
+          <svg class="up-arrows-svg" viewBox="0 0 260 16" xmlns="http://www.w3.org/2000/svg">
+            <g transform="translate(50, 8) rotate(35)">
+              <polygon points="0,-7 4.5,-1.8 2.1,-1.8 2.1,7 -2.1,7 -2.1,-1.8 -4.5,-1.8" fill="var(--c1-tint)" stroke="var(--c1-ink)" stroke-width="1"/>
+            </g>
+            <g transform="translate(126, 8)">
+              <polygon points="0,-7 4.5,-1.8 2.1,-1.8 2.1,7 -2.1,7 -2.1,-1.8 -4.5,-1.8" fill="var(--c1-tint)" stroke="var(--c1-ink)" stroke-width="1"/>
+            </g>
+            <g transform="translate(202, 8) rotate(-35)">
+              <polygon points="0,-7 4.5,-1.8 2.1,-1.8 2.1,7 -2.1,7 -2.1,-1.8 -4.5,-1.8" fill="var(--c1-tint)" stroke="var(--c1-ink)" stroke-width="1"/>
+            </g>
+          </svg>
+
+          <div class="triple-boxes sub1">
+            <div class="detail-box col-1">
+              <div data-edit="1">模块名称:</div>
+              <div class="box-strong" data-edit="1">动态负载<br>演化特征</div>
+            </div>
+            <div class="detail-box col-2">
+              <div data-edit="1">细节机理:</div>
+              <div data-edit="1">伽马非线性<br>映射</div>
+              <div class="formula-line" data-edit="1">(<span class="math-var">P</span><span class="math-op">∝</span><span class="math-var">B</span><span class="math-sup">2.2</span>)</div>
+            </div>
+            <div class="detail-box col-3">
+              <div data-edit="1">建模方法:</div>
+              <div data-edit="1">OU 随机<br>微分过程<br>建模</div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Sub-block 2 -->
+        <div class="sub-block">
+          <div class="pill-header compact">
+            <div class="pill-icon">
+              <svg width="16" height="24" viewBox="0 0 18 26" fill="none" xmlns="http://www.w3.org/2000/svg">
+                <rect x="2" y="1.5" width="14" height="23" rx="1.8" fill="var(--ink-primary)"/>
+                <rect x="3.8" y="3.8" width="10.4" height="16.2" fill="var(--c1-tint)"/>
+              </svg>
+            </div>
+            <div class="pill-text">
+              <div class="pill-text-main" data-edit="1">环境信号抖动</div>
+              <div class="pill-text-sub" data-edit="1">(反幂律分布)</div>
+            </div>
+          </div>
+
+          <svg class="up-arrows-svg" viewBox="0 0 260 16" xmlns="http://www.w3.org/2000/svg">
+            <g transform="translate(52, 8) rotate(35)">
+              <polygon points="0,-7 4.5,-1.8 2.1,-1.8 2.1,7 -2.1,7 -2.1,-1.8 -4.5,-1.8" fill="var(--c1-tint)" stroke="var(--c1-ink)" stroke-width="1"/>
+            </g>
+            <g transform="translate(128, 8)">
+              <polygon points="0,-7 4.5,-1.8 2.1,-1.8 2.1,7 -2.1,7 -2.1,-1.8 -4.5,-1.8" fill="var(--c1-tint)" stroke="var(--c1-ink)" stroke-width="1"/>
+            </g>
+            <g transform="translate(208, 8) rotate(-35)">
+              <polygon points="0,-7 4.5,-1.8 2.1,-1.8 2.1,7 -2.1,7 -2.1,-1.8 -4.5,-1.8" fill="var(--c1-tint)" stroke="var(--c1-ink)" stroke-width="1"/>
+            </g>
+          </svg>
+
+          <div class="triple-boxes sub2">
+            <div class="detail-box col-1">
+              <div data-edit="1">模块名称:</div>
+              <div class="box-strong" data-edit="1">射频信号<br>抖动特征</div>
+            </div>
+            <div class="detail-box col-2">
+              <div data-edit="1">细节机理:</div>
+              <div data-edit="1">状态机迁移<br>与尾效应<br>能耗机制</div>
+            </div>
+            <div class="detail-box col-3">
+              <div data-edit="1">建模方法:</div>
+              <div data-edit="1">反幂律衰减</div>
+              <div class="formula-line" data-edit="1">(<span class="math-var">P</span><span class="math-sub">net</span><span class="math-op">∝</span>1</div>
+              <div class="formula-line" data-edit="1"><span class="math-op">/</span><span class="math-var">S</span><span class="math-sup">α</span>)</div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="panel-gap-1"></div>
+
+      <!-- Center Zone: The Core Coupled Model -->
+      <div class="zone zone-center">
+        <div class="core-banner" data-edit="1">核心机理模型</div>
+        <div class="core-subtitle" data-edit="1">多物理场状态感知模型</div>
+
+        <div class="triad-stage">
+          <!-- Bidirectional curved coupling arrows: outer orange clockwise, inner yellow counter-clockwise -->
+          <svg class="triad-svg" viewBox="0 0 242 236" fill="none" xmlns="http://www.w3.org/2000/svg">
+            <defs>
+              <marker id="arrOrange" viewBox="0 0 10 10" refX="6.5" refY="5" markerWidth="4.4" markerHeight="4.4" orient="auto">
+                <path d="M 0.8 1.2 L 9.2 5 L 0.8 8.8 Z" fill="var(--c5)"/>
+              </marker>
+              <marker id="arrYellow" viewBox="0 0 10 10" refX="6.5" refY="5" markerWidth="4.4" markerHeight="4.4" orient="auto">
+                <path d="M 0.8 1.2 L 9.2 5 L 0.8 8.8 Z" fill="var(--c2)"/>
+              </marker>
+            </defs>
+
+            <!-- Left pair: Outer Orange (BL -> Top, clockwise UP-RIGHT) & Inner Yellow (Top -> BL, ccw DOWN-LEFT) -->
+            <path d="M 50 115 Q 54 86 77 69" stroke="var(--c5)" stroke-width="3.6" stroke-linecap="butt" marker-end="url(#arrOrange)"/>
+            <path d="M 84 76 Q 65 91 61 117" stroke="var(--c2)" stroke-width="3.6" stroke-linecap="butt" marker-end="url(#arrYellow)"/>
+
+            <!-- Right pair: Outer Orange (Top -> BR, clockwise DOWN-RIGHT) & Inner Yellow (BR -> Top, ccw UP-LEFT) -->
+            <path d="M 165 69 Q 188 86 192 115" stroke="var(--c5)" stroke-width="3.6" stroke-linecap="butt" marker-end="url(#arrOrange)"/>
+            <path d="M 181 117 Q 177 91 158 76" stroke="var(--c2)" stroke-width="3.6" stroke-linecap="butt" marker-end="url(#arrYellow)"/>
+
+            <!-- Bottom pair: Outer Orange (BR -> BL, clockwise LEFT) & Inner Yellow (BL -> BR, ccw RIGHT) -->
+            <path d="M 150 185 Q 121 196 92 185" stroke="var(--c5)" stroke-width="3.6" stroke-linecap="butt" marker-end="url(#arrOrange)"/>
+            <path d="M 92 173 Q 121 183 150 173" stroke="var(--c2)" stroke-width="3.6" stroke-linecap="butt" marker-end="url(#arrYellow)"/>
+          </svg>
+
+          <div class="module-node node-top" data-edit="1">热力学<br>模块</div>
+          <div class="module-node node-bl" data-edit="1">老化衰减<br>模块</div>
+          <div class="module-node node-br" data-edit="1">电学能量<br>模块</div>
+
+          <div class="coupling-label cpl-left" data-edit="1">热衰耦合</div>
+          <div class="coupling-label cpl-right" data-edit="1">热电耦合</div>
+          <div class="coupling-label cpl-bottom" data-edit="1">电衰耦合</div>
+        </div>
+      </div>
+
+      <div class="panel-gap-2"></div>
+
+      <!-- Right Zone: Optimization -->
+      <div class="zone zone-right">
+        <div class="zone-title" data-edit="1">协同优化策略</div>
+
+        <div class="opt-list">
+          <div class="opt-row">
+            <svg class="check-icon" viewBox="0 0 36 36" xmlns="http://www.w3.org/2000/svg">
+              <circle cx="18" cy="18" r="15.5" fill="none" stroke="var(--c3)" stroke-width="1.4"/>
+              <path d="M 9.8 19.2 L 15.2 24.4 L 26.6 12.6" fill="none" stroke="var(--c6)" stroke-width="6.2" stroke-linecap="round" stroke-linejoin="round"/>
+              <path d="M 9.8 19.2 L 15.2 24.4 L 26.6 12.6" fill="none" stroke="var(--c3-soft)" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>
+            </svg>
+            <div class="opt-box w-std">
+              <svg class="opt-dash-svg" viewBox="0 0 132 54" preserveAspectRatio="none" xmlns="http://www.w3.org/2000/svg">
+                <rect x="1" y="1" width="130" height="52" fill="none" stroke="var(--c3)" stroke-width="2" stroke-dasharray="8 5"/>
+              </svg>
+              <div class="opt-line" data-edit="1">用户侧引导</div>
+              <div class="opt-line" data-edit="1">(阈值上限约束)</div>
+            </div>
+          </div>
+
+          <div class="opt-row">
+            <svg class="check-icon" viewBox="0 0 36 36" xmlns="http://www.w3.org/2000/svg">
+              <circle cx="18" cy="18" r="15.5" fill="none" stroke="var(--c3)" stroke-width="1.4"/>
+              <path d="M 9.8 19.2 L 15.2 24.4 L 26.6 12.6" fill="none" stroke="var(--c6)" stroke-width="6.2" stroke-linecap="round" stroke-linejoin="round"/>
+              <path d="M 9.8 19.2 L 15.2 24.4 L 26.6 12.6" fill="none" stroke="var(--c3-soft)" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>
+            </svg>
+            <div class="opt-box w-wide">
+              <svg class="opt-dash-svg" viewBox="0 0 151 54" preserveAspectRatio="none" xmlns="http://www.w3.org/2000/svg">
+                <rect x="1" y="1" width="149" height="52" fill="none" stroke="var(--c3)" stroke-width="2" stroke-dasharray="8 5"/>
+              </svg>
+              <div class="opt-line" data-edit="1">系统级策略</div>
+              <div class="opt-line" data-edit="1">(动态调频与阻抗)</div>
+            </div>
+          </div>
+
+          <div class="opt-row">
+            <svg class="check-icon" viewBox="0 0 36 36" xmlns="http://www.w3.org/2000/svg">
+              <circle cx="18" cy="18" r="15.5" fill="none" stroke="var(--c3)" stroke-width="1.4"/>
+              <path d="M 9.8 19.2 L 15.2 24.4 L 26.6 12.6" fill="none" stroke="var(--c6)" stroke-width="6.2" stroke-linecap="round" stroke-linejoin="round"/>
+              <path d="M 9.8 19.2 L 15.2 24.4 L 26.6 12.6" fill="none" stroke="var(--c3-soft)" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>
+            </svg>
+            <div class="opt-box w-std">
+              <svg class="opt-dash-svg" viewBox="0 0 132 54" preserveAspectRatio="none" xmlns="http://www.w3.org/2000/svg">
+                <rect x="1" y="1" width="130" height="52" fill="none" stroke="var(--c3)" stroke-width="2" stroke-dasharray="8 5"/>
+              </svg>
+              <div class="opt-line" data-edit="1">全生命周期</div>
+              <div class="opt-line" data-edit="1">(充放电控制)</div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Straddling V-notched Bridge Arrow 1: Left -> Center -->
+      <svg class="bridge-arrow bridge-arrow-1" width="44" height="32" viewBox="0 0 46 34" xmlns="http://www.w3.org/2000/svg">
+        <defs>
+          <linearGradient id="notchedBlue" x1="0%" y1="0%" x2="100%" y2="0%">
+            <stop offset="0%" stop-color="var(--c1-tint)"/>
+            <stop offset="55%" stop-color="var(--c1)" stop-opacity="0.72"/>
+            <stop offset="100%" stop-color="var(--c1-ink)" stop-opacity="0.72"/>
+          </linearGradient>
+        </defs>
+        <polygon points="2,10 27,10 27,3 44,17 27,31 27,24 2,24 9,17" fill="url(#notchedBlue)" stroke="var(--c1-ink)" stroke-width="1.2" stroke-linejoin="miter"/>
+      </svg>
+
+      <!-- Straddling V-notched Bridge Arrow 2: Center -> Right -->
+      <svg class="bridge-arrow bridge-arrow-2" width="44" height="32" viewBox="0 0 46 34" xmlns="http://www.w3.org/2000/svg">
+        <defs>
+          <linearGradient id="notchedGold" x1="0%" y1="0%" x2="100%" y2="0%">
+            <stop offset="0%" stop-color="var(--c2-soft)"/>
+            <stop offset="45%" stop-color="var(--c2-tint)"/>
+            <stop offset="100%" stop-color="var(--c2-ink)" stop-opacity="0.78"/>
+          </linearGradient>
+        </defs>
+        <polygon points="2,10 27,10 27,3 44,17 27,31 27,24 2,24 9,17" fill="url(#notchedGold)" stroke="var(--ink-secondary)" stroke-width="1.2" stroke-linejoin="miter"/>
+      </svg>
+    </div>
+
+    <!-- Bottom Convergence Connectors -->
+    <div class="connector-band">
+      <svg class="connector-svg" viewBox="0 0 764 30" xmlns="http://www.w3.org/2000/svg">
+        <!-- Left zone bottom center = 274 / 2 = 137 -->
+        <polyline points="137,0 137,15 416,15" fill="none" stroke="var(--c1)" stroke-width="2.1" stroke-linejoin="miter"/>
+        <!-- Right zone bottom center = 274 + 10 + 266 + 10 + 102 = 662 -->
+        <polyline points="662,0 662,15 418,15" fill="none" stroke="var(--c3)" stroke-width="2.1" stroke-linejoin="miter"/>
+        <!-- Center zone bottom center = 274 + 10 + 133 = 417 -->
+        <line x1="417" y1="0" x2="417" y2="24" stroke="var(--c2)" stroke-width="2.4"/>
+        <polygon points="417,30 412.6,22 421.4,22" fill="var(--c2)"/>
+      </svg>
+    </div>
+
+    <!-- Bottom Zone: Scalability Panel -->
+    <div class="zone-bottom">
+      <svg class="bottom-dash-svg" viewBox="0 0 744 66" xmlns="http://www.w3.org/2000/svg">
+        <rect x="0.8" y="0.8" width="742.4" height="64.4" fill="none" stroke="var(--c4)" stroke-width="1.4" stroke-dasharray="6 4"/>
+      </svg>
+      <div class="bottom-title" data-edit="1">模型可扩展性：无人系统与穿戴设备</div>
+      <div class="case-block">
+        <div class="case-line" data-edit="1">场景 1：无人系统（无人机）→ 高倍率放电（10C–20C）工况稳定性分析。</div>
+        <div class="case-line" data-edit="1">场景 2：穿戴设备（便携终端）→ 脉冲负载与热容管理迁移分析。</div>
+      </div>
+    </div>
+  </div>
+</div>
+</body>
+</html>

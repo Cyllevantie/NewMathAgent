@@ -1,0 +1,726 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>flow-m047 四象限指标构建-检验-预测-泛化研究路线图</title>
+<style>
+  :root {
+    --canvas-bg: #ffffff;
+    --ink-primary: #111111;
+    --ink-secondary: #333333;
+    --ink-muted: #595959;
+    --grid-line: #b8c4d4;
+
+    /* Zone 1: Model I (Academic Steel Blue — exact native eyedrop) */
+    --c1: #4472c4;
+    --c1-soft: #deebf7;
+    --c1-tint: #b4c7e7;
+    --c1-ink: #2f5597;
+
+    /* Zone 2: Task 2 (Royal Academic Purple — exact native eyedrop) */
+    --c2: #7a24a5;
+    --c2-soft: #e2c6f0;
+    --c2-tint: #cc90ee;
+    --c2-ink: #9205e9;
+
+    /* Zone 3: Model II (Academic Olive / Forest Green — exact native eyedrop) */
+    --c3: #548235;
+    --c3-soft: #a9d18e;
+    --c3-tint: #c5e0b4;
+    --c3-ink: #385723;
+
+    /* Zone 4: Task 4 (Soft Coral / Salmon Pink — exact native eyedrop) */
+    --c4: #ff9194;
+    --c4-soft: #ffecec;
+    --c4-tint: #ffb1b3;
+    --c4-ink: #d98c8f;
+
+    /* Auxiliary palette slots */
+    --c5: #2b7a78;
+    --c5-soft: #e6f4f3;
+    --c5-tint: #bfe3e1;
+    --c5-ink: #174e4c;
+
+    --c6: #c57b28;
+    --c6-soft: #fcf3e8;
+    --c6-tint: #f3d6b4;
+    --c6-ink: #7d4a10;
+  }
+
+  * {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+  }
+
+  body {
+    margin: 0;
+    background: var(--canvas-bg);
+    font-family: "Times New Roman", "Noto Serif SC", "Source Han Serif SC", "STSong", "SimSun", Georgia, serif;
+    color: var(--ink-primary);
+    -webkit-font-smoothing: antialiased;
+  }
+
+  .fig {
+    position: relative;
+    width: 840px;
+    height: 352px;
+    background: var(--canvas-bg);
+    overflow: hidden;
+  }
+
+  .wires {
+    position: absolute;
+    inset: 0;
+    width: 840px;
+    height: 352px;
+    pointer-events: none;
+    z-index: 5;
+  }
+
+  /* ================= EXTERNAL ZONE TITLES (NO ICONS) ================= */
+  .zone-title {
+    position: absolute;
+    font-size: 16px;
+    font-weight: 600;
+    line-height: 1.15;
+    color: var(--ink-primary);
+    letter-spacing: 0.1px;
+    white-space: nowrap;
+    z-index: 6;
+  }
+
+  .zone-title em {
+    font-style: italic;
+    font-weight: 700;
+    padding: 0 2px 0 1px;
+  }
+
+  .zt-c1 { left: 17px; top: 1px; }
+  .zt-c1 em { color: var(--c1); }
+
+  .zt-c2 { left: 505px; top: 1px; }
+  .zt-c2 em { color: var(--c2); }
+
+  .zt-c3 { left: 18px; top: 194px; font-size: 15.2px; }
+  .zt-c3 em { color: var(--c3-ink); }
+
+  .zt-c4 { left: 505px; top: 194px; font-size: 15.5px; }
+  .zt-c4 em { color: var(--c4-ink); }
+
+  /* ================= 4 SHARP-CORNERED DASHED ZONES ================= */
+  .zone {
+    position: absolute;
+    border-radius: 0;
+    z-index: 1;
+  }
+
+  .zone-c1 {
+    left: 16px; top: 22px;
+    width: 464px; height: 157px;
+    background: var(--c1-soft);
+    border: 1.25px dashed var(--c1-ink);
+  }
+
+  .zone-c2 {
+    left: 504px; top: 22px;
+    width: 334px; height: 157px;
+    background: var(--c2-soft);
+    border: 1.25px dashed var(--c2-ink);
+  }
+
+  .zone-c3 {
+    left: 16px; top: 213px;
+    width: 464px; height: 138px;
+    background: var(--c3-soft);
+    border: 1.25px dashed var(--c3);
+  }
+
+  .zone-c4 {
+    left: 504px; top: 213px;
+    width: 334px; height: 138px;
+    background: var(--c4-soft);
+    border: 1.25px dashed var(--c4-tint);
+  }
+
+  /* ================= GENERIC FLAT SHARP RECTANGLE BOX ================= */
+  .box {
+    position: absolute;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    border-radius: 0;
+    border: none;
+    z-index: 3;
+    line-height: 1.16;
+    color: #ffffff;
+  }
+
+  /* ================= ZONE 1: Model I ================= */
+  .m1-r1 {
+    top: 8px; height: 21px;
+    background: var(--c1-tint);
+    font-size: 14.9px;
+    font-weight: 500;
+  }
+
+  .m1-r2 {
+    top: 39px; height: 41px;
+    background: color-mix(in srgb, var(--c1) 33%, var(--c1-tint) 67%);
+    font-size: 15px;
+    font-style: italic;
+    font-weight: 600;
+    padding: 0 2px;
+    line-height: 1.2;
+  }
+
+  .m1-r2 b {
+    font-weight: 700;
+    font-style: italic;
+  }
+
+  .m1-r3 {
+    top: 95px; height: 22px;
+    background: var(--c1);
+    font-size: 15px;
+    font-style: italic;
+    font-weight: 600;
+  }
+
+  .m1-c1-w { left: 13px; width: 136px; }
+  .m1-c2-w { left: 162px; width: 136px; }
+  .m1-c3-w { left: 311px; width: 136px; }
+
+  /* Row 3 authentic slightly stepped widths with comfortable text margin */
+  .m1-r3-c1 { left: 20px; width: 122px; }
+  .m1-r3-c2 { left: 168px; width: 124px; }
+  .m1-r3-c3 { left: 312px; width: 134px; }
+
+  /* Formula directly on soft blue zone bg, NO card wrapper */
+  .m1-formula {
+    position: absolute;
+    left: 0; right: 0;
+    top: 129px; height: 26px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: var(--ink-primary);
+    font-family: "Times New Roman", "Cambria Math", Georgia, serif;
+    font-size: 17.5px;
+    font-style: italic;
+    font-weight: 500;
+    letter-spacing: 0.3px;
+    z-index: 3;
+  }
+
+  .m1-formula .op {
+    font-style: normal;
+    margin: 0 5px;
+  }
+
+  /* ================= ZONE 2: Task 2 ================= */
+  .t2-banner {
+    left: 6px; top: 6px;
+    width: 322px; height: 19px;
+    background: var(--c2);
+    font-size: 14.9px;
+    font-weight: 500;
+    flex-direction: row;
+    gap: 2px;
+  }
+
+  .t2-banner b { font-weight: 700; }
+  .t2-banner i { font-style: italic; padding-right: 1.5px; }
+
+  .t2-sim-h {
+    left: 6px; top: 33px;
+    width: 164px; height: 17px;
+    background: var(--c2);
+    font-size: 14.9px;
+    font-style: italic;
+    font-weight: 600;
+  }
+
+  .t2-sim-b {
+    left: 6px; top: 50px;
+    width: 164px; height: 43px;
+    background: var(--c2-tint);
+    font-family: "Times New Roman", "Cambria Math", Georgia, serif;
+    font-size: 14.9px;
+    display: block;
+    line-height: 1.0;
+  }
+
+  .t2-sim-b .eq-mid {
+    position: absolute;
+    top: 13.5px;
+    height: 16px;
+    line-height: 16px;
+    white-space: nowrap;
+  }
+
+  .t2-sim-b .eq-num {
+    position: absolute;
+    top: 2px;
+    height: 16px;
+    line-height: 16px;
+    text-align: center;
+    white-space: nowrap;
+  }
+
+  .t2-sim-b .eq-den {
+    position: absolute;
+    top: 25px;
+    height: 16px;
+    line-height: 16px;
+    text-align: center;
+    white-space: nowrap;
+  }
+
+  .t2-sim-b .eq-bar {
+    position: absolute;
+    top: 21px;
+    height: 0.9px;
+    background: #ffffff;
+  }
+
+  .math-sqrt {
+    border-top: 0.85px solid #ffffff;
+    padding-top: 0.3px;
+    display: inline-block;
+    line-height: 0.95;
+  }
+
+  .t2-seq-h {
+    left: 6px; top: 101px;
+    width: 164px; height: 17px;
+    background: var(--c2);
+    font-size: 14.9px;
+    font-style: italic;
+    font-weight: 600;
+  }
+
+  .t2-seq-b {
+    left: 6px; top: 118px;
+    width: 164px; height: 35px;
+    background: var(--c2-tint);
+    font-size: 14.9px;
+    line-height: 1.15;
+    padding: 0 2px;
+    white-space: nowrap;
+  }
+
+  .t2-seq-b b { font-weight: 700; }
+
+  .t2-conc {
+    left: 184px; top: 33px;
+    width: 142px; height: 36px;
+    background: var(--c2);
+    font-size: 14.9px;
+    font-weight: 700;
+    line-height: 1.16;
+  }
+
+  .t2-conc i { font-style: italic; padding-right: 1.5px; }
+
+  .t2-mid-l {
+    left: 178px; top: 84px;
+    width: 70px; height: 18px;
+    background: var(--c2-tint);
+    font-size: 14.9px;
+    font-weight: 500;
+  }
+
+  .t2-mid-r {
+    left: 253px; top: 84px;
+    width: 76px; height: 18px;
+    background: var(--c2-tint);
+    font-size: 14.9px;
+    font-weight: 500;
+  }
+
+  .t2-dtw {
+    left: 215px; top: 118px;
+    width: 111px; height: 22px;
+    background: var(--c2);
+    font-size: 14.9px;
+    font-style: italic;
+    font-weight: 600;
+  }
+
+  .t2-cmp-top {
+    position: absolute;
+    left: 674px; top: 131px;
+    width: 45px;
+    text-align: center;
+    font-size: 14.9px;
+    font-weight: 500;
+    color: var(--ink-primary);
+    line-height: 1.05;
+    z-index: 6;
+  }
+
+  .t2-cmp-bot {
+    position: absolute;
+    left: 674px; top: 153px;
+    width: 45px;
+    text-align: center;
+    font-size: 14.9px;
+    font-weight: 500;
+    color: var(--ink-primary);
+    line-height: 1.05;
+    z-index: 6;
+  }
+
+  /* ================= ZONE 3: Model II ================= */
+  .m2-lbl-h {
+    left: 11px; top: 4px;
+    width: 186px; height: 19px;
+    background: var(--c3-ink);
+    font-size: 14.9px;
+    font-weight: 600;
+  }
+
+  .m2-lbl-b {
+    left: 11px; top: 23px;
+    width: 186px; height: 53px;
+    background: var(--c3);
+    flex-direction: row;
+    align-items: center;
+    justify-content: center;
+    gap: 2px;
+    padding: 0 2px;
+    font-size: 14.9px;
+    line-height: 1.14;
+  }
+
+  .m2-lbl-lhs {
+    font-size: 14.9px;
+    white-space: nowrap;
+    flex-shrink: 0;
+  }
+
+  .m2-lbl-cases {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    text-align: left;
+    font-size: 14.9px;
+    line-height: 1.14;
+    white-space: nowrap;
+  }
+
+  .m2-bar {
+    left: 11px; width: 186px; height: 19px;
+    background: var(--c3-ink);
+    font-size: 14.9px;
+    font-weight: 500;
+    flex-direction: row;
+    gap: 2px;
+  }
+
+  .m2-bar i { font-style: italic; }
+
+  .m2-rec { top: 86px; }
+  .m2-pred { top: 115px; }
+
+  /* Authentic stepped widths in middle column */
+  .m2-mod {
+    left: 211px; height: 22px;
+    background: var(--c3-ink);
+    font-size: 14.9px;
+    font-weight: 700;
+  }
+
+  .m2-rf { top: 34px; width: 118px; }
+  .m2-hmm { top: 71px; width: 148px; }
+  .m2-lev { top: 109px; width: 80px; }
+
+  .m2-ind {
+    left: 342px; top: 10px;
+    width: 115px; height: 21px;
+    background: var(--c3-ink);
+    font-size: 14.9px;
+    font-weight: 500;
+    flex-direction: row;
+    gap: 2px;
+  }
+
+  .m2-ind b {
+    font-weight: 700;
+    font-style: italic;
+  }
+
+  .m2-vote {
+    left: 377px; top: 48px;
+    width: 77px; height: 66px;
+    background: var(--c3-ink);
+    font-size: 14.9px;
+    font-weight: 600;
+    line-height: 1.24;
+    padding: 2px;
+  }
+
+  .m2-vote em {
+    font-style: italic;
+    font-weight: 700;
+    padding-right: 1px;
+  }
+
+  /* ================= ZONE 4: Task 4 ================= */
+  .t4-src {
+    left: 14px; width: 162px; height: 20px;
+    background: var(--c4-tint);
+    font-size: 14.9px;
+    font-weight: 500;
+    flex-direction: row;
+    gap: 1px;
+  }
+
+  .t4-src i { font-style: italic; }
+
+  .t4-s1 { top: 7px; }
+  .t4-s2 { top: 31px; }
+  .t4-s3 { top: 55px; }
+
+  .t4-dst {
+    left: 198px; width: 88px; height: 20px;
+    background: var(--c4-tint);
+    font-size: 14.9px;
+    font-weight: 500;
+  }
+
+  .t4-d1 { top: 5px; }
+  .t4-d2 { top: 31px; }
+  .t4-d3 { top: 57px; }
+
+  .t4-low {
+    left: 14px; width: 112px; height: 20px;
+    background: var(--c4-tint);
+    font-size: 14.9px;
+    font-weight: 500;
+  }
+
+  .t4-s4 { top: 84px; }
+  .t4-s5 { top: 110px; }
+
+  .t4-noise {
+    left: 138px; top: 96px;
+    width: 98px; height: 21px;
+    background: var(--c4);
+    font-size: 14.9px;
+    font-weight: 500;
+  }
+
+  .t4-sens {
+    left: 247px; top: 96px;
+    width: 82px; height: 21px;
+    background: var(--c4-tint);
+    font-size: 14.9px;
+    font-weight: 500;
+  }
+</style>
+</head>
+<body>
+<div class="fig">
+
+  <!-- ================= EXTERNAL ZONE TITLES (NO ICONS) ================= -->
+  <div class="zone-title zt-c1" data-edit="1">模型Ⅰ：基于 <em>DPI</em> 指数的动态过程刻画</div>
+  <div class="zone-title zt-c2" data-edit="1">任务二：动量效应<em>存在性</em>检验</div>
+  <div class="zone-title zt-c3" data-edit="1">模型Ⅱ：<em>动量</em>拐点预测模型（基于 HMM-随机森林）</div>
+  <div class="zone-title zt-c4" data-edit="1">任务四：模型<em>泛化分析</em></div>
+
+  <!-- ================= ZONE 1: Model I ================= -->
+  <div class="zone zone-c1">
+    <div class="box m1-r1 m1-c1-w" data-edit="1">局、盘、分状态</div>
+    <div class="box m1-r2 m1-c1-w" data-edit="1"><b>GBDT 网格搜索</b></div>
+    <div class="box m1-r3 m1-r3-c1" data-edit="1">动态表现 (PE)</div>
+
+    <div class="box m1-r1 m1-c2-w" data-edit="1">关键行为与失误···</div>
+    <div class="box m1-r2 m1-c2-w" data-edit="1"><span><b>PWOL</b> 主体</span><span>综合能力评分</span></div>
+    <div class="box m1-r3 m1-r3-c2" data-edit="1">主体实力 (PS)</div>
+
+    <div class="box m1-r1 m1-c3-w" data-edit="1">先发主导权</div>
+    <div class="box m1-r2 m1-c3-w" data-edit="1"><span>示性函数</span><span><b>I(0,1)</b></span></div>
+    <div class="box m1-r3 m1-r3-c3" data-edit="1">先发优势 (SA)</div>
+
+    <div class="m1-formula" data-edit="1">
+      DPI<span class="op">=</span>α<span class="op">×</span>PE<span class="op">+</span>β<span class="op">×</span>PS<span class="op">+</span>γ<span class="op">×</span>SA
+    </div>
+  </div>
+
+  <!-- ================= ZONE 2: Task 2 ================= -->
+  <div class="zone zone-c2">
+    <div class="box t2-banner" data-edit="1"><b>原假设：</b><i>动量效应</i>不存在。</div>
+
+    <div class="box t2-sim-h" data-edit="1">随机仿真</div>
+    <div class="box t2-sim-b" data-edit="1">
+      <span class="eq-mid" style="left:4px;"><i>p</i>(<i>x</i>)=</span>
+      <span class="eq-mid" style="left:76px;"><i>exp</i>(−</span>
+      <span class="eq-mid" style="left:156px;">)</span>
+      <span class="eq-num" style="left:39px; width:34px;">1</span>
+      <span class="eq-num" style="left:115px; width:39px;">(<i>x</i>−μ)²</span>
+      <span class="eq-den" style="left:39px; width:34px;">σ√<span class="math-sqrt">2π</span></span>
+      <span class="eq-den" style="left:115px; width:39px;">2σ²</span>
+      <span class="eq-bar" style="left:40px; width:32px;"></span>
+      <span class="eq-bar" style="left:116px; width:37px;"></span>
+    </div>
+
+    <div class="box t2-seq-h" data-edit="1">状态点序列</div>
+    <div class="box t2-seq-b" data-edit="1">
+      <div><b>实际</b>=(0,1,1···0,1)</div>
+      <div><b>模拟</b>=(1,0,1···1,1)</div>
+    </div>
+
+    <div class="box t2-conc" data-edit="1"><span>原假设不成立；</span><span><i>动量效应</i>存在。</span></div>
+    <div class="box t2-mid-l" data-edit="1">总距离</div>
+    <div class="box t2-mid-r" data-edit="1">对齐路径</div>
+    <div class="box t2-dtw" data-edit="1">动态时间规整</div>
+  </div>
+
+  <div class="t2-cmp-top" data-edit="1">比较</div>
+  <div class="t2-cmp-bot" data-edit="1">相似度</div>
+
+  <!-- ================= ZONE 3: Model II ================= -->
+  <div class="zone zone-c3">
+    <div class="box m2-lbl-h" data-edit="1">数据标签构建</div>
+    <div class="box m2-lbl-b">
+      <span class="m2-lbl-lhs" data-edit="1">动量=</span>
+      <svg width="8" height="47" viewBox="0 0 8 47" fill="none" style="flex-shrink:0;">
+        <path d="M7.2 1.2C4.2 1.2 3.8 5 3.8 9.8V18.6C3.8 21.5 2.6 22.9 0.9 23.5C2.6 24.1 3.8 25.5 3.8 28.4V37.2C3.8 42 4.2 45.8 7.2 45.8" stroke="#ffffff" stroke-width="1.05" stroke-linecap="round"/>
+      </svg>
+      <div class="m2-lbl-cases" data-edit="1">
+        <span>1, 主体 A 占优，</span>
+        <span>2, 主体 B 占优，</span>
+        <span>0, 其他均衡态。</span>
+      </div>
+    </div>
+
+    <div class="box m2-bar m2-rec" data-edit="1">状态拐点<i>识别</i></div>
+    <div class="box m2-bar m2-pred" data-edit="1">状态拐点<i>预测</i></div>
+
+    <div class="box m2-mod m2-rf" data-edit="1">随机森林 (RF)</div>
+    <div class="box m2-mod m2-hmm" data-edit="1">隐马尔可夫 (HMM)</div>
+    <div class="box m2-mod m2-lev" data-edit="1">杠杆效应</div>
+
+    <div class="box m2-ind" data-edit="1"><b>5</b> 项核心指标</div>
+    <div class="box m2-vote" data-edit="1"><span>通过集成</span><span><em>投票</em>机制</span><span>预测拐点</span></div>
+  </div>
+
+  <!-- ================= ZONE 4: Task 4 ================= -->
+  <div class="zone zone-c4">
+    <div class="box t4-src t4-s1" data-edit="1">基准测试样本-<i>1308</i></div>
+    <div class="box t4-src t4-s2" data-edit="1">异质群体样本-<i>2503</i></div>
+    <div class="box t4-src t4-s3" data-edit="1">跨场景迁移-<i>1102</i></div>
+
+    <div class="box t4-dst t4-d1" data-edit="1">同类型验证</div>
+    <div class="box t4-dst t4-d2" data-edit="1">群体差异</div>
+    <div class="box t4-dst t4-d3" data-edit="1">场景迁移</div>
+
+    <div class="box t4-low t4-s4" data-edit="1">连续得分波动</div>
+    <div class="box t4-low t4-s5" data-edit="1">累计负荷距离</div>
+
+    <div class="box t4-noise" data-edit="1">高斯噪声扰动</div>
+    <div class="box t4-sens" data-edit="1">灵敏度分析</div>
+  </div>
+
+  <!-- ================= UNIFIED SVG WIRES, ARROWS & BRACES ================= -->
+  <svg class="wires" viewBox="0 0 840 352" xmlns="http://www.w3.org/2000/svg">
+    <defs>
+      <!-- Sharp filled black arrowhead for internal arrows -->
+      <marker id="arr-solid" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="5.2" markerHeight="5.2" orient="auto">
+        <path d="M1 1.5L9 5L1 8.5L2.6 5Z" fill="var(--ink-primary)"/>
+      </marker>
+      <!-- Open V-chevron arrowhead for inter-zone dashed & dotted arrows -->
+      <marker id="arr-open" viewBox="0 0 10 10" refX="7.5" refY="5" markerWidth="5.8" markerHeight="5.8" orient="auto">
+        <path d="M2 1.8L8 5L2 8.2" fill="none" stroke="var(--ink-primary)" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"/>
+      </marker>
+    </defs>
+
+    <!-- ---- ZONE 1: internal blue dashed dividers ---- -->
+    <g stroke="var(--c1-ink)" stroke-width="1.15" stroke-dasharray="5.5 3.5">
+      <line x1="171.5" y1="23" x2="171.5" y2="150"/>
+      <line x1="320.5" y1="23" x2="320.5" y2="150"/>
+      <line x1="17" y1="150" x2="479" y2="150"/>
+    </g>
+
+    <!-- ---- ZONE 1: crisp black vertical arrows ---- -->
+    <g stroke="var(--ink-primary)" stroke-width="1.05" marker-end="url(#arr-solid)">
+      <line x1="97" y1="51" x2="97" y2="60"/>
+      <line x1="97" y1="102" x2="97" y2="116"/>
+      <line x1="246" y1="51" x2="246" y2="60"/>
+      <line x1="246" y1="102" x2="246" y2="116"/>
+      <line x1="395" y1="51" x2="395" y2="60"/>
+      <line x1="395" y1="102" x2="395" y2="116"/>
+    </g>
+
+    <!-- ---- ZONE 2: crisp black arrows & horizontal purple curly braces ---- -->
+    <g stroke="var(--ink-primary)" stroke-width="1.05" marker-end="url(#arr-solid)">
+      <line x1="592" y1="47" x2="592" y2="54"/>
+      <line x1="592" y1="115" x2="592" y2="122"/>
+      <line x1="674" y1="150" x2="718" y2="150"/>
+    </g>
+
+    <!-- Zone 2 Top horizontal curly brace (Total Distance / Alignment Path -> Conclusion) -->
+    <path d="M718 104 C718 100, 723 98.5, 731 98.5 L750 98.5 C755 98.5, 757.5 96.5, 759 93.5 C760.5 96.5, 763 98.5, 768 98.5 L787 98.5 C795 98.5, 800 100, 800 104"
+          fill="none" stroke="var(--c2)" stroke-width="1.15" stroke-linecap="round"/>
+
+    <!-- Zone 2 Bottom horizontal curly brace (DTW -> Total Distance / Alignment Path) -->
+    <path d="M718 126 C718 130, 723 131.5, 731 131.5 L750 131.5 C755 131.5, 757.5 134, 759 138 C760.5 134, 763 131.5, 768 131.5 L787 131.5 C795 131.5, 800 130, 800 126"
+          fill="none" stroke="var(--c2)" stroke-width="1.15" stroke-linecap="round"/>
+
+    <!-- ---- INTER-ZONE: Thick Dashed Arrow 1 (Player Strength PS -> Data Labeling) ---- -->
+    <path d="M246 139 L246 144.5 L2.5 144.5 L2.5 226.5 L25.5 226.5"
+          fill="none" stroke="var(--ink-primary)" stroke-width="1.9" stroke-dasharray="5 2.8" stroke-linejoin="miter" marker-end="url(#arr-open)"/>
+
+    <!-- ---- INTER-ZONE: Thick Dashed Arrow 2 (Task 2 bottom -> Model II title) ---- -->
+    <path d="M522 179.5 L522 184.5 L90 184.5 L90 191"
+          fill="none" stroke="var(--ink-primary)" stroke-width="1.9" stroke-dasharray="5 2.8" stroke-linejoin="miter" marker-end="url(#arr-open)"/>
+
+    <!-- ---- ZONE 3: crisp black arrows, elbow & dark-green curly braces ---- -->
+    <g stroke="var(--ink-primary)" stroke-width="1.05" marker-end="url(#arr-solid)">
+      <line x1="120" y1="289" x2="120" y2="298"/>
+      <line x1="120" y1="318" x2="120" y2="327"/>
+    </g>
+
+    <!-- Elbow arrow from RF top to 5 important indicators -->
+    <path d="M286 247 L286 233.5 L357 233.5"
+          fill="none" stroke="var(--ink-primary)" stroke-width="1.05" stroke-linejoin="miter" marker-end="url(#arr-solid)"/>
+
+    <!-- Left asymmetric curly brace ({) pointing left into Turning Point Prediction -->
+    <path d="M224 250 C220.5 250, 219.5 254, 219.5 261 L219.5 328.5 C219.5 334, 217.8 336.5, 215.2 337.5 C217.8 338.5, 219.5 340.5, 219.5 343.5 C219.5 345.5, 220.8 346.5, 224 346.5"
+          fill="none" stroke="var(--c3-ink)" stroke-width="1.15" stroke-linecap="round"/>
+
+    <!-- Right curly brace (}) merging 3 models -> Ensemble Voting -->
+    <path d="M379 254 C383 254, 385 259, 385 267 L385 284.5 C385 289.5, 387.5 292.5, 390.5 294 C387.5 295.5, 385 298.5, 385 303.5 L385 330 C385 338, 383 343, 379 343"
+          fill="none" stroke="var(--c3-ink)" stroke-width="1.15" stroke-linecap="round"/>
+
+    <!-- ---- INTER-ZONE: Thick Dotted Diagonal Arrows (Model II -> Task 4) ---- -->
+    <!-- 2 dotted arrows from 5 important indicators -> bottom-left 2 pink boxes -->
+    <g fill="none" stroke="var(--ink-primary)" stroke-width="1.75" stroke-dasharray="1.8 2.2" marker-end="url(#arr-open)">
+      <path d="M473 233.5 L517 307"/>
+      <path d="M473 237 L517 333"/>
+    </g>
+
+    <!-- 3 dotted arrows from Voting -> top-left 3 pink boxes -->
+    <g fill="none" stroke="var(--ink-primary)" stroke-width="1.75" stroke-dasharray="1.8 2.2" marker-end="url(#arr-open)">
+      <path d="M470 294 L517 230"/>
+      <path d="M470 294 L517 254"/>
+      <path d="M470 294 L517 278"/>
+    </g>
+
+    <!-- ---- ZONE 4: crisp black internal arrows ---- -->
+    <g fill="none" stroke="var(--ink-primary)" stroke-width="1.05" marker-end="url(#arr-solid)">
+      <line x1="680" y1="230" x2="701" y2="228"/>
+      <line x1="680" y1="254" x2="701" y2="254"/>
+      <line x1="680" y1="278" x2="701" y2="280"/>
+      <line x1="630" y1="307" x2="641" y2="315"/>
+      <line x1="630" y1="333" x2="641" y2="324"/>
+      <line x1="740" y1="319.5" x2="750" y2="319.5"/>
+    </g>
+  </svg>
+</div>
+</body>
+</html>

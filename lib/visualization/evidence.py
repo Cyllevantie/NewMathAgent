@@ -9,35 +9,85 @@ import subprocess
 import sys
 import threading
 import time
-import uuid
 from contextlib import contextmanager
 from datetime import datetime, timezone
 from pathlib import Path
+
+# Re-exported from lib.utils.workspace_io for backward compatibility (e.g. lib/delivery/ and tests).
+from lib.utils.workspace_io import path_in, sha, write_json
 
 # `figures/manifest.json` 是**整份读—改—写**的，而写者不止一个 —— 见 `_mutate`。
 # 与 `workflow_quality._RECEIPT_LOCK` 同构。RLock 因为 `_mutate` 内部
 # 不再嵌套调用（但留着它，将来谁在锁内再调一次不会自己死锁）。
 _MANIFEST_LOCK = threading.RLock()
 
-
-def path_in(root, rel):
-    root = Path(root).resolve()
-    p = (root / rel).resolve()
-    if not p.is_relative_to(root):
-        raise ValueError(f"Path escapes project: {rel}")
-    return p
+ROBUSTNESS_OUTPUTS = "reports/ROBUSTNESS_OUTPUTS.json"
+ROBUSTNESS_EVIDENCE = "reports/ROBUSTNESS_EVIDENCE.json"
+ROBUSTNESS_CLAIMS = "reports/CLAIMS.json"
+DATA_FREEZE_REL = "reports/DATA_FREEZE.json"
 
 
-def sha(path):
-    return hashlib.sha256(Path(path).read_bytes()).hexdigest()
+def _norm_unit_label(value):
+    if value is None:
+        return None
+    text = re.sub(r"\s+", " ", str(value).strip())
+    return "1" if text.casefold() in {"", "dimensionless", "无量纲"} else text
 
 
-def write_json(path, data):
-    path = Path(path)
-    path.parent.mkdir(parents=True, exist_ok=True)
-    temp = path.with_name(path.name + "." + uuid.uuid4().hex + ".tmp")
-    temp.write_text(json.dumps(data, ensure_ascii=False, indent=2), encoding="utf-8")
-    temp.replace(path)
+def validated_lock(root, bundle):
+    """Validate a stage-4 figure data lock against DATA_MANIFEST.json without legacy skill script imports."""
+    if not re.fullmatch(r"[A-Za-z0-9_-]+", str(bundle)):
+        raise ValueError("来源未被④数据锁认证：bundle 标识不合法")
+    path = path_in(root, f"figures/{bundle}.lock.json")
+    if not path.is_file():
+        raise ValueError(f"来源未被④数据锁认证：{bundle} 缺 v2 lock")
+    lock = json.loads(path.read_text(encoding="utf-8-sig"))
+    if (
+        not isinstance(lock, dict)
+        or type(lock.get("schema_version")) is not int
+        or lock.get("schema_version") != 2
+        or lock.get("owner") != "4Coding-and-computation"
+    ):
+        raise ValueError(f"来源未被④数据锁认证：{bundle} 需要④持有的 v2 lock")
+    data_block = lock.get("data") if isinstance(lock.get("data"), dict) else {}
+    data_rel = str(data_block.get("path") or f"figures/data/{bundle}.npz")
+    data_path = path_in(root, data_rel)
+    if not data_path.is_file():
+        raise ValueError(f"来源锁失效：{bundle} 缺数据文件 {data_rel}")
+    expected_sha = str(data_block.get("sha256") or "").strip().lower()
+    if expected_sha and sha(data_path) != expected_sha:
+        raise ValueError(f"来源锁失效：{bundle} 数据文件哈希与锁不一致")
+    manifest = json.loads(path_in(root, "figures/DATA_MANIFEST.json").read_text(encoding="utf-8-sig"))
+    entry = (manifest.get("figures") or {}).get(bundle) or {}
+    declared = (entry.get("data") or {}).get("fields") or {}
+    semantic = entry.get("fields") or {}
+    for name, meta in (data_block.get("fields") or {}).items():
+        if not isinstance(meta, dict):
+            continue
+        recorded = declared.get(name)
+        if not isinstance(recorded, dict) or not isinstance(semantic.get(name), dict):
+            raise ValueError(f"来源锁失效：{bundle}:{name} 缺字段元数据")
+        if (
+            _norm_unit_label(recorded.get("unit")) != _norm_unit_label(meta.get("unit"))
+            or _norm_unit_label(semantic[name].get("unit")) != _norm_unit_label(meta.get("unit"))
+        ):
+            raise ValueError(f"来源锁失效：{bundle}:{name} 单位元数据与锁不一致")
+        for key in ("shape", "dtype"):
+            if key in recorded and recorded[key] != meta.get(key):
+                raise ValueError(f"来源锁失效：{bundle}:{name} {key} 元数据与锁不一致")
+    return lock
+
+
+def source_references(document):
+    """Find explicit robustness source references in a figure declaration."""
+    if isinstance(document, dict):
+        if document.get("source_type") == "robustness":
+            yield document
+        for value in document.values():
+            yield from source_references(value)
+    elif isinstance(document, list):
+        for value in document:
+            yield from source_references(value)
 
 
 def load(root):

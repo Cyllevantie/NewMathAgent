@@ -1,0 +1,125 @@
+{
+  "schema_version": 1,
+  "source": "results/q1.json, results/q2.json, results/q3.json, results/preprocessed.json",
+  "constraints": [
+    {
+      "id": "weight_balance_q1",
+      "residual": 0.0,
+      "tolerance": 1e-06,
+      "satisfied": true,
+      "detail": "kg; split deliveries over vehicles"
+    },
+    {
+      "id": "volume_balance_q1",
+      "residual": 0.0,
+      "tolerance": 1e-06,
+      "satisfied": true,
+      "detail": "m3"
+    },
+    {
+      "id": "capacity_weight_q1",
+      "residual": 0.0,
+      "tolerance": 1e-06,
+      "satisfied": true,
+      "detail": "kg; max over routes of used minus rated load"
+    },
+    {
+      "id": "capacity_volume_q1",
+      "residual": 0.0,
+      "tolerance": 1e-06,
+      "satisfied": true,
+      "detail": "m3; max over routes of used minus rated volume"
+    },
+    {
+      "id": "visit_uniqueness_q1",
+      "residual": 0.0,
+      "tolerance": 0.0,
+      "satisfied": true,
+      "detail": "count; repeated stops within one route"
+    },
+    {
+      "id": "horizon_q1",
+      "residual": 0.0,
+      "tolerance": 0.0,
+      "satisfied": true,
+      "detail": "count; arrivals beyond 21h"
+    },
+    {
+      "id": "ban_window_q1",
+      "residual": 0.0,
+      "tolerance": 0.0,
+      "satisfied": true,
+      "detail": "count; fuel stops inside green zone in [8,16]"
+    },
+    {
+      "id": "weight_balance_q2",
+      "residual": 0.0,
+      "tolerance": 1e-06,
+      "satisfied": true,
+      "detail": "kg; split deliveries over vehicles"
+    },
+    {
+      "id": "volume_balance_q2",
+      "residual": 0.0,
+      "tolerance": 1e-06,
+      "satisfied": true,
+      "detail": "m3"
+    },
+    {
+      "id": "capacity_weight_q2",
+      "residual": 0.0,
+      "tolerance": 1e-06,
+      "satisfied": true,
+      "detail": "kg; max over routes of used minus rated load"
+    },
+    {
+      "id": "capacity_volume_q2",
+      "residual": 0.0,
+      "tolerance": 1e-06,
+      "satisfied": true,
+      "detail": "m3; max over routes of used minus rated volume"
+    },
+    {
+      "id": "visit_uniqueness_q2",
+      "residual": 0.0,
+      "tolerance": 0.0,
+      "satisfied": true,
+      "detail": "count; repeated stops within one route"
+    },
+    {
+      "id": "horizon_q2",
+      "residual": 0.0,
+      "tolerance": 0.0,
+      "satisfied": true,
+      "detail": "count; arrivals beyond 21h"
+    },
+    {
+      "id": "ban_window_q2",
+      "residual": 0.0,
+      "tolerance": 0.0,
+      "satisfied": true,
+      "detail": "count; fuel stops inside green zone in [8,16]"
+    },
+    {
+      "id": "in_transit_remaining_nonneg_q3",
+      "residual": 0.0,
+      "tolerance": 1e-09,
+      "satisfied": true,
+      "detail": "h"
+    },
+    {
+      "id": "q3_event_horizon",
+      "residual": 0.0,
+      "tolerance": 0.0,
+      "satisfied": true,
+      "detail": "count"
+    },
+    {
+      "id": "q3_event_ban",
+      "residual": 0.0,
+      "tolerance": 0.0,
+      "satisfied": true,
+      "detail": "count"
+    }
+  ]
+}

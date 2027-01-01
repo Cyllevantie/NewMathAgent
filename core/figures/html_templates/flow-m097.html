@@ -1,0 +1,633 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>flow-m097</title>
+<style>
+  :root {
+    --canvas-bg: #ffffff;
+    --ink-primary: #191919;
+    --ink-secondary: #1f1f1f;
+    --ink-muted: #555555;
+    --grid-line: #eaeaea;
+
+    /* Task 1 Sky Blue */
+    --c1: #accfff;
+    --c1-soft: #eef4ff;
+    --c1-tint: #c5dcff;
+    --c1-ink: #191919;
+
+    /* Task 2 Mint Teal */
+    --c2: #4ed7c5;
+    --c2-soft: #e9f8f5;
+    --c2-tint: #b2e8df;
+    --c2-ink: #191919;
+
+    /* Land Leaf Green */
+    --c3: #92d050;
+    --c3-soft: #eef7e3;
+    --c3-tint: #c5e5a0;
+    --c3-ink: #191919;
+
+    /* Task 3 Apricot Peach */
+    --c4: #feb67e;
+    --c4-soft: #fff6e9;
+    --c4-tint: #ffe2b3;
+    --c4-ink: #191919;
+
+    /* Task 4 Salmon Pink */
+    --c5: #ffa3a0;
+    --c5-soft: #ffecec;
+    --c5-tint: #ffc0be;
+    --c5-ink: #191919;
+
+    /* Task 1 Badge & Ocean Periwinkle */
+    --c6: #7991ff;
+    --c6-soft: #eef1ff;
+    --c6-tint: #b0bffe;
+    --c6-ink: #191919;
+  }
+
+  * {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+  }
+
+  html, body {
+    background: var(--canvas-bg);
+    font-family: "Calibri", "Segoe UI", "Noto Sans SC", "Microsoft YaHei", "PingFang SC", sans-serif;
+    color: var(--ink-primary);
+    -webkit-font-smoothing: antialiased;
+  }
+
+  .fig {
+    position: relative;
+    width: 800px;
+    height: 498px;
+    background: var(--canvas-bg);
+    overflow: hidden;
+  }
+
+  /* Global SVG connector layer */
+  .wires {
+    position: absolute;
+    inset: 0;
+    width: 800px;
+    height: 498px;
+    pointer-events: none;
+    z-index: 4;
+  }
+
+  /* Outer flat sharp 90-degree task zones */
+  .zone {
+    position: absolute;
+    border-radius: 0;
+    z-index: 1;
+  }
+
+  .zone-t1 {
+    left: 19px;
+    top: 8px;
+    width: 547px;
+    height: 166px;
+    background: var(--c1-tint);
+  }
+
+  .zone-t2 {
+    left: 19px;
+    top: 200px;
+    width: 547px;
+    height: 165px;
+    background: var(--c2-tint);
+  }
+
+  .zone-t3 {
+    left: 606px;
+    top: 8px;
+    width: 155px;
+    height: 334px;
+    background: var(--c4-tint);
+  }
+
+  .zone-t4 {
+    left: 19px;
+    top: 382px;
+    width: 742px;
+    height: 95px;
+    background: var(--c5-tint);
+  }
+
+  /* Flat sharp pale-tinted inner panels (zero border, zero shadow, zero rounding) */
+  .panel {
+    position: absolute;
+    border-radius: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    color: var(--ink-primary);
+    z-index: 2;
+  }
+
+  .panel-t1 { background: var(--c1-soft); }
+  .panel-t2 { background: var(--c2-soft); }
+  .panel-t3 { background: var(--c4-soft); }
+  .panel-t4 { background: var(--c5-soft); }
+
+  /* Academic crisp regular body & targeted bold emphasis */
+  .txt {
+    font-size: 14px;
+    font-weight: 400;
+    line-height: 1.32;
+    color: var(--ink-primary);
+  }
+
+  .txt strong {
+    font-weight: 700;
+    color: var(--ink-primary);
+  }
+
+  .panel-heading {
+    font-size: 14.2px;
+    font-weight: 400;
+    line-height: 1.24;
+    color: var(--ink-primary);
+  }
+
+  /* Straddling arrow labels */
+  .edge-label {
+    position: absolute;
+    font-size: 12.8px;
+    font-weight: 400;
+    line-height: 1.1;
+    text-align: center;
+    color: var(--ink-primary);
+    z-index: 6;
+    pointer-events: none;
+  }
+
+  /* Task 1 & Task 2 inner sharp rectangular bars */
+  .bar-stack {
+    width: 100%;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 6px;
+    margin-top: 7px;
+  }
+
+  .bar {
+    width: 118px;
+    height: 33px;
+    border-radius: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 13.8px;
+    font-weight: 400;
+    color: var(--ink-primary);
+  }
+
+  .bar-c1 { background: var(--c1-tint); }
+  .bar-c3 { background: var(--c3); }
+  .bar-c4 { background: var(--c4-tint); }
+  .bar-c5 { background: var(--c5-tint); }
+  .bar-c6 { background: var(--c6-tint); }
+  .bar-gray { background: var(--grid-line); }
+
+  /* Task 1 Card 3 preliminary sub-boxes */
+  .prelim-stack {
+    width: 100%;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 8px;
+    margin-top: 8px;
+  }
+
+  .sub-box {
+    width: 116px;
+    border-radius: 0;
+    background: var(--c1-tint);
+    color: var(--ink-primary);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 13.8px;
+    font-weight: 400;
+    line-height: 1.25;
+  }
+
+  /* Task 2 Card 2A: 4 tight sharp indicator tiles separated by crisp white hairlines */
+  .ind-strip {
+    display: flex;
+    align-items: stretch;
+    width: calc(100% - 4px);
+    height: 33px;
+    gap: 2.5px;
+    margin-top: 5px;
+  }
+
+  .ind-tile {
+    flex: 1;
+    border-radius: 0;
+    background: var(--c1-tint);
+    color: var(--ink-primary);
+    font-size: 13.6px;
+    font-weight: 400;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  /* Task 4 horizontal flat sharp step rectangles */
+  .t4-step {
+    position: absolute;
+    height: 31px;
+    border-radius: 0;
+    background: var(--c5-soft);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 14px;
+    font-weight: 400;
+    color: var(--ink-primary);
+    z-index: 2;
+  }
+
+  /* ==================== FLAT SOLID TASK BADGES (NO WHITE RINGS, NO SHADOWS, SHARP RIBBONS) ==================== */
+  .task-label-font {
+    font-family: "Microsoft YaHei", "Noto Sans SC", "SimHei", "Arial Black", sans-serif;
+    font-weight: 900;
+    color: var(--ink-primary);
+    letter-spacing: 0.4px;
+  }
+
+  /* Task 1 Badge: periwinkle circle + sharp flat rectangle */
+  .badge-t1-ribbon {
+    position: absolute;
+    left: 42px;
+    top: 144px;
+    width: 93px;
+    height: 30px;
+    background: var(--c6);
+    padding-left: 30px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 14.5px;
+    z-index: 7;
+  }
+
+  .badge-t1-circle {
+    position: absolute;
+    left: 11px;
+    top: 120px;
+    width: 61px;
+    height: 61px;
+    border-radius: 50%;
+    background: var(--c6);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    z-index: 8;
+  }
+
+  /* Task 2 Badge: sharp left flat bar merging smoothly into right 2-bump teal cloud */
+  .badge-t2 {
+    position: absolute;
+    left: 462px;
+    top: 325px;
+    width: 118px;
+    height: 43px;
+    z-index: 8;
+  }
+
+  .badge-t2-text {
+    position: absolute;
+    left: 0;
+    top: 11px;
+    width: 72px;
+    height: 30px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 14.5px;
+    z-index: 2;
+  }
+
+  /* Task 3 Badge: apricot circle + sharp vertical flat rectangle */
+  .badge-t3-ribbon {
+    position: absolute;
+    left: 740px;
+    top: 90px;
+    width: 30px;
+    height: 86px;
+    background: var(--c4);
+    padding-top: 18px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    line-height: 1.2;
+    font-size: 14.5px;
+    z-index: 7;
+  }
+
+  .badge-t3-circle {
+    position: absolute;
+    left: 727px;
+    top: 50px;
+    width: 56px;
+    height: 56px;
+    border-radius: 50%;
+    background: var(--c4);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    z-index: 8;
+  }
+
+  /* Task 4 Badge: sharp horizontal salmon rectangle + circular database icon */
+  .badge-t4-ribbon {
+    position: absolute;
+    left: 662px;
+    top: 454px;
+    width: 96px;
+    height: 30px;
+    background: var(--c5);
+    padding-right: 28px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 14.5px;
+    z-index: 7;
+  }
+
+  .badge-t4-circle {
+    position: absolute;
+    left: 729px;
+    top: 426px;
+    width: 58px;
+    height: 58px;
+    border-radius: 50%;
+    background: var(--c5);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    z-index: 8;
+  }
+</style>
+</head>
+<body>
+<div class="fig">
+
+  <!-- ==================== ZONE CONTAINERS ==================== -->
+  <div class="zone zone-t1"></div>
+  <div class="zone zone-t2"></div>
+  <div class="zone zone-t3"></div>
+  <div class="zone zone-t4"></div>
+
+  <!-- ==================== TASK 1 PANELS ==================== -->
+  <!-- Card 1: Existing Methods (text positioned above Task 1 ribbon) -->
+  <div class="panel panel-t1" style="left:24px; top:15px; width:116px; height:153px; justify-content:flex-start; padding-top:18px;">
+    <div class="txt" style="line-height:1.38;" data-edit="1">
+      现有测度方法<br>与核算体系<br>系统梳理<br><strong>绿色绩效评估</strong>
+    </div>
+  </div>
+
+  <!-- Card 2: Comprehensive Accounting Framework -->
+  <div class="panel panel-t1" style="left:215px; top:15px; width:153px; height:153px; justify-content:flex-start; padding-top:9px;">
+    <div class="panel-heading" data-edit="1">综合核算框架</div>
+    <div class="bar-stack">
+      <div class="bar bar-c1" data-edit="1">碳排放核算</div>
+      <div class="bar bar-c4" data-edit="1">废弃物损耗</div>
+      <div class="bar bar-c5" data-edit="1">自然资源折耗</div>
+    </div>
+  </div>
+
+  <!-- Card 3: Preliminary Analysis -->
+  <div class="panel panel-t1" style="left:406px; top:15px; width:154px; height:153px; justify-content:flex-start; padding-top:12px;">
+    <div class="panel-heading" data-edit="1">初步评估结论</div>
+    <div class="prelim-stack">
+      <div class="sub-box" style="height:52px;" data-edit="1">效率稳步改善</div>
+      <div class="sub-box" style="height:40px;" data-edit="1">仍具优化空间</div>
+    </div>
+  </div>
+
+  <!-- ==================== TASK 2 PANELS ==================== -->
+  <!-- Card 1: Multi-dimension Response -->
+  <div class="panel panel-t2" style="left:24px; top:206px; width:116px; height:153px; justify-content:flex-start; padding-top:7px;">
+    <div class="panel-heading" style="line-height:1.22;" data-edit="1">多维系统<br>演化响应</div>
+    <div class="bar-stack" style="gap:6px; margin-top:7px;">
+      <div class="bar bar-gray" style="width:104px; height:27px;" data-edit="1">大气维度</div>
+      <div class="bar bar-c6" style="width:104px; height:27px;" data-edit="1">海洋维度</div>
+      <div class="bar bar-c3" style="width:104px; height:27px;" data-edit="1">陆地维度</div>
+    </div>
+  </div>
+
+  <!-- Card 2A: 4 Key Indicators -->
+  <div class="panel panel-t2" style="left:215px; top:206px; width:155px; height:68px; justify-content:flex-start; padding-top:6px;">
+    <div class="panel-heading" data-edit="1">4 项核心指标</div>
+    <div class="ind-strip">
+      <div class="ind-tile" data-edit="1">压力</div>
+      <div class="ind-tile" data-edit="1">状态</div>
+      <div class="ind-tile" data-edit="1">响应</div>
+      <div class="ind-tile" data-edit="1">韧性</div>
+    </div>
+  </div>
+
+  <!-- Card 2B: Condition Getting Worse -->
+  <div class="panel panel-t2" style="left:215px; top:291px; width:155px; height:68px;">
+    <div class="txt" style="line-height:1.38;" data-edit="1">系统整体态势<br>风险持续加剧</div>
+  </div>
+
+  <!-- Card 3: Global Impact (text positioned above Task 2 cloud badge) -->
+  <div class="panel panel-t2" style="left:452px; top:206px; width:108px; height:153px; justify-content:flex-start; padding-top:26px;">
+    <div class="txt" style="line-height:1.42;" data-edit="1">
+      预期<strong>全局</strong><br><strong>综合影响</strong><br>定量评估
+    </div>
+  </div>
+
+  <!-- ==================== TASK 3 PANELS ==================== -->
+  <!-- Block 1: Cost-Benefit Analysis -->
+  <div class="panel panel-t3" style="left:614px; top:15px; width:138px; height:68px;">
+    <div class="txt" style="font-size:15.2px; line-height:1.3;" data-edit="1">成本—效益<br>综合分析</div>
+  </div>
+
+  <!-- Block 2: Comparative Analysis (padded slightly right to stay clear of vertical Task 3 ribbon) -->
+  <div class="panel panel-t3" style="left:614px; top:106px; width:134px; height:96px; padding-right:10px;">
+    <div class="txt" style="line-height:1.38;" data-edit="1">基于特征指标的<br>分维度对比<br>与权衡评估</div>
+  </div>
+
+  <!-- Block 3: Intersection + Economical / Environmental -->
+  <div class="panel panel-t3" style="left:614px; top:222px; width:57px; height:112px;">
+    <div class="txt" style="line-height:1.4;" data-edit="1">求解<br>均衡<br>交集</div>
+  </div>
+  <div class="panel panel-t3" style="left:689px; top:222px; width:63px; height:49px;">
+    <div class="txt" style="line-height:1.25;" data-edit="1">经济<br>维度</div>
+  </div>
+  <div class="panel panel-t3" style="left:689px; top:285px; width:63px; height:49px;">
+    <div class="txt" style="line-height:1.25;" data-edit="1">环境<br>维度</div>
+  </div>
+
+  <!-- ==================== TASK 4 PANELS ==================== -->
+  <!-- Left Card: Regional Economic Situation -->
+  <div class="panel panel-t4" style="left:25px; top:392px; width:108px; height:75px;">
+    <div class="txt" style="line-height:1.3;" data-edit="1">典型区域<br>经济态势<br>诊断分析</div>
+  </div>
+
+  <!-- Row 1 Steps -->
+  <div class="t4-step" style="left:207px; top:392px; width:191px;" data-edit="1">资源枯竭风险加剧</div>
+  <div class="t4-step" style="left:420px; top:392px; width:158px;" data-edit="1">经济失速衰退预警</div>
+
+  <!-- Row 2 Steps -->
+  <div class="t4-step" style="left:207px; top:436px; width:191px;" data-edit="1">政策组合协同分析</div>
+  <div class="t4-step" style="left:420px; top:436px; width:158px;" data-edit="1">转型路径时序测算</div>
+
+  <!-- Right Card: Final Action (positioned cleanly above Task 4 salmon ribbon) -->
+  <div class="panel panel-t4" style="left:617px; top:392px; width:138px; height:79px; justify-content:flex-start; padding-top:11px;">
+    <div class="txt" style="line-height:1.36;" data-edit="1">亟需制定并推进<br><strong>协同行动方案！</strong></div>
+  </div>
+
+  <!-- ==================== INLINE SVG CONNECTORS & FLAT BLOCK ARROWS ==================== -->
+  <svg class="wires" viewBox="0 0 800 498" xmlns="http://www.w3.org/2000/svg">
+    <defs>
+      <marker id="arr-ink" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto">
+        <path d="M0.5,1.5 L9,5 L0.5,8.5 Z" fill="var(--ink-primary)"/>
+      </marker>
+    </defs>
+
+    <!-- Task 1 internal thin crisp black arrows -->
+    <line x1="140" y1="92" x2="213" y2="92" stroke="var(--ink-primary)" stroke-width="1.05" marker-end="url(#arr-ink)"/>
+    <line x1="368" y1="92" x2="404" y2="92" stroke="var(--ink-primary)" stroke-width="1.05" marker-end="url(#arr-ink)"/>
+
+    <!-- Task 2 internal arrows (upper branch) -->
+    <line x1="140" y1="240" x2="213" y2="240" stroke="var(--ink-primary)" stroke-width="1.05" marker-end="url(#arr-ink)"/>
+    <line x1="370" y1="240" x2="450" y2="240" stroke="var(--ink-primary)" stroke-width="1.05" marker-end="url(#arr-ink)"/>
+
+    <!-- Task 2 internal arrows (lower branch) -->
+    <line x1="140" y1="325" x2="213" y2="325" stroke="var(--ink-primary)" stroke-width="1.05" marker-end="url(#arr-ink)"/>
+    <line x1="370" y1="325" x2="450" y2="325" stroke="var(--ink-primary)" stroke-width="1.05" marker-end="url(#arr-ink)"/>
+
+    <!-- Task 3 internal arrows -->
+    <line x1="682" y1="83" x2="682" y2="104" stroke="var(--ink-primary)" stroke-width="1.05" marker-end="url(#arr-ink)"/>
+    <path d="M682,202 L682,212 L642.5,212 L642.5,220" fill="none" stroke="var(--ink-primary)" stroke-width="1.05" stroke-linejoin="miter" marker-end="url(#arr-ink)"/>
+    <line x1="671" y1="246.5" x2="687" y2="246.5" stroke="var(--ink-primary)" stroke-width="1.05" marker-end="url(#arr-ink)"/>
+    <line x1="671" y1="309.5" x2="687" y2="309.5" stroke="var(--ink-primary)" stroke-width="1.05" marker-end="url(#arr-ink)"/>
+
+    <!-- Task 4 internal arrows (upper row) -->
+    <line x1="133" y1="407.5" x2="205" y2="407.5" stroke="var(--ink-primary)" stroke-width="1.05" marker-end="url(#arr-ink)"/>
+    <line x1="398" y1="407.5" x2="418" y2="407.5" stroke="var(--ink-primary)" stroke-width="1.05" marker-end="url(#arr-ink)"/>
+    <line x1="578" y1="407.5" x2="615" y2="407.5" stroke="var(--ink-primary)" stroke-width="1.05" marker-end="url(#arr-ink)"/>
+
+    <!-- Task 4 internal arrows (lower row) -->
+    <line x1="133" y1="451.5" x2="205" y2="451.5" stroke="var(--ink-primary)" stroke-width="1.05" marker-end="url(#arr-ink)"/>
+    <line x1="398" y1="451.5" x2="418" y2="451.5" stroke="var(--ink-primary)" stroke-width="1.05" marker-end="url(#arr-ink)"/>
+    <line x1="578" y1="451.5" x2="615" y2="451.5" stroke="var(--ink-primary)" stroke-width="1.05" marker-end="url(#arr-ink)"/>
+
+    <!-- 3 Congruent Flat Borderless Block Arrows Between Task Zones -->
+    <!-- Task 1 -> Task 3 (Sky Blue) -->
+    <path d="M567,73 L584,73 L584,58 L606,88 L584,118 L584,103 L567,103 Z"
+          fill="var(--c1)"/>
+    <!-- Task 2 -> Task 3 (Mint Teal) -->
+    <path d="M567,268 L584,268 L584,253 L606,283 L584,313 L584,298 L567,298 Z"
+          style="fill: color-mix(in srgb, var(--c2) 40%, var(--c2-tint));"/>
+    <!-- Task 3 -> Task 4 (Warm Apricot Downward) -->
+    <path d="M668,342 L698,342 L698,359 L713,359 L683,382 L653,359 L668,359 Z"
+          style="fill: color-mix(in srgb, var(--c4) 35%, var(--c4-tint));"/>
+  </svg>
+
+  <!-- ==================== STRADDLING EDGE LABELS ==================== -->
+  <!-- Task 1: Method / Selection -->
+  <div class="edge-label" style="left:143px; top:74px; width:68px;" data-edit="1">方法</div>
+  <div class="edge-label" style="left:143px; top:96px; width:68px;" data-edit="1">筛选</div>
+
+  <!-- Task 2 Left: Correlation / Analysis & EWM / 熵权法 -->
+  <div class="edge-label" style="left:143px; top:222px; width:68px;" data-edit="1">相关性</div>
+  <div class="edge-label" style="left:143px; top:244px; width:68px;" data-edit="1">分析</div>
+
+  <div class="edge-label" style="left:143px; top:307px; width:68px;" data-edit="1">EWM</div>
+  <div class="edge-label" style="left:143px; top:329px; width:68px;" data-edit="1">熵权法</div>
+
+  <!-- Task 2 Right: Regression / Analysis & SVM / Prediction -->
+  <div class="edge-label" style="left:372px; top:222px; width:76px;" data-edit="1">回归</div>
+  <div class="edge-label" style="left:372px; top:244px; width:76px;" data-edit="1">分析</div>
+
+  <div class="edge-label" style="left:372px; top:307px; width:76px;" data-edit="1">SVM</div>
+  <div class="edge-label" style="left:372px; top:329px; width:76px;" data-edit="1">预测</div>
+
+  <!-- Task 4 Left: Not to / Change & To / Change -->
+  <div class="edge-label" style="left:135px; top:390px; width:68px;" data-edit="1">维持</div>
+  <div class="edge-label" style="left:135px; top:411px; width:68px;" data-edit="1">现状</div>
+
+  <div class="edge-label" style="left:135px; top:434px; width:68px;" data-edit="1">主动</div>
+  <div class="edge-label" style="left:135px; top:455px; width:68px;" data-edit="1">转型</div>
+
+  <!-- ==================== TASK BADGE OVERLAYS ==================== -->
+  <!-- Task 1 Badge (Periwinkle Money-Bag Circle + Sharp Flat Rectangle) -->
+  <div class="badge-t1-ribbon task-label-font" data-edit="1">任务一</div>
+  <div class="badge-t1-circle">
+    <svg width="36" height="36" viewBox="0 0 36 36" xmlns="http://www.w3.org/2000/svg">
+      <!-- Ruffled sack top -->
+      <path d="M13.5,9.5 L11.5,5.5 C13,4.2 15,5.2 16,6 C17,4.2 19,4.2 20,6 C21,5.2 23,4.2 24.5,5.5 L22.5,9.5 Z" fill="var(--canvas-bg)"/>
+      <!-- Plump money bag body -->
+      <path d="M13,11.5 L23,11.5 C28,14.5 29.8,21.5 28.4,26.8 C27.4,30.2 23.8,31.6 18,31.6 C12.2,31.6 8.6,30.2 7.6,26.8 C6.2,21.5 8,14.5 13,11.5 Z" fill="var(--canvas-bg)"/>
+      <!-- Bold dollar emblem cutout in --c6 -->
+      <path d="M18,14.4 L18,28.8" stroke="var(--c6)" stroke-width="2.2" stroke-linecap="round"/>
+      <path d="M21.4,17.7 C21.1,16.1 19.8,15.5 18,15.5 C16.1,15.5 14.8,16.5 14.8,17.9 C14.8,19.4 16,20.1 18.2,20.7 C20.4,21.3 21.6,22.2 21.6,23.9 C21.6,25.6 20.1,26.7 18,26.7 C16,26.7 14.6,25.9 14.3,24.3"
+            fill="none" stroke="var(--c6)" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
+    </svg>
+  </div>
+
+  <!-- Task 2 Badge (Flat-Left Sharp Bar Merging Into 2-Bump Teal Cloud) -->
+  <div class="badge-t2">
+    <svg width="118" height="43" viewBox="0 0 118 43" style="position:absolute; inset:0;" xmlns="http://www.w3.org/2000/svg">
+      <path d="M0,11 L70,11 C73,3.5 80.5,0 89.5,0 C99,0 106.5,6.2 108,14.5 C114,15.8 118,20.8 118,27.2 C118,35.5 111.5,41.8 103,41.8 L0,41.8 Z"
+            fill="var(--c2)"/>
+    </svg>
+    <div class="badge-t2-text task-label-font" data-edit="1">任务二</div>
+  </div>
+
+  <!-- Task 3 Badge (Apricot Balance-Scale Circle + Sharp Vertical Rectangle) -->
+  <div class="badge-t3-ribbon task-label-font" data-edit="1">
+    <span>任</span><span>务</span><span>三</span>
+  </div>
+  <div class="badge-t3-circle">
+    <svg width="34" height="34" viewBox="0 0 36 36" xmlns="http://www.w3.org/2000/svg">
+      <!-- Vertical column & top finial -->
+      <circle cx="18" cy="6.2" r="2.1" fill="var(--canvas-bg)"/>
+      <rect x="16.7" y="7.8" width="2.6" height="20.2" fill="var(--canvas-bg)"/>
+      <!-- Base pedestal -->
+      <path d="M11.5,30 L13.8,27.5 L22.2,27.5 L24.5,30 Z" fill="var(--canvas-bg)"/>
+      <!-- Top crossbar -->
+      <path d="M7.5,11.2 Q18,9 28.5,11.2" fill="none" stroke="var(--canvas-bg)" stroke-width="2.4" stroke-linecap="round"/>
+      <!-- Left pan cords + bowl -->
+      <path d="M8,11.2 L4.2,20.5 L11.8,20.5 Z" fill="none" stroke="var(--canvas-bg)" stroke-width="1.6" stroke-linejoin="round"/>
+      <path d="M3.6,20.5 C3.6,23.8 12.4,23.8 12.4,20.5 Z" fill="var(--canvas-bg)"/>
+      <!-- Right pan cords + bowl -->
+      <path d="M28,11.2 L24.2,20.5 L31.8,20.5 Z" fill="none" stroke="var(--canvas-bg)" stroke-width="1.6" stroke-linejoin="round"/>
+      <path d="M23.6,20.5 C23.6,23.8 32.4,23.8 32.4,20.5 Z" fill="var(--canvas-bg)"/>
+    </svg>
+  </div>
+
+  <!-- Task 4 Badge (Sharp Salmon Rectangle + Circular Stacked Database Icon) -->
+  <div class="badge-t4-ribbon task-label-font" data-edit="1">任务四</div>
+  <div class="badge-t4-circle">
+    <svg width="32" height="32" viewBox="0 0 34 34" xmlns="http://www.w3.org/2000/svg">
+      <!-- Top cap ellipse -->
+      <ellipse cx="17" cy="8.2" rx="10.2" ry="3.2" fill="var(--canvas-bg)"/>
+      <!-- Tier 1 -->
+      <path d="M6.8,11.5 C6.8,13.5 11.4,15 17,15 C22.6,15 27.2,13.5 27.2,11.5 L27.2,15 C27.2,17 22.6,18.5 17,18.5 C11.4,18.5 6.8,17 6.8,15 Z" fill="var(--canvas-bg)"/>
+      <!-- Tier 2 -->
+      <path d="M6.8,17.8 C6.8,19.8 11.4,21.3 17,21.3 C22.6,21.3 27.2,19.8 27.2,17.8 L27.2,21.3 C27.2,23.3 22.6,24.8 17,24.8 C11.4,24.8 6.8,23.3 6.8,21.3 Z" fill="var(--canvas-bg)"/>
+      <!-- Tier 3 -->
+      <path d="M6.8,24.1 C6.8,26.1 11.4,27.6 17,27.6 C22.6,27.6 27.2,26.1 27.2,24.1 L27.2,27.5 C27.2,29.5 22.6,31 17,31 C11.4,31 6.8,29.5 6.8,27.5 Z" fill="var(--canvas-bg)"/>
+    </svg>
+  </div>
+
+</div>
+</body>
+</html>

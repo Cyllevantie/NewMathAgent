@@ -1,0 +1,736 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>T-S-V 核心分析框架与闭环验证研究路线图</title>
+<style>
+  :root {
+    --canvas-bg: #ffffff;
+    --ink-primary: #0d1620;
+    --ink-secondary: #193148;
+    --ink-muted: #6f8fa8;
+    --grid-line: #d4e5f4;
+
+    /* C1: Top core frame (icy cyan) & T card (soft sky blue) */
+    --c1: #599bdb;
+    --c1-soft: #e4f6fd;
+    --c1-tint: #b8d7f1;
+    --c1-ink: #145f81;
+
+    /* C2: S card & Col 2 outer (periwinkle blue) */
+    --c2: #68a2db;
+    --c2-soft: #d2e4f5;
+    --c2-tint: #afd1ef;
+    --c2-ink: #123e68;
+
+    /* C3: Col 3 outer & inner (bright aqua-cyan, solid inner lines) */
+    --c3: #4897cf;
+    --c3-soft: #c9ecfa;
+    --c3-tint: #a3def7;
+    --c3-ink: #123e68;
+
+    /* C4: Col 1 outer & inner (light cyan / vibrant sky cyan) */
+    --c4: #569ad8;
+    --c4-soft: #e0f2fa;
+    --c4-tint: #ace2f9;
+    --c4-ink: #123e68;
+
+    /* C5: Col 4 outer (very pale ice-blue) & Col 2/Col 4 inner (periwinkle-sky blue) */
+    --c5: #6ca3da;
+    --c5-soft: #ecf3fa;
+    --c5-tint: #a6caec;
+    --c5-ink: #123e68;
+
+    /* C6: V card fill, thought-beam cyan & arrow/loop deep teal */
+    --c6: #2299c8;
+    --c6-soft: #e4f6fd;
+    --c6-tint: #aacded;
+    --c6-ink: #145f81;
+  }
+
+  * {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+  }
+
+  html, body {
+    margin: 0;
+    padding: 0;
+    background: var(--canvas-bg);
+    font-family: "Calibri", "Noto Sans SC", "Microsoft YaHei", "PingFang SC", Arial, sans-serif;
+    color: var(--ink-secondary);
+    -webkit-font-smoothing: antialiased;
+  }
+
+  .fig {
+    position: relative;
+    width: 840px;
+    height: 476px;
+    background: var(--canvas-bg);
+    overflow: hidden;
+  }
+
+  /* Math serif italic variables & subscripts (>= 15.0px -> >= 8.1pt at 160mm) */
+  .mvar {
+    font-family: "Times New Roman", "Cambria", Georgia, serif;
+    font-style: italic;
+    font-weight: 400;
+    font-size: 17px;
+    line-height: 1;
+    color: var(--c1-ink);
+  }
+
+  .mvar-body {
+    font-family: "Times New Roman", "Cambria", Georgia, serif;
+    font-style: italic;
+    font-weight: 400;
+    font-size: 16.5px;
+    line-height: 1;
+    color: var(--ink-secondary);
+  }
+
+  sub {
+    font-family: "Times New Roman", "Cambria", Georgia, serif;
+    font-style: italic;
+    font-weight: 400;
+    font-size: 15px;
+    line-height: 0;
+    vertical-align: -0.22em;
+  }
+
+  /* Overlay SVG layer for crisp arrows, closed-loop & Col 4 checkmark badge */
+  .connectors-svg {
+    position: absolute;
+    inset: 0;
+    width: 840px;
+    height: 476px;
+    pointer-events: none;
+    z-index: 6;
+  }
+
+  /* ==================== TOP CORE FRAMEWORK ==================== */
+  .core-frame {
+    position: absolute;
+    left: 12px;
+    top: 8px;
+    width: 816px;
+    height: 176px;
+    background: var(--c1-soft);
+    border: 1.6px dashed var(--c1);
+    border-radius: 0px;
+    padding: 7px 14px 11px;
+    z-index: 2;
+  }
+
+  .core-title {
+    text-align: center;
+    font-family: "Arial Black", "Noto Sans SC", "Microsoft YaHei", sans-serif;
+    font-size: 20px;
+    font-weight: 900;
+    letter-spacing: 0.4px;
+    color: var(--ink-primary);
+    line-height: 1.22;
+    margin-bottom: 8px;
+  }
+
+  .tsv-row {
+    display: flex;
+    gap: 16px;
+    height: 125px;
+    align-items: stretch;
+  }
+
+  .tsv-card {
+    position: relative;
+    flex: 1;
+    border-radius: 16px;
+    border: 1.6px solid var(--c2);
+    padding: 8px 10px 9px;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+  }
+
+  .tsv-t {
+    background: var(--c1-tint);
+    border-color: var(--c2);
+  }
+  .tsv-s {
+    background: var(--c2-tint);
+    border-color: var(--c2);
+  }
+  .tsv-v {
+    background: var(--c6-tint);
+    border-color: var(--c2);
+  }
+
+  .tsv-head {
+    position: relative;
+    z-index: 3;
+    display: flex;
+    align-items: baseline;
+    justify-content: center;
+    gap: 1px;
+    margin-bottom: 4px;
+  }
+
+  .drop-cap {
+    font-family: "Arial Black", "Noto Sans SC", sans-serif;
+    font-size: 25px;
+    font-weight: 900;
+    line-height: 1;
+    color: var(--ink-primary);
+  }
+
+  .tsv-head-text {
+    font-family: "Arial Black", "Noto Sans SC", "Microsoft YaHei", sans-serif;
+    font-size: 16.5px;
+    font-weight: 900;
+    color: var(--ink-primary);
+    line-height: 1.15;
+  }
+
+  .tsv-body {
+    position: relative;
+    z-index: 3;
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    font-size: 15px;
+    font-weight: 400;
+    line-height: 1.36;
+    color: var(--ink-secondary);
+  }
+
+  .tsv-s .tsv-body {
+    line-height: 1.28;
+    padding: 0 20px;
+  }
+
+  .tsv-v-body {
+    position: relative;
+    z-index: 3;
+    flex: 1;
+    display: flex;
+    align-items: center;
+    justify-content: flex-start;
+    padding-left: 56px;
+    gap: 2px;
+  }
+
+  .v-calc-label {
+    font-size: 15px;
+    font-weight: 500;
+    color: var(--ink-secondary);
+    line-height: 1.2;
+    white-space: nowrap;
+  }
+
+  .v-brace {
+    width: 11px;
+    height: 62px;
+    flex-shrink: 0;
+  }
+
+  .v-metrics {
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    gap: 3px;
+    font-size: 15px;
+    font-weight: 400;
+    line-height: 1.22;
+    color: var(--ink-secondary);
+    text-align: left;
+    white-space: nowrap;
+  }
+
+  .card-deco {
+    position: absolute;
+    pointer-events: none;
+    z-index: 1;
+  }
+
+  /* ==================== BOTTOM 4 EQUAL COLUMNS ==================== */
+  .col-panel {
+    position: absolute;
+    top: 204px;
+    width: 192px;
+    height: 248px;
+    border-radius: 0px;
+    padding: 6px 8px 7px;
+    display: flex;
+    flex-direction: column;
+    z-index: 2;
+  }
+
+  .col-1 {
+    left: 12px;
+    background: var(--c4-soft);
+    border: 1.6px dashed var(--c4);
+  }
+  .col-2 {
+    left: 220px;
+    background: var(--c2-soft);
+    border: 1.6px dashed var(--c2);
+  }
+  .col-3 {
+    left: 428px;
+    background: var(--c3-soft);
+    border: 1.6px dashed var(--c3);
+  }
+  .col-4 {
+    left: 636px;
+    background: var(--c5-soft);
+    border: 1.6px dashed var(--c5);
+  }
+
+  .col-header {
+    position: relative;
+    z-index: 3;
+    text-align: center;
+    font-family: "Arial Black", "Noto Sans SC", "Microsoft YaHei", sans-serif;
+    font-size: 15.5px;
+    font-weight: 900;
+    line-height: 1.22;
+    color: var(--ink-primary);
+    height: 40px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    margin-bottom: 5px;
+  }
+
+  .col-deco {
+    position: absolute;
+    pointer-events: none;
+    z-index: 2;
+  }
+
+  /* Unified sharp-cornered inner panels (2-row for Col 1 & Col 4; 3-row for Col 2 & Col 3) */
+  .inner-panel {
+    flex: 1;
+    border-radius: 0px;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+  }
+
+  .col-1 .inner-panel {
+    background: var(--c4-tint);
+    border: 1.5px dashed var(--c4);
+  }
+  .col-2 .inner-panel {
+    background: var(--c5-tint);
+    border: 1.5px dashed var(--c2);
+  }
+  .col-3 .inner-panel {
+    background: var(--c3-tint);
+    border: 1.6px solid var(--c3);
+  }
+  .col-4 .inner-panel {
+    background: var(--c5-tint);
+    border: 1.5px dashed var(--c5);
+  }
+
+  /* 2-row cells for Col 1 & Col 4 */
+  .half-cell {
+    position: relative;
+    flex: 1;
+    padding: 5px 7px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    overflow: hidden;
+  }
+
+  .col-1 .half-cell + .half-cell {
+    border-top: 1.5px dashed var(--c4);
+  }
+  .col-4 .half-cell + .half-cell {
+    border-top: 1.5px dashed var(--c5);
+  }
+
+  .sub-title {
+    position: relative;
+    z-index: 2;
+    font-family: "Arial Black", "Noto Sans SC", "Microsoft YaHei", sans-serif;
+    font-size: 15.5px;
+    font-weight: 900;
+    letter-spacing: 0.3px;
+    line-height: 1.2;
+    color: var(--c2-ink);
+    margin-bottom: 4px;
+  }
+
+  .sub-body {
+    position: relative;
+    z-index: 2;
+    font-size: 15px;
+    font-weight: 400;
+    line-height: 1.28;
+    color: var(--ink-secondary);
+  }
+
+  .sub-body.db-shift {
+    padding-right: 14px;
+  }
+
+  /* 3-row cells for Col 2 & Col 3 */
+  .tier-row {
+    flex: 1;
+    padding: 2px 5px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+  }
+
+  .col-2 .tier-row + .tier-row {
+    border-top: 1.4px dashed var(--c2);
+  }
+  .col-3 .tier-row + .tier-row {
+    border-top: 1.4px solid var(--c3);
+  }
+
+  .tier-title {
+    font-family: "Arial Black", "Noto Sans SC", "Microsoft YaHei", sans-serif;
+    font-size: 15px;
+    font-weight: 900;
+    line-height: 1.15;
+    color: var(--c2-ink);
+    margin-bottom: 1px;
+  }
+
+  .tier-line {
+    font-size: 15px;
+    font-weight: 400;
+    line-height: 1.16;
+    color: var(--ink-secondary);
+  }
+
+  /* Subtle closed-loop label centered over bottom dashed feedback line */
+  .loop-label {
+    position: absolute;
+    left: 50%;
+    top: 453px;
+    transform: translateX(-50%);
+    background: var(--canvas-bg);
+    padding: 0 12px;
+    font-size: 15px;
+    font-weight: 400;
+    letter-spacing: 0.4px;
+    color: var(--ink-muted);
+    z-index: 8;
+    line-height: 1.25;
+    white-space: nowrap;
+  }
+</style>
+</head>
+<body>
+<div class="fig">
+
+  <!-- ==================== TOP CORE FRAMEWORK ==================== -->
+  <section class="core-frame">
+    <div class="core-title" data-edit="1">T-S-V 核心分析框架</div>
+
+    <div class="tsv-row">
+      <!-- Card T: Technology Penetration -->
+      <div class="tsv-card tsv-t">
+        <!-- Twin bottom-left gear-inside-lightbulbs -->
+        <svg class="card-deco" style="left:4px; bottom:3px; width:56px; height:42px;" viewBox="0 0 56 42" fill="none" xmlns="http://www.w3.org/2000/svg">
+          <!-- Larger left bulb tilted slightly left -->
+          <g transform="translate(18,22) rotate(-18) translate(-18,-22)">
+            <g stroke="#ffffff" stroke-opacity="0.92" stroke-width="1.35" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M18 10c-4.5 0-8 3.3-8 7.6 0 2.5 1.3 4.6 3.3 6 .7.5 1.2 1.3 1.3 2.2h6.8c.1-.9.6-1.7 1.3-2.2 2-1.4 3.3-3.5 3.3-6 0-4.3-3.5-7.6-8-7.6z" fill="#ffffff" fill-opacity="0.16"/>
+              <path d="M15 28h6M15.8 30.6h4.4"/>
+              <!-- Tiny gear inside bulb -->
+              <circle cx="18" cy="17.6" r="2.7"/>
+              <path d="M18 13.4v1.3M18 20.5v1.3M13.8 17.6h1.3M20.9 17.6h1.3M15.1 14.7l.9.9M20 19.6l.9.9M20.9 14.7l-.9.9M16 19.6l-.9.9" stroke-width="1.1"/>
+              <!-- Radiating rays -->
+              <path d="M18 5.2v2.1M8.2 11l1.8 1.2M27.8 11l-1.8 1.2M6.2 18.2h2.2M29.8 18.2h-2.2" stroke-opacity="0.72" stroke-width="1.1"/>
+            </g>
+          </g>
+          <!-- Smaller right twin bulb tilted slightly right -->
+          <g transform="translate(42,27) rotate(16) scale(0.76) translate(-18,-22)">
+            <g stroke="#ffffff" stroke-opacity="0.86" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M18 10c-4.5 0-8 3.3-8 7.6 0 2.5 1.3 4.6 3.3 6 .7.5 1.2 1.3 1.3 2.2h6.8c.1-.9.6-1.7 1.3-2.2 2-1.4 3.3-3.5 3.3-6 0-4.3-3.5-7.6-8-7.6z" fill="#ffffff" fill-opacity="0.14"/>
+              <path d="M15 28h6M15.8 30.6h4.4"/>
+              <circle cx="18" cy="17.6" r="2.7"/>
+              <path d="M18 13.4v1.3M18 20.5v1.3M13.8 17.6h1.3M20.9 17.6h1.3" stroke-width="1.2"/>
+              <path d="M18 5.2v2.1M8.5 11.2l1.8 1.2M27.5 11.2l-1.8 1.2" stroke-opacity="0.68" stroke-width="1.2"/>
+            </g>
+          </g>
+        </svg>
+
+        <!-- Bottom-right larger gear-inside-lightbulb -->
+        <svg class="card-deco" style="right:4px; bottom:2px; width:50px; height:52px;" viewBox="0 0 50 52" fill="none" xmlns="http://www.w3.org/2000/svg">
+          <g transform="translate(25,27) rotate(16) translate(-25,-27)">
+            <!-- Subtle outer cyan shadow stroke -->
+            <path d="M25 11c-6.2 0-11 4.6-11 10.4 0 3.5 1.8 6.4 4.6 8.3 1 .7 1.6 1.8 1.8 3.1h9.2c.2-1.3.8-2.4 1.8-3.1 2.8-1.9 4.6-4.8 4.6-8.3 0-5.8-4.8-10.4-11-10.4z" fill="#ffffff" fill-opacity="0.16" stroke="var(--c1)" stroke-opacity="0.4" stroke-width="3.2"/>
+            <g stroke="#ffffff" stroke-opacity="0.96" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M25 11c-6.2 0-11 4.6-11 10.4 0 3.5 1.8 6.4 4.6 8.3 1 .7 1.6 1.8 1.8 3.1h9.2c.2-1.3.8-2.4 1.8-3.1 2.8-1.9 4.6-4.8 4.6-8.3 0-5.8-4.8-10.4-11-10.4z"/>
+              <path d="M20.8 35.8h8.4M21.8 39h6.4M23.2 41.8h3.6"/>
+              <!-- Crisp 6-tooth gear inside bulb -->
+              <circle cx="25" cy="21.2" r="3.8"/>
+              <path d="M25 15.2v2M25 25.2v2M19 21.2h2M29 21.2h2M20.7 16.9l1.4 1.4M27.9 24.1l1.4 1.4M29.3 16.9l-1.4 1.4M22.1 24.1l-1.4 1.4" stroke-width="1.45"/>
+              <!-- Radiating light dashes -->
+              <path d="M25 4.2v3.2M12.2 10.2l2.4 2M37.8 10.2l-2.4 2M7.8 21.2h3.2M42.2 21.2h-3.2M11 31.6l2.4-1.6M39 31.6l-2.4-1.6" stroke-opacity="0.8" stroke-width="1.35"/>
+            </g>
+          </g>
+        </svg>
+
+        <div class="tsv-head">
+          <span class="drop-cap" data-edit="1">T</span>
+          <span class="tsv-head-text" data-edit="1">-技术渗透建模</span>
+        </div>
+        <div class="tsv-body">
+          <div data-edit="1">异质性扩散过程</div>
+          <div data-edit="1">(<span class="mvar-body">α</span><sub>c</sub> / <span class="mvar-body">τ</span><sub>c</sub> 关键参数)</div>
+        </div>
+      </div>
+
+      <!-- Card S: Task Structure -->
+      <div class="tsv-card tsv-s">
+        <!-- Left cluster of 4 solid white gears (evenodd transparent holes) -->
+        <svg class="card-deco" style="left:4px; top:38px; width:46px; height:80px;" viewBox="0 0 46 80" fill="none" xmlns="http://www.w3.org/2000/svg">
+          <defs>
+            <path id="gear8" fill-rule="evenodd" d="M-2.3,-11.5 L2.3,-11.5 L3.1,-8.5 A8.8,8.8 0 0,1 5.6,-7.5 L8.2,-9.0 L10.7,-6.5 L9.2,-3.9 A8.8,8.8 0 0,1 10.2,-1.4 L13.2,-0.6 L13.2,4.0 L10.2,4.8 A8.8,8.8 0 0,1 9.2,7.3 L10.7,9.9 L8.2,12.4 L5.6,10.9 A8.8,8.8 0 0,1 3.1,11.9 L2.3,14.9 L-2.3,14.9 L-3.1,11.9 A8.8,8.8 0 0,1 -5.6,10.9 L-8.2,12.4 L-10.7,9.9 L-9.2,7.3 A8.8,8.8 0 0,1 -10.2,4.8 L-13.2,4.0 L-13.2,-0.6 L-10.2,-1.4 A8.8,8.8 0 0,1 -9.2,-3.9 L-10.7,-6.5 L-8.2,-9.0 L-5.6,-7.5 A8.8,8.8 0 0,1 -3.1,-8.5 Z M0,-3.2 A4.9,4.9 0 1,0 0,6.6 A4.9,4.9 0 1,0 0,-3.2 Z"/>
+          </defs>
+          <g fill="#ffffff" stroke="var(--c2)" stroke-opacity="0.72" stroke-width="1.15" stroke-linejoin="round">
+            <!-- Top-left large gear -->
+            <use href="#gear8" transform="translate(18,16) scale(0.95)"/>
+            <!-- Middle-left gear -->
+            <use href="#gear8" transform="translate(11,44) scale(0.68)"/>
+            <!-- Middle-right interlocking gear -->
+            <use href="#gear8" transform="translate(30,45) scale(0.84)"/>
+            <!-- Bottom-left small gear -->
+            <use href="#gear8" transform="translate(16,66) scale(0.58)"/>
+          </g>
+        </svg>
+
+        <!-- Right cluster of 2 solid white gears -->
+        <svg class="card-deco" style="right:4px; top:56px; width:40px; height:48px;" viewBox="0 0 40 48" fill="none" xmlns="http://www.w3.org/2000/svg">
+          <g fill="#ffffff" stroke="var(--c2)" stroke-opacity="0.72" stroke-width="1.15" stroke-linejoin="round">
+            <use href="#gear8" transform="translate(27,15) scale(0.66)"/>
+            <use href="#gear8" transform="translate(13,30) scale(0.76)"/>
+          </g>
+        </svg>
+
+        <div class="tsv-head">
+          <span class="drop-cap" data-edit="1">S</span>
+          <span class="tsv-head-text" data-edit="1">-任务结构解构</span>
+        </div>
+        <div class="tsv-body">
+          <div data-edit="1">任务分解 +</div>
+          <div data-edit="1"><span class="mvar-body">σ</span><sub>i</sub> (自动化度)/</div>
+          <div data-edit="1"><span class="mvar-body">η</span><sub>i</sub> (人力核心度) 评分</div>
+        </div>
+      </div>
+
+      <!-- Card V: Educational / System Response -->
+      <div class="tsv-card tsv-v">
+        <!-- White head profile + twin blue brain gears + 3 crisp white-filled cyan-outlined rays -->
+        <svg class="card-deco" style="left:4px; top:40px; width:62px; height:72px;" viewBox="0 0 66 76" fill="none" xmlns="http://www.w3.org/2000/svg">
+          <!-- White head silhouette facing right -->
+          <path d="M12 66 L12 53 C6.5 49 3.5 42.5 3.5 35 C3.5 23.5 11.8 15 22 15 C30.4 15 36.4 20.6 38.2 28.6 L41.8 35.6 C42.4 36.9 41.6 38.5 40.1 38.8 L37.6 39.4 L37.6 46.2 C37.6 49.6 35 52.2 31.6 52.2 L26.5 52.2 L26.5 66 Z" fill="#ffffff" stroke="var(--c2)" stroke-opacity="0.72" stroke-width="1.35" stroke-linejoin="round"/>
+          <!-- Twin tiny blue gears inside brain -->
+          <g fill="var(--c2)" fill-opacity="0.62">
+            <use href="#gear8" transform="translate(23,28) scale(0.46)"/>
+            <use href="#gear8" transform="translate(15,38) scale(0.36)"/>
+          </g>
+          <!-- 3 white-filled cyan-bordered megaphone/thought rays -->
+          <polygon points="44.5,31.5 62,21.5 63.5,25.2 45.8,33.8" fill="#ffffff" stroke="var(--c6)" stroke-width="1.45" stroke-linejoin="round"/>
+          <polygon points="45.8,36.8 64.5,36.2 64.5,40.2 45.8,39.6" fill="#ffffff" stroke="var(--c6)" stroke-width="1.45" stroke-linejoin="round"/>
+          <polygon points="45.4,42.2 63.2,49.5 61.5,53.2 44.2,44.4" fill="#ffffff" stroke="var(--c6)" stroke-width="1.45" stroke-linejoin="round"/>
+        </svg>
+
+        <div class="tsv-head">
+          <span class="drop-cap" data-edit="1">V</span>
+          <span class="tsv-head-text" data-edit="1">-系统响应评估</span>
+        </div>
+        <div class="tsv-v-body">
+          <div class="v-calc-label" data-edit="1">计算</div>
+          <svg class="v-brace" viewBox="0 0 12 64" fill="none" xmlns="http://www.w3.org/2000/svg">
+            <path d="M10.5 2.5 C5.8 2.5, 5.5 6.5, 5.5 16 L5.5 25.5 C5.5 29.5, 3.5 32, 1.2 32 C3.5 32, 5.5 34.5, 5.5 38.5 L5.5 48 C5.5 57.5, 5.8 61.5, 10.5 61.5" stroke="var(--c6-ink)" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>
+          <div class="v-metrics">
+            <div data-edit="1"><span class="mvar">A</span><sub>c</sub> (替代风险度)</div>
+            <div data-edit="1"><span class="mvar">H</span><sub>c</sub> (核心价值度)</div>
+            <div data-edit="1"><span class="mvar">E</span><sub>c</sub> (响应强度)</div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ==================== BOTTOM 4 EQUAL COLUMNS ==================== -->
+
+  <!-- Column 1: Problem & Data Input -->
+  <section class="col-panel col-1">
+    <div class="col-header" data-edit="1">问题定义与<br>数据输入</div>
+    <div class="inner-panel">
+      <div class="half-cell">
+        <!-- Crisp solid white question mark beside title -->
+        <svg class="card-deco" style="right:10px; top:3px; width:20px; height:26px;" viewBox="0 0 22 28" fill="none" xmlns="http://www.w3.org/2000/svg">
+          <path d="M6.2 9.4 C6.2 5.4, 8.8 3.2, 12.2 3.2 C15.6 3.2, 17.8 5.4, 17.8 8.3 C17.8 11.2, 15.8 12.6, 13.7 14 C12.4 14.9, 11.9 15.8, 11.9 17.6" stroke="var(--c4)" stroke-opacity="0.55" stroke-width="5.2" stroke-linecap="round"/>
+          <path d="M6.2 9.4 C6.2 5.4, 8.8 3.2, 12.2 3.2 C15.6 3.2, 17.8 5.4, 17.8 8.3 C17.8 11.2, 15.8 12.6, 13.7 14 C12.4 14.9, 11.9 15.8, 11.9 17.6" stroke="#ffffff" stroke-width="3.4" stroke-linecap="round"/>
+          <circle cx="11.9" cy="23.2" r="2.6" fill="var(--c4)" fill-opacity="0.5"/>
+          <circle cx="11.9" cy="23.2" r="1.95" fill="#ffffff"/>
+        </svg>
+        <div class="sub-title" data-edit="1">研究问题</div>
+        <div class="sub-body" data-edit="1">多因素驱动下的<br>差异化主体演化</div>
+      </div>
+
+      <div class="half-cell">
+        <!-- Crisp solid white tilted 3-tier database cylinder on right -->
+        <svg class="card-deco" style="right:1px; top:20px; width:28px; height:36px;" viewBox="0 0 32 40" fill="none" xmlns="http://www.w3.org/2000/svg">
+          <g transform="translate(16,20) rotate(14) translate(-16,-20)">
+            <path d="M5 9.5 L5 30.5 C5 33 9.9 35 16 35 C22.1 35 27 33 27 30.5 L27 9.5 Z" fill="#ffffff" stroke="var(--c4)" stroke-width="1.35"/>
+            <ellipse cx="16" cy="9.5" rx="11" ry="4.2" fill="#ffffff" stroke="var(--c4)" stroke-width="1.35"/>
+            <path d="M5 16.5 C5 19 9.9 21 16 21 C22.1 21 27 19 27 16.5" stroke="var(--c4)" stroke-width="1.35" fill="none"/>
+            <path d="M5 23.5 C5 26 9.9 28 16 28 C22.1 28 27 26 27 23.5" stroke="var(--c4)" stroke-width="1.35" fill="none"/>
+          </g>
+        </svg>
+        <div class="sub-title" data-edit="1">数据来源</div>
+        <div class="sub-body db-shift" data-edit="1">行业统计数据库<br>年度调查报告<br>多源监测数据…</div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Column 2: Case Application -->
+  <section class="col-panel col-2">
+    <!-- 3 solid white full-body standing human figures at top-right -->
+    <svg class="col-deco" style="right:3px; top:1px; width:36px; height:32px;" viewBox="0 0 42 36" fill="none" xmlns="http://www.w3.org/2000/svg">
+      <g fill="#ffffff" stroke="var(--c2)" stroke-opacity="0.58" stroke-width="0.9" stroke-linejoin="round">
+        <!-- Person 1 -->
+        <circle cx="9" cy="6.2" r="2.8"/>
+        <path d="M5.2 12.2 C5.2 10.6 6.4 9.8 8 9.8 L10 9.8 C11.6 9.8 12.8 10.6 12.8 12.2 L12.8 21.5 L11.3 21.5 L11.3 32.5 L9.3 32.5 L9.3 22.8 L8.7 22.8 L8.7 32.5 L6.7 32.5 L6.7 21.5 L5.2 21.5 Z"/>
+        <!-- Person 2 -->
+        <circle cx="21" cy="6.2" r="2.8"/>
+        <path d="M17.2 12.2 C17.2 10.6 18.4 9.8 20 9.8 L22 9.8 C23.6 9.8 24.8 10.6 24.8 12.2 L24.8 21.5 L23.3 21.5 L23.3 32.5 L21.3 32.5 L21.3 22.8 L20.7 22.8 L20.7 32.5 L18.7 32.5 L18.7 21.5 L17.2 21.5 Z"/>
+        <!-- Person 3 -->
+        <circle cx="33" cy="6.2" r="2.8"/>
+        <path d="M29.2 12.2 C29.2 10.6 30.4 9.8 32 9.8 L34 9.8 C35.6 9.8 36.8 10.6 36.8 12.2 L36.8 21.5 L35.3 21.5 L35.3 32.5 L33.3 32.5 L33.3 22.8 L32.7 22.8 L32.7 32.5 L30.7 32.5 L30.7 21.5 L29.2 21.5 Z"/>
+      </g>
+    </svg>
+
+    <div class="col-header" data-edit="1">典型案例<br>分层应用</div>
+    <div class="inner-panel">
+      <div class="tier-row">
+        <div class="tier-title" data-edit="1">对象 A · 转型协同</div>
+        <div class="tier-line" data-edit="1"><span class="mvar-body">A</span><sub>c</sub>=0.72, <span class="mvar-body">H</span><sub>c</sub>=0.65</div>
+        <div class="tier-line" data-edit="1">→ 价值跃迁过渡区</div>
+      </div>
+      <div class="tier-row">
+        <div class="tier-title" data-edit="1">对象 B · 核心主导</div>
+        <div class="tier-line" data-edit="1"><span class="mvar-body">A</span><sub>c</sub>=0.38, <span class="mvar-body">H</span><sub>c</sub>=0.82</div>
+        <div class="tier-line" data-edit="1">→ 人力主导稳定区</div>
+      </div>
+      <div class="tier-row">
+        <div class="tier-title" data-edit="1">对象 C · 壁垒防御</div>
+        <div class="tier-line" data-edit="1"><span class="mvar-body">A</span><sub>c</sub>=0.81, <span class="mvar-body">H</span><sub>c</sub>=0.25</div>
+        <div class="tier-line" data-edit="1">→ 特征壁垒保护区</div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Column 3: Strategy Output -->
+  <section class="col-panel col-3">
+    <!-- Top-left twin subtle white lightbulbs -->
+    <svg class="col-deco" style="left:2px; top:2px; width:30px; height:32px;" viewBox="0 0 34 36" fill="none" xmlns="http://www.w3.org/2000/svg">
+      <g transform="translate(18,14) rotate(-20) translate(-18,-14)" stroke="#ffffff" stroke-opacity="0.88" stroke-width="1.35" stroke-linecap="round">
+        <path d="M18 6c-3.8 0-6.8 2.8-6.8 6.4 0 2.1 1.1 3.9 2.8 5 .6.4 1 1.1 1.1 1.8h5.8c.1-.7.5-1.4 1.1-1.8 1.7-1.1 2.8-2.9 2.8-5 0-3.6-3-6.4-6.8-6.4z" fill="#ffffff" fill-opacity="0.16"/>
+        <path d="M15.6 21.4h4.8M16.4 23.6h3.2"/>
+      </g>
+      <g transform="translate(10,27) rotate(-42) scale(0.66) translate(-18,-14)" stroke="#ffffff" stroke-opacity="0.72" stroke-width="1.5" stroke-linecap="round">
+        <path d="M18 6c-3.8 0-6.8 2.8-6.8 6.4 0 2.1 1.1 3.9 2.8 5 .6.4 1 1.1 1.1 1.8h5.8c.1-.7.5-1.4 1.1-1.8 1.7-1.1 2.8-2.9 2.8-5 0-3.6-3-6.4-6.8-6.4z" fill="#ffffff" fill-opacity="0.14"/>
+        <path d="M15.6 21.4h4.8"/>
+      </g>
+    </svg>
+    <!-- Top-right single subtle white lightbulb -->
+    <svg class="col-deco" style="right:2px; top:3px; width:26px; height:32px;" viewBox="0 0 28 34" fill="none" xmlns="http://www.w3.org/2000/svg">
+      <g transform="translate(14,17) rotate(12) translate(-14,-17)" stroke="#ffffff" stroke-opacity="0.92" stroke-width="1.4" stroke-linecap="round">
+        <path d="M14 5c-4.5 0-8 3.3-8 7.5 0 2.5 1.3 4.6 3.3 5.9.7.5 1.2 1.3 1.3 2.2h6.8c.1-.9.6-1.7 1.3-2.2 2-1.3 3.3-3.4 3.3-5.9 0-4.2-3.5-7.5-8-7.5z" fill="#ffffff" fill-opacity="0.2"/>
+        <path d="M11 23h6M11.8 25.6h4.4M12.6 28h2.8"/>
+      </g>
+    </svg>
+
+    <div class="col-header" data-edit="1">差异化策略<br>方案输出</div>
+    <div class="inner-panel">
+      <div class="tier-row">
+        <div class="tier-title" data-edit="1">方案 A（结构重构）</div>
+        <div class="tier-line" data-edit="1">“价值金字塔”体系 —</div>
+        <div class="tier-line" data-edit="1">统筹与决策者转型</div>
+      </div>
+      <div class="tier-row">
+        <div class="tier-title" data-edit="1">方案 B（融合增强）</div>
+        <div class="tier-line" data-edit="1">“双螺旋”融合路径 —</div>
+        <div class="tier-line" data-edit="1">人机互补增强模式</div>
+      </div>
+      <div class="tier-row">
+        <div class="tier-title" data-edit="1">方案 C（壁垒巩固）</div>
+        <div class="tier-line" data-edit="1">“同心圆”核心机制 —</div>
+        <div class="tier-line" data-edit="1">核心优势孵化培育</div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Column 4: Robustness Testing & Validation -->
+  <section class="col-panel col-4">
+    <div class="col-header" data-edit="1">稳健性检验<br>与验证</div>
+    <div class="inner-panel">
+      <div class="half-cell">
+        <div class="sub-title" data-edit="1">三类情景</div>
+        <div class="sub-body" data-edit="1">技术加速情景、<br>监管强化情景、<br>均衡发展情景</div>
+      </div>
+      <div class="half-cell">
+        <div class="sub-title" data-edit="1">核心结论</div>
+        <div class="sub-body" data-edit="1">策略具强鲁棒性；<br>无跨区跃迁风险</div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ==================== CONNECTORS & CHECKMARK BADGE ==================== -->
+  <svg class="connectors-svg" viewBox="0 0 840 476" fill="none" xmlns="http://www.w3.org/2000/svg">
+    <defs>
+      <marker id="arr-solid" viewBox="0 0 10 10" refX="7.8" refY="5" markerWidth="6.2" markerHeight="6.2" orient="auto">
+        <path d="M 1 1.4 L 9 5 L 1 8.6 L 2.6 5 Z" fill="var(--c6-ink)"/>
+      </marker>
+      <marker id="arr-loop" viewBox="0 0 10 10" refX="7.5" refY="5" markerWidth="5.8" markerHeight="5.8" orient="auto">
+        <path d="M 1 1.8 L 8.8 5 L 1 8.2 L 2.6 5 Z" fill="var(--c6-ink)"/>
+      </marker>
+    </defs>
+
+    <!-- Up arrow: Col 1 top center (x=108) -> Top Core Frame bottom -->
+    <line x1="108" y1="204" x2="108" y2="187" stroke="var(--c6-ink)" stroke-width="2.2" marker-end="url(#arr-solid)"/>
+
+    <!-- Down arrow: Top Core Frame bottom -> Col 2 top center (x=316) -->
+    <line x1="316" y1="184" x2="316" y2="201" stroke="var(--c6-ink)" stroke-width="2.2" marker-end="url(#arr-solid)"/>
+
+    <!-- Horizontal arrow: Col 2 right edge (412) -> Col 3 left edge (428) at vertical center y=328 -->
+    <line x1="412" y1="328" x2="425" y2="328" stroke="var(--c6-ink)" stroke-width="2.2" marker-end="url(#arr-solid)"/>
+
+    <!-- Horizontal arrow: Col 3 right edge (620) -> Col 4 left edge (636) at vertical center y=328 -->
+    <line x1="620" y1="328" x2="633" y2="328" stroke="var(--c6-ink)" stroke-width="2.2" marker-end="url(#arr-solid)"/>
+
+    <!-- Soft white/periwinkle checkmark badge centered on top-right corner of Col 4 -->
+    <circle cx="822" cy="209" r="12.5" fill="#ffffff" stroke="var(--c5)" stroke-opacity="0.72" stroke-width="1.4"/>
+    <path d="M815.8 209.2 L820.1 213.5 L828.6 204.8" stroke="var(--c5)" stroke-opacity="0.82" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"/>
+
+    <!-- Closed-loop dashed validation arrow: Col 4 bottom center (732,452) -> Col 1 bottom center (108,452) -->
+    <path d="M 732 452 L 732 463 L 108 463 L 108 455" stroke="var(--c6-ink)" stroke-width="1.65" stroke-dasharray="6.5,5" stroke-linejoin="round" marker-end="url(#arr-loop)"/>
+  </svg>
+
+  <div class="loop-label" data-edit="1">闭环验证 Closed-Loop Validation</div>
+
+</div>
+</body>
+</html>

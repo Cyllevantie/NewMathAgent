@@ -1,0 +1,67 @@
+[build-system]
+requires = ["setuptools>=68.0"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "newmathagent"
+version = "2.0.0"
+description = "Autonomous mathematical modeling, computation, visualization, and publication workspace."
+requires-python = ">=3.11"
+dependencies = [
+    "fastapi>=0.115.0",
+    "uvicorn>=0.31.1",
+    "pydantic>=2.10.0",
+    "httpx>=0.27.0",
+    "mcp>=2.0.0",
+    "sympy>=1.13.0",
+    "PyMuPDF>=1.25.0",
+    "pillow>=11.0.0",
+    "matplotlib>=3.9.0",
+    "numpy>=2.0.0",
+    "pandas>=2.2.0",
+    "scipy>=1.14.0",
+    "python-multipart>=0.0.9",
+    "openpyxl>=3.1.5",
+    "xlrd>=2.0.2",
+    "pyarrow>=26.0.1",
+]
+
+[project.optional-dependencies]
+dev = [
+    "pytest>=8.3.0",
+    "pytest-asyncio>=0.24.0",
+]
+
+[tool.setuptools.packages.find]
+where = ["."]
+include = ["core*", "lib*", "api*"]
+
+[tool.setuptools.package-data]
+"core.runner" = ["long_prompt.cjs"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "function"
+addopts = "-q"
+markers = [
+    "slow: end-to-end tests that launch real servers or multi-unit pipelines",
+]
+
+[tool.pyright]
+pythonVersion = "3.11"
+typeCheckingMode = "basic"
+include = ["lib", "api", "core", "runtime"]
+exclude = ["vendor", "vendorzcode", ".venv", "web", "**/__pycache__"]
+reportMissingImports = "warning"
+reportMissingModuleSource = "none"
+
+[tool.ruff]
+target-version = "py311"
+line-length = 120
+extend-exclude = ["vendor", "vendorzcode", ".venv", "web"]
+
+[tool.ruff.lint]
+select = ["E", "F", "W"]
+ignore = ["E501"]

@@ -1,256 +1,426 @@
-# -*- coding: utf-8 -*-
-"""一键启动：把 Web 驱动起起来，然后**自动打开前端面板**（`run.bat` 的干活部分）。
+"""One-click launcher for NewMathAgent V2 single-port FastAPI server and web workspace panel."""
 
-为什么分成 `.bat` + 这个脚本，而不是全写在 `.bat` 里：
-  · `.bat` 没法可靠地解析 `config/runtime.local.json`（值里带冒号和反斜杠，`findstr` 会切错）；
-  · 这里要做几件需要判断力的事：先看**有没有已经在跑**（别起第二个驱动抢同一个端口）、
-    起来之后**等它就绪**、起不来时把**最后的报错捞出来**给你看；
-  · Windows 控制台默认 GBK，中文输出要重新配 UTF-8（本仓所有工具统一这么做）。
-  · `.bat` 只负责"找得到 Python 就行"，本脚本再把自己**换成项目自己的解释器**跑
-    —— 这样哪怕你机器上 `python` 指向别处，跑起来的仍是 `config/runtime.local.json` 里那个。
+from __future__ import annotations
 
-用法：
-    run.bat                  # 双击的入口
-    python runtime/launch.py [--port 8901] [--no-browser]
-"""
 import argparse
-import io
+import importlib.util
+import json
 import os
+import shutil
+import socket
 import subprocess
 import sys
+import threading
 import time
-import urllib.error
+from typing import Any
 import urllib.request
+import webbrowser
 from pathlib import Path
 
-try:
-    sys.stdout.reconfigure(encoding="utf-8", errors="replace")
-except Exception:
-    pass
-
-ROOT = Path(__file__).resolve().parents[1]
-RUNTIME_CFG = ROOT / "config" / "runtime.local.json"
-LOG = ROOT / "runtime" / "web_run.log"
-SERVER = ROOT / "lib" / "web" / "server.py"
-DEFAULT_PORT = 8901
-# 起来之后等它答应多久（秒）。驱动 import 期要建 FastAPI 并读回执，
-# 冷启动几秒；装依赖不全时它会当场退出，这段等待就是给那种情况留的余地。
-STARTUP_WAIT = 60
+APP_ROOT = Path(__file__).resolve().parents[1]
+if str(APP_ROOT) not in sys.path:
+    sys.path.insert(0, str(APP_ROOT))
 
 
-def say(msg=""):
-    print(msg, flush=True)
+_REQUIRED_LAUNCH_MODULES: tuple[str, ...] = (
+    "fastapi",
+    "uvicorn",
+    "httpx",
+    "pydantic",
+    "pymupdf",
+    "matplotlib",
+    "numpy",
+    "pandas",
+    "scipy",
+    "sympy",
+    "PIL",
+    "mcp",
+)
 
 
-def configured_python():
-    """`config/runtime.local.json` 里的解释器；读不到返回 None（不报错，交给调用方说人话）。"""
+def _has_runtime_deps() -> bool:
+    return all(importlib.util.find_spec(mod) is not None for mod in _REQUIRED_LAUNCH_MODULES)
+
+
+def _conda_env_roots() -> list[Path]:
+    """Discover Conda installation roots and registered NewMathAgent env prefixes portably across drives."""
+    roots: list[Path] = []
+    seen: set[str] = set()
+
+    def _add(p: Path) -> None:
+        key = os.path.normcase(str(p))
+        if key not in seen:
+            seen.add(key)
+            roots.append(p)
+
+    # 1. Official Conda environment registry (~/.conda/environments.txt) works regardless of drive letter.
+    env_txt = Path.home() / ".conda" / "environments.txt"
+    if env_txt.is_file():
+        try:
+            for line in env_txt.read_text(encoding="utf-8", errors="replace").splitlines():
+                raw = line.strip()
+                if not raw:
+                    continue
+                p = Path(raw)
+                if p.name.lower() == "newmathagent":
+                    _add(p)
+        except OSError:
+            pass
+
+    # 2. Sibling envs/ under the currently running Python or conda executable (handles C:/D:/E: installs cleanly).
+    conda_bases: list[Path] = [Path(sys.executable).resolve().parent]
+    for conda_hint in (os.environ.get("CONDA_EXE", "").strip(), shutil.which("conda") or ""):
+        if not conda_hint:
+            continue
+        hp = Path(conda_hint).resolve()
+        if hp.parent.name.lower() in ("scripts", "condabin", "bin"):
+            conda_bases.append(hp.parents[1])
+        else:
+            conda_bases.append(hp.parent)
+    for base in conda_bases:
+        _add(base / "envs" / "NewMathAgent")
+
+    # 3. Standard user-home Conda locations.
+    for dist in ("miniconda3", "anaconda3", "miniforge3", "mambaforge"):
+        _add(Path.home() / dist / "envs" / "NewMathAgent")
+    return roots
+
+
+def _python_has_runtime_deps(python_exe: Path, *, timeout_s: float = 5.0) -> bool:
+    """Quickly verify a candidate interpreter has all _REQUIRED_LAUNCH_MODULES installed."""
+    probe = (
+        "import importlib.util, sys; "
+        f"mods = {_REQUIRED_LAUNCH_MODULES!r}; "
+        "sys.exit(0 if all(importlib.util.find_spec(m) is not None for m in mods) else 1)"
+    )
     try:
-        import json
-        return (json.loads(RUNTIME_CFG.read_text(encoding="utf-8-sig")).get("python") or "").strip()
-    except (OSError, ValueError, AttributeError):
-        return ""
+        proc = subprocess.run(
+            [str(python_exe), "-I", "-c", probe],
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL,
+            check=False,
+            timeout=timeout_s,
+        )
+        return proc.returncode == 0
+    except (OSError, subprocess.SubprocessError):
+        return False
 
 
-def tool_directories():
-    """`config/runtime.local.json` 里的外部工具目录（xelatex / pandoc / drawio 所在）。"""
+def _discover_project_python() -> Path | None:
+    """Locate a project virtual or conda Python interpreter with required dependencies."""
+    candidates: list[Path] = []
+    for cfg_name in ("runtime_settings.json", "runtime.local.json"):
+        cfg_path = APP_ROOT / "config" / cfg_name
+        if not cfg_path.is_file():
+            continue
+        try:
+            data = json.loads(cfg_path.read_text(encoding="utf-8-sig"))
+            raw = str(data.get("python") or data.get("python_executable") or "").strip()
+            if raw:
+                candidates.append(Path(raw))
+        except (OSError, ValueError):
+            pass
+
+    conda_prefix = os.environ.get("CONDA_PREFIX", "").strip()
+    if conda_prefix:
+        candidates.extend([Path(conda_prefix) / "python.exe", Path(conda_prefix) / "bin" / "python"])
+
+    candidates.extend(
+        [
+            APP_ROOT / ".venv" / "Scripts" / "python.exe",
+            APP_ROOT / ".venv" / "bin" / "python",
+        ]
+    )
+    for env_root in _conda_env_roots():
+        candidates.extend([env_root / "python.exe", env_root / "bin" / "python"])
+
+    current = Path(sys.executable).resolve()
+    seen: set[str] = set()
+    for cand in candidates:
+        try:
+            if not cand.is_file():
+                continue
+            resolved = cand.resolve()
+        except OSError:
+            continue
+        key = os.path.normcase(str(resolved))
+        if resolved == current or key in seen:
+            continue
+        seen.add(key)
+        if _python_has_runtime_deps(resolved):
+            return resolved
+    return None
+
+
+def _reexec_if_needed() -> None:
+    if _has_runtime_deps():
+        return
+    alt = _discover_project_python()
+    if alt is not None:
+        env = dict(os.environ)
+        env["PYTHONUTF8"] = "1"
+        env["NMA_REEXEC_DONE"] = "1"
+        if os.environ.get("NMA_REEXEC_DONE") != "1":
+            rc = subprocess.call([str(alt), str(Path(__file__).resolve()), *sys.argv[1:]], env=env, cwd=str(APP_ROOT))
+            raise SystemExit(rc)
+
+
+def _format_http_url(host: str, port: int) -> str:
+    display_host = f"[{host}]" if ":" in host and not host.startswith("[") else host
+    return f"http://{display_host}:{port}"
+
+
+def _port_is_open(host: str, port: int) -> bool:
     try:
-        import json
-        cfg = json.loads(RUNTIME_CFG.read_text(encoding="utf-8-sig"))
-        return [d.strip() for d in (cfg.get("tool_directories") or []) if isinstance(d, str) and d.strip()]
-    except (OSError, ValueError, AttributeError):
-        return []
-
-
-def apply_tool_dirs():
-    """把那几个工具目录**拼进 PATH**（与 `run.ps1` 做的同一件事），返回实际加进去的。
-
-    为什么这里必须自己做一遍：`tool_directories` 目前**只有启动器**会把它们拼进 PATH
-      （Python 侧读它只是为了算指纹，从不动 PATH）。走 `run.ps1` 时它拼了；走 `run.bat`
-      这条路时若不拼，⑨ 抄完模板执行 `xelatex -interaction=nonstopmode main.tex` 就是
-      「找不到命令」⇒ 整链卡在写作那一步，而报错看起来像"模板坏了"。
-      （xelatex 本身也在全局 PATH 里的机器上不会暴露这个问题。）
-    """
-    added = []
-    cur = os.environ.get("PATH", "")
-    have = {p.rstrip("\\/").lower() for p in cur.split(os.pathsep) if p.strip()}
-    for d in tool_directories():
-        if Path(d).is_dir() and d.rstrip("\\/").lower() not in have:
-            added.append(d)
-    if added:
-        os.environ["PATH"] = os.pathsep.join(added + [cur])
-    return added
-
-
-def apply_bash_dir():
-    """把 Git Bash 所在目录拼进 PATH（默认安装时它不在 PATH 上）。"""
-    try:
-        from tool_paths import git_bash_directory
-    except ImportError:
-        from runtime.tool_paths import git_bash_directory
-    d = git_bash_directory()
-    if not d:
-        return ""
-    cur = os.environ.get("PATH", "")
-    have = {x.rstrip("\\/").lower() for x in cur.split(os.pathsep) if x.strip()}
-    if d.rstrip("\\/").lower() in have:
-        return ""                      # already reachable; do not claim we added it
-    os.environ["PATH"] = os.pathsep.join([d, cur])
-    return d
-
-
-def apply_python_dir():
-    """把项目解释器所在目录拼到 PATH **最前**，返回加进去的目录（没加返回空串）。
-
-    为什么必须做：stage SKILL 里有大量裸 `python ...` 命令（`run.ps1` 会拼 PATH，
-    但 `run.bat` 走 launch.py 这条路）。只“换成项目解释器重跑”不够 —— 重跑出来的
-    驱动进程仍把原来的 PATH 传给 ZCode CLI，阶段 agent 的 `python` 仍可能落到 base 环境。
-    """
-    want = configured_python()
-    if not want:
-        return ""
-    p = Path(want)
-    if not p.is_file():
-        return ""
-    d = str(p.resolve().parent)
-    cur = os.environ.get("PATH", "")
-    have = {x.rstrip("\\/").lower() for x in cur.split(os.pathsep) if x.strip()}
-    if d.rstrip("\\/").lower() not in have:
-        os.environ["PATH"] = os.pathsep.join([d, cur])
-    return d
-
-
-def maybe_reexec_into_project_python(argv):
-    """如果当前解释器不是项目配置的那个 ⇒ 换成它再跑一遍（同一个控制台，输出照旧）。"""
-    want = configured_python()
-    if not want:
-        say("⚠ 没读到 config/runtime.local.json 的 python —— 先用当前的解释器跑。"
-            "（新机器上要先把 config/runtime.local.json.example 复制成 "
-            "config/runtime.local.json 并填好，见 docs/ENVIRONMENT.md）")
-        return None
-    if not Path(want).is_file():
-        # 配置了却不存在 = 配置陈旧/拷错机器。**不许降级**到当前解释器：
-        #   那会把“环境不对”伪装成“能跑”，阶段里的 python 命令随后才以缺包的形式爆出来。
-        say(f"✗ 项目配置的解释器不在：{want}")
-        say("  照 docs/ENVIRONMENT.md 重建环境，或修 config/runtime.local.json 里的 python；"
-            "不要用系统 python 顶替。")
-        return subprocess.CompletedProcess(args=[], returncode=2)
-    try:
-        same = Path(want).resolve() == Path(sys.executable).resolve()
+        with socket.create_connection((host, port), timeout=0.35):
+            return True
     except OSError:
-        same = False
-    if same:
-        return None
-    say(f"↻ 换成项目解释器：{want}")
-    return subprocess.run([want, str(Path(__file__).resolve()), *argv], cwd=str(ROOT))
+        return False
 
 
-def driver_state(port, timeout=2):
-    """已经有一个驱动在听这个端口吗？返回 /api/state 的原文，没有则 None。
-
-    显式**绕开代理**：`urlopen` 在 Windows 上会读注册表里的系统代理（Clash 那个），
-      别为了探一个 127.0.0.1 反倒去问梯子要连接（见 `lib/web/server.py` 里「出站代理」那段）。
-    """
-    opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
+def _normalize_root_key(raw: str | Path) -> str:
     try:
-        with opener.open(f"http://127.0.0.1:{port}/api/state", timeout=timeout) as r:
-            return r.read().decode("utf-8", "replace")
-    except (urllib.error.URLError, OSError, ValueError):
-        return None
-
-
-def tail(path, n=20):
-    try:
-        return "\n".join(path.read_text(encoding="utf-8", errors="replace")
-                         .splitlines()[-n:]).rstrip()
+        resolved = str(Path(raw).resolve())
     except OSError:
-        return ""
+        resolved = str(raw)
+    return os.path.normcase(resolved)
 
 
-def main():
-    ap = argparse.ArgumentParser()
-    ap.add_argument("--port", type=int, default=DEFAULT_PORT)
-    ap.add_argument("--no-browser", action="store_true", help="只起服务，不开浏览器")
-    a = ap.parse_args()
+def _probe_json(url: str, timeout: float = 1.5) -> dict[str, Any] | None:
+    try:
+        opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
+        with opener.open(url, timeout=timeout) as resp:
+            if resp.status != 200:
+                return None
+            data = json.loads(resp.read().decode("utf-8", errors="replace"))
+            return data if isinstance(data, dict) else None
+    except Exception:
+        return None
 
-    if not SERVER.is_file():
-        say(f"✗ 找不到 {SERVER} —— 这个文件得跟整个项目一起拷过来。")
+
+def _probe_live(url: str) -> dict[str, Any] | None:
+    data = _probe_json(f"{url}/api/health/live")
+    if data and data.get("status") == "alive":
+        return data
+    return None
+
+
+def _live_ok(url: str) -> bool:
+    return _probe_live(url) is not None
+
+
+def _health_ok(url: str) -> bool:
+    data = _probe_json(f"{url}/api/health/ready")
+    return bool(data and data.get("status") == "ok" and data.get("ready") is True)
+
+
+def _same_app_instance(url: str, app_root: Path) -> bool:
+    """Return True only when the running server on url belongs to app_root."""
+    live = _probe_live(url)
+    if not live:
+        return False
+    remote_root = str(live.get("app_root") or "").strip()
+    if not remote_root:
+        doctor = _probe_json(f"{url}/api/health/doctor")
+        if doctor:
+            remote_root = str(doctor.get("app_root") or "").strip()
+    if not remote_root:
+        return False
+    return _normalize_root_key(remote_root) == _normalize_root_key(app_root)
+
+
+def _choose_port(host: str, preferred: int, app_root: Path | None = None) -> tuple[int, bool]:
+    """Return (port, already_running_same_service)."""
+    target_root = app_root or APP_ROOT
+    for port in range(preferred, preferred + 15):
+        if not _port_is_open(host, port):
+            return port, False
+        base = _format_http_url(host, port)
+        if _same_app_instance(base, target_root):
+            return port, True
+    raise RuntimeError(f"No available port found in range {preferred}..{preferred + 14}.")
+
+
+def _find_web_package_manager() -> tuple[str, list[str], list[str]] | None:
+    """Locate pnpm (preferred) or npm executable for automatic frontend build."""
+    candidates = (
+        ("pnpm", ("pnpm.cmd", "pnpm") if os.name == "nt" else ("pnpm",)),
+        ("npm", ("npm.cmd", "npm") if os.name == "nt" else ("npm",)),
+    )
+    for pm_name, bins in candidates:
+        for exe in bins:
+            found = shutil.which(exe)
+            if found:
+                return pm_name, [found, "install"], [found, "run", "build"]
+    return None
+
+
+def _web_build_needed(web: Path) -> bool:
+    index = web / "dist" / "index.html"
+    if not index.is_file():
+        return True
+    built = index.stat().st_mtime_ns
+    inputs = [web / name for name in ("package.json", "pnpm-lock.yaml", "vite.config.ts", "index.html", "tsconfig.json")]
+    inputs.extend((web / "src").rglob("*"))
+    return any(path.is_file() and path.stat().st_mtime_ns > built for path in inputs)
+
+
+def _ensure_web_dist(app_root: Path, *, force_rebuild: bool = False) -> tuple[bool, str]:
+    """Build missing or stale assets, installing new direct dependencies on upgrades."""
+    web_dir = app_root / "web"
+    index_html = web_dir / "dist" / "index.html"
+    if not force_rebuild and not _web_build_needed(web_dir):
+        return True, "already_built"
+    if not (web_dir / "package.json").is_file():
+        return False, "未找到 web/package.json"
+
+    pm = _find_web_package_manager()
+    if pm is None:
+        return False, "未检测到 pnpm 或 npm，请安装 Node.js / pnpm 后执行 pnpm --dir web install && pnpm --dir web run build"
+
+    pm_name, install_cmd, build_cmd = pm
+    action_label = "重新构建" if force_rebuild else "首次自动构建"
+    print(f"[前端] 正在使用 {pm_name} {action_label}前端静态产物 (web/dist)...")
+
+    modules = web_dir / "node_modules"
+    try:
+        manifest = json.loads((web_dir / "package.json").read_text(encoding="utf-8-sig"))
+    except (OSError, ValueError) as exc:
+        return False, f"web/package.json 解析失败：{exc}"
+    if not isinstance(manifest, dict):
+        return False, "web/package.json 根节点必须为 JSON 对象"
+    deps = {**(manifest.get("dependencies") or {}), **(manifest.get("devDependencies") or {})}
+    if not modules.is_dir() or any(not (modules / name / "package.json").is_file() for name in deps):
+        print(f"[前端] 检测到缺少依赖，正在执行 {pm_name} install...")
+        if pm_name == "pnpm" and (web_dir / "pnpm-lock.yaml").is_file():
+            install_cmd = [*install_cmd, "--frozen-lockfile"]
+        try:
+            proc_install = subprocess.run(install_cmd, cwd=str(web_dir), check=False, timeout=300)
+        except Exception as exc:
+            return False, f"{pm_name} install 启动失败：{exc}"
+        if proc_install.returncode != 0:
+            return False, f"{pm_name} install 失败（退出码 {proc_install.returncode}）"
+
+    print(f"[前端] 正在执行 {pm_name} run build...")
+    try:
+        proc_build = subprocess.run(build_cmd, cwd=str(web_dir), check=False, timeout=300)
+    except Exception as exc:
+        return False, f"{pm_name} run build 启动失败：{exc}"
+    if proc_build.returncode != 0:
+        return False, f"{pm_name} run build 失败（退出码 {proc_build.returncode}）"
+
+    if not index_html.is_file():
+        return False, "构建命令已退出，但未生成 web/dist/index.html"
+
+    print(f"[OK] 前端静态产物构建完成：{index_html}")
+    return True, "built"
+
+
+def _open_browser_when_ready(url: str, stop_event: threading.Event) -> None:
+    deadline = time.monotonic() + 20.0
+    while not stop_event.is_set() and time.monotonic() < deadline:
+        if _live_ok(url):
+            webbrowser.open(url)
+            return
+        time.sleep(0.35)
+
+
+def main(argv: list[str] | None = None) -> int:
+    for stream in (sys.stdout, sys.stderr):
+        try:
+            stream.reconfigure(encoding="utf-8", errors="replace")
+        except Exception:
+            pass
+
+    _reexec_if_needed()
+
+    ap = argparse.ArgumentParser(description="NewMathAgent 一键启动器")
+    ap.add_argument("--host", default="127.0.0.1", help="监听地址（默认 127.0.0.1）")
+    ap.add_argument("--port", type=int, default=8000, help="首选端口（默认 8000，占用时自动顺延）")
+    ap.add_argument("--workers", type=int, default=1, help="工作进程数（仅支持单进程 1）")
+    ap.add_argument("--no-browser", action="store_true", help="仅启动服务，不自动打开浏览器")
+    ap.add_argument("--doctor", action="store_true", help="仅运行环境诊断后退出")
+    ap.add_argument("--check-only", action="store_true", help="检查依赖与端口可用性后退出")
+    ap.add_argument("--rebuild-web", action="store_true", help="强制重新构建 web/dist 前端静态产物")
+    ap.add_argument("--no-auto-build", action="store_true", help="缺少 web/dist 时跳过自动构建前端")
+    args = ap.parse_args(argv)
+
+    os.environ["PYTHONUTF8"] = "1"
+    os.chdir(str(APP_ROOT))
+
+    from api.local_access import require_loopback_bind, require_single_worker
+    from runtime.doctor import main as doctor_main
+    from runtime.doctor import run_doctor
+
+    if args.doctor:
+        return doctor_main([])
+    try:
+        args.host = require_loopback_bind(args.host)
+        require_single_worker(args.workers)
+    except ValueError as exc:
+        print(str(exc))
         return 2
 
-    want = configured_python()
-    if want and not Path(want).is_file():
-        say(f"✗ 项目配置的解释器不在：{want}")
-        say("  照 docs/ENVIRONMENT.md 重建环境，或修 config/runtime.local.json 里的 python；"
-            "不要用系统 python 顶替。")
-        return 2
+    report = run_doctor()
+    if not report["ok"]:
+        print("[!] 检测到缺失关键运行依赖，请先修复以下项：")
+        for row in report["checks"]:
+            if row["status"] == "fail":
+                print(f"    - {row['label']}: {row['detail']} ({row['hint']})")
+        return 1
 
-    # 已经在跑就别起第二个：同端口会抢，而且两条链同时写产物（见 AGENTS.md）
-    state = driver_state(a.port)
-    if state is not None:
-        say(f"✔ 驱动**已经在跑**（{a.port}），不再起第二个。")
-        url = f"http://127.0.0.1:{a.port}/"
-        say(f"→ 面板：{url}")
-        if not a.no_browser:
-            import webbrowser
+    port, already_running = _choose_port(args.host, args.port, APP_ROOT)
+    url = _format_http_url(args.host, port)
+
+    built_web_ok = False
+    if not args.check_only and not args.no_auto_build and (args.rebuild_web or _web_build_needed(APP_ROOT / "web")):
+        built_web_ok, build_detail = _ensure_web_dist(APP_ROOT, force_rebuild=args.rebuild_web)
+        if not built_web_ok:
+            print(f"[WARN] 前端自动构建失败：{build_detail}")
+            print("       服务仍将启动；您可手动执行 pnpm --dir web install && pnpm --dir web run build 后刷新页面。")
+
+    for row in report["checks"]:
+        if row["status"] == "warn":
+            if built_web_ok and row.get("id") == "web_dist":
+                continue
+            print(f"[提示] {row['label']}: {row['detail']}")
+            if row["hint"]:
+                print(f"       {row['hint']}")
+
+    if args.check_only:
+        state = "already_running" if already_running else "ready"
+        print(json.dumps({"ok": True, "url": url, "state": state, "overall": report["overall"]}, ensure_ascii=False))
+        return 0
+
+    if already_running:
+        print(f"[OK] NewMathAgent 已在运行：{url}")
+        if not args.no_browser:
             webbrowser.open(url)
         return 0
 
-    added = apply_tool_dirs()
-    if added:
-        say("＋ 外部工具目录已加进 PATH（与 run.ps1 同一件事）：" + "、".join(added))
-    bash_dir = apply_bash_dir()
-    if bash_dir:
-        say(f"＋ Git Bash 目录已加进 PATH：{bash_dir}")
-    python_dir = apply_python_dir()
-    if python_dir:
-        say(f"＋ 项目解释器目录已加进 PATH：{python_dir}")
+    if port != args.port:
+        print(f"[提示] 端口 {args.port} 已被占用（可能为其他服务或其他目录副本），已自动切换到 {url}")
 
-    say(f"▶ 启动驱动：{SERVER.name} --port {a.port}")
-    flags = getattr(subprocess, "CREATE_NEW_CONSOLE", 0)   # 独立的窗口 ⇒ 它的日志看得见、
-    #   而且**不会**被重定向进 runtime/web_run.log（那个文件另一个写者是驱动自己的 log()，
-    #   两个写者会互相覆盖 —— 详见 docs/WORKFLOW_RELIABILITY.md）
+    print(f"正在启动 NewMathAgent 服务：{url}")
+    print("按 Ctrl+C 停止服务。")
+
+    stop_evt = threading.Event()
+    if not args.no_browser:
+        threading.Thread(target=_open_browser_when_ready, args=(url, stop_evt), daemon=True).start()
+
     try:
-        subprocess.Popen([sys.executable, str(SERVER), "--port", str(a.port)],
-                         cwd=str(ROOT), creationflags=flags)
-    except OSError as exc:
-        say(f"✗ 起不来：{exc}")
-        return 2
-    say("  （它开了一个新窗口 —— 那个窗口别关，服务在里面跑；本窗口可以先关）")
+        import uvicorn
+        from api.app import create_app
 
-    url = f"http://127.0.0.1:{a.port}/"
-    say("… 等它就绪")
-    deadline = time.time() + STARTUP_WAIT
-    ok = False
-    while time.time() < deadline:
-        if driver_state(a.port, timeout=2) is not None:
-            ok = True
-            break
-        time.sleep(0.5)
-        print(".", end="", flush=True)
-    say()
-
-    if not ok:
-        say(f"✗ {STARTUP_WAIT} 秒内没起来。可能的原因按概率排：")
-        say("   ① 依赖没装全 —— 跑 `run.ps1 runtime/doctor.py`（或 python runtime/doctor.py）看缺什么")
-        say("   ② 没找到 ZCode CLI —— 在 .env 里设 WEBDRIVER_ZCODE=<ZCode CLI 完整路径>")
-        say("   ③ 端口被别的程序占了 —— 换一个：run.bat --port 8902")
-        say(f"   ④ 驱动窗口里应该有原因；它最后写进日志的是：")
-        t = tail(LOG)
-        if t:
-            for ln in t.splitlines():
-                say("      " + ln[:160])
-        return 1
-
-    say(f"✔ 驱动就绪：{url}")
-    if not a.no_browser:
-        try:
-            import webbrowser
-            webbrowser.open(url)
-            say("→ 已经帮你打开面板（没弹出来的话，手动点上面那个地址）")
-        except Exception as exc:                      # noqa: BLE001 —— 开不了浏览器不算启动失败
-            say(f"（浏览器没能自动打开：{exc}；手动点上面那个地址即可）")
+        os.environ["NMA_PORT"] = str(port)
+        application = create_app(service_port=port)
+        uvicorn.run(application, host=args.host, port=port, log_level="info")
+    except KeyboardInterrupt:
+        print("\n服务已停止。")
+    finally:
+        stop_evt.set()
     return 0
 
 
 if __name__ == "__main__":
-    code = maybe_reexec_into_project_python(sys.argv[1:])
-    sys.exit(main() if code is None else code.returncode)
+    raise SystemExit(main())

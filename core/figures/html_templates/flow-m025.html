@@ -1,0 +1,868 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>flow-m025 四象限潜状态解码、反事实仿真与机制重构路线图</title>
+<style>
+  :root {
+    --canvas-bg: #FFFFFF;
+    --ink-primary: #111111;
+    --ink-secondary: #2B3650;
+    --ink-muted: #4C5766;
+    --grid-line: #B8C2CE;
+
+    --c1: #4A66A8;
+    --c1-soft: #E1F0FC;
+    --c1-tint: #C5D2F5;
+    --c1-ink: #0E5470;
+
+    --c2: #9B6BB8;
+    --c2-soft: #EFE2F2;
+    --c2-tint: #E4CDF0;
+    --c2-ink: #5B3478;
+
+    --c3: #6FA05B;
+    --c3-soft: #EAF2E9;
+    --c3-tint: #CAE2B7;
+    --c3-ink: #2D5A27;
+
+    --c4: #D47A83;
+    --c4-soft: #FBE6EA;
+    --c4-tint: #F1BFC3;
+    --c4-ink: #7D2935;
+
+    --c5: #E6B94D;
+    --c5-soft: #FBF4D8;
+    --c5-tint: #F5E19E;
+    --c5-ink: #8A6518;
+
+    --c6: #5EA6BA;
+    --c6-soft: #E6F4F7;
+    --c6-tint: #BFE0EB;
+    --c6-ink: #1F5C6E;
+  }
+
+  * {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+  }
+
+  body {
+    background: #F4F5F7;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    min-height: 100vh;
+    font-family: "Calibri", "Segoe UI", "Arial", "Noto Sans SC", "Microsoft YaHei", "PingFang SC", sans-serif;
+  }
+
+  .fig {
+    position: relative;
+    width: 800px;
+    height: 468px;
+    background: var(--canvas-bg);
+    overflow: hidden;
+    box-sizing: border-box;
+    color: var(--ink-primary);
+  }
+
+  /* ── Borderless Soft-Pastel Quadrant Containers ── */
+  .zone {
+    position: absolute;
+    border-radius: 17px;
+    border: none;
+    display: flex;
+    flex-direction: column;
+  }
+
+  .zone-title {
+    text-align: center;
+    font-size: 14.8px;
+    font-weight: 700;
+    color: var(--ink-primary);
+    letter-spacing: 0.1px;
+    line-height: 20px;
+    margin-bottom: 4px;
+  }
+
+  .z1 {
+    left: 10px;
+    top: 8px;
+    width: 388px;
+    height: 214px;
+    background: var(--c1-soft);
+    padding: 5px 18px 20px 22px;
+  }
+
+  .z2 {
+    left: 408px;
+    top: 8px;
+    width: 382px;
+    height: 214px;
+    background: var(--c2-soft);
+    padding: 5px 18px 14px 24px;
+  }
+
+  .z3 {
+    left: 10px;
+    top: 229px;
+    width: 388px;
+    height: 215px;
+    background: var(--c3-soft);
+    padding: 8px 18px 20px 22px;
+  }
+
+  .z4 {
+    left: 408px;
+    top: 229px;
+    width: 382px;
+    height: 215px;
+    background: var(--c4-soft);
+    padding: 8px 18px 18px 24px;
+  }
+
+  /* ── Shared Node Cards: Horizontal 3-Stop Symmetric Gradient + Crisp Slate Border ── */
+  .card {
+    border-radius: 6px;
+    border: 1.1px solid var(--ink-secondary);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    padding: 2px 5px;
+    line-height: 1.22;
+    color: var(--ink-primary);
+  }
+
+  .card-c1 {
+    background: linear-gradient(90deg, var(--c1-tint) 0%, #EEF2FB 50%, var(--c1-tint) 100%);
+  }
+
+  .card-c2 {
+    background: linear-gradient(90deg, var(--c2-tint) 0%, #F8F3FB 50%, var(--c2-tint) 100%);
+  }
+
+  .card-c3 {
+    background: linear-gradient(90deg, var(--c3-tint) 0%, #F4FAF0 50%, var(--c3-tint) 100%);
+  }
+
+  .card-c4 {
+    background: linear-gradient(90deg, var(--c4-tint) 0%, #FDF3F4 50%, var(--c4-tint) 100%);
+  }
+
+  .card-main {
+    font-size: 13.2px;
+    font-weight: 500;
+    color: var(--ink-primary);
+  }
+
+  .card-bold {
+    font-size: 13.0px;
+    font-weight: 700;
+    color: var(--ink-primary);
+  }
+
+  .card-sub {
+    font-size: 12.6px;
+    font-weight: 400;
+    color: var(--ink-primary);
+  }
+
+  /* ── True Academic Italic Serif Mathematics (No Cambria Math override) ── */
+  .math {
+    font-family: "Times New Roman", Georgia, "Noto Serif SC", "STSong", serif;
+    font-size: 14.4px;
+    color: var(--ink-primary);
+    line-height: 1.18;
+  }
+
+  .math-sm {
+    font-family: "Times New Roman", Georgia, "Noto Serif SC", "STSong", serif;
+    font-size: 13.4px;
+    color: var(--ink-primary);
+    line-height: 1.16;
+  }
+
+  .math-xs {
+    font-family: "Times New Roman", Georgia, "Noto Serif SC", "STSong", serif;
+    font-size: 12.8px;
+    color: var(--ink-primary);
+    line-height: 1.14;
+  }
+
+  sub, sup {
+    font-size: 12.2px;
+    line-height: 0;
+  }
+  sub { vertical-align: -0.18em; }
+  sup { vertical-align: 0.28em; }
+
+  /* ── Pure-Vector Accent Overlay on Native HTML Italic Bold V (Zero SVG Text) ── */
+  .acc {
+    position: relative;
+    display: inline-block;
+    font-family: "Times New Roman", Georgia, serif;
+    font-style: italic;
+    font-weight: 700;
+    line-height: 1;
+  }
+  .acc-mark {
+    position: absolute;
+    left: 50%;
+    transform: translateX(-38%);
+    top: -3.2px;
+    width: 9.2px;
+    height: 3.6px;
+    overflow: visible;
+    pointer-events: none;
+  }
+  .acc-tilde {
+    top: -3.0px;
+    width: 9.8px;
+    height: 3.6px;
+  }
+  .acc-hat {
+    top: -2.6px;
+    width: 8.6px;
+    height: 3.2px;
+  }
+
+  /* ── Zone 1 Internal Layout ── */
+  .z1-top {
+    height: 41px;
+    margin-bottom: 8px;
+  }
+  .z1-mid {
+    position: relative;
+    display: flex;
+    justify-content: space-between;
+    align-items: stretch;
+    height: 57px;
+    margin-bottom: 8px;
+  }
+  .z1-mid .card {
+    width: 155px;
+    border-radius: 7px;
+  }
+  .z1-loop-svg {
+    position: absolute;
+    left: 153px;
+    top: -4px;
+    width: 42px;
+    height: 65px;
+    pointer-events: none;
+  }
+  .z1-bot {
+    height: 40px;
+  }
+
+  /* ── Zone 2 Internal Layout ── */
+  .z2-top {
+    height: 25px;
+    border-radius: 4px;
+    margin-bottom: 6px;
+  }
+  .z2-row2 {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 6px;
+    height: 52px;
+    margin-bottom: 6px;
+  }
+  .z2-row2 .card {
+    border-radius: 7px;
+    padding: 1px 2px 2px 2px;
+    line-height: 1.16;
+    gap: 1px;
+  }
+  .z2-row2 .math-sm {
+    margin-top: 1px;
+  }
+  .z2-row3 {
+    display: grid;
+    grid-template-columns: 1.32fr 1fr;
+    gap: 8px;
+    height: 50px;
+    margin-bottom: 6px;
+  }
+  .z2-row3 > .card {
+    border-radius: 7px;
+    padding: 2px 4px;
+  }
+  .z2-stack {
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    gap: 4px;
+  }
+  .z2-stack .card {
+    height: 23px;
+    border-radius: 5px;
+    padding: 1px 4px;
+  }
+  .z2-bot {
+    height: 23px;
+    border-radius: 4px;
+  }
+
+  /* ── Zone 3 Internal Layout ── */
+  .z3-row1 {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 9px;
+    height: 56px;
+    margin-bottom: 8px;
+  }
+  .z3-row1 .card {
+    border-radius: 7px;
+  }
+  .z3-mid {
+    height: 52px;
+    border-radius: 7px;
+    margin-bottom: 8px;
+  }
+  .z3-row3 {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 9px;
+    height: 41px;
+  }
+  .z3-row3 .card {
+    border-radius: 7px;
+  }
+
+  /* ── Zone 4 Internal Layout ── */
+  .z4-body {
+    display: grid;
+    grid-template-columns: 196px 134px;
+    gap: 10px;
+    height: 164px;
+    align-items: stretch;
+  }
+  .z4-left {
+    position: relative;
+    height: 164px;
+  }
+  .z4-weights {
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 196px;
+    height: 34px;
+    display: flex;
+    justify-content: space-between;
+    align-items: stretch;
+  }
+  .z4-weights .card {
+    width: 90px;
+    padding: 1px 2px;
+    border-radius: 5px;
+    line-height: 1.12;
+  }
+  .z4-red {
+    position: absolute;
+    left: 0;
+    top: 43px;
+    width: 196px;
+    height: 34px;
+    border-radius: 5px;
+    padding: 1px 4px;
+    line-height: 1.15;
+  }
+  .z4-choq {
+    position: absolute;
+    left: 0;
+    top: 86px;
+    width: 196px;
+    height: 36px;
+    border-radius: 5px;
+    padding: 1px 3px;
+    line-height: 1.15;
+  }
+  .z4-out {
+    position: absolute;
+    left: 0;
+    top: 131px;
+    width: 196px;
+    height: 33px;
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 6px;
+  }
+  .z4-out .card {
+    border-radius: 6px;
+    padding: 1px 2px;
+  }
+  .z4-micro-svg {
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 196px;
+    height: 164px;
+    pointer-events: none;
+  }
+
+  /* ── Pareto Frontier Rounded Panel ── */
+  .pareto-card {
+    background: color-mix(in srgb, var(--c4-soft) 32%, var(--canvas-bg) 68%);
+    border: 1.15px solid var(--ink-secondary);
+    border-radius: 20px;
+    padding: 4px 3px 2px 3px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+  }
+  .pareto-title {
+    font-size: 13.6px;
+    font-weight: 500;
+    color: var(--ink-primary);
+    line-height: 17px;
+    margin-bottom: 0px;
+  }
+  .pareto-stage {
+    position: relative;
+    width: 126px;
+    height: 139px;
+  }
+  .pareto-svg {
+    width: 126px;
+    height: 139px;
+    display: block;
+  }
+  .pf-lbl {
+    position: absolute;
+    font-size: 12.2px;
+    font-weight: 500;
+    line-height: 1.05;
+    color: var(--ink-muted);
+    white-space: nowrap;
+    pointer-events: none;
+  }
+  .pf-lbl-ideal {
+    left: 4px;
+    top: 2px;
+  }
+  .pf-lbl-nadir {
+    right: 2px;
+    top: 3px;
+  }
+  .pf-lbl-opt {
+    left: 0;
+    right: 0;
+    bottom: 1px;
+    text-align: center;
+    color: var(--ink-secondary);
+  }
+
+  /* ── Inter-Zone Bridge Box (Thick Black Border, Lavender Fill, Straddling Z1 Bottom) ── */
+  .bridge-pill {
+    position: absolute;
+    left: 254px;
+    top: 201px;
+    width: 126px;
+    height: 24px;
+    background: linear-gradient(
+      90deg,
+      color-mix(in srgb, var(--c2-tint) 78%, var(--c2) 22%) 0%,
+      color-mix(in srgb, var(--c2-soft) 84%, #FFFFFF 16%) 50%,
+      color-mix(in srgb, var(--c2-tint) 78%, var(--c2) 22%) 100%
+    );
+    border: 2px solid var(--ink-primary);
+    border-radius: 4px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 2px;
+    padding-top: 2px;
+    font-family: "Times New Roman", Georgia, "Noto Serif SC", "STSong", serif;
+    font-size: 12.8px;
+    font-weight: 500;
+    color: var(--ink-primary);
+    z-index: 8;
+  }
+
+  /* ── Bottom Decision Memo Box (Straddling Z3/Z4 Bottom Edge) ── */
+  .final-pill {
+    position: absolute;
+    left: 314px;
+    top: 432px;
+    width: 176px;
+    height: 28px;
+    background: linear-gradient(90deg, var(--c4-tint) 0%, #FDF3F4 50%, var(--c4-tint) 100%);
+    border: 1.15px solid var(--ink-secondary);
+    border-radius: 4px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 13.4px;
+    font-weight: 500;
+    color: var(--ink-primary);
+    z-index: 8;
+  }
+
+  /* ── Global Connector Layer ── */
+  .global-svg {
+    position: absolute;
+    inset: 0;
+    width: 800px;
+    height: 468px;
+    pointer-events: none;
+    z-index: 7;
+  }
+</style>
+</head>
+<body>
+<div class="fig">
+
+  <!-- ═══════ ZONE 1: TASK 1 ═══════ -->
+  <section class="zone z1">
+    <div class="zone-title" data-edit="1">任务一：潜状态解码 (BIPS)</div>
+
+    <div class="card card-c1 z1-top">
+      <div class="math" style="margin-top:2px"><b><i>V</i></b><sub><i>t</i></sub> ~ <i>Dir</i>(<i>α</i> · <span class="acc"><svg class="acc-mark acc-tilde" viewBox="0 0 12 4.5" xmlns="http://www.w3.org/2000/svg"><path d="M0.8,3.2 Q3.4,0.6 6.0,2.2 Q8.6,3.8 11.2,1.2" fill="none" stroke="currentColor" stroke-width="1.35" stroke-linecap="round"/></svg>V</span><sub><i>t</i></sub>)</div>
+      <div class="card-sub" data-edit="1">惯性状态转移先验</div>
+    </div>
+
+    <div class="z1-mid">
+      <div class="card card-c1">
+        <div class="card-main" data-edit="1">观测输入：</div>
+        <div class="card-sub" data-edit="1">评委评分 <span class="math-sm"><b><i>J</i></b><sub><i>t</i></sub></span></div>
+        <div class="card-sub" data-edit="1">淘汰结果 <span class="math-sm"><i>E</i><sub><i>t</i></sub></span></div>
+      </div>
+
+      <!-- Bidirectional curved teal cycle arrows hugging the middle cards -->
+      <svg class="z1-loop-svg" viewBox="0 0 42 65" xmlns="http://www.w3.org/2000/svg">
+        <defs>
+          <marker id="arr-c1" viewBox="0 0 10 10" refX="7.5" refY="5" markerWidth="5.2" markerHeight="5.2" orient="auto">
+            <path d="M0.8,1.2 L8.8,5 L0.8,8.8 Z" style="fill: var(--c1-ink);"/>
+          </marker>
+        </defs>
+        <path d="M 3,16 Q 21,-3 38,14" fill="none" stroke-width="2.1" marker-end="url(#arr-c1)" style="stroke: var(--c1-ink);"/>
+        <path d="M 39,49 Q 21,68 4,51" fill="none" stroke-width="2.1" marker-end="url(#arr-c1)" style="stroke: var(--c1-ink);"/>
+      </svg>
+
+      <div class="card card-c1">
+        <div class="card-main" data-edit="1">观测方程：</div>
+        <div class="math" style="margin-top:2px"><i>f</i>(<b><i>J</i></b><sub><i>t</i></sub>, <b><i>V</i></b><sub><i>t</i></sub>) = <i>E</i><sub><i>t</i></sub></div>
+      </div>
+    </div>
+
+    <div class="card card-c1 z1-bot">
+      <div class="card-main" data-edit="1">双向迭代粒子平滑器</div>
+      <div class="card-sub" data-edit="1">前向滤波 ⇄ 后向平滑</div>
+    </div>
+  </section>
+
+  <!-- ═══════ ZONE 2: TASK 2 ═══════ -->
+  <section class="zone z2">
+    <div class="zone-title" data-edit="1">任务二：反事实仿真分析</div>
+
+    <div class="card card-c2 z2-top">
+      <div class="card-main" data-edit="1">并行反事实仿真器</div>
+    </div>
+
+    <div class="z2-row2">
+      <div class="card card-c2">
+        <div class="card-bold" data-edit="1">情景 A：</div>
+        <div class="card-sub" data-edit="1">排名制规则</div>
+        <div class="math-sm"><i>R</i>(<b><i>J</i></b>) + <i>R</i>(<span class="acc"><svg class="acc-mark acc-hat" viewBox="0 0 12 4.5" xmlns="http://www.w3.org/2000/svg"><path d="M1.4,3.8 L6.0,0.8 L10.6,3.8" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></svg>V</span>)</div>
+      </div>
+      <div class="card card-c2">
+        <div class="card-bold" data-edit="1">情景 B：</div>
+        <div class="card-sub" data-edit="1">比例制规则</div>
+        <div class="math-sm">%<b><i>J</i></b> + %<span class="acc"><svg class="acc-mark acc-hat" viewBox="0 0 12 4.5" xmlns="http://www.w3.org/2000/svg"><path d="M1.4,3.8 L6.0,0.8 L10.6,3.8" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></svg>V</span></div>
+      </div>
+      <div class="card card-c2">
+        <div class="card-bold" data-edit="1">情景 C：</div>
+        <div class="card-sub" data-edit="1">黄金挽救制</div>
+        <div class="card-sub" data-edit="1">比例→挽救</div>
+      </div>
+    </div>
+
+    <div class="z2-row3">
+      <div class="card card-c2">
+        <div class="card-sub" data-edit="1">争议度指数</div>
+        <div class="math-sm" style="margin-top:2px"><i>CI</i><sub><i>t</i></sub> = ∑|<i>R</i>(<b><i>J</i></b><sub><i>i</i></sub>) − <i>R</i>(<span class="acc"><svg class="acc-mark acc-hat" viewBox="0 0 12 4.5" xmlns="http://www.w3.org/2000/svg"><path d="M1.4,3.8 L6.0,0.8 L10.6,3.8" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></svg>V</span><sub><i>i</i></sub>)|</div>
+      </div>
+      <div class="z2-stack">
+        <div class="card card-c2">
+          <div class="card-sub" data-edit="1">案例研究：逆转效应</div>
+        </div>
+        <div class="card card-c2">
+          <div class="card-sub" data-edit="1">案例研究：低分胜出</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="card card-c2 z2-bot">
+      <div class="card-sub" data-edit="1">评价指标：公平偏差 <span class="math-xs">Δ</span> | 反转率 <span class="math-xs"><i>R</i><sub><i>flip</i></sub></span></div>
+    </div>
+  </section>
+
+  <!-- ═══════ ZONE 3: TASK 3 ═══════ -->
+  <section class="zone z3">
+    <div class="zone-title" data-edit="1">任务三：影响因素分析</div>
+
+    <div class="z3-row1">
+      <div class="card card-c3">
+        <div class="card-main" data-edit="1">固定效应：</div>
+        <div class="math-sm" style="margin-top:2px"><i>β</i><sub>年龄</sub>, <i>β</i><sub>行业</sub>, <i>β</i><sub>特征</sub></div>
+      </div>
+      <div class="card card-c3">
+        <div class="card-main" data-edit="1">随机效应：</div>
+        <div class="math-sm"><i>u</i><sub>搭档</sub> ~ <i>N</i>(0, <i>σ</i><sub><i>u</i></sub><sup>2</sup>)</div>
+        <div class="card-sub" data-edit="1">搭档协同效应</div>
+      </div>
+    </div>
+
+    <div class="card card-c3 z3-mid">
+      <div class="card-main" data-edit="1">线性混合效应模型</div>
+      <div class="math" style="margin-top:2px"><i>Y</i><sub><i>ij</i></sub> = <i>β</i><sub>0</sub> + <i>β</i><sub>1</sub><i>X</i><sub>1</sub> + <i>β</i><sub>2</sub><i>X</i><sub>2</sub> + <i>u</i><sub>搭档</sub> + <i>ε</i><sub><i>ij</i></sub></div>
+    </div>
+
+    <div class="z3-row3">
+      <div class="card card-c3">
+        <div class="card-main" data-edit="1">交互作用：</div>
+        <div class="math-sm"><i>β</i>(<i>X</i><sub>特征</sub> × <i>u</i><sub>搭档</sub>)</div>
+      </div>
+      <div class="card card-c3">
+        <div class="card-main" data-edit="1">SHAP 归因值：</div>
+        <div class="card-sub" data-edit="1">非线性边际贡献</div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ═══════ ZONE 4: TASK 4 ═══════ -->
+  <section class="zone z4">
+    <div class="zone-title" data-edit="1">任务四：机制优化与重构</div>
+
+    <div class="z4-body">
+      <div class="z4-left">
+        <div class="z4-weights">
+          <div class="card card-c4">
+            <div class="math-xs"><i>μ</i>({<i>J</i>}) = 0.65</div>
+            <div class="card-sub" data-edit="1">评委权重</div>
+          </div>
+          <div class="card card-c4">
+            <div class="math-xs"><i>μ</i>({<i>F</i>}) = 0.50</div>
+            <div class="card-sub" data-edit="1">大众权重</div>
+          </div>
+        </div>
+
+        <div class="card card-c4 z4-red">
+          <div class="card-bold">I = −0.15</div>
+          <div class="card-sub" data-edit="1">(协同冗余度)</div>
+        </div>
+
+        <div class="card card-c4 z4-choq">
+          <div class="card-sub" data-edit="1">Choquet 积分聚合</div>
+          <div class="math-sm"><i>C</i><sub><i>μ</i></sub> = <i>x</i><sub>min</sub> + |Δ<i>x</i>| · <i>μ</i><sub>single</sub></div>
+        </div>
+
+        <div class="z4-out">
+          <div class="card card-c4"><div class="card-main" data-edit="1">公平性</div></div>
+          <div class="card card-c4"><div class="card-main" data-edit="1">观赏性</div></div>
+          <div class="card card-c4"><div class="card-main" data-edit="1">包容性</div></div>
+        </div>
+
+        <!-- Internal Zone 4 Crisp Black Arrows -->
+        <svg class="z4-micro-svg" viewBox="0 0 196 164" xmlns="http://www.w3.org/2000/svg">
+          <defs>
+            <marker id="arr-dark" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5" markerHeight="5" orient="auto">
+              <path d="M1,1.2 L8.8,5 L1,8.8 Z" style="fill: var(--ink-primary);"/>
+            </marker>
+            <marker id="arr-dark-start" viewBox="0 0 10 10" refX="2" refY="5" markerWidth="5" markerHeight="5" orient="auto">
+              <path d="M9,1.2 L1.2,5 L9,8.8 Z" style="fill: var(--ink-primary);"/>
+            </marker>
+          </defs>
+          <!-- Double arrow between Judge & Fan weights -->
+          <line x1="91" y1="17" x2="105" y2="17" stroke-width="1.2" marker-start="url(#arr-dark-start)" marker-end="url(#arr-dark)" style="stroke: var(--ink-primary);"/>
+          <!-- Down from weights to redundancy -->
+          <line x1="45" y1="34" x2="45" y2="42" stroke-width="1.2" marker-end="url(#arr-dark)" style="stroke: var(--ink-primary);"/>
+          <line x1="151" y1="34" x2="151" y2="42" stroke-width="1.2" marker-end="url(#arr-dark)" style="stroke: var(--ink-primary);"/>
+          <!-- Down from redundancy to Choquet -->
+          <line x1="98" y1="77" x2="98" y2="85" stroke-width="1.2" marker-end="url(#arr-dark)" style="stroke: var(--ink-primary);"/>
+          <!-- Down from Choquet to 3 outcomes -->
+          <line x1="30" y1="122" x2="30" y2="130" stroke-width="1.2" marker-end="url(#arr-dark)" style="stroke: var(--ink-primary);"/>
+          <line x1="98" y1="122" x2="98" y2="130" stroke-width="1.2" marker-end="url(#arr-dark)" style="stroke: var(--ink-primary);"/>
+          <line x1="166" y1="122" x2="166" y2="130" stroke-width="1.2" marker-end="url(#arr-dark)" style="stroke: var(--ink-primary);"/>
+        </svg>
+      </div>
+
+      <!-- Pareto Frontier 3D Scientific Illustration -->
+      <div class="pareto-card">
+        <div class="pareto-title" data-edit="1">Pareto 前沿</div>
+        <div class="pareto-stage">
+          <svg class="pareto-svg" viewBox="0 0 126 139" xmlns="http://www.w3.org/2000/svg">
+            <defs>
+              <linearGradient id="pf-surf" x1="8%" y1="12%" x2="94%" y2="88%">
+                <stop offset="0%" stop-opacity="0.72" style="stop-color: var(--c1);"/>
+                <stop offset="28%" stop-opacity="0.78" style="stop-color: var(--c5-tint);"/>
+                <stop offset="56%" stop-opacity="0.70" style="stop-color: var(--c3-tint);"/>
+                <stop offset="78%" stop-opacity="0.72" style="stop-color: var(--c6);"/>
+                <stop offset="100%" stop-opacity="0.74" style="stop-color: var(--c2);"/>
+              </linearGradient>
+              <radialGradient id="pf-halo" cx="46%" cy="52%" r="54%">
+                <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.88"/>
+                <stop offset="75%" stop-color="#FFFFFF" stop-opacity="0.32"/>
+                <stop offset="100%" stop-color="#FFFFFF" stop-opacity="0"/>
+              </radialGradient>
+              <radialGradient id="ideal-glow" cx="50%" cy="50%" r="50%">
+                <stop offset="0%" stop-color="#FFFFFF" stop-opacity="1"/>
+                <stop offset="42%" stop-opacity="0.88" style="stop-color: var(--c5-tint);"/>
+                <stop offset="100%" stop-opacity="0" style="stop-color: var(--c5);"/>
+              </radialGradient>
+              <radialGradient id="gold-ball" cx="34%" cy="30%" r="68%">
+                <stop offset="0%" stop-color="#FFFDF2"/>
+                <stop offset="45%" style="stop-color: var(--c5-tint);"/>
+                <stop offset="100%" style="stop-color: var(--c5-ink);"/>
+              </radialGradient>
+              <radialGradient id="dom-ball" cx="34%" cy="30%" r="68%">
+                <stop offset="0%" stop-color="#EEF2F6"/>
+                <stop offset="55%" stop-color="#8F9BA7"/>
+                <stop offset="100%" stop-color="#586470"/>
+              </radialGradient>
+              <marker id="pf-ax" viewBox="0 0 8 8" refX="6.5" refY="4" markerWidth="4.6" markerHeight="4.6" orient="auto">
+                <path d="M0.8,1.2 L7.2,4 L0.8,6.8 Z" fill="#525D6B"/>
+              </marker>
+              <marker id="pf-spoke" viewBox="0 0 8 8" refX="6.5" refY="4" markerWidth="3.5" markerHeight="3.5" orient="auto">
+                <path d="M0.8,1.4 L7.0,4 L0.8,6.6 Z" fill="#3D4A5A"/>
+              </marker>
+            </defs>
+
+            <!-- Subtle Translucent 3D Floor Diamond -->
+            <polygon points="12,94 60,72 111,93 59,120" fill="#DCE6F0" opacity="0.22"/>
+
+            <!-- Open 3D Isometric Axes -->
+            <g stroke="#5E6978" stroke-width="1.0" fill="none">
+              <!-- Vertical Z axis -->
+              <line x1="12" y1="94" x2="12" y2="25" marker-end="url(#pf-ax)"/>
+              <!-- Back-right receding axis -->
+              <line x1="12" y1="94" x2="40" y2="83" stroke="#8C99A8" stroke-width="0.85" marker-end="url(#pf-ax)"/>
+              <!-- Front-left to bottom corner -->
+              <line x1="12" y1="94" x2="59" y2="120" marker-end="url(#pf-ax)"/>
+              <!-- Bottom corner to right-up axis -->
+              <line x1="59" y1="120" x2="112" y2="93" marker-end="url(#pf-ax)"/>
+            </g>
+
+            <!-- Colored Vertical Drop Lines from Pareto Frontier to Floor Plane -->
+            <g stroke-width="0.75" fill="none" opacity="0.78">
+              <line x1="18" y1="32" x2="18" y2="91" style="stroke: var(--c5);"/>
+              <line x1="30" y1="67" x2="30" y2="104" style="stroke: var(--c5);"/>
+              <line x1="40" y1="82" x2="40" y2="109" style="stroke: var(--c3);"/>
+              <line x1="59" y1="95" x2="59" y2="119" style="stroke: var(--c6);"/>
+              <line x1="70" y1="96" x2="70" y2="115" style="stroke: var(--c6);"/>
+              <line x1="82" y1="96" x2="82" y2="108" style="stroke: var(--c1);"/>
+              <line x1="96" y1="94" x2="96" y2="101" style="stroke: var(--c2);"/>
+            </g>
+
+            <!-- Soft Outer Mist Behind Pareto Surface -->
+            <ellipse cx="62" cy="68" rx="45" ry="33" transform="rotate(26 62 68)" fill="url(#pf-halo)"/>
+
+            <!-- Smooth Translucent Curved Pareto Saddle Surface -->
+            <path d="M 22,37 C 46,40 72,60 106,88 C 80,102 52,100 36,83 C 24,70 21,53 22,37 Z"
+                  fill="url(#pf-surf)" stroke="#FFFFFF" stroke-width="0.7" opacity="0.93"/>
+            <!-- Inner subtle ridge sheen -->
+            <path d="M 26,44 C 48,53 70,70 100,88" fill="none" stroke="#FFFFFF" stroke-width="0.7" opacity="0.45"/>
+
+            <!-- Radiating Spokes from Center to Golden Pareto Spheres -->
+            <g stroke="#3D4A5A" stroke-width="0.72" fill="none" marker-end="url(#pf-spoke)" opacity="0.88">
+              <line x1="53" y1="66" x2="36" y2="43"/>
+              <line x1="55" y1="64" x2="50" y2="50"/>
+              <line x1="50" y1="69" x2="33" y2="67"/>
+              <line x1="52" y1="72" x2="43" y2="80"/>
+              <line x1="58" y1="74" x2="59" y2="91"/>
+              <line x1="64" y1="74" x2="79" y2="92"/>
+              <line x1="66" y1="71" x2="75" y2="73"/>
+            </g>
+
+            <!-- Dominated Solutions Cloud (Shaded Slate-Grey 3D Spheres) -->
+            <g>
+              <circle cx="57" cy="44" r="2.7" fill="url(#dom-ball)"/>
+              <circle cx="65" cy="46" r="2.6" fill="url(#dom-ball)"/>
+              <circle cx="61" cy="51" r="2.8" fill="url(#dom-ball)"/>
+              <circle cx="69" cy="56" r="2.8" fill="url(#dom-ball)"/>
+              <circle cx="74" cy="51" r="2.9" fill="url(#dom-ball)"/>
+              <circle cx="79" cy="49" r="2.7" fill="url(#dom-ball)"/>
+              <circle cx="84" cy="50" r="2.8" fill="url(#dom-ball)"/>
+              <circle cx="76" cy="57" r="3.0" fill="url(#dom-ball)"/>
+              <circle cx="82" cy="56" r="2.9" fill="url(#dom-ball)"/>
+              <circle cx="88" cy="55" r="2.8" fill="url(#dom-ball)"/>
+              <circle cx="91" cy="54" r="2.6" fill="url(#dom-ball)"/>
+              <circle cx="73" cy="62" r="2.8" fill="url(#dom-ball)"/>
+              <circle cx="79" cy="62" r="3.0" fill="url(#dom-ball)"/>
+              <circle cx="86" cy="61" r="2.9" fill="url(#dom-ball)"/>
+              <circle cx="84" cy="66" r="2.7" fill="url(#dom-ball)"/>
+              <circle cx="92" cy="66" r="2.7" fill="url(#dom-ball)"/>
+              <circle cx="99" cy="59" r="2.7" fill="url(#dom-ball)"/>
+              <circle cx="86" cy="71" r="2.8" fill="url(#dom-ball)"/>
+              <circle cx="92" cy="72" r="2.7" fill="url(#dom-ball)"/>
+              <circle cx="98" cy="76" r="2.7" fill="url(#dom-ball)"/>
+            </g>
+
+            <!-- Pareto Optimal Points (Glossy Gold Spheres along Surface Rim) -->
+            <g>
+              <circle cx="23" cy="37" r="2.9" fill="url(#gold-ball)"/>
+              <circle cx="33" cy="39" r="2.6" fill="url(#gold-ball)"/>
+              <circle cx="50" cy="47" r="2.4" fill="url(#gold-ball)"/>
+              <circle cx="63" cy="58" r="2.3" fill="url(#gold-ball)"/>
+              <circle cx="78" cy="74" r="2.4" fill="url(#gold-ball)"/>
+              <circle cx="30" cy="67" r="3.0" fill="url(#gold-ball)"/>
+              <circle cx="40" cy="82" r="3.0" fill="url(#gold-ball)"/>
+              <circle cx="59" cy="95" r="3.1" fill="url(#gold-ball)"/>
+              <circle cx="70" cy="96" r="3.0" fill="url(#gold-ball)"/>
+              <circle cx="82" cy="96" r="3.0" fill="url(#gold-ball)"/>
+              <circle cx="96" cy="93" r="2.9" fill="url(#gold-ball)"/>
+            </g>
+
+            <!-- Ideal Point (Glowing Gold Orb Top-Left) -->
+            <circle cx="18" cy="32" r="7.5" fill="url(#ideal-glow)"/>
+            <circle cx="18" cy="32" r="2.9" fill="#FFFDF4" stroke="#E8C96A" stroke-width="0.8"/>
+
+            <!-- Nadir Point (Dark Slate Sphere Upper-Right + Vertical Arrow from Surface Tip) -->
+            <circle cx="107" cy="89" r="2.8" fill="url(#dom-ball)"/>
+            <line x1="107" y1="86" x2="107" y2="39" stroke="#7A8694" stroke-width="0.85" marker-end="url(#pf-ax)"/>
+            <circle cx="107" cy="34" r="3.1" fill="url(#dom-ball)"/>
+          </svg>
+
+          <!-- Clean HTML Labels (Zero SVG Text / Zero Stroke Duplication) -->
+          <div class="pf-lbl pf-lbl-ideal" data-edit="1">理想点</div>
+          <div class="pf-lbl pf-lbl-nadir" data-edit="1">最劣点</div>
+          <div class="pf-lbl pf-lbl-opt" data-edit="1">非支配最优解集</div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ═══════ INTER-ZONE BRIDGE BOX (STRADDLING Z1 BOTTOM-RIGHT) ═══════ -->
+  <div class="bridge-pill" data-edit="1"><span><span class="acc"><svg class="acc-mark acc-hat" viewBox="0 0 12 4.5" xmlns="http://www.w3.org/2000/svg"><path d="M1.4,3.8 L6.0,0.8 L10.6,3.8" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></svg>V</span><sub><i>t</i></sub></span><i>(潜状态估计)</i></div>
+
+  <!-- ═══════ BOTTOM SUMMARY MEMO BOX (STRADDLING Z3/Z4 BOTTOM) ═══════ -->
+  <div class="final-pill" data-edit="1">致决策者备忘录</div>
+
+  <!-- ═══════ GLOBAL ROUTED CONNECTORS ═══════ -->
+  <svg class="global-svg" viewBox="0 0 800 468" xmlns="http://www.w3.org/2000/svg">
+    <defs>
+      <marker id="arr-main" viewBox="0 0 10 10" refX="7.8" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+        <path d="M1,1.2 L8.8,5 L1,8.8 Z" style="fill: var(--ink-primary);"/>
+      </marker>
+    </defs>
+
+    <!-- 1) Task 1 BIPS left edge -> Task 3 Linear Mixed Effects Model left edge -->
+    <path d="M 32,172 C 11,182 10,336 29,351" fill="none" stroke-width="1.8" marker-end="url(#arr-main)" style="stroke: var(--ink-primary);"/>
+
+    <!-- 2) Task 3 Fixed Effects top edge -> Bridge Box V̂ₜ left edge (arching cleanly above Task 3 title) -->
+    <path d="M 108,261 C 110,225 180,213 252,213" fill="none" stroke-width="1.8" marker-end="url(#arr-main)" style="stroke: var(--ink-primary);"/>
+
+    <!-- 3) Bridge Box V̂ₜ right edge -> Task 2 Parallel Simulator left edge -->
+    <path d="M 381,213 C 414,213 398,55 430,50" fill="none" stroke-width="1.8" marker-end="url(#arr-main)" style="stroke: var(--ink-primary);"/>
+
+    <!-- 4) Task 4 Pareto card bottom center -> Bottom Memo Box right edge -->
+    <path d="M 705,425 C 696,443 585,446 492,446" fill="none" stroke-width="1.8" marker-end="url(#arr-main)" style="stroke: var(--ink-primary);"/>
+  </svg>
+
+</div>
+</body>
+</html>

@@ -1,0 +1,58 @@
+\clearpage
+\section{Appendix}
+
+% Appendix order (fixed for APMCM):
+%   A.1 interactive demo screenshot
+%   A.2 supplementary figures
+%   A.3 supplementary tables
+%   A.4 software and source-code description
+%   A.5 complete source listings
+% Appendix figures/tables are auto-numbered A1, A2, ... and must be cited in the body with \ref{fig:...}.
+\renewcommand{\thefigure}{A\arabic{figure}}
+\setcounter{figure}{0}
+\renewcommand{\thetable}{A\arabic{table}}
+\setcounter{table}{0}
+% The demo stage (16Web-demo) fills this block with the first-screen figure:
+%   \appfigure[0.92\textwidth]{fig_demo}{Interactive demo console}{app_demo}
+% It writes paper/figures/fig_demo.pdf, then replaces the whole block.  The
+% placeholder below keeps the template compilable before that screenshot exists.
+% >>> APMCM demo block (the demo stage may replace this whole block; reruns are idempotent)
+\phantomsection
+\subsection*{A.1 Interactive Demo}
+\addcontentsline{toc}{subsection}{A.1 Interactive Demo}
+The interactive demo is supplied as a single offline HTML file in the support
+package; its first screen is inserted when the demo stage produces it.
+% <<< APMCM demo block
+
+\phantomsection
+\subsection*{A.2 Supplementary Derivations and Diagnostics}
+\addcontentsline{toc}{subsection}{A.2 Supplementary Derivations and Diagnostics}
+% Keep all primary problem/mechanism/result figures in the main body.
+% Only move secondary diagnostic figures here if the compiled body approaches the 25-page ceiling.
+
+\phantomsection
+\subsection*{A.3 Supplementary Tables}
+\addcontentsline{toc}{subsection}{A.3 Supplementary Tables}
+% One table per topic; the macro numbers and labels it automatically.
+% {\small
+% \threelinetable{Short table title}{@{}lrrrr@{}}
+% {Header A & Header B \\}
+% {Value 1 & Value 2 \\}
+% {app_tab_label}
+% }
+% \noindent{\footnotesize Table note.}
+
+\phantomsection
+\subsection*{A.4 Software and Source Code}
+\addcontentsline{toc}{subsection}{A.4 Software and Source Code}
+Software: Python 3.11; numpy; scipy; scikit-learn; pandas; matplotlib; pyxlsb
+(replace with the versions actually used).
+Entry point: \texttt{python run\_all.py}.
+The complete source code is supplied as flat Python files in the support package.
+The source listings in A.5 reproduce the Python sources used to produce the results.
+
+\phantomsection
+\subsection*{A.5 Source Code Listings}
+\addcontentsline{toc}{subsection}{A.5 Source Code Listings}
+% Regenerate with: python -m lib.paper_structure code-listings --root . --out paper
+\IfFileExists{code-listings.tex}{\input{code-listings.tex}}{}

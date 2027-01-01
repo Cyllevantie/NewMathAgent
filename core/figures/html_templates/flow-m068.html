@@ -1,0 +1,787 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>多阶段动态定位—搜索—外推协同建模流程图</title>
+<style>
+  :root {
+    --canvas-bg: #ffffff;
+    --ink-primary: #1a2433;
+    --ink-secondary: #3b4b60;
+    --ink-muted: #5a6b82;
+    --grid-line: #d4dae2;
+
+    /* c1: Locate & Ocean Status Blue (Exact native shades: #124776 -> #2272ba, zones #deebf7 / #dae3f3) */
+    --c1: #2272ba;
+    --c1-soft: #deebf7;
+    --c1-tint: #dae3f3;
+    --c1-ink: #124776;
+
+    /* c2: Prepare Deep Olive/Moss Green (Exact native shades: #1e350f -> #385a22, zone #e2f0d9) */
+    --c2: #385a22;
+    --c2-soft: #e2f0d9;
+    --c2-tint: #c5e0b4;
+    --c2-ink: #1e350f;
+
+    /* c3: Deep Royal Purple (Temporal Distribution & Trajectory Fitting: #451468 -> #6f27a6) */
+    --c3: #6f27a6;
+    --c3-soft: #efe5f8;
+    --c3-tint: #d8c2ee;
+    --c3-ink: #451468;
+
+    /* c4: Vivid Electric Violet (Search zone & Isobath strategy: #4e0095 -> #7800e2, zone #ecd6fe) */
+    --c4: #7800e2;
+    --c4-soft: #ecd6fe;
+    --c4-tint: #d9b3fb;
+    --c4-ink: #4e0095;
+
+    /* c5: Vivid Magenta/Plum (Extrapolate & Voronoi: #700070 -> #a800a8, zone #ffefff) */
+    --c5: #a800a8;
+    --c5-soft: #ffefff;
+    --c5-tint: #f6ccf6;
+    --c5-ink: #700070;
+
+    /* c6: Scientific Crimson/Red Accent (Hotspots, 3D particle cloud, isobath paths, Voronoi target) */
+    --c6: #d62828;
+    --c6-soft: #fdecec;
+    --c6-tint: #f7c6c6;
+    --c6-ink: #9b111e;
+  }
+
+  * {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+  }
+
+  body {
+    background: #eef2f7;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    min-height: 100vh;
+    font-family: "Times New Roman", "Noto Serif SC", "Source Han Serif SC", "STSong", "SimSun", Georgia, serif;
+  }
+
+  .fig {
+    position: relative;
+    width: 840px;
+    height: 437px;
+    background: var(--canvas-bg);
+    overflow: hidden;
+    box-sizing: border-box;
+    color: var(--ink-primary);
+  }
+
+  /* Shadowed Borderless Pastel Zone Panels (1:1 PowerPoint MCM aesthetic) */
+  .zone {
+    position: absolute;
+    border: none;
+    box-shadow: 2.5px 3.5px 4.5px rgba(20, 30, 44, 0.28);
+    z-index: 1;
+  }
+
+  .zone-ocean {
+    left: 16px;
+    top: 30px;
+    width: 108px;
+    height: 129px;
+    border-radius: 22px;
+    background: var(--c1-tint);
+    padding: 6px 7px 8px 7px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: space-between;
+  }
+
+  .zone-ocean-title {
+    font-size: 15px;
+    font-weight: 700;
+    color: var(--c1-ink);
+    line-height: 1.15;
+    letter-spacing: 0.4px;
+  }
+
+  .env-pill {
+    width: 94px;
+    height: 27px;
+    border-radius: 5px;
+    background:
+      linear-gradient(180deg, color-mix(in srgb, var(--c4) 26%, transparent) 0%, color-mix(in srgb, var(--c4) 16%, transparent) 100%),
+      linear-gradient(180deg, var(--c1-ink) 0%, var(--c1) 100%);
+    border: 1px solid var(--c1-ink);
+    color: #ffffff;
+    font-size: 15px;
+    font-weight: 700;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    letter-spacing: 0.3px;
+    box-shadow: 1.8px 2.4px 3px rgba(14, 24, 42, 0.34);
+  }
+
+  .zone-prepare {
+    left: 16px;
+    top: 184px;
+    width: 172px;
+    height: 235px;
+    border-radius: 26px;
+    background: var(--c2-soft);
+  }
+
+  .zone-locate {
+    left: 146px;
+    top: 14px;
+    width: 422px;
+    height: 156px;
+    border-radius: 28px;
+    background: var(--c1-soft);
+  }
+
+  .zone-search {
+    left: 266px;
+    top: 253px;
+    width: 236px;
+    height: 131px;
+    border-radius: 26px;
+    background: var(--c4-soft);
+  }
+
+  .zone-extrapolate {
+    left: 648px;
+    top: 28px;
+    width: 156px;
+    height: 193px;
+    border-radius: 26px;
+    background: var(--c5-soft);
+  }
+
+  /* Large Shadowed Serif Zone Headers (drop-shadow filter avoids PDF duplicate text runs) */
+  .zone-title {
+    position: absolute;
+    font-size: 22px;
+    font-weight: 700;
+    letter-spacing: 0.8px;
+    line-height: 1.1;
+    z-index: 4;
+  }
+
+  .zt-locate {
+    left: 163px;
+    top: 24px;
+    color: var(--c1-ink);
+    filter: drop-shadow(1.5px 1.8px 1.6px rgba(16, 40, 70, 0.32));
+  }
+
+  .zt-prepare {
+    left: 34px;
+    top: 384px;
+    color: var(--c2);
+    filter: drop-shadow(1.5px 1.8px 1.6px rgba(24, 42, 12, 0.30));
+  }
+
+  .zt-search {
+    left: 284px;
+    top: 269px;
+    color: var(--c4);
+    filter: drop-shadow(1.5px 1.8px 1.6px rgba(72, 0, 126, 0.28));
+  }
+
+  .zt-extrapolate {
+    left: 648px;
+    top: 37px;
+    width: 156px;
+    text-align: center;
+    color: var(--c5);
+    filter: drop-shadow(1.5px 1.8px 1.6px rgba(110, 0, 110, 0.28));
+  }
+
+  /* Process Cards: Top-Dark to Bottom-Bright Vertical Gradient + Crisp Border + Drop Shadow */
+  .card {
+    position: absolute;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    color: #ffffff;
+    font-weight: 700;
+    line-height: 1.24;
+    z-index: 5;
+    padding: 3px 6px;
+    box-shadow: 2.2px 3px 3.8px rgba(16, 24, 36, 0.36);
+  }
+
+  .card-c1 {
+    background: linear-gradient(180deg, var(--c1-ink) 0%, var(--c1) 100%);
+    border: 1px solid var(--c1-ink);
+  }
+
+  .card-c1-deep {
+    background:
+      linear-gradient(180deg, rgba(4, 16, 32, 0.44) 0%, rgba(4, 16, 32, 0.34) 100%),
+      linear-gradient(180deg, var(--c1-ink) 0%, var(--c1) 100%);
+    border: 1px solid color-mix(in srgb, var(--c1) 32%, #0f172a);
+  }
+
+  .card-c2 {
+    background: linear-gradient(180deg, var(--c2-ink) 0%, var(--c2) 100%);
+    border: 1px solid var(--c2-ink);
+  }
+
+  .card-c3 {
+    background: linear-gradient(180deg, var(--c3-ink) 0%, var(--c3) 100%);
+    border: 1px solid var(--c3-ink);
+  }
+
+  .card-c4 {
+    background: linear-gradient(180deg, var(--c4-ink) 0%, var(--c4) 100%);
+    border: 1px solid var(--c4-ink);
+  }
+
+  .card-c5 {
+    background: linear-gradient(180deg, var(--c5-ink) 0%, var(--c5) 100%);
+    border: 1px solid var(--c5-ink);
+  }
+
+  .card .t-lg {
+    font-size: 16px;
+    font-weight: 700;
+    letter-spacing: 0.35px;
+  }
+
+  .card .t-md {
+    font-size: 15px;
+    font-weight: 700;
+    letter-spacing: 0.2px;
+  }
+
+  .card .t-sm {
+    font-size: 15px;
+    font-weight: 700;
+    letter-spacing: 0.1px;
+  }
+
+  /* Exact 1:1 Card Placements & Authentic Corner Radii (Rounded vs Sharp 0px Rectangles) */
+  .c-measure {
+    left: 31px;
+    top: 196px;
+    width: 142px;
+    height: 36px;
+    border-radius: 6px;
+  }
+
+  .c-searcheq {
+    left: 31px;
+    top: 339px;
+    width: 142px;
+    height: 36px;
+    border-radius: 6px;
+  }
+
+  .c-cfd {
+    left: 155px;
+    top: 63px;
+    width: 112px;
+    height: 76px;
+    border-radius: 11px;
+  }
+
+  /* Location Prediction authentically straddles the right border of Locate zone (x=568) */
+  .c-locpred {
+    left: 508px;
+    top: 80px;
+    width: 120px;
+    height: 44px;
+    border-radius: 7px;
+  }
+
+  .c-temporal {
+    left: 310px;
+    top: 180px;
+    width: 170px;
+    height: 56px;
+    border-radius: 10px;
+  }
+
+  /* Trajectory Fitting: SHARP 90-degree rectangle matching original */
+  .c-traj {
+    left: 504px;
+    top: 190px;
+    width: 128px;
+    height: 34px;
+    border-radius: 0px;
+  }
+
+  .c-isobath {
+    left: 306px;
+    top: 341px;
+    width: 178px;
+    height: 32px;
+    border-radius: 7px;
+  }
+
+  .c-other {
+    left: 658px;
+    top: 73px;
+    width: 136px;
+    height: 56px;
+    border-radius: 11px;
+  }
+
+  .c-multi {
+    left: 662px;
+    top: 147px;
+    width: 128px;
+    height: 56px;
+    border-radius: 11px;
+  }
+
+  /* Voronoi Diagramm: SHARP 90-degree rectangle matching original, clear below Voronoi plot border */
+  .c-voronoi {
+    left: 660px;
+    top: 308px;
+    width: 136px;
+    height: 36px;
+    border-radius: 0px;
+  }
+
+  /* SVG Layers */
+  .svg-plots {
+    position: absolute;
+    inset: 0;
+    width: 840px;
+    height: 437px;
+    z-index: 2;
+    pointer-events: none;
+  }
+
+  .svg-layer {
+    position: absolute;
+    inset: 0;
+    width: 840px;
+    height: 437px;
+    z-index: 4;
+    pointer-events: none;
+  }
+</style>
+</head>
+<body>
+<div class="fig">
+  <!-- ZONE: Ocean / Environment Status -->
+  <div class="zone zone-ocean">
+    <div class="zone-ocean-title" data-edit="1">环境状态</div>
+    <div class="env-pill" data-edit="1">流场特征</div>
+    <div class="env-pill" data-edit="1">介质密度</div>
+    <div class="env-pill" data-edit="1">地理地形</div>
+  </div>
+
+  <!-- ZONE: Prepare -->
+  <div class="zone zone-prepare"></div>
+  <div class="zone-title zt-prepare" data-edit="1">前期准备</div>
+
+  <div class="card card-c2 c-measure">
+    <div class="t-md" data-edit="1">观测传感设备</div>
+  </div>
+  <div class="card card-c2 c-searcheq">
+    <div class="t-md" data-edit="1">搜索执行装备</div>
+  </div>
+
+  <!-- ZONE: Locate -->
+  <div class="zone zone-locate"></div>
+  <div class="zone-title zt-locate" data-edit="1">目标定位</div>
+
+  <div class="card card-c1 c-cfd">
+    <div class="t-md" data-edit="1">计算流体</div>
+    <div class="t-md" data-edit="1">力学 (CFD)</div>
+  </div>
+  <div class="card card-c1-deep c-locpred">
+    <div class="t-lg" data-edit="1">位置预测</div>
+  </div>
+
+  <!-- BRIDGE: Temporal Distribution & Trajectory Fitting -->
+  <div class="card card-c3 c-temporal">
+    <div class="t-lg" data-edit="1">时变概率分布</div>
+  </div>
+  <div class="card card-c3 c-traj">
+    <div class="t-md" data-edit="1">轨迹拟合</div>
+  </div>
+
+  <!-- ZONE: Search -->
+  <div class="zone zone-search"></div>
+  <div class="zone-title zt-search" data-edit="1">区域搜索</div>
+
+  <div class="card card-c4 c-isobath">
+    <div class="t-md" data-edit="1">等值线搜索策略</div>
+  </div>
+
+  <!-- ZONE: Extrapolate -->
+  <div class="zone zone-extrapolate"></div>
+  <div class="zone-title zt-extrapolate" data-edit="1">外推拓展</div>
+
+  <div class="card card-c5 c-other">
+    <div class="t-md" data-edit="1">其他适用区域</div>
+    <div class="t-sm" data-edit="1">(跨场景泛化)</div>
+  </div>
+  <div class="card card-c5 c-multi">
+    <div class="t-md" data-edit="1">多智能体协同</div>
+    <div class="t-md" data-edit="1">搜寻系统</div>
+  </div>
+
+  <!-- BRIDGE: Voronoi Diagramm (Sharp 90-degree Rectangle) -->
+  <div class="card card-c5 c-voronoi">
+    <div class="t-md" data-edit="1">泰森多边形</div>
+  </div>
+
+  <!-- SVG LAYER 1: 4 HIGH-FIDELITY SCIENTIFIC MICRO-PLOTS -->
+  <svg class="svg-plots" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 840 437">
+    <defs>
+      <filter id="plotShadow" x="-12%" y="-12%" width="130%" height="130%">
+        <feDropShadow dx="1.8" dy="2.4" stdDeviation="2.2" flood-color="#1a2433" flood-opacity="0.24"/>
+      </filter>
+      <radialGradient id="stackHotTop" cx="50%" cy="50%" r="50%">
+        <stop offset="0%" stop-color="var(--c6-ink)" stop-opacity="0.96"/>
+        <stop offset="32%" stop-color="var(--c6)" stop-opacity="0.82"/>
+        <stop offset="62%" stop-color="#f7e3d4" stop-opacity="0.72"/>
+        <stop offset="100%" stop-color="#9cb8f0" stop-opacity="0"/>
+      </radialGradient>
+      <radialGradient id="stackHotMid" cx="50%" cy="50%" r="50%">
+        <stop offset="0%" stop-color="var(--c6)" stop-opacity="0.9"/>
+        <stop offset="45%" stop-color="#f6d8cc" stop-opacity="0.72"/>
+        <stop offset="100%" stop-color="#7c9ae8" stop-opacity="0"/>
+      </radialGradient>
+      <radialGradient id="stackHotLow" cx="50%" cy="50%" r="50%">
+        <stop offset="0%" stop-color="#ffffff" stop-opacity="0.88"/>
+        <stop offset="50%" stop-color="#b7d2fc" stop-opacity="0.6"/>
+        <stop offset="100%" stop-color="#5a70d6" stop-opacity="0"/>
+      </radialGradient>
+      <radialGradient id="mapHotspot" cx="50%" cy="50%" r="50%">
+        <stop offset="0%" stop-color="#ffffff" stop-opacity="0.95"/>
+        <stop offset="28%" stop-color="#f59e0b" stop-opacity="0.85"/>
+        <stop offset="55%" stop-color="var(--c6)" stop-opacity="0.68"/>
+        <stop offset="82%" stop-color="#93c5fd" stop-opacity="0.35"/>
+        <stop offset="100%" stop-color="#a9bce2" stop-opacity="0"/>
+      </radialGradient>
+      <linearGradient id="oceanBath" x1="0%" y1="0%" x2="100%" y2="100%">
+        <stop offset="0%" stop-color="#9ab1dd"/>
+        <stop offset="48%" stop-color="#c2d2ef"/>
+        <stop offset="100%" stop-color="#97aedb"/>
+      </linearGradient>
+      <clipPath id="mapClip">
+        <rect x="404" y="262" width="78" height="73"/>
+      </clipPath>
+      <clipPath id="insetClip">
+        <rect x="438" y="296" width="42" height="37"/>
+      </clipPath>
+      <clipPath id="vorClip">
+        <rect x="736" y="224" width="96" height="86"/>
+      </clipPath>
+      <marker id="arr-time" viewBox="0 0 10 10" refX="7.5" refY="5" markerWidth="5.2" markerHeight="5.2" orient="auto">
+        <path d="M 0,1.2 L 9,5 L 0,8.8 z" fill="#7d8fb3"/>
+      </marker>
+      <marker id="arr-green" viewBox="0 0 8 8" refX="6.5" refY="4" markerWidth="4.2" markerHeight="4.2" orient="auto">
+        <path d="M 0,1 L 7,4 L 0,7 z" fill="#6bb83a"/>
+      </marker>
+    </defs>
+
+    <!-- 1. STACKED TEMPORAL PROBABILITY HEATMAP PLANES (left of Temporal card, arrow clear of label) -->
+    <g transform="translate(190, 173)">
+      <!-- Bottom plane t0 (deep indigo-blue) -->
+      <polygon points="41,36 80,61 39,86 0,61" fill="#4152c2" fill-opacity="0.88" stroke="#6f80dc" stroke-width="0.6"/>
+      <ellipse cx="27" cy="65" rx="8.5" ry="5.2" fill="url(#stackHotLow)"/>
+      <!-- Layer t1 -->
+      <polygon points="41,24 80,49 39,74 0,49" fill="#4c60ce" fill-opacity="0.80" stroke="#7d90e3" stroke-width="0.6"/>
+      <ellipse cx="35" cy="52" rx="12.5" ry="7.8" fill="url(#stackHotLow)"/>
+      <circle cx="35" cy="52" r="2.2" fill="var(--c6)" opacity="0.65"/>
+      <!-- Layer t2 -->
+      <polygon points="41,12 80,37 39,62 0,37" fill="#5e76dc" fill-opacity="0.72" stroke="#96aaec" stroke-width="0.7"/>
+      <ellipse cx="44" cy="38" rx="17" ry="10.5" fill="url(#stackHotMid)"/>
+      <!-- Top plane t3 (translucent sky-blue with bold glowing Gaussian plume) -->
+      <polygon points="41,0 80,25 39,50 0,25" fill="#7793e8" fill-opacity="0.66" stroke="#b5c7f7" stroke-width="0.8"/>
+      <ellipse cx="52" cy="25" rx="21" ry="13" fill="url(#stackHotTop)"/>
+      <!-- Curved time-elapsed arrow sweeping cleanly to the left of text -->
+      <path d="M 54,77 Q 81,71 78,34" fill="none" stroke="#7d8fb3" stroke-width="2.1" stroke-linecap="round" marker-end="url(#arr-time)"/>
+      <text x="84" y="61" text-anchor="start" font-size="15" font-weight="700" fill="var(--ink-primary)" data-edit="1">时间</text>
+      <text x="84" y="78" text-anchor="start" font-size="15" font-weight="700" fill="var(--ink-primary)" data-edit="1">演化</text>
+    </g>
+
+    <!-- 2. BATHYMETRY CONTOUR MAP + ZOOM INSET (sharp-cornered, inside right half of Search zone) -->
+    <g filter="url(#plotShadow)">
+      <rect x="404" y="262" width="78" height="73" fill="url(#oceanBath)"/>
+      <g clip-path="url(#mapClip)">
+        <!-- Deep bathymetry ridges -->
+        <path d="M 404,262 L 434,262 Q 422,278 404,284 Z" fill="#849fd2" opacity="0.58"/>
+        <path d="M 455,262 L 482,262 L 482,292 Q 465,284 455,262 Z" fill="#829cd0" opacity="0.55"/>
+        <path d="M 404,312 Q 424,315 436,335 L 404,335 Z" fill="#86a0d4" opacity="0.58"/>
+        <!-- Fine realistic seafloor isobath contour lines -->
+        <g fill="none" stroke="#4f6ca3" stroke-width="0.55" opacity="0.75">
+          <path d="M 404,267 Q 418,272 431,264 T 464,270 T 482,266"/>
+          <path d="M 404,273 Q 420,278 435,269 T 467,276 T 482,272"/>
+          <path d="M 404,280 Q 423,288 441,276 T 471,284 T 482,280"/>
+          <path d="M 404,288 Q 425,296 446,283 T 476,292 T 482,289"/>
+          <path d="M 404,297 Q 424,304 442,293 T 482,298"/>
+          <path d="M 404,306 Q 421,314 438,303 T 482,308"/>
+          <path d="M 404,315 Q 423,322 436,315 T 482,318"/>
+          <path d="M 404,325 Q 420,332 435,326 T 482,328"/>
+          <path d="M 412,262 Q 418,282 430,295 T 448,335"/>
+          <path d="M 432,262 Q 444,276 458,286 T 482,300"/>
+          <path d="M 446,262 Q 456,274 472,282 T 482,294"/>
+        </g>
+        <!-- Glowing upper-left probability hotspot -->
+        <ellipse cx="422" cy="281" rx="13" ry="11" fill="url(#mapHotspot)"/>
+        <ellipse cx="422" cy="281" rx="5" ry="4.2" fill="none" stroke="var(--c6)" stroke-width="0.5" opacity="0.78"/>
+        <ellipse cx="422" cy="281" rx="8.5" ry="7" fill="none" stroke="#ea580c" stroke-width="0.45" opacity="0.58"/>
+        <!-- Sharp-cornered beveled zoom inset (bottom-right) -->
+        <rect x="438" y="296" width="42" height="37" fill="#edf2fa" stroke="#ffffff" stroke-width="1.6"/>
+        <g clip-path="url(#insetClip)">
+          <!-- Coast / bathymetry shelf -->
+          <path d="M 438,296 L 456,296 Q 450,310 438,314 Z" fill="#cfd8e6"/>
+          <path d="M 438,326 Q 448,322 454,333 L 438,333 Z" fill="#d3dce9"/>
+          <!-- Fine inset contours -->
+          <g fill="none" stroke="#859bc2" stroke-width="0.5" opacity="0.82">
+            <path d="M 438,308 Q 452,306 462,296"/>
+            <path d="M 438,316 Q 455,313 470,296"/>
+            <path d="M 438,323 Q 458,321 478,302"/>
+            <path d="M 446,333 Q 464,326 480,312"/>
+            <path d="M 458,333 Q 471,329 480,322"/>
+          </g>
+          <!-- Vivid red/orange multi-loop isobath search paths -->
+          <path d="M 445,326 Q 454,321 459,311 T 470,300" fill="none" stroke="#ea580c" stroke-width="0.9" opacity="0.88"/>
+          <path d="M 449,329 Q 458,323 463,313 T 473,303" fill="none" stroke="var(--c6)" stroke-width="1.25" stroke-linecap="round"/>
+          <path d="M 453,331 Q 463,325 467,316 T 476,308" fill="none" stroke="var(--c6-ink)" stroke-width="0.9" stroke-linecap="round"/>
+          <path d="M 447,320 Q 453,316 456,308" fill="none" stroke="#f59e0b" stroke-width="0.85"/>
+        </g>
+        <rect x="438" y="296" width="42" height="37" fill="none" stroke="#7c8ba6" stroke-width="0.9"/>
+      </g>
+    </g>
+
+    <!-- 3. 3D SCATTER PARTICLE CLOUD & TRAJECTORY FITTING CUBE (under Trajectory Fitting) -->
+    <g transform="translate(534, 225)">
+      <rect x="0" y="0" width="118" height="87" fill="#ffffff" filter="url(#plotShadow)"/>
+      <!-- 3D wireframe cube faces -->
+      <polygon points="10,16 42,4 42,50 10,62" fill="#f8fafc" stroke="#cbd5e1" stroke-width="0.6"/>
+      <polygon points="42,4 100,19 100,65 42,50" fill="#f1f5f9" stroke="#cbd5e1" stroke-width="0.6"/>
+      <polygon points="10,62 42,50 100,65 68,77" fill="#f8fafc" stroke="#cbd5e1" stroke-width="0.6"/>
+      <!-- 3D internal fine gridlines -->
+      <g stroke="#d5dde6" stroke-width="0.5">
+        <!-- Left-back grid -->
+        <line x1="10" y1="27.5" x2="42" y2="15.5"/><line x1="10" y1="39" x2="42" y2="27"/><line x1="10" y1="50.5" x2="42" y2="38.5"/>
+        <line x1="18" y1="13" x2="18" y2="59"/><line x1="26" y1="10" x2="26" y2="56"/><line x1="34" y1="7" x2="34" y2="53"/>
+        <!-- Right-back grid -->
+        <line x1="42" y1="15.5" x2="100" y2="30.5"/><line x1="42" y1="27" x2="100" y2="42"/><line x1="42" y1="38.5" x2="100" y2="53.5"/>
+        <line x1="56.5" y1="7.7" x2="56.5" y2="53.7"/><line x1="71" y1="11.5" x2="71" y2="57.5"/><line x1="85.5" y1="15.2" x2="85.5" y2="61.2"/>
+        <!-- Bottom floor grid -->
+        <line x1="18" y1="59" x2="76" y2="74"/><line x1="26" y1="56" x2="84" y2="71"/><line x1="34" y1="53" x2="92" y2="68"/>
+        <line x1="24.5" y1="65.7" x2="56.5" y2="53.7"/><line x1="39" y1="69.5" x2="71" y2="57.5"/><line x1="53.5" y1="73.2" x2="85.5" y2="61.2"/>
+      </g>
+      <!-- Crisp 3D outer axes & tick marks -->
+      <g stroke="#64748b" stroke-width="0.9">
+        <line x1="10" y1="62" x2="68" y2="77"/>
+        <line x1="68" y1="77" x2="100" y2="65"/>
+        <line x1="100" y1="65" x2="100" y2="19"/>
+        <!-- Short ticks -->
+        <line x1="24.5" y1="65.7" x2="23" y2="68"/><line x1="39" y1="69.5" x2="37.5" y2="71.8"/><line x1="53.5" y1="73.2" x2="52" y2="75.5"/>
+        <line x1="76" y1="74" x2="78" y2="75.5"/><line x1="84" y1="71" x2="86" y2="72.5"/><line x1="92" y1="68" x2="94" y2="69.5"/>
+        <line x1="100" y1="30.5" x2="102.5" y2="30.5"/><line x1="100" y1="42" x2="102.5" y2="42"/><line x1="100" y1="53.5" x2="102.5" y2="53.5"/>
+      </g>
+      <!-- Faint trajectory uncertainty envelope -->
+      <path d="M 18,22 Q 52,25 86,42 Q 66,45 17,28 Z" fill="#cbd5e1" opacity="0.30"/>
+      <!-- Dense Monte Carlo red particle cloud plume (130+ crisp particles) -->
+      <g fill="var(--c6)" opacity="0.80">
+        <circle cx="17" cy="24" r="1.0"/><circle cx="19" cy="23.5" r="0.9"/><circle cx="20" cy="23" r="1.1"/><circle cx="22" cy="26" r="0.9"/><circle cx="24" cy="22" r="1.0"/>
+        <circle cx="25" cy="24.5" r="1.0"/><circle cx="26" cy="25" r="1.1"/><circle cx="28" cy="23" r="1.0"/><circle cx="29" cy="27" r="0.9"/><circle cx="31" cy="24" r="1.1"/>
+        <circle cx="32.5" cy="25.5" r="1.0"/><circle cx="33" cy="26" r="1.0"/><circle cx="34" cy="22" r="0.9"/><circle cx="36" cy="25" r="1.2"/><circle cx="38" cy="28" r="1.0"/>
+        <circle cx="39" cy="24" r="1.0"/><circle cx="40.5" cy="26" r="1.0"/><circle cx="41" cy="27" r="1.1"/><circle cx="43" cy="25" r="1.1"/><circle cx="44" cy="29" r="0.9"/>
+        <circle cx="45.5" cy="27" r="1.0"/><circle cx="46" cy="26" r="1.1"/><circle cx="48" cy="28" r="1.1"/><circle cx="49" cy="25" r="0.9"/><circle cx="51" cy="29" r="1.1"/>
+        <circle cx="52.5" cy="28" r="1.0"/><circle cx="53" cy="27" r="1.0"/><circle cx="54" cy="31" r="1.0"/><circle cx="56" cy="28" r="1.1"/><circle cx="58" cy="31" r="1.1"/>
+        <circle cx="59" cy="29" r="0.9"/><circle cx="60.5" cy="31" r="1.0"/><circle cx="61" cy="32" r="1.1"/><circle cx="63" cy="30" r="1.0"/><circle cx="64" cy="34" r="1.0"/>
+        <circle cx="65.5" cy="32.5" r="1.0"/><circle cx="66" cy="32" r="1.1"/><circle cx="68" cy="35" r="1.1"/><circle cx="70" cy="33" r="1.0"/><circle cx="71" cy="36" r="1.0"/>
+        <circle cx="73" cy="35" r="1.1"/><circle cx="75" cy="38" r="1.0"/><circle cx="77" cy="36" r="0.9"/><circle cx="79" cy="39" r="1.0"/>
+        <circle cx="81" cy="38" r="0.9"/><circle cx="83" cy="41" r="1.0"/><circle cx="86" cy="42" r="0.9"/>
+        <!-- Core dense cluster -->
+        <circle cx="21.5" cy="24.5" r="1.0"/><circle cx="23" cy="24.5" r="1.0"/><circle cx="27" cy="24.2" r="1.0"/><circle cx="29.5" cy="25" r="1.0"/>
+        <circle cx="32" cy="25.5" r="1.0"/><circle cx="35" cy="25.8" r="1.0"/><circle cx="37" cy="26.2" r="1.0"/><circle cx="39.5" cy="26.5" r="1.0"/>
+        <circle cx="42" cy="26.8" r="1.0"/><circle cx="44.5" cy="27.2" r="1.0"/><circle cx="47" cy="27.8" r="1.0"/><circle cx="49.5" cy="28.2" r="1.0"/>
+        <circle cx="52" cy="28.5" r="1.0"/><circle cx="54.5" cy="29.5" r="1.0"/><circle cx="57" cy="30.2" r="1.0"/><circle cx="59.5" cy="30.8" r="1.0"/>
+        <circle cx="62" cy="31.5" r="1.0"/><circle cx="64.5" cy="32.5" r="1.0"/><circle cx="67" cy="33.5" r="1.0"/><circle cx="69.5" cy="34.5" r="1.0"/>
+        <circle cx="72" cy="35.2" r="1.0"/><circle cx="74.5" cy="36.2" r="1.0"/><circle cx="76" cy="37.2" r="1.0"/><circle cx="78.5" cy="38.2" r="1.0"/>
+        <!-- Outer variance scatter -->
+        <circle cx="19" cy="27" r="0.8"/><circle cx="25" cy="28" r="0.8"/><circle cx="30" cy="21" r="0.8"/><circle cx="35" cy="29" r="0.8"/>
+        <circle cx="40" cy="22" r="0.8"/><circle cx="45" cy="31" r="0.8"/><circle cx="50" cy="23" r="0.8"/><circle cx="55" cy="33" r="0.8"/>
+        <circle cx="60" cy="26" r="0.8"/><circle cx="65" cy="36" r="0.8"/><circle cx="70" cy="30" r="0.8"/><circle cx="74" cy="40" r="0.8"/>
+        <circle cx="22" cy="21" r="0.75"/><circle cx="33" cy="30" r="0.75"/><circle cx="43" cy="23" r="0.75"/><circle cx="52" cy="33" r="0.75"/>
+        <circle cx="62" cy="27" r="0.75"/><circle cx="69" cy="38" r="0.75"/><circle cx="78" cy="34" r="0.75"/><circle cx="82" cy="44" r="0.75"/>
+        <circle cx="28" cy="29" r="0.75"/><circle cx="38" cy="31" r="0.75"/><circle cx="48" cy="32" r="0.75"/><circle cx="58" cy="35" r="0.75"/>
+        <circle cx="26" cy="21.5" r="0.75"/><circle cx="36" cy="21.8" r="0.75"/><circle cx="47" cy="23.5" r="0.75"/><circle cx="56" cy="25" r="0.75"/>
+        <circle cx="66" cy="28.5" r="0.75"/><circle cx="74" cy="32" r="0.75"/><circle cx="81" cy="35.5" r="0.75"/><circle cx="85" cy="39.5" r="0.75"/>
+      </g>
+      <!-- Smooth fitted dark-blue 3D trajectory curve -->
+      <path d="M 18,24 C 38,25 60,29 86,43" fill="none" stroke="var(--c1-ink)" stroke-width="1.55" stroke-linecap="round"/>
+      <!-- Legible axis tags (15px >= 8.1pt, cleanly positioned inside white card) -->
+      <text x="27" y="83" text-anchor="middle" font-size="15" font-weight="700" fill="var(--ink-secondary)">X</text>
+      <text x="97" y="83" text-anchor="middle" font-size="15" font-weight="700" fill="var(--ink-secondary)">Y</text>
+      <text x="110" y="18" text-anchor="middle" font-size="15" font-weight="700" fill="var(--ink-secondary)">Z</text>
+    </g>
+
+    <!-- 4. VORONOI MULTI-AGENT ENCIRCLEMENT PLOT (white interior, clean above Voronoi card text) -->
+    <g>
+      <rect x="736" y="224" width="96" height="86" fill="#ffffff" stroke="#4b5563" stroke-width="0.9"/>
+      <!-- Crisp axis tick marks (bottom ticks kept right of c-voronoi x=796) -->
+      <g stroke="#4b5563" stroke-width="0.7">
+        <line x1="733.5" y1="224" x2="736" y2="224"/><line x1="733.5" y1="241" x2="736" y2="241"/>
+        <line x1="733.5" y1="258" x2="736" y2="258"/><line x1="733.5" y1="275" x2="736" y2="275"/>
+        <line x1="733.5" y1="292" x2="736" y2="292"/>
+        <line x1="802" y1="310" x2="802" y2="312.5"/><line x1="817" y1="310" x2="817" y2="312.5"/>
+        <line x1="832" y1="310" x2="832" y2="312.5"/>
+      </g>
+      <g clip-path="url(#vorClip)">
+        <!-- Crisp dark-grey Voronoi cell polygon boundaries -->
+        <g fill="none" stroke="#4b5563" stroke-width="0.85">
+          <path d="M 736,229 L 774,256 L 798,250 L 818,224"/>
+          <path d="M 798,250 L 832,272"/>
+          <path d="M 774,256 L 764,270 L 736,267"/>
+          <path d="M 764,270 L 758,293 L 736,293"/>
+          <path d="M 758,293 L 774,310"/>
+          <path d="M 774,256 L 776,285 L 795,288 L 812,258"/>
+          <path d="M 795,288 L 832,286"/>
+          <path d="M 776,285 L 770,310"/>
+          <path d="M 795,288 L 798,310"/>
+          <path d="M 758,293 L 776,285"/>
+        </g>
+        <!-- Irregular closed RED target encirclement contour + red X center -->
+        <path d="M 777,260 C 783,257 789,260 791,255 C 796,252 802,258 800,263 C 807,264 810,271 805,276 C 800,281 791,280 785,277 C 782,282 774,284 773,277 C 773,272 779,270 776,265 C 774,262 775,260 777,260 Z"
+              fill="none" stroke="var(--c6)" stroke-width="2.1" stroke-linejoin="round"/>
+        <path d="M 784,273 L 790,279 M 790,273 L 784,279" stroke="var(--c6)" stroke-width="1.8" stroke-linecap="round"/>
+
+        <!-- 2 Solid BLUE inactive/outer nodes -->
+        <circle cx="781" cy="230" r="3.1" fill="var(--c1)"/>
+        <circle cx="745" cy="280" r="3.1" fill="var(--c1)"/>
+
+        <!-- 5 Cooperative LIME-GREEN agents: dashed initial circles + dashed convergence arrows -> solid green dots -->
+        <g stroke="#6bb83a" stroke-width="1.15" fill="none">
+          <!-- Upper-left agent -->
+          <circle cx="772" cy="239" r="2.7" stroke-dasharray="2.2,1.6"/>
+          <line x1="773.2" y1="242.5" x2="775.4" y2="251.5" stroke-dasharray="2.5,1.8" marker-end="url(#arr-green)"/>
+          <!-- Upper-right agent -->
+          <circle cx="819" cy="239" r="2.7" stroke-dasharray="2.2,1.6"/>
+          <line x1="817.2" y1="242.2" x2="812.4" y2="251.5" stroke-dasharray="2.5,1.8" marker-end="url(#arr-green)"/>
+          <!-- Mid-left agent -->
+          <circle cx="747" cy="264" r="2.7" stroke-dasharray="2.2,1.6"/>
+          <line x1="750.5" y1="264.8" x2="760.5" y2="267.5" stroke-dasharray="2.5,1.8" marker-end="url(#arr-green)"/>
+          <!-- Lower-left agent (100% visible above c-voronoi) -->
+          <circle cx="772" cy="296" r="2.6" stroke-dasharray="2.2,1.6"/>
+          <line x1="773.2" y1="292.8" x2="775.2" y2="286" stroke-dasharray="2.2,1.5" marker-end="url(#arr-green)"/>
+          <!-- Lower-right agent (100% visible above c-voronoi) -->
+          <circle cx="798" cy="296" r="2.6" stroke-dasharray="2.2,1.6"/>
+          <line x1="796.6" y1="292.8" x2="793.8" y2="286" stroke-dasharray="2.2,1.5" marker-end="url(#arr-green)"/>
+        </g>
+        <!-- Solid converged lime-green dots -->
+        <g fill="#6bb83a">
+          <circle cx="776" cy="255" r="3.0"/>
+          <circle cx="810" cy="255" r="3.0"/>
+          <circle cx="765" cy="269" r="3.0"/>
+          <circle cx="776" cy="283" r="2.9"/>
+          <circle cx="792" cy="283" r="2.9"/>
+        </g>
+      </g>
+    </g>
+  </svg>
+
+  <!-- SVG LAYER 2: DIAMONDS, BEVELED KALMAN CYCLE ARROWS & UNIFIED CORNFLOWER-BLUE CONNECTORS -->
+  <svg class="svg-layer" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 840 437">
+    <defs>
+      <linearGradient id="pcaGrad" x1="0%" y1="0%" x2="0%" y2="100%">
+        <stop offset="0%" stop-color="var(--c2-ink)"/>
+        <stop offset="100%" stop-color="var(--c2)"/>
+      </linearGradient>
+      <linearGradient id="kfGrad" x1="0%" y1="0%" x2="0%" y2="100%">
+        <stop offset="0%" stop-color="var(--c1-ink)"/>
+        <stop offset="100%" stop-color="var(--c1)"/>
+      </linearGradient>
+      <linearGradient id="cycleWhite" x1="0%" y1="0%" x2="0%" y2="100%">
+        <stop offset="0%" stop-color="#ffffff"/>
+        <stop offset="65%" stop-color="#e5ebf2"/>
+        <stop offset="100%" stop-color="#c4cdd8"/>
+      </linearGradient>
+      <marker id="arr-blue" viewBox="0 0 10 10" refX="8.2" refY="5" markerWidth="5.8" markerHeight="5.8" orient="auto">
+        <path d="M 0.5,1.2 L 9.2,5 L 0.5,8.8 L 2.2,5 z" fill="var(--c1)"/>
+      </marker>
+      <filter id="shapeShadow" x="-10%" y="-10%" width="124%" height="128%">
+        <feDropShadow dx="2" dy="2.8" stdDeviation="2.2" flood-color="#141e2e" flood-opacity="0.34"/>
+      </filter>
+      <filter id="arcShadow" x="-15%" y="-15%" width="135%" height="135%">
+        <feDropShadow dx="1" dy="1.4" stdDeviation="1.1" flood-color="#0a1f36" flood-opacity="0.4"/>
+      </filter>
+    </defs>
+
+    <!-- WIDE PCA DIAMOND (Prepare Zone, spanning x=16..188 matching original) -->
+    <g filter="url(#shapeShadow)">
+      <polygon points="102,244 188,285 102,326 16,285" fill="url(#pcaGrad)" stroke="var(--c2-ink)" stroke-width="1"/>
+    </g>
+    <text x="102" y="281" text-anchor="middle" font-size="15" font-weight="700" fill="#ffffff" data-edit="1">主成分分析</text>
+    <text x="102" y="300" text-anchor="middle" font-size="15" font-weight="700" fill="#ffffff" data-edit="1">(PCA)</text>
+
+    <!-- WIDE KALMAN FILTERING DIAMOND (Locate Zone, x=284..506, y=39..165) -->
+    <g filter="url(#shapeShadow)">
+      <polygon points="395,39 506,102 395,165 284,102" fill="url(#kfGrad)" stroke="var(--c1-ink)" stroke-width="1"/>
+    </g>
+    <!-- Thick Tapered Counter-Clockwise Curved Silver-White Block Arrows (ample cushion around 15px text) -->
+    <g filter="url(#arcShadow)">
+      <!-- Left arc: curves DOWN from Update (top-left) into Predict (bottom-left) -->
+      <path d="M 358,66 C 334,78 329,113 350,135 L 347,139 L 359,138 L 356,127 L 353.5,130.5 C 335.5,111 339.5,81 360.5,71 Z"
+            fill="url(#cycleWhite)" stroke="#9fb5cc" stroke-width="0.45"/>
+      <!-- Right arc: curves UP from Predict (bottom-right) into Update (top-right) -->
+      <path d="M 432,138 C 456,126 461,91 440,69 L 443,65 L 431,66 L 434,77 L 436.5,73.5 C 454.5,93 450.5,123 429.5,133 Z"
+            fill="url(#cycleWhite)" stroke="#9fb5cc" stroke-width="0.45"/>
+    </g>
+    <!-- Kalman Diamond Serif Labels -->
+    <text x="395" y="70" text-anchor="middle" font-size="15" font-weight="700" fill="#ffffff" data-edit="1">状态更新</text>
+    <text x="395" y="99" text-anchor="middle" font-size="16" font-weight="700" fill="#ffffff" data-edit="1">卡尔曼</text>
+    <text x="395" y="118" text-anchor="middle" font-size="16" font-weight="700" fill="#ffffff" data-edit="1">滤波</text>
+    <text x="395" y="145" text-anchor="middle" font-size="15" font-weight="700" fill="#ffffff" data-edit="1">状态预测</text>
+
+    <!-- UNIFIED CORNFLOWER/OFFICE BLUE CONNECTORS (1:1 exact paths & arrowheads) -->
+    <g fill="none" stroke="var(--c1)" stroke-width="2" stroke-linejoin="miter" opacity="0.90">
+      <!-- 1. PCA -> Measuring equipment (UP) -->
+      <line x1="102" y1="244" x2="102" y2="234" marker-end="url(#arr-blue)"/>
+      <!-- 2. PCA -> Searching Equipment (DOWN) -->
+      <line x1="102" y1="326" x2="102" y2="337" marker-end="url(#arr-blue)"/>
+      <!-- 3. Measuring equipment -> Ocean status (stepped left-jogged elbow UP, matching original!) -->
+      <path d="M 102,196 L 102,175 L 70,175 L 70,161" marker-end="url(#arr-blue)"/>
+
+      <!-- 4. Ocean status 3-prong collector bracket -> CFD -->
+      <path d="M 117,68 L 136,68 L 136,134 L 117,134"/>
+      <line x1="117" y1="101" x2="153" y2="101" marker-end="url(#arr-blue)"/>
+
+      <!-- 5. CFD -> Kalman Filtering top apex (crisp 90-degree orthogonal elbow) -->
+      <path d="M 267,102 L 275,102 L 275,24 L 395,24 L 395,37" marker-end="url(#arr-blue)"/>
+
+      <!-- 6. Location Prediction -> Extrapolate (straight horizontal) -->
+      <line x1="628" y1="102" x2="646" y2="102" marker-end="url(#arr-blue)"/>
+
+      <!-- 7. Kalman Filtering bottom apex -> Temporal Possibility Distribution (straight DOWN) -->
+      <line x1="395" y1="165" x2="395" y2="178" marker-end="url(#arr-blue)"/>
+
+      <!-- 8. Temporal Possibility Distribution -> Isobath Search Strategy (central vertical spine DOWN) -->
+      <line x1="395" y1="236" x2="395" y2="339" marker-end="url(#arr-blue)"/>
+
+      <!-- 9. Temporal Possibility Distribution -> Trajectory Fitting (plain horizontal link, no arrowhead) -->
+      <line x1="480" y1="207" x2="504" y2="207"/>
+
+      <!-- 10. Trajectory Fitting -> Location Prediction (straight UP) -->
+      <line x1="568" y1="190" x2="568" y2="126" marker-end="url(#arr-blue)"/>
+
+      <!-- 11. Searching Equipment -> Isobath Search Strategy (DEAD-STRAIGHT horizontal!) -->
+      <line x1="173" y1="357" x2="304" y2="357" marker-end="url(#arr-blue)"/>
+
+      <!-- 12. Search Zone right edge -> Voronoi Diagramm (plain straight horizontal link, no arrowhead) -->
+      <line x1="502" y1="326" x2="660" y2="326"/>
+
+      <!-- 13. Voronoi Diagramm top -> Extrapolate bottom (uninterrupted vertical UP along left of Voronoi plot!) -->
+      <line x1="726" y1="308" x2="726" y2="223" marker-end="url(#arr-blue)"/>
+    </g>
+  </svg>
+</div>
+</body>
+</html>

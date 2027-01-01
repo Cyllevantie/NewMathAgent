@@ -1,0 +1,682 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>双栏分层核心模型与拓展问题架构蓝图</title>
+<style>
+  :root {
+    --canvas-bg: #ffffff;
+    --ink-primary: #141414;
+    --ink-secondary: #3a3636;
+    --ink-muted: #767676;
+    --grid-line: #d1d5db;
+
+    /* c1: Steel Academic Blue (Left Model Zone) */
+    --c1: #5f87b8;
+    --c1-soft: #eaf1fa;
+    --c1-tint: #aaccfc;
+    --c1-ink: #3c6eb5;
+
+    /* c2: Warm Brick Red (Right Further Problems Zone) */
+    --c2: #bc5551;
+    --c2-soft: #fbeeee;
+    --c2-tint: #e8c3c1;
+    --c2-ink: #9c3f3b;
+
+    /* c3: Fresh Leaf Green (Bottom Strip 2: Validation & Conclusion) */
+    --c3: #4dab73;
+    --c3-soft: #eef8f2;
+    --c3-tint: #c8ebd6;
+    --c3-ink: #358a58;
+
+    /* c4: Warm Apricot Accent (Runner skin tones) */
+    --c4: #f7d5a3;
+    --c4-soft: #fef6e9;
+    --c4-tint: #fae3be;
+    --c4-ink: #c89a5b;
+
+    /* c5: Metallic Cool Gray (Hammer head) */
+    --c5: #c4c2c2;
+    --c5-soft: #f2f2f2;
+    --c5-tint: #dcdada;
+    --c5-ink: #6e6c6c;
+
+    /* c6: Academic Teal (Bottom Strip 1: Case Study Banner) */
+    --c6: #379c8f;
+    --c6-soft: #ebf7f5;
+    --c6-tint: #bfe5e0;
+    --c6-ink: #277d72;
+  }
+
+  * {
+    margin: 0;
+    padding: 0;
+    box-sizing: border-box;
+  }
+
+  html, body {
+    margin: 0;
+    padding: 0;
+    background: var(--canvas-bg);
+    color: var(--ink-primary);
+    font-family: "Calibri", "Arial", "Noto Sans SC", "Microsoft YaHei", "PingFang SC", sans-serif;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  body {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+  }
+
+  .fig {
+    width: 800px;
+    height: 486px;
+    background: var(--canvas-bg);
+    position: relative;
+    overflow: hidden;
+  }
+
+  /* ── Full-canvas SVG layers (underlay dashed frames + overlay arrows & icons) ── */
+  .svg-underlay {
+    position: absolute;
+    inset: 0;
+    width: 800px;
+    height: 486px;
+    z-index: 1;
+    pointer-events: none;
+  }
+
+  .svg-overlay {
+    position: absolute;
+    inset: 0;
+    width: 800px;
+    height: 486px;
+    z-index: 5;
+    pointer-events: none;
+  }
+
+  /* ── Shared crisp rectangular box styling (sharp 90° corners, pure white fill) ── */
+  .box {
+    position: absolute;
+    z-index: 2;
+    background: var(--canvas-bg);
+    border-radius: 0px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    font-weight: 700;
+    line-height: 1.25;
+  }
+
+  /* ── Top Dual Headers ── */
+  .hdr-left {
+    left: 2px;
+    top: 2px;
+    width: 446px;
+    height: 35px;
+    border: 1.5px solid var(--c1);
+    color: var(--c1);
+    font-size: 16.5px;
+    letter-spacing: 0.4px;
+  }
+
+  .hdr-right {
+    left: 456px;
+    top: 2px;
+    width: 342px;
+    height: 35px;
+    border: 1.2px solid var(--c2);
+    color: var(--c2);
+    font-size: 16.5px;
+    letter-spacing: 0.4px;
+  }
+
+  /* ── Left Zone Boxes (Steel Blue) ── */
+  .b-blue {
+    border: 1.5px solid var(--c1);
+    color: var(--c1);
+  }
+
+  .vert-rail {
+    left: 14px;
+    top: 61px;
+    width: 39px;
+    height: 270px;
+    overflow: hidden;
+  }
+
+  .vert-math {
+    writing-mode: vertical-rl;
+    transform: rotate(180deg);
+    white-space: nowrap;
+    font-family: "Times New Roman", Georgia, serif;
+    color: var(--c1-ink);
+    line-height: 1;
+    display: inline-block;
+  }
+
+  .vert-math .var-d {
+    font-style: italic;
+    font-size: 27px;
+    font-weight: 400;
+  }
+
+  .vert-math .var-sup {
+    font-style: normal;
+    font-size: 13.5px;
+    font-weight: 400;
+    vertical-align: super;
+    margin-top: 1px;
+  }
+
+  .l-qem {
+    left: 61px;
+    top: 61px;
+    width: 364px;
+    height: 35px;
+    font-size: 16px;
+    letter-spacing: 0.3px;
+  }
+
+  .l-theory {
+    left: 61px;
+    top: 110px;
+    width: 71px;
+    height: 75px;
+    font-size: 14.2px;
+    line-height: 1.32;
+    padding: 2px;
+  }
+
+  .l-assess {
+    left: 144px;
+    top: 110px;
+    width: 95px;
+    height: 75px;
+    font-size: 14.2px;
+    line-height: 1.32;
+    padding: 2px;
+  }
+
+  .l-age {
+    left: 274px;
+    top: 147px;
+    width: 57px;
+    height: 38px;
+    font-size: 15px;
+  }
+
+  .l-freq {
+    left: 342px;
+    top: 147px;
+    width: 83px;
+    height: 38px;
+    font-size: 15px;
+  }
+
+  .l-dir {
+    left: 61px;
+    top: 195px;
+    width: 178px;
+    height: 38px;
+    font-size: 15.2px;
+  }
+
+  .l-par {
+    left: 274px;
+    top: 195px;
+    width: 151px;
+    height: 38px;
+    font-size: 15.2px;
+  }
+
+  .l-sdm-y {
+    left: 61px;
+    top: 248px;
+    width: 194px;
+    height: 35px;
+    font-size: 14.5px;
+  }
+
+  .l-sdm-x {
+    left: 263px;
+    top: 248px;
+    width: 162px;
+    height: 35px;
+    font-size: 14.5px;
+  }
+
+  .l-sdm-main {
+    left: 61px;
+    top: 296px;
+    width: 364px;
+    height: 35px;
+    font-size: 15.5px;
+    letter-spacing: 0.3px;
+  }
+
+  /* ── Right Zone Boxes (Brick Red) ── */
+  .b-red {
+    border: 1.35px solid var(--c2);
+    color: var(--c2);
+  }
+
+  .r-title {
+    font-size: 12.8px;
+    font-weight: 700;
+    color: var(--c2);
+    line-height: 1.15;
+    white-space: nowrap;
+  }
+
+  .r-right-txt {
+    font-size: 13.2px;
+    font-weight: 700;
+    color: var(--c2);
+    line-height: 1.28;
+    padding: 0 4px;
+  }
+
+  .r-right-hammer {
+    padding-right: 26px;
+  }
+
+  /* Academic Serif Math Typesetting (>= 12.2px for >= 6.9pt min font) */
+  .math-row {
+    font-family: "Times New Roman", "Cambria Math", Georgia, serif;
+    font-size: 12.2px;
+    font-weight: 400;
+    color: var(--ink-primary);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    line-height: 1.05;
+    margin-top: 1.5px;
+    white-space: nowrap;
+  }
+
+  .math-row .mi { font-style: italic; }
+  .math-row .mo { font-style: normal; padding: 0 1.8px; }
+  .math-row .op-big {
+    font-style: normal;
+    font-size: 13.2px;
+    line-height: 1;
+    margin: 0 1px;
+  }
+  .math-row .paren-tall {
+    font-style: normal;
+    font-size: 19px;
+    font-weight: 400;
+    line-height: 0.9;
+    margin: 0 1px;
+  }
+  .math-row .brack-tall {
+    font-style: normal;
+    font-size: 19px;
+    font-weight: 400;
+    line-height: 0.9;
+    margin: 0 1px;
+  }
+  .math-row .msup {
+    font-size: 12.2px;
+    line-height: 1;
+    position: relative;
+    top: -3.5px;
+  }
+  .math-row .msub {
+    font-size: 12.2px;
+    line-height: 1;
+    position: relative;
+    top: 1.5px;
+  }
+  .math-row .usub {
+    font-family: "Cambria Math", "Segoe UI Symbol", "Times New Roman", serif;
+    font-style: normal;
+    font-size: 12.2px;
+    line-height: 1;
+  }
+  .frac {
+    display: inline-flex;
+    flex-direction: column;
+    align-items: center;
+    vertical-align: middle;
+    margin: 0 2px;
+    line-height: 1.04;
+  }
+  .frac-num {
+    font-size: 12.2px;
+    padding: 0 2px 1.5px 2px;
+    border-bottom: 0.9px solid var(--ink-primary);
+    line-height: 1.04;
+  }
+  .frac-den {
+    font-size: 12.2px;
+    padding: 1.5px 2px 0 2px;
+    line-height: 1.04;
+  }
+
+  /* Row 1..5 Right-Zone Coordinates */
+  .r1-l { left: 468px; top: 51px;  width: 152px; height: 50px; padding: 1px 2px 2px 2px; }
+  .r1-r { left: 655px; top: 51px;  width: 130px; height: 50px; }
+
+  .r2-l { left: 468px; top: 107px; width: 152px; height: 51px; padding: 1px 2px 2px 2px; }
+  .r2-r { left: 655px; top: 107px; width: 130px; height: 51px; }
+
+  .r3-l1 { left: 468px; top: 165.5px; width: 152px; height: 20px; font-size: 12.6px; line-height: 1; }
+  .r3-l2 { left: 468px; top: 188px; width: 152px; height: 33px; font-size: 12.6px; line-height: 1.12; }
+  .r3-r  { left: 655px; top: 166px; width: 130px; height: 55px; }
+
+  .r4-l { left: 468px; top: 231px; width: 152px; height: 46px; padding: 2px; }
+  .r4-r { left: 655px; top: 231px; width: 130px; height: 46px; }
+
+  .r5-l { left: 468px; top: 287px; width: 152px; height: 44px; font-size: 13.5px; }
+  .r5-r { left: 655px; top: 287px; width: 130px; height: 44px; }
+
+  /* ── Bottom Strip 1: Teal Case Banner ── */
+  .case-title {
+    position: absolute;
+    z-index: 2;
+    left: 164px;
+    top: 365px;
+    width: 482px;
+    height: 53px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 18px;
+    font-weight: 700;
+    color: var(--c6);
+    letter-spacing: 0.6px;
+    text-align: center;
+  }
+
+  /* ── Bottom Strip 2: Fresh Green Evaluation Cards ── */
+  .b-green {
+    border: 1.5px solid var(--c3);
+    color: var(--c3);
+    font-size: 16px;
+    letter-spacing: 0.3px;
+  }
+
+  .eval-1 { left: 35px;  top: 439px; width: 163px; height: 38px; }
+  .eval-2 { left: 226px; top: 439px; width: 250px; height: 38px; }
+  .eval-3 { left: 505px; top: 439px; width: 141px; height: 38px; }
+</style>
+</head>
+<body>
+<div class="fig" id="figure-root">
+
+  <!-- ═══ UNDERLAY SVG: CRISP DASHED ZONES (EXACT 1:1 DASH CADENCE & CORNERS) ═══ -->
+  <svg class="svg-underlay" viewBox="0 0 800 486" xmlns="http://www.w3.org/2000/svg">
+    <!-- Left Blue Outer Dashed Zone (sharp 0px corners) -->
+    <rect x="2" y="46" width="446" height="304" fill="var(--canvas-bg)" stroke="var(--c1)" stroke-width="2" stroke-dasharray="8 5.5"/>
+    <!-- Left Inner Rounded Dashed SDM Group -->
+    <rect x="55" y="243" width="380" height="94" rx="14" ry="14" fill="var(--canvas-bg)" stroke="var(--c1)" stroke-width="1.4" stroke-dasharray="4.5 3.5"/>
+
+    <!-- Right Red Outer Dashed Zone (sharp 0px corners) -->
+    <rect x="456" y="46" width="342" height="304" fill="var(--canvas-bg)" stroke="var(--c2)" stroke-width="2" stroke-dasharray="8 5.5"/>
+    <!-- Right Row 3 Inner Rounded Dashed Sub-Group -->
+    <rect x="463.5" y="162.5" width="161" height="62.5" rx="7" ry="7" fill="var(--canvas-bg)" stroke="var(--c2)" stroke-width="1.35" stroke-dasharray="4 3"/>
+
+    <!-- Bottom Strip 1 Teal Outer Dashed Banner (sharp 0px corners) -->
+    <rect x="2" y="365" width="796" height="53" fill="var(--canvas-bg)" stroke="var(--c6)" stroke-width="2" stroke-dasharray="8 5.5"/>
+
+    <!-- Bottom Strip 2 Fresh Green Outer Dashed Bar (sharp 0px corners) -->
+    <rect x="2" y="432" width="796" height="52" fill="var(--canvas-bg)" stroke="var(--c3)" stroke-width="2" stroke-dasharray="8 5.5"/>
+  </svg>
+
+  <!-- ═══ TOP DUAL HEADERS ═══ -->
+  <div class="box hdr-left" data-edit="1">核心分层演化模型（HSEM）</div>
+  <div class="box hdr-right" data-edit="1">拓展问题分析</div>
+
+  <!-- ═══ LEFT ZONE BOXES ═══ -->
+  <div class="box b-blue vert-rail">
+    <div class="vert-math" data-edit="1"><span class="var-d">D</span><span class="var-sup">measure</span></div>
+  </div>
+
+  <div class="box b-blue l-qem" data-edit="1">总体定量演化模型（QEM）</div>
+
+  <div class="box b-blue l-theory" data-edit="1">物理机理<br>演化<br>理论</div>
+  <div class="box b-blue l-assess" data-edit="1">综合权重<br>评估<br>模型</div>
+  <div class="box b-blue l-age" data-edit="1">周期</div>
+  <div class="box b-blue l-freq" data-edit="1">作用频次</div>
+
+  <div class="box b-blue l-dir" data-edit="1">主效应方向</div>
+  <div class="box b-blue l-par" data-edit="1">并行单元数</div>
+
+  <div class="box b-blue l-sdm-y" data-edit="1">SDM-Y 纵向子模型</div>
+  <div class="box b-blue l-sdm-x" data-edit="1">SDM-X 横向子模型</div>
+  <div class="box b-blue l-sdm-main" data-edit="1">空间分布模型（SDM）</div>
+
+  <!-- ═══ RIGHT ZONE BOXES (5 ROWS) ═══ -->
+  <!-- Row 1 -->
+  <div class="box b-red r1-l">
+    <div class="r-title" data-edit="1">一致性检验公式</div>
+    <div class="math-row">
+      <span class="mi">PA</span><span class="mo">=</span><span class="mi">D</span><span class="msup mi">a</span><span class="op-big">∑∑</span><span class="mo">log</span><span class="paren-tall">(</span><span class="frac"><span class="frac-num"><span class="mi">d</span><span class="msup">*</span>(<span class="mi">x,y</span>)</span><span class="frac-den"><span class="mi">d</span>(<span class="mi">x,y</span>)</span></span><span class="paren-tall">)</span>
+    </div>
+  </div>
+  <div class="box b-red r1-r r-right-txt" data-edit="1">演化结果的<br>一致性评估</div>
+
+  <!-- Row 2 -->
+  <div class="box b-red r2-l">
+    <div class="r-title" data-edit="1">可靠性置信区间式</div>
+    <div class="math-row">
+      <span class="mi">CI</span><span class="msub">inf</span><span class="mo">=</span><span class="brack-tall">[</span><span>1</span><span class="mo">+</span><span class="frac"><span class="frac-num"><span class="mi">k</span><span class="mo">+</span>1</span><span class="frac-den"><span class="mi">n</span>·<span class="mi">F</span><span class="msub" style="top:1.6px;">1−α/2</span></span></span><span class="brack-tall">]</span><span class="msup" style="top:-6px;">−1</span>
+    </div>
+  </div>
+  <div class="box b-red r2-r r-right-txt" data-edit="1">系统服役周期<br>与可靠性评估</div>
+
+  <!-- Row 3 -->
+  <div class="box b-red r3-l1" data-edit="1">阶梯定龄识别法</div>
+  <div class="box b-red r3-l2" data-edit="1">改进型<br>无损检测方法</div>
+  <div class="box b-red r3-r r-right-txt r-right-hammer" data-edit="1">维护修复<br>与更新决策</div>
+
+  <!-- Row 4 -->
+  <div class="box b-red r4-l">
+    <div class="r-title" data-edit="1">属性衰减动力学式</div>
+    <div class="math-row" style="margin-top:4px;">
+      <span class="mi">H</span>(<span class="mi">t</span>)<span class="mo">=</span><span class="mi">H</span><span class="usub">&#8320;</span><span class="mo">·</span><span class="mi">e</span><span class="msup" style="margin-left:1.5px;top:-4px;">−(α<span class="mi">T</span>+β<span class="mi">R</span>)·<span class="mi">t</span></span>
+    </div>
+  </div>
+  <div class="box b-red r4-r r-right-txt" data-edit="1">核心要素与<br>材料溯源</div>
+
+  <!-- Row 5 (1 line only on left, matching original) -->
+  <div class="box b-red r5-l" data-edit="1">仿真模拟与参数拟合</div>
+  <div class="box b-red r5-r r-right-txt" data-edit="1">典型日工况下的<br>系统使用规律</div>
+
+  <!-- ═══ BOTTOM STRIP 1 TEXT ═══ -->
+  <div class="case-title" data-edit="1">面向典型工程场景的综合实证与求解方案</div>
+
+  <!-- ═══ BOTTOM STRIP 2 CARDS ═══ -->
+  <div class="box b-green eval-1" data-edit="1">灵敏度分析</div>
+  <div class="box b-green eval-2" data-edit="1">模型优缺点评价</div>
+  <div class="box b-green eval-3" data-edit="1">结论与展望</div>
+
+  <!-- ═══ OVERLAY SVG: ALL CRISP HOLLOW BLOCK ARROWS + FAITHFUL ICONS ═══ -->
+  <svg class="svg-overlay" viewBox="0 0 800 486" xmlns="http://www.w3.org/2000/svg">
+
+    <!-- 1. Top Header Crossing Hollow Blue Arrow (x=442..461, y=19.5) -->
+    <path d="M443.5,16.5 L451.5,16.5 L451.5,11.8 L460.5,19.5 L451.5,27.2 L451.5,22.5 L443.5,22.5 A3,3 0 0 1 443.5,16.5 Z"
+          fill="var(--canvas-bg)" stroke="var(--c1)" stroke-width="1.5" stroke-linejoin="round"/>
+
+    <!-- 2. Left Zone: Two Short Stubby Hollow UP Arrows into QEM (y=96..110) -->
+    <path d="M93.5,109.5 L93.5,103.5 L88.2,103.5 L96.5,96.5 L104.8,103.5 L99.5,103.5 L99.5,109.5 Z"
+          fill="var(--canvas-bg)" stroke="var(--c1)" stroke-width="1.45" stroke-linejoin="round"/>
+    <path d="M188.5,109.5 L188.5,103.5 L183.2,103.5 L191.5,96.5 L199.8,103.5 L194.5,103.5 L194.5,109.5 Z"
+          fill="var(--canvas-bg)" stroke="var(--c1)" stroke-width="1.45" stroke-linejoin="round"/>
+
+    <!-- 3. Left Zone: Tall Vertical Hollow UP Arrow from inner SDM dashed top (y=243) to QEM bottom (y=96.5) -->
+    <path d="M255.2,240.5 L255.2,106.5 L249.5,106.5 L258.5,96.5 L267.5,106.5 L261.8,106.5 L261.8,240.5 A3.3,3.3 0 0 1 255.2,240.5 Z"
+          fill="var(--canvas-bg)" stroke="var(--c1)" stroke-width="1.45" stroke-linejoin="round"/>
+
+    <!-- 4. Left Zone: Two Long Hollow DOWN Arrows from QEM bottom (y=96.5) to Age & Frequency (y=147) -->
+    <path d="M286.6,99.5 L286.6,138.2 L281.2,138.2 L290,146.5 L298.8,138.2 L293.4,138.2 L293.4,99.5 A3.4,3.4 0 0 0 286.6,99.5 Z"
+          fill="var(--canvas-bg)" stroke="var(--c1)" stroke-width="1.45" stroke-linejoin="round"/>
+    <path d="M408.6,99.5 L408.6,138.2 L403.2,138.2 L412,146.5 L420.8,138.2 L415.4,138.2 L415.4,99.5 A3.4,3.4 0 0 0 408.6,99.5 Z"
+          fill="var(--canvas-bg)" stroke="var(--c1)" stroke-width="1.45" stroke-linejoin="round"/>
+
+    <!-- 5. Clock Icon (faithful dashed black outer ring + sky-blue bezel + white dial + crisp black 12:15 hands) -->
+    <g transform="translate(316, 121)">
+      <circle cx="0" cy="0" r="13.5" fill="var(--c1-tint)" stroke="var(--ink-primary)" stroke-width="1.5" stroke-dasharray="4.2 2.4"/>
+      <circle cx="0" cy="0" r="9.6" fill="var(--canvas-bg)" stroke="var(--ink-primary)" stroke-width="1.35"/>
+      <line x1="0" y1="0" x2="0" y2="-6.5" stroke="var(--ink-primary)" stroke-width="1.55" stroke-linecap="round"/>
+      <line x1="0" y1="0" x2="5.4" y2="0" stroke="var(--ink-primary)" stroke-width="1.55" stroke-linecap="round"/>
+      <circle cx="0" cy="0" r="1.1" fill="var(--ink-primary)"/>
+    </g>
+
+    <!-- 6. Runner Icon (faithful stylized runner w/ clock-face head, peach arms, steel-blue torso, charcoal legs) -->
+    <g transform="translate(358, 107.2)">
+      <!-- Back peach arm extending down-left -->
+      <path d="M16.5,11.5 L7.2,19.5" fill="none" stroke="var(--c4)" stroke-width="3.6" stroke-linecap="round"/>
+      <!-- Front peach arm bent up-right -->
+      <path d="M19.5,11.5 L25.5,16.5 L31.2,11.8" fill="none" stroke="var(--c4)" stroke-width="3.6" stroke-linecap="round" stroke-linejoin="round"/>
+      <!-- Steel-blue leaning torso -->
+      <path d="M19.2,9.5 L12.8,20.5" fill="none" stroke="var(--c1)" stroke-width="7.4" stroke-linecap="round"/>
+      <!-- Back charcoal leg straight down-left touching Frequency top edge -->
+      <path d="M11.6,21.8 L2.6,37.2" fill="none" stroke="var(--ink-secondary)" stroke-width="4.4" stroke-linecap="round"/>
+      <!-- Front charcoal leg bent forward-right -->
+      <path d="M12.6,21.8 L22.2,27.2 L17.6,35.6" fill="none" stroke="var(--ink-secondary)" stroke-width="4.4" stroke-linecap="round" stroke-linejoin="round"/>
+      <!-- Clock-face head -->
+      <circle cx="22.8" cy="6.2" r="4.8" fill="var(--c1)" stroke="var(--c1-tint)" stroke-width="0.8"/>
+      <circle cx="22.8" cy="6.2" r="3.2" fill="var(--c1-tint)"/>
+      <polyline points="22.8,3.6 22.8,6.2 25.1,6.2" fill="none" stroke="var(--ink-primary)" stroke-width="1.15" stroke-linecap="round" stroke-linejoin="round"/>
+    </g>
+
+    <!-- 7. Left Zone: Two Short Stubby Hollow UP Arrows from SDM-Y/X into Direction & Parallels -->
+    <path d="M147,247.5 L147,240.5 L141.5,240.5 L150,233.5 L158.5,240.5 L153,240.5 L153,247.5 Z"
+          fill="var(--canvas-bg)" stroke="var(--c1)" stroke-width="1.45" stroke-linejoin="round"/>
+    <path d="M346.5,247.5 L346.5,240.5 L341,240.5 L349.5,233.5 L358,240.5 L352.5,240.5 L352.5,247.5 Z"
+          fill="var(--canvas-bg)" stroke="var(--c1)" stroke-width="1.45" stroke-linejoin="round"/>
+
+    <!-- 8. Left Zone: Two Small Tilted Hollow Block Arrows between SDM and SDM-Y / SDM-X -->
+    <!-- Left tilted up-right -->
+    <g transform="translate(157, 290) rotate(36)">
+      <path d="M-3,5 L-3,0.5 L-7.5,0.5 L0,-6.5 L7.5,0.5 L3,0.5 L3,5 A3,3 0 0 1 -3,5 Z"
+            fill="var(--canvas-bg)" stroke="var(--c1)" stroke-width="1.4" stroke-linejoin="round"/>
+    </g>
+    <!-- Right tilted up-left -->
+    <g transform="translate(348, 290) rotate(-36)">
+      <path d="M-3,5 L-3,0.5 L-7.5,0.5 L0,-6.5 L7.5,0.5 L3,0.5 L3,5 A3,3 0 0 1 -3,5 Z"
+            fill="var(--canvas-bg)" stroke="var(--c1)" stroke-width="1.4" stroke-linejoin="round"/>
+    </g>
+
+    <!-- 9. Right Zone: 5 Sleek Horizontal Hollow Red Arrows (Row 1..Row 5) -->
+    <!-- Row 1 -->
+    <path d="M622,73 L646.5,73 L646.5,68.3 L654.5,76 L646.5,83.7 L646.5,79 L622,79 A3,3 0 0 1 622,73 Z"
+          fill="var(--canvas-bg)" stroke="var(--c2)" stroke-width="1.45" stroke-linejoin="round"/>
+    <!-- Row 2 -->
+    <path d="M622,129.5 L646.5,129.5 L646.5,124.8 L654.5,132.5 L646.5,140.2 L646.5,135.5 L622,135.5 A3,3 0 0 1 622,129.5 Z"
+          fill="var(--canvas-bg)" stroke="var(--c2)" stroke-width="1.45" stroke-linejoin="round"/>
+    <!-- Row 3 (ONLY ONE single arrow emerging from dashed sub-box!) -->
+    <path d="M622,192.5 L646.5,192.5 L646.5,187.8 L654.5,195.5 L646.5,203.2 L646.5,198.5 L622,198.5 A3,3 0 0 1 622,192.5 Z"
+          fill="var(--canvas-bg)" stroke="var(--c2)" stroke-width="1.45" stroke-linejoin="round"/>
+    <!-- Row 4 -->
+    <path d="M622,252 L646.5,252 L646.5,247.3 L654.5,255 L646.5,262.7 L646.5,258 L622,258 A3,3 0 0 1 622,252 Z"
+          fill="var(--canvas-bg)" stroke="var(--c2)" stroke-width="1.45" stroke-linejoin="round"/>
+    <!-- Row 5 -->
+    <path d="M622,306.5 L646.5,306.5 L646.5,301.8 L654.5,309.5 L646.5,317.2 L646.5,312.5 L622,312.5 A3,3 0 0 1 622,306.5 Z"
+          fill="var(--canvas-bg)" stroke="var(--c2)" stroke-width="1.45" stroke-linejoin="round"/>
+
+    <!-- 10. Row 2 Thumbs-Up Icon (solid brick-red cuff + crisp outlined white hand sitting directly above Row 2 arrow) -->
+    <g transform="translate(620, 100.7)">
+      <!-- Solid brick-red cuff on left -->
+      <rect x="0.5" y="12.5" width="9" height="16.5" rx="0.8" fill="var(--c2)"/>
+      <!-- Crisp outlined white hand + thumb pointing up -->
+      <path d="M9.5,12.5 L15.2,4.5 C16,2.8 16.2,1.2 17.8,1.2 C19.8,1.2 21,2.8 20.6,5.5 L19.6,11.2 L26.2,11.2 C28.2,11.2 29.4,12.4 29.1,14.2 C29.8,15.2 29.7,16.8 28.8,17.8 C29.3,18.9 29.1,20.5 28.1,21.4 C28.5,22.8 28,24.4 26.8,25.2 C26.8,26.8 25.4,28.5 23.4,28.5 L9.5,28.5 Z"
+            fill="var(--canvas-bg)" stroke="var(--c2)" stroke-width="1.8" stroke-linejoin="round"/>
+    </g>
+
+    <!-- 11. Row 3 Claw Hammer Icon (metallic gray claw head w/ red outline + red wooden handle, upright on right) -->
+    <g transform="translate(755, 175)">
+      <!-- Neck -->
+      <path d="M11.6,7.5 L14.4,7.5 L14.2,23 L11.8,23 Z" fill="var(--c2)"/>
+      <!-- Grip handle -->
+      <rect x="10.4" y="21.5" width="5.2" height="23.5" rx="2.4" fill="var(--c2)" stroke="var(--c2-ink)" stroke-width="0.6"/>
+      <!-- Subtle grip highlight -->
+      <line x1="12.2" y1="24.5" x2="12.2" y2="42.5" stroke="var(--c2-tint)" stroke-width="0.9" stroke-linecap="round" opacity="0.7"/>
+      <!-- Steel claw head -->
+      <path d="M3.2,2.2 L16.2,2.2 C19.5,2.2 22.8,3.8 24.8,6.8 C21.8,5.6 19.2,5.3 16.2,5.8 L15.2,8.2 L10.8,8.2 L10.2,5.8 L6.2,5.8 L6.2,6.4 L3.2,6.4 Z"
+            fill="var(--c5)" stroke="var(--c2)" stroke-width="1.15" stroke-linejoin="round"/>
+    </g>
+
+    <!-- 12. Two Connecting Down Hollow Block Arrows (overlapping bottom dashed borders into Teal Strip) -->
+    <!-- Left Blue Down Arrow -->
+    <path d="M235.6,350 L235.6,360.5 L230.2,360.5 L239,369 L247.8,360.5 L242.4,360.5 L242.4,350 A3.4,3.4 0 0 0 235.6,350 Z"
+          fill="var(--canvas-bg)" stroke="var(--c1)" stroke-width="1.5" stroke-linejoin="round"/>
+    <!-- Right Red Down Arrow -->
+    <path d="M628.6,350 L628.6,360.5 L623.2,360.5 L632,369 L640.8,360.5 L635.4,360.5 L635.4,350 A3.4,3.4 0 0 0 628.6,350 Z"
+          fill="var(--canvas-bg)" stroke="var(--c2)" stroke-width="1.5" stroke-linejoin="round"/>
+
+    <!-- 13. Bottom Strip 1: Left & Right Teal Hollow-Outline Stair-Walking Icons -->
+    <!-- Left icon (stairs descending left->right + person walking down-right) -->
+    <g transform="translate(154, 372)" fill="var(--canvas-bg)" stroke="var(--c6)" stroke-width="1.65" stroke-linejoin="round" stroke-linecap="round">
+      <!-- Hollow stepped staircase ribbon -->
+      <path d="M2,11.5 L12.5,11.5 L12.5,18.2 L20.5,18.2 L20.5,24.8 L28.5,24.8 L28.5,31.5 L37.5,31.5 L37.5,36 L24,36 L24,29.3 L16,29.3 L16,22.7 L8,22.7 L8,16 L2,16 Z"/>
+      <!-- Person head (hollow circle) -->
+      <circle cx="27.2" cy="4.2" r="2.6"/>
+      <!-- Person hollow silhouette body + limbs -->
+      <path d="M24.2,8.4 L28.6,9.2 L33.6,12.2 C34.5,12.8 33.8,14.5 32.5,14.1 L28.4,12.3 L27.6,16.5 L30.2,23.2 C30.6,24.4 28.4,25.1 27.8,23.8 L25.6,18.5 L23.5,20.8 L22.5,24.5 C22.1,25.7 19.9,25.2 20.3,23.9 L21.4,19.4 L24,16.2 L24.6,11.8 L21.8,13.5 L20.4,16.2 C19.8,17.2 18.1,16.4 18.7,15.3 L20.3,12 L24.2,8.4 Z"/>
+    </g>
+    <!-- Right icon (exact horizontal mirror) -->
+    <g transform="translate(646, 372) scale(-1, 1)" fill="var(--canvas-bg)" stroke="var(--c6)" stroke-width="1.65" stroke-linejoin="round" stroke-linecap="round">
+      <path d="M2,11.5 L12.5,11.5 L12.5,18.2 L20.5,18.2 L20.5,24.8 L28.5,24.8 L28.5,31.5 L37.5,31.5 L37.5,36 L24,36 L24,29.3 L16,29.3 L16,22.7 L8,22.7 L8,16 L2,16 Z"/>
+      <circle cx="27.2" cy="4.2" r="2.6"/>
+      <path d="M24.2,8.4 L28.6,9.2 L33.6,12.2 C34.5,12.8 33.8,14.5 32.5,14.1 L28.4,12.3 L27.6,16.5 L30.2,23.2 C30.6,24.4 28.4,25.1 27.8,23.8 L25.6,18.5 L23.5,20.8 L22.5,24.5 C22.1,25.7 19.9,25.2 20.3,23.9 L21.4,19.4 L24,16.2 L24.6,11.8 L21.8,13.5 L20.4,16.2 C19.8,17.2 18.1,16.4 18.7,15.3 L20.3,12 L24.2,8.4 Z"/>
+    </g>
+
+    <!-- 14. Bottom Strip 2: Two Hollow Green Horizontal Block Arrows (touching card borders) -->
+    <path d="M201,454.8 L217.5,454.8 L217.5,449.5 L226,458 L217.5,466.5 L217.5,461.2 L201,461.2 A3.2,3.2 0 0 1 201,454.8 Z"
+          fill="var(--canvas-bg)" stroke="var(--c3)" stroke-width="1.5" stroke-linejoin="round"/>
+    <path d="M479,454.8 L496.5,454.8 L496.5,449.5 L505,458 L496.5,466.5 L496.5,461.2 L479,461.2 A3.2,3.2 0 0 1 479,454.8 Z"
+          fill="var(--canvas-bg)" stroke="var(--c3)" stroke-width="1.5" stroke-linejoin="round"/>
+
+    <!-- 15. Bottom Strip 2: Lightbulb-inside-Microchip Pure Fresh Green Line-Art Icon -->
+    <g transform="translate(700, 436.5)" fill="var(--canvas-bg)" stroke="var(--c3)" stroke-width="1.55" stroke-linejoin="round" stroke-linecap="round">
+      <!-- 5 hollow rectangular pins on Top -->
+      <rect x="11.2" y="0.5" width="2.8" height="5.5" rx="0.8"/>
+      <rect x="15.6" y="0.5" width="2.8" height="5.5" rx="0.8"/>
+      <rect x="20.1" y="0.5" width="2.8" height="5.5" rx="0.8"/>
+      <rect x="24.5" y="0.5" width="2.8" height="5.5" rx="0.8"/>
+      <rect x="29.0" y="0.5" width="2.8" height="5.5" rx="0.8"/>
+      <!-- 5 pins on Bottom -->
+      <rect x="11.2" y="37" width="2.8" height="5.5" rx="0.8"/>
+      <rect x="15.6" y="37" width="2.8" height="5.5" rx="0.8"/>
+      <rect x="20.1" y="37" width="2.8" height="5.5" rx="0.8"/>
+      <rect x="24.5" y="37" width="2.8" height="5.5" rx="0.8"/>
+      <rect x="29.0" y="37" width="2.8" height="5.5" rx="0.8"/>
+      <!-- 5 pins on Left -->
+      <rect x="0.5" y="11.2" width="5.5" height="2.8" rx="0.8"/>
+      <rect x="0.5" y="15.6" width="5.5" height="2.8" rx="0.8"/>
+      <rect x="0.5" y="20.1" width="5.5" height="2.8" rx="0.8"/>
+      <rect x="0.5" y="24.5" width="5.5" height="2.8" rx="0.8"/>
+      <rect x="0.5" y="29.0" width="5.5" height="2.8" rx="0.8"/>
+      <!-- 5 pins on Right -->
+      <rect x="37" y="11.2" width="5.5" height="2.8" rx="0.8"/>
+      <rect x="37" y="15.6" width="5.5" height="2.8" rx="0.8"/>
+      <rect x="37" y="20.1" width="5.5" height="2.8" rx="0.8"/>
+      <rect x="37" y="24.5" width="5.5" height="2.8" rx="0.8"/>
+      <rect x="37" y="29.0" width="5.5" height="2.8" rx="0.8"/>
+
+      <!-- Outer chip square + inner bevel square -->
+      <rect x="6" y="6" width="31" height="31" rx="2.5"/>
+      <rect x="8.8" y="8.8" width="25.4" height="25.4" rx="1.5" stroke-width="1.2"/>
+
+      <!-- Outlined Lightbulb inside -->
+      <path d="M21.5,11.8 C16.9,11.8 13.5,15.3 13.5,19.4 C13.5,22.1 15.1,24.1 17.2,25.8 L17.2,27.8 L25.8,27.8 L25.8,25.8 C27.9,24.1 29.5,22.1 29.5,19.4 C29.5,15.3 26.1,11.8 21.5,11.8 Z" stroke-width="1.5"/>
+      <!-- Screw base -->
+      <rect x="17.8" y="27.8" width="7.4" height="2.4" rx="0.6" stroke-width="1.3"/>
+      <rect x="18.8" y="30.2" width="5.4" height="2.1" rx="0.8" stroke-width="1.3"/>
+      <!-- Inner highlight arc + filament loop -->
+      <path d="M16.2,19.3 C16.2,16.5 18.5,14.3 21.5,14.3 C24.5,14.3 26.8,16.5 26.8,19.3 C26.8,21.1 25.5,22.5 24,23.6" fill="none" stroke-width="1.25"/>
+      <path d="M20,27.8 L20,22.2 L18.8,20.2 L24.2,20.2 L23,22.2 L23,27.8" fill="none" stroke-width="1.25"/>
+    </g>
+
+  </svg>
+
+</div>
+</body>
+</html>

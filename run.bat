@@ -1,73 +1,82 @@
 @echo off
-rem ===========================================================================
-rem  NewMathAgent one-click launcher: start the web driver + open the panel.
-rem  Double-click this file. The real work lives in runtime\launch.py (docstring
-rem  there explains why the logic is not in this file).
-rem
-rem  Name is run.bat, not start.bat: `start` is a cmd builtin, so typing `start`
-rem  in this folder would run something else entirely.
-rem
-rem  ASCII only on purpose: cmd.exe reads .bat in the OEM codepage (936 here), so
-rem  non-ASCII in this file mojibakes or breaks parsing on some machines. All the
-rem  Chinese a human sees comes from launch.py, which reconfigures stdout to
-rem  UTF-8 (the `chcp 65001` below makes that render).
-rem
-rem  Why a .bat when there is already run.ps1: .ps1 is blocked unless PowerShell's
-rem  execution policy allows it -- this machine is 'Restricted', so run.ps1 needs
-rem  -ExecutionPolicy Bypass every time. A .bat needs no policy, so a double-click
-rem  always works (also on a fresh machine you just copied the folder onto).
-rem ===========================================================================
+rem NewMathAgent one-click launcher (ASCII only so cmd.exe never mojibakes).
+rem Double-click this file to run environment checks, start the local server, and open the web UI.
 setlocal
 chcp 65001 >nul
 cd /d "%~dp0"
+set "PYTHONUTF8=1"
 
 set "LAUNCH=runtime\launch.py"
 if not exist "%LAUNCH%" (
-  echo [x] Missing %LAUNCH% -- copy the whole project folder, not just part of it.
+  echo [x] Missing %LAUNCH%. Keep the full project directory intact.
   pause
   exit /b 2
 )
 
-rem First run: create .venv, install requirements, write runtime.local.json.
-rem Kept out of this .bat: setup.bat calls runtime\bootstrap.py (UTF-8 messages there).
-if not exist "config\runtime.local.json" (
-  echo First run: setting up the project environment...
-  set "SETUP_NO_PAUSE=1"
-  call "%~dp0setup.bat"
-  if errorlevel 1 (
-    echo.
-    echo [x] First-run setup failed. Run setup.bat and read the messages above.
-    pause
-    exit /b 2
+rem Prefer local .venv, active CONDA_PREFIX, registered conda NewMathAgent envs (~/.conda/environments.txt), default user conda envs, then py -3 / non-WindowsApps python on PATH.
+if exist ".venv\Scripts\python.exe" (
+  ".venv\Scripts\python.exe" "%LAUNCH%" %*
+  goto :finished
+)
+if defined CONDA_PREFIX if exist "%CONDA_PREFIX%\python.exe" (
+  "%CONDA_PREFIX%\python.exe" "%LAUNCH%" %*
+  goto :finished
+)
+set "NMA_CONDA_PY="
+if exist "%USERPROFILE%\.conda\environments.txt" (
+  for /f "usebackq delims=" %%E in ("%USERPROFILE%\.conda\environments.txt") do (
+    if not defined NMA_CONDA_PY (
+      for %%N in ("%%~nxE") do (
+        if /i "%%~N"=="NewMathAgent" if exist "%%~E\python.exe" set "NMA_CONDA_PY=%%~E\python.exe"
+      )
+    )
   )
 )
-
-rem Only *a* Python is needed here: launch.py re-execs itself with the project's
-rem own interpreter from config\runtime.local.json. Try the py launcher, then PATH.
+if defined NMA_CONDA_PY (
+  "%NMA_CONDA_PY%" "%LAUNCH%" %*
+  goto :finished
+)
+if exist "%USERPROFILE%\miniconda3\envs\NewMathAgent\python.exe" (
+  "%USERPROFILE%\miniconda3\envs\NewMathAgent\python.exe" "%LAUNCH%" %*
+  goto :finished
+)
+if exist "%USERPROFILE%\anaconda3\envs\NewMathAgent\python.exe" (
+  "%USERPROFILE%\anaconda3\envs\NewMathAgent\python.exe" "%LAUNCH%" %*
+  goto :finished
+)
+if exist "%USERPROFILE%\miniforge3\envs\NewMathAgent\python.exe" (
+  "%USERPROFILE%\miniforge3\envs\NewMathAgent\python.exe" "%LAUNCH%" %*
+  goto :finished
+)
+if exist "%USERPROFILE%\mambaforge\envs\NewMathAgent\python.exe" (
+  "%USERPROFILE%\mambaforge\envs\NewMathAgent\python.exe" "%LAUNCH%" %*
+  goto :finished
+)
 where py >nul 2>nul
 if not errorlevel 1 (
   py -3 "%LAUNCH%" %*
   goto :finished
 )
-where python >nul 2>nul
-if not errorlevel 1 (
-  python "%LAUNCH%" %*
+set "NMA_PATH_PY="
+for /f "delims=" %%P in ('where python 2^>nul') do (
+  if not defined NMA_PATH_PY (
+    echo "%%~P" | findstr /i /l /c:"\WindowsApps\python" >nul
+    if errorlevel 1 set "NMA_PATH_PY=%%~P"
+  )
+)
+if defined NMA_PATH_PY (
+  "%NMA_PATH_PY%" "%LAUNCH%" %*
   goto :finished
 )
 
 echo.
-echo [x] No Python found (tried: py -3, python).
-echo     Install Python 3.11 or create the project venv, then put its path in
-echo     config\runtime.local.json -- see docs/ENVIRONMENT.md.
-echo.
+echo [x] No Python interpreter found. Install Python 3.11+ or create .venv and retry.
 pause
 exit /b 3
 
 :finished
-rem Keep this window open only when something went wrong, so the reason stays
-rem readable; on success the browser is already open and this window may close.
 if errorlevel 1 (
   echo.
-  pause
+  if not defined NMA_NO_PAUSE pause
 )
 endlocal

@@ -6,13 +6,16 @@ import math
 import re
 from pathlib import Path
 
-from .evidence import path_in, sha
+from .evidence import (
+    DATA_FREEZE_REL as FREEZE,
+    ROBUSTNESS_CLAIMS as CLAIMS,
+    ROBUSTNESS_EVIDENCE as EVIDENCE,
+    ROBUSTNESS_OUTPUTS as OUTPUTS,
+    path_in,
+    sha,
+    source_references,
+)
 
-
-OUTPUTS = "reports/ROBUSTNESS_OUTPUTS.json"
-EVIDENCE = "reports/ROBUSTNESS_EVIDENCE.json"
-CLAIMS = "reports/CLAIMS.json"
-FREEZE = "figures/DATA_FREEZE.json"
 _ID = re.compile(r"[A-Za-z][A-Za-z0-9_-]*")
 
 
@@ -77,20 +80,8 @@ def declaration_issues(claim):
     return issues
 
 
-def source_references(document):
-    """Find explicit robustness source references in a figure declaration."""
-    if isinstance(document, dict):
-        if document.get("source_type") == "robustness":
-            yield document
-        for value in document.values():
-            yield from source_references(value)
-    elif isinstance(document, list):
-        for value in document:
-            yield from source_references(value)
-
-
 def _authorization(root, output_id):
-    from .provenance import _validated_lock
+    from .evidence import validated_lock as _validated_lock
 
     claims = _read(root, CLAIMS)
     matches = []
@@ -129,7 +120,7 @@ def _authorization(root, output_id):
 def _frozen(root, claim_id, output):
     freeze = _read(root, FREEZE)
     if (type(freeze.get("schema_version")) is not int or freeze["schema_version"] != 1
-            or freeze.get("owner") != "6Robustness" or not isinstance(freeze.get("claims"), list)
+            or freeze.get("owner") != "U3:robustness" or not isinstance(freeze.get("claims"), list)
             or claim_id not in freeze["claims"]):
         raise ValueError("⑥来源缺受支持的数据冻结与claim登记")
     required = {"source_hash": [CLAIMS],
@@ -157,7 +148,7 @@ def _frozen(root, claim_id, output):
 
 def certify(root, reference):
     """Return one authorized scalar after runner, validation and freeze checks."""
-    from lib.result_contract.core import metrics, pointer, read, snapshot
+    from lib.result_contract.primitives import metrics, pointer, read, snapshot
     from lib.result_contract.execution import execution_report
 
     root = Path(root).resolve()

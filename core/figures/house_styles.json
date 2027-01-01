@@ -1,0 +1,89 @@
+{
+  "schema_version": 1,
+  "description": "Extensible Layer-3 paper-level visual language (House Style) presets. One paper locks 1 consistent House Style + 1 Palette while varying topology per figure.",
+  "default_style_id": "editorial_dashed_serif",
+  "styles": [
+    {
+      "id": "editorial_dashed_serif",
+      "name": "白纸虚线编辑部风",
+      "short_tag": "白纸虚线 · 衬线",
+      "summary": "纯白纸面 + 1px 细虚线分区 + 斜体下划线衬线区标 + 轻质总结小方框节点与清晰箭头流向 + 适度图标与点睛短公式。",
+      "recommended_min_drawings": 22,
+      "max_blank_bottom_ratio": 0.22,
+      "visual_spec": [
+        "PAPER GROUND: Pure crisp white (#FFFFFF) canvas with generous open breathing room; NEVER fill the whole canvas with dark headers, heavy Bento cards, or dark footer ribbons.",
+        "ZONE DIVIDERS: Separate major conceptual zones ONLY with thin 1px dashed neutral borders (`1px dashed #94A3B8`, subtle 6px radius, transparent/white fill) — NEVER solid tinted wrapper cards.",
+        "ZONE HEADERS: Typeset zone titles in bold italic serif with a thin colored underline (`font-family: 'Roboto Serif', Georgia, serif; font-style: italic; font-weight: 700; border-bottom: 1.5px solid var(--c1)`), zero pill badges or numbered solid tabs.",
+        "MODULES & STACKS: Render flowchart steps as compact, lightweight summary boxes (`background: var(--cN-soft)` or `#FFFFFF`, crisp `0.9px solid var(--cN)`, subtle `4px` radius) with a short bold title and at most 1 concise summary line; keep formulas restrained (at most 1-3 short anchor formulas across the entire chart, never multi-line equation walls).",
+        "MICRO-VISUALS: Optionally pair key nodes with restrained inline `<svg>` icons or tiny domain micro-illustrations (small curves, tiny grids, schematic icons) to enhance flow intuition without overcrowding.",
+        "CONNECTORS: Crisp thin `#334155` or `var(--cN-ink)` orthogonal/curved arrows (`1.1-1.3px`) with clean arrowheads and concise transition notes, branch conditions, or key variables placed directly beside/above paths."
+      ]
+    },
+    {
+      "id": "minimal_ink_hairline",
+      "name": "顶刊极简墨线建筑风",
+      "short_tag": "极简墨线 · 建筑",
+      "summary": "极致克制黑白灰骨架 + 0.8px 直角/微圆角细线 + 单点主色高亮核心枢纽 + 极简微缩定量条。",
+      "recommended_min_drawings": 18,
+      "max_blank_bottom_ratio": 0.22,
+      "visual_spec": [
+        "RESTRAINT FIRST: Pure white paper (#FFFFFF), predominantly deep slate ink (`#1E293B`) and crisp hairlines (`0.8-1px solid #CBD5E1` / `#475569`) with sharp `2-3px` corners.",
+        "FOCAL ACCENT ONLY: Keep >=75% of containers pure white with hairline outlines; reserve filled `var(--c1-tint)` / bold `1.6px solid var(--c1)` STRICTLY for the 1-2 decisive bottlenecks, objective cores, or primary outputs.",
+        "ZERO CHROME: Strictly NO numbered square badges, NO dark navy header banners, NO decorative icons inside rounded squares, NO drop shadows, NO gradients.",
+        "MICRO-EVIDENCE: Optionally anchor a compact hairline sparkline, step profile, or 3-row metric strip along the right/bottom edge with crisp tabular numerals."
+      ]
+    },
+    {
+      "id": "borderless_ribbon_flow",
+      "name": "无框浅色带叙事流",
+      "short_tag": "开放画布 · 浅色带",
+      "summary": "开放式无框画布 + 极淡横向/纵向阶段色带 + 清晰物理量主轴箭头 + 开放式图文节点。",
+      "recommended_min_drawings": 20,
+      "max_blank_bottom_ratio": 0.22,
+      "visual_spec": [
+        "BORDERLESS ZONES: Eliminate outer box borders around stages; define 3-4 reading lanes purely via whisper-soft background bands (`var(--cN-soft)` at 45-65% lightness) separated by clean white gutters or 0.75px hairline rules.",
+        "OPEN FLOW SPINE: Drive the eye along one unmistakable horizontal or vertical spine with weighted vector flow arrows carrying explicit physical/mathematical transition labels.",
+        "DE-BOXED ELEMENTS: Keep stage containers borderless while rendering individual flowchart steps as crisp compact summary nodes linked by labeled arrows, with optional clean `<svg>` icons and at most 1-2 short anchor formulas (never dense equation walls or >1 level of box nesting)."
+      ]
+    },
+    {
+      "id": "technical_cutaway_line",
+      "name": "工程机理剖切线稿风",
+      "short_tag": "机理线稿 · 剖切",
+      "summary": "精密矢量几何/装置剖面主体 + 细引线标注 + 精准数学公式推演，极低色块占比。",
+      "recommended_min_drawings": 28,
+      "max_blank_bottom_ratio": 0.22,
+      "visual_spec": [
+        "SCHEMATIC HERO: Allocate >=50% of canvas area to crisp bespoke inline `<svg>` geometric/physical/spatial diagrams (coordinate frames, vector forces, routing zones, cross-sections, or zoomed insets) with double-line engineering precision.",
+        "LEADER CALLOUTS: Annotate key features via thin angled leader lines (`0.85px`) terminating in tiny hollow/solid dots rather than enclosing every label in a colored box.",
+        "COMPACT EQUATION RAIL: When a flowchart needs core math anchors, place at most 1-3 ultra-compact equations cleanly along a quiet rail or beside key arrows rather than stuffing multi-line derivations into step boxes."
+      ]
+    },
+    {
+      "id": "structured_microchart_grid",
+      "name": "结构化微图定量画报风",
+      "short_tag": "微图画报 · 定量",
+      "summary": "轻质对齐分栏 + 严禁重页眉页脚与多层套娃 + 以内嵌定量小图/热力块替代大段文字。",
+      "recommended_min_drawings": 26,
+      "max_blank_bottom_ratio": 0.20,
+      "visual_spec": [
+        "LIGHT ALIGNED GRID: Use clean asymmetric grid tracks with thin `1px solid #CBD5E1` panel borders (max 1 nesting level — NEVER boxes inside boxes inside boxes).",
+        "NO HEAVY BANNERS: Strictly forbid dark full-width header/footer bars and bulky corner icon tiles; use understated top accent rules (`2px solid var(--cN)`) and crisp typographic hierarchy.",
+        "QUANTITATIVE MICRO-VISUALS: Replace prose bullets with compact inline `<svg>` evidence (mini grouped bars, sensitivity tornado strips, small heat cells, convergence curves) grounded strictly in verified paper numbers."
+      ]
+    },
+    {
+      "id": "monochrome_print_classic",
+      "name": "经典黑白印刷出版风",
+      "short_tag": "黑白印刷 · 经典",
+      "summary": "高对比灰度与细线纹理编码（实线/虚线/斜纹），兼容黑白期刊与打印审稿零信息损失。",
+      "recommended_min_drawings": 20,
+      "max_blank_bottom_ratio": 0.22,
+      "visual_spec": [
+        "PRINT-SAFE MONOCHROME: Construct hierarchy purely from pure white (#FFFFFF), pale paper gray (#F8FAFC / #F1F5F9), slate rules (#475569), deep ink (#0F172A), and SVG hatching/dash patterns (with optional restrained `var(--c1)` accent).",
+        "LINE & PATTERN ENCODING: Distinguish entity classes via stroke weight (`0.8px` vs `1.6px`), dash patterns (`solid`, `4,2`, `2,2`), and subtle diagonal hatch patterns rather than bright multi-color fills.",
+        "CLASSICAL TYPOGRAPHY: Pair crisp serif math/headings with clean sans micro-labels, zero drop shadows, zero rounded pill chrome."
+      ]
+    }
+  ]
+}

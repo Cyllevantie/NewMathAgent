@@ -1,0 +1,369 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>flow-m149 两阶段S型赋权优化与二分精化算法流程图</title>
+<style>
+  :root {
+    --canvas-bg: #ffffff;
+    --card-bg: #ffffff;
+    --ink-primary: #323232;
+    --ink-secondary: #3b3b3b;
+    --ink-muted: #595959;
+    --grid-line: #d9d9d9;
+
+    --c1: #323232;
+    --c1-soft: #ffffff;
+    --c1-tint: #ffffff;
+    --c1-ink: #323232;
+
+    --c2: #323232;
+    --c2-soft: #ffffff;
+    --c2-tint: #ffffff;
+    --c2-ink: #323232;
+
+    --c3: #323232;
+    --c3-soft: #ffffff;
+    --c3-tint: #ffffff;
+    --c3-ink: #323232;
+
+    --c4: #323232;
+    --c4-soft: #ffffff;
+    --c4-tint: #ffffff;
+    --c4-ink: #323232;
+
+    --c5: #323232;
+    --c5-soft: #ffffff;
+    --c5-tint: #ffffff;
+    --c5-ink: #323232;
+
+    --c6: #323232;
+    --c6-soft: #ffffff;
+    --c6-tint: #ffffff;
+    --c6-ink: #323232;
+  }
+
+  * {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+  }
+
+  body {
+    margin: 0;
+    padding: 0;
+    background: var(--canvas-bg);
+    font-family: "Microsoft YaHei", "Calibri", "Arial", "Noto Sans SC", "PingFang SC", sans-serif;
+    -webkit-font-smoothing: antialiased;
+    color: var(--ink-primary);
+  }
+
+  .fig {
+    position: relative;
+    width: 800px;
+    height: 748px;
+    background: var(--canvas-bg);
+    overflow: hidden;
+    box-sizing: border-box;
+  }
+
+  /* SVG connector overlay */
+  .flow-svg {
+    position: absolute;
+    inset: 0;
+    width: 800px;
+    height: 748px;
+    pointer-events: none;
+    z-index: 2;
+  }
+
+  /* Uniform crisp vector shape layer */
+  .shape-svg {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    overflow: visible;
+    pointer-events: none;
+  }
+
+  /* Base flowchart node */
+  .node {
+    position: absolute;
+    z-index: 3;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    background: transparent;
+    box-sizing: border-box;
+  }
+
+  .node-label {
+    position: relative;
+    z-index: 2;
+    text-align: center;
+  }
+
+  /* Start / End terminator pills */
+  .node-pill .node-label {
+    color: var(--c1-ink);
+    font-size: 20px;
+    font-weight: 700;
+    letter-spacing: 1px;
+    line-height: 1.2;
+  }
+
+  /* Sharp-cornered process rectangles */
+  .node-proc .node-label {
+    color: var(--c2-ink);
+    font-size: 16.5px;
+    font-weight: 400;
+    line-height: 1.38;
+    padding: 6px 14px;
+  }
+
+  /* Data parallelograms */
+  .node-para .node-label {
+    color: var(--c3-ink);
+    font-size: 16.5px;
+    font-weight: 400;
+    line-height: 1.38;
+    padding: 4px 28px;
+  }
+
+  /* Bottom-left standard flowchart legend box */
+  .legend-box {
+    position: absolute;
+    left: 18px;
+    top: 463px;
+    width: 153px;
+    height: 213px;
+    background: transparent;
+    z-index: 3;
+  }
+
+  .leg-shape {
+    position: absolute;
+    left: 50%;
+    transform: translateX(-50%);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    background: transparent;
+    font-size: 16px;
+    font-weight: 400;
+    line-height: 1.2;
+    z-index: 2;
+  }
+
+  .leg-label {
+    position: relative;
+    z-index: 2;
+  }
+
+  .leg-pill {
+    top: 29px;
+    width: 95px;
+    height: 42px;
+    color: var(--c1-ink);
+  }
+
+  .leg-para {
+    top: 87px;
+    width: 106px;
+    height: 37px;
+    color: var(--c3-ink);
+  }
+
+  .leg-para .leg-label {
+    padding: 0 14px;
+  }
+
+  .leg-rect {
+    top: 144px;
+    width: 99px;
+    height: 41px;
+    color: var(--c2-ink);
+  }
+</style>
+</head>
+<body>
+<div class="fig">
+
+  <!-- Crisp orthogonal connectors and vertical downward arrows -->
+  <svg class="flow-svg" viewBox="0 0 800 748" xmlns="http://www.w3.org/2000/svg">
+    <defs>
+      <marker id="arrowDown" viewBox="0 0 12 10" refX="8" refY="5"
+              markerWidth="12" markerHeight="10" markerUnits="userSpaceOnUse" orient="auto">
+        <polygon points="0,1.2 12,5 0,8.8" fill="var(--ink-primary)"/>
+      </marker>
+    </defs>
+
+    <!-- Column 1 vertical flow arrows (cx = 317) -->
+    <line x1="317" y1="96.5" x2="317" y2="150.5" stroke="var(--ink-primary)" stroke-width="1.65" marker-end="url(#arrowDown)"/>
+    <line x1="317" y1="222.5" x2="317" y2="265.5" stroke="var(--ink-primary)" stroke-width="1.65" marker-end="url(#arrowDown)"/>
+    <line x1="317" y1="333.5" x2="317" y2="383.5" stroke="var(--ink-primary)" stroke-width="1.65" marker-end="url(#arrowDown)"/>
+    <line x1="317" y1="457.5" x2="317" y2="501.5" stroke="var(--ink-primary)" stroke-width="1.65" marker-end="url(#arrowDown)"/>
+    <line x1="317" y1="570.5" x2="317" y2="621.5" stroke="var(--ink-primary)" stroke-width="1.65" marker-end="url(#arrowDown)"/>
+
+    <!-- Sharp 90-degree orthogonal S-riser from Col 1 bottom right to Col 2 top left (no arrowhead) -->
+    <polyline points="435.5,659.5 491,659.5 491,85.5 528.7,85.5"
+              fill="none" stroke="var(--ink-primary)" stroke-width="1.65" stroke-linejoin="miter"/>
+
+    <!-- Column 2 vertical flow arrows (cx = 649) -->
+    <line x1="649" y1="121.5" x2="649" y2="166.5" stroke="var(--ink-primary)" stroke-width="1.65" marker-end="url(#arrowDown)"/>
+    <line x1="649" y1="237.5" x2="649" y2="292.5" stroke="var(--ink-primary)" stroke-width="1.65" marker-end="url(#arrowDown)"/>
+    <line x1="649" y1="369.5" x2="649" y2="416.5" stroke="var(--ink-primary)" stroke-width="1.65" marker-end="url(#arrowDown)"/>
+    <line x1="649" y1="490.5" x2="649" y2="532.5" stroke="var(--ink-primary)" stroke-width="1.65" marker-end="url(#arrowDown)"/>
+    <line x1="649" y1="614.5" x2="649" y2="651.5" stroke="var(--ink-primary)" stroke-width="1.65" marker-end="url(#arrowDown)"/>
+  </svg>
+
+  <!-- ==================== COLUMN 1 NODES (cx = 317) ==================== -->
+
+  <!-- Node 1: Start -->
+  <div class="node node-pill" style="left: 208px; top: 18px; width: 218px; height: 79px;">
+    <svg class="shape-svg" viewBox="0 0 218 79" xmlns="http://www.w3.org/2000/svg">
+      <rect x="0.825" y="0.825" width="216.35" height="77.35" rx="24.5" ry="38.675"
+            fill="var(--c1-soft)" stroke="var(--c1)" stroke-width="1.65"/>
+    </svg>
+    <span class="node-label" data-edit="1">开始</span>
+  </div>
+
+  <!-- Node 2: AHP -->
+  <div class="node node-proc" style="left: 198px; top: 154px; width: 238px; height: 69px;">
+    <svg class="shape-svg" viewBox="0 0 238 69" xmlns="http://www.w3.org/2000/svg">
+      <rect x="0.825" y="0.825" width="236.35" height="67.35"
+            fill="var(--c2-soft)" stroke="var(--c2)" stroke-width="1.65"/>
+    </svg>
+    <span class="node-label" data-edit="1">AHP 层次分析法</span>
+  </div>
+
+  <!-- Node 3: Weight of each criteria -->
+  <div class="node node-para" style="left: 182px; top: 269px; width: 270px; height: 65px;">
+    <svg class="shape-svg" viewBox="0 0 270 65" xmlns="http://www.w3.org/2000/svg">
+      <polygon points="21.8,0.825 269.175,0.825 248.2,64.175 0.825,64.175"
+               fill="var(--c3-soft)" stroke="var(--c3)" stroke-width="1.65" stroke-linejoin="miter"/>
+    </svg>
+    <div class="node-label" data-edit="1">各评价准则权重</div>
+  </div>
+
+  <!-- Node 4: Normalization & greedy algorithm -->
+  <div class="node node-proc" style="left: 198px; top: 387px; width: 238px; height: 71px;">
+    <svg class="shape-svg" viewBox="0 0 238 71" xmlns="http://www.w3.org/2000/svg">
+      <rect x="0.825" y="0.825" width="236.35" height="69.35"
+            fill="var(--c2-soft)" stroke="var(--c2)" stroke-width="1.65"/>
+    </svg>
+    <span class="node-label" data-edit="1">归一化处理与<br>贪心算法</span>
+  </div>
+
+  <!-- Node 5: Ideal optimal solution -->
+  <div class="node node-para" style="left: 182px; top: 505px; width: 270px; height: 66px;">
+    <svg class="shape-svg" viewBox="0 0 270 66" xmlns="http://www.w3.org/2000/svg">
+      <polygon points="21.8,0.825 269.175,0.825 248.2,65.175 0.825,65.175"
+               fill="var(--c3-soft)" stroke="var(--c3)" stroke-width="1.65" stroke-linejoin="miter"/>
+    </svg>
+    <div class="node-label" data-edit="1">理想条件下的<br>最优装箱配置方案</div>
+  </div>
+
+  <!-- Node 6: Image analysis -->
+  <div class="node node-proc" style="left: 198px; top: 625px; width: 238px; height: 69px;">
+    <svg class="shape-svg" viewBox="0 0 238 69" xmlns="http://www.w3.org/2000/svg">
+      <rect x="0.825" y="0.825" width="236.35" height="67.35"
+            fill="var(--c2-soft)" stroke="var(--c2)" stroke-width="1.65"/>
+    </svg>
+    <span class="node-label" data-edit="1">空间图像分析</span>
+  </div>
+
+  <!-- ==================== COLUMN 2 NODES (cx = 649) ==================== -->
+
+  <!-- Node 7: Approximate locations -->
+  <div class="node node-para" style="left: 516px; top: 49px; width: 266px; height: 73px;">
+    <svg class="shape-svg" viewBox="0 0 266 73" xmlns="http://www.w3.org/2000/svg">
+      <polygon points="24.5,0.825 265.175,0.825 241.5,72.175 0.825,72.175"
+               fill="var(--c3-soft)" stroke="var(--c3)" stroke-width="1.65" stroke-linejoin="miter"/>
+    </svg>
+    <div class="node-label" data-edit="1">目标单元的<br>近似空间位置</div>
+  </div>
+
+  <!-- Node 8: 3DBP model -->
+  <div class="node node-proc" style="left: 536px; top: 170px; width: 226px; height: 68px;">
+    <svg class="shape-svg" viewBox="0 0 226 68" xmlns="http://www.w3.org/2000/svg">
+      <rect x="0.825" y="0.825" width="224.35" height="66.35"
+            fill="var(--c2-soft)" stroke="var(--c2)" stroke-width="1.65"/>
+    </svg>
+    <span class="node-label" data-edit="1">3DBP 三维装箱模型</span>
+  </div>
+
+  <!-- Node 9: Real optimal solution -->
+  <div class="node node-para" style="left: 516px; top: 296px; width: 266px; height: 74px;">
+    <svg class="shape-svg" viewBox="0 0 266 74" xmlns="http://www.w3.org/2000/svg">
+      <polygon points="24.5,0.825 265.175,0.825 241.5,73.175 0.825,73.175"
+               fill="var(--c3-soft)" stroke="var(--c3)" stroke-width="1.65" stroke-linejoin="miter"/>
+    </svg>
+    <div class="node-label" data-edit="1">实际约束下的<br>可行最优配置方案</div>
+  </div>
+
+  <!-- Node 10: Discretization & bisection method -->
+  <div class="node node-proc" style="left: 536px; top: 420px; width: 226px; height: 71px;">
+    <svg class="shape-svg" viewBox="0 0 226 71" xmlns="http://www.w3.org/2000/svg">
+      <rect x="0.825" y="0.825" width="224.35" height="69.35"
+            fill="var(--c2-soft)" stroke="var(--c2)" stroke-width="1.65"/>
+    </svg>
+    <span class="node-label" data-edit="1">离散化处理与<br>二分搜索法</span>
+  </div>
+
+  <!-- Node 11: Exact location & schedule -->
+  <div class="node node-para" style="left: 516px; top: 536px; width: 266px; height: 79px;">
+    <svg class="shape-svg" viewBox="0 0 266 79" xmlns="http://www.w3.org/2000/svg">
+      <polygon points="26.0,0.825 265.175,0.825 240.0,78.175 0.825,78.175"
+               fill="var(--c3-soft)" stroke="var(--c3)" stroke-width="1.65" stroke-linejoin="miter"/>
+    </svg>
+    <div class="node-label" data-edit="1">各目标单元精确位置<br>与协同调度方案</div>
+  </div>
+
+  <!-- Node 12: End -->
+  <div class="node node-pill" style="left: 546px; top: 655px; width: 206px; height: 75px;">
+    <svg class="shape-svg" viewBox="0 0 206 75" xmlns="http://www.w3.org/2000/svg">
+      <rect x="0.825" y="0.825" width="204.35" height="73.35" rx="23.5" ry="36.675"
+            fill="var(--c1-soft)" stroke="var(--c1)" stroke-width="1.65"/>
+    </svg>
+    <span class="node-label" data-edit="1">结束</span>
+  </div>
+
+  <!-- ==================== BOTTOM-LEFT LEGEND BOX ==================== -->
+  <div class="legend-box">
+    <svg class="shape-svg" viewBox="0 0 153 213" xmlns="http://www.w3.org/2000/svg">
+      <rect x="0.825" y="0.825" width="151.35" height="211.35"
+            fill="var(--card-bg)" stroke="var(--ink-primary)" stroke-width="1.65"/>
+    </svg>
+
+    <div class="leg-shape leg-pill">
+      <svg class="shape-svg" viewBox="0 0 95 42" xmlns="http://www.w3.org/2000/svg">
+        <rect x="0.825" y="0.825" width="93.35" height="40.35" rx="12.5" ry="20.175"
+              fill="var(--c1-soft)" stroke="var(--c1)" stroke-width="1.65"/>
+      </svg>
+      <span class="leg-label" data-edit="1">开始/结束</span>
+    </div>
+
+    <div class="leg-shape leg-para">
+      <svg class="shape-svg" viewBox="0 0 106 37" xmlns="http://www.w3.org/2000/svg">
+        <polygon points="12.5,0.825 105.175,0.825 93.5,36.175 0.825,36.175"
+                 fill="var(--c3-soft)" stroke="var(--c3)" stroke-width="1.65" stroke-linejoin="miter"/>
+      </svg>
+      <span class="leg-label" data-edit="1">数据</span>
+    </div>
+
+    <div class="leg-shape leg-rect">
+      <svg class="shape-svg" viewBox="0 0 99 41" xmlns="http://www.w3.org/2000/svg">
+        <rect x="0.825" y="0.825" width="97.35" height="39.35"
+              fill="var(--c2-soft)" stroke="var(--c2)" stroke-width="1.65"/>
+      </svg>
+      <span class="leg-label" data-edit="1">处理过程</span>
+    </div>
+  </div>
+
+</div>
+</body>
+</html>

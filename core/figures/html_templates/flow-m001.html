@@ -1,0 +1,1455 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>贝叶斯潜状态推断与粒子滤波演化框架</title>
+<style>
+  :root {
+    --canvas-bg: #FFFFFF;
+    --ink-primary: #3A3F45;
+    --ink-secondary: #585D63;
+    --ink-muted: #767B82;
+    --grid-line: #B8C0C8;
+
+    /* c1: Steel Cornflower Blue (Input Data) */
+    --c1: #6B90C5;
+    --c1-soft: #DAE5F7;
+    --c1-tint: #C2D5EE;
+    --c1-ink: #4A6D9B;
+
+    /* c2: Warm Apricot Sand (Bayesian Inference) */
+    --c2: #C79B63;
+    --c2-soft: #FAF1E2;
+    --c2-tint: #F4DDB3;
+    --c2-ink: #4D3B26;
+
+    /* c3: Muted Sage Olive (Results & Applications) */
+    --c3: #789666;
+    --c3-soft: #E8F0E0;
+    --c3-tint: #CEDDC3;
+    --c3-ink: #516648;
+
+    /* c4: Terracotta Brick (Posterior Arc, Flow Arrows, X Marks) */
+    --c4: #BF5C43;
+    --c4-soft: #F9EAE5;
+    --c4-tint: #EAC8BD;
+    --c4-ink: #53423A;
+
+    /* c5: Cool Slate Charcoal (Padlock, Scale, Compare Bars) */
+    --c5: #686E74;
+    --c5-soft: #ECEEF0;
+    --c5-tint: #C3C8CE;
+    --c5-ink: #44494F;
+
+    /* c6: Warm Ochre Orange (Rule Comparison Accent & Copper Medal) */
+    --c6: #CF8652;
+    --c6-soft: #F7ECE2;
+    --c6-tint: #E8CAAE;
+    --c6-ink: #6B4423;
+  }
+
+  * {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+  }
+
+  html, body {
+    background: #FFFFFF;
+    font-family: "Calibri", "Segoe UI", "Noto Sans SC", "Microsoft YaHei", "PingFang SC", Arial, sans-serif;
+    color: var(--ink-primary);
+    -webkit-font-smoothing: antialiased;
+  }
+
+  .fig {
+    position: relative;
+    width: 800px;
+    height: 492px;
+    background: var(--canvas-bg);
+    overflow: hidden;
+  }
+
+  /* Three full-height pastel zones matching exact original column seams */
+  .zone-bg {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+  }
+  .zone-left  { left: 0;     width: 272px; background: var(--c1-soft); }
+  .zone-mid   { left: 272px; width: 282px; background: var(--c2-soft); }
+  .zone-right { left: 554px; width: 246px; background: var(--c3-soft); }
+
+  /* Top phase header strip */
+  .top-strip {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 800px;
+    height: 39px;
+    z-index: 4;
+  }
+  .top-line {
+    position: absolute;
+    top: 38px;
+    height: 1px;
+  }
+  .top-line-l { left: 0;     width: 272px; background: var(--c1); opacity: 0.72; }
+  .top-line-m { left: 272px; width: 282px; background: var(--c2); opacity: 0.78; }
+  .top-line-r { left: 554px; width: 246px; background: var(--c3); opacity: 0.75; }
+
+  .top-label {
+    position: absolute;
+    top: 8px;
+    height: 23px;
+    line-height: 23px;
+    font-size: 16px;
+    font-weight: 600;
+    letter-spacing: 0.8px;
+    text-align: center;
+    white-space: nowrap;
+  }
+  .tl-l { left: 13px;  width: 225px; color: var(--c1-ink); }
+  .tl-m { left: 251px; width: 288px; color: var(--ink-primary); }
+  .tl-r { left: 568px; width: 218px; color: var(--c3-ink); }
+
+  .top-arrows {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 800px;
+    height: 39px;
+    pointer-events: none;
+    z-index: 5;
+  }
+
+  /* Open-top SVG frame for cards (zero stroke behind floating pill) */
+  .card-frame-svg {
+    position: absolute;
+    top: 0;
+    left: 0;
+    pointer-events: none;
+    z-index: 0;
+  }
+
+  /* ==================== LEFT COLUMN ==================== */
+  .card-left {
+    position: absolute;
+    left: 13px;
+    width: 225px;
+    text-align: center;
+    z-index: 3;
+  }
+  .card-left > *:not(.card-frame-svg):not(.pill-hdr):not(.inline-title) {
+    position: relative;
+    z-index: 2;
+  }
+
+  .pill-hdr {
+    position: absolute;
+    top: -11.5px;
+    left: 50%;
+    transform: translateX(-50%);
+    height: 23px;
+    border-radius: 4px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    color: #FFFFFF;
+    font-size: 13px;
+    font-weight: 500;
+    letter-spacing: 0.3px;
+    white-space: nowrap;
+    z-index: 5;
+  }
+  .pill-l { width: 202px; background: var(--c1); }
+  .pill-r { width: 196px; background: var(--c3); }
+
+  .pill-icon {
+    width: 15px;
+    height: 15px;
+    border-radius: 50%;
+    background: #FFFFFF;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+  }
+
+  .card-sub {
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--ink-primary);
+    line-height: 1.2;
+  }
+  .rule-solid-c1 {
+    height: 1px;
+    background: var(--c1);
+    opacity: 0.45;
+    margin: 4px 12px 0;
+  }
+  .rule-dashed-c1 {
+    border-top: 1px dashed var(--c1);
+    opacity: 0.72;
+    margin: 3px 12px;
+  }
+  .card-foot {
+    font-size: 12.5px;
+    font-weight: 400;
+    font-style: italic;
+    color: var(--ink-primary);
+    line-height: 1.25;
+  }
+  .card-foot-plain {
+    font-size: 12.5px;
+    font-weight: 400;
+    color: var(--ink-primary);
+    line-height: 1.2;
+  }
+
+  .inline-title {
+    position: absolute;
+    top: -10px;
+    left: 50%;
+    transform: translateX(-50%);
+    padding: 0 7px;
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    font-size: 12.5px;
+    font-weight: 600;
+    color: var(--ink-primary);
+    white-space: nowrap;
+    z-index: 5;
+  }
+
+  /* ==================== CENTER COLUMN ==================== */
+  .arc-layer {
+    position: absolute;
+    top: 44px;
+    left: 244px;
+    width: 312px;
+    height: 62px;
+    z-index: 6;
+    pointer-events: none;
+  }
+  .arc-label {
+    position: absolute;
+    top: 52px;
+    left: 344px;
+    width: 102px;
+    text-align: center;
+    font-size: 14px;
+    font-weight: 600;
+    font-style: italic;
+    color: var(--c4-ink);
+    line-height: 1.2;
+    z-index: 7;
+    letter-spacing: 0.4px;
+  }
+
+  .bayes-outer {
+    position: absolute;
+    left: 251px;
+    top: 115px;
+    width: 288px;
+    height: 358px;
+    padding: 25px 10px 7px 10px;
+    z-index: 3;
+  }
+  .bayes-outer > *:not(.card-frame-svg):not(.bayes-hdr) {
+    position: relative;
+    z-index: 2;
+  }
+
+  .bayes-hdr {
+    position: absolute;
+    top: -13.5px;
+    left: 50%;
+    transform: translateX(-50%);
+    width: 266px;
+    height: 27px;
+    background: var(--c2-tint);
+    border: 1px solid var(--c2);
+    border-radius: 4px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 7px;
+    font-size: 13.5px;
+    font-weight: 600;
+    font-style: italic;
+    color: var(--ink-primary);
+    z-index: 5;
+  }
+
+  /* Sub-cards with inset floating header bar (Sub 1 & Sub 2) */
+  .sub-wrap {
+    position: relative;
+    width: 266px;
+    margin: 0 auto;
+    padding-top: 10px;
+  }
+  .sub-float-hdr {
+    position: absolute;
+    top: 0;
+    left: 50%;
+    transform: translateX(-50%);
+    width: 250px;
+    height: 21px;
+    background: var(--c2-tint);
+    border: 1px solid var(--c2);
+    border-radius: 3.5px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 13px;
+    font-weight: 600;
+    font-style: italic;
+    color: var(--ink-primary);
+    z-index: 4;
+  }
+  .sub-float-body {
+    position: relative;
+    width: 266px;
+    padding: 13px 8px 4px 8px;
+    text-align: center;
+  }
+  .sub-float-body > *:not(.card-frame-svg) {
+    position: relative;
+    z-index: 2;
+  }
+
+  /* Sub-card 3 with flush top header bar */
+  .sub-flush-card {
+    width: 266px;
+    margin: 0 auto;
+    border: 1px solid var(--c2);
+    border-radius: 3.5px;
+    background: rgba(255, 255, 255, 0.68);
+    overflow: hidden;
+    text-align: center;
+  }
+  .sub-flush-hdr {
+    height: 24px;
+    background: var(--c2-tint);
+    border-bottom: 1px solid var(--c2);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--ink-primary);
+  }
+  .sub-flush-body {
+    padding: 3px 4px 2px 4px;
+  }
+
+  .mid-arrow-wrap {
+    height: 12px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  .c2-hairline {
+    height: 1px;
+    background: var(--c2);
+    opacity: 0.42;
+    margin: 2.5px 6px;
+  }
+
+  .tick-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 0 12px;
+    font-size: 12.5px;
+    font-weight: 400;
+    color: var(--ink-primary);
+    line-height: 1.2;
+    margin-top: 2px;
+  }
+
+  .flank-row {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding: 0 6px;
+  }
+  .flank-line {
+    flex: 1;
+    height: 1px;
+    background: var(--c2);
+    opacity: 0.52;
+  }
+  .rw-strip {
+    font-size: 12.5px;
+    font-weight: 400;
+    color: var(--ink-primary);
+    background: var(--c2-tint);
+    padding: 1.5px 10px;
+    border-radius: 2px;
+    white-space: nowrap;
+    line-height: 1.25;
+  }
+
+  .agg-top {
+    font-size: 12.5px;
+    font-weight: 600;
+    color: var(--ink-primary);
+    line-height: 1.25;
+  }
+  .agg-top em {
+    font-style: italic;
+    font-weight: 500;
+    margin: 0 3px;
+  }
+  .agg-eq {
+    font-size: 12.5px;
+    font-weight: 500;
+    color: var(--ink-primary);
+    white-space: nowrap;
+    line-height: 1.2;
+  }
+
+  .pf-steps {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 5px;
+    font-size: 12.5px;
+    font-weight: 500;
+    font-style: italic;
+    color: var(--ink-primary);
+    line-height: 1.2;
+  }
+
+  /* ==================== RIGHT COLUMN ==================== */
+  .card-right {
+    position: absolute;
+    left: 568px;
+    width: 218px;
+    z-index: 3;
+    padding: 15px 11px 7px 11px;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+  }
+  .card-right > *:not(.card-frame-svg):not(.pill-hdr) {
+    position: relative;
+    z-index: 2;
+  }
+
+  .rc-hairline {
+    height: 1px;
+    background: var(--c3);
+    opacity: 0.38;
+    width: 100%;
+  }
+
+  .rc-main {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px;
+    flex: 1;
+    padding: 2px 0;
+  }
+
+  .rc-text {
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    gap: 5px;
+    flex: 1;
+    min-width: 0;
+  }
+  .rc-metric {
+    font-size: 12.5px;
+    font-weight: 400;
+    color: var(--ink-primary);
+    line-height: 1.3;
+    white-space: nowrap;
+  }
+  .rc-metric strong {
+    font-weight: 700;
+    color: var(--ink-primary);
+  }
+  .rc-italic-line {
+    font-size: 12.5px;
+    font-weight: 500;
+    font-style: italic;
+    color: var(--ink-primary);
+    line-height: 1.25;
+    white-space: nowrap;
+  }
+  .rc-bullet {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 12.5px;
+    font-weight: 500;
+    font-style: italic;
+    color: var(--ink-primary);
+    line-height: 1.25;
+    white-space: nowrap;
+  }
+  .rc-dot {
+    width: 5.5px;
+    height: 5.5px;
+    border-radius: 50%;
+    background: var(--c3);
+    flex-shrink: 0;
+  }
+
+  .rc-chart {
+    width: 66px;
+    height: 48px;
+    flex-shrink: 0;
+    display: flex;
+    align-items: flex-end;
+    justify-content: center;
+  }
+</style>
+</head>
+<body>
+<div class="fig">
+  <!-- Background columns -->
+  <div class="zone-bg zone-left"></div>
+  <div class="zone-bg zone-mid"></div>
+  <div class="zone-bg zone-right"></div>
+
+  <!-- Top header strip -->
+  <div class="top-strip">
+    <div class="top-label tl-l" data-edit="1">输入数据</div>
+    <div class="top-label tl-m" data-edit="1">贝叶斯推断</div>
+    <div class="top-label tl-r" data-edit="1">结果与应用</div>
+    <div class="top-line top-line-l"></div>
+    <div class="top-line top-line-m"></div>
+    <div class="top-line top-line-r"></div>
+  </div>
+
+  <!-- Top directional arrows -->
+  <svg class="top-arrows" viewBox="0 0 800 39" xmlns="http://www.w3.org/2000/svg">
+    <line x1="176" y1="20" x2="328" y2="20" stroke="var(--ink-secondary)" stroke-width="1.6"/>
+    <polygon points="325,15.5 335,20 325,24.5" fill="var(--ink-secondary)"/>
+    <line x1="460" y1="20" x2="606" y2="20" stroke="var(--ink-secondary)" stroke-width="1.6"/>
+    <polygon points="603,15.5 613,20 603,24.5" fill="var(--ink-secondary)"/>
+  </svg>
+
+  <!-- ==================== LEFT COLUMN ==================== -->
+  <!-- Card 1: Observable -->
+  <div class="card-left" style="top: 82px; height: 126px; padding: 17px 0 6px 0;">
+    <svg class="card-frame-svg" width="225" height="126" viewBox="0 0 225 126" xmlns="http://www.w3.org/2000/svg">
+      <rect x="0.6" y="0.6" width="223.8" height="124.8" rx="4.5" fill="rgba(255,255,255,0.26)" stroke="none"/>
+      <path d="M 213.5,0.6 L 220.0,0.6 A 4.4,4.4 0 0 1 224.4,5.0 L 224.4,121.0 A 4.4,4.4 0 0 1 220.0,125.4 L 5.0,125.4 A 4.4,4.4 0 0 1 0.6,121.0 L 0.6,5.0 A 4.4,4.4 0 0 1 5.0,0.6 L 11.5,0.6" fill="none" stroke="var(--c1)" stroke-width="1.15" stroke-linecap="round"/>
+    </svg>
+    <div class="pill-hdr pill-l">
+      <span class="pill-icon">
+        <svg width="10" height="10" viewBox="0 0 12 12" xmlns="http://www.w3.org/2000/svg">
+          <rect x="1.2" y="6.2" width="2.2" height="4.8" fill="var(--c1)"/>
+          <rect x="4.9" y="3.2" width="2.2" height="7.8" fill="var(--c1)"/>
+          <rect x="8.6" y="1.0" width="2.2" height="10.0" fill="var(--c1)"/>
+        </svg>
+      </span>
+      <span data-edit="1">可观测指标</span>
+    </div>
+    <div class="card-sub" data-edit="1">显式观测评分序列</div>
+    <div class="rule-solid-c1"></div>
+    <svg width="198" height="54" viewBox="0 0 198 54" xmlns="http://www.w3.org/2000/svg" style="display:block; margin: 3px auto 2px;">
+      <rect x="14"  y="26" width="15" height="22" fill="var(--c1)"/>
+      <rect x="33"  y="16" width="15" height="32" fill="var(--c1)"/>
+      <rect x="52"  y="5"  width="15" height="43" fill="var(--c1)"/>
+      <rect x="71"  y="21" width="15" height="27" fill="var(--c1)"/>
+      <rect x="90"  y="30" width="15" height="18" fill="var(--c1)"/>
+      <rect x="109" y="34" width="15" height="14" fill="var(--c1)"/>
+      <line x1="2" y1="48" x2="196" y2="48" stroke="var(--ink-secondary)" stroke-width="1.05"/>
+    </svg>
+    <div class="card-foot" data-edit="1">多周期，多主体采样</div>
+  </div>
+
+  <!-- Card 2: Hidden State (sharp 90° dashed box) -->
+  <div class="card-left" style="top: 231px; height: 120px; padding: 14px 0 5px 0;">
+    <svg class="card-frame-svg" width="225" height="120" viewBox="0 0 225 120" xmlns="http://www.w3.org/2000/svg">
+      <rect x="0.6" y="0.6" width="223.8" height="118.8" fill="rgba(255,255,255,0.20)" stroke="none"/>
+      <path d="M 213.5,0.6 L 224.4,0.6 L 224.4,119.4 L 0.6,119.4 L 0.6,0.6 L 11.5,0.6" fill="none" stroke="var(--c1-ink)" stroke-width="1.15" stroke-dasharray="4.5 2.8"/>
+    </svg>
+    <div class="pill-hdr pill-l">
+      <span class="pill-icon">
+        <svg width="10" height="10" viewBox="0 0 12 12" xmlns="http://www.w3.org/2000/svg">
+          <path d="M3.6 5.2V3.8a2.4 2.4 0 0 1 4.8 0v1.4" fill="none" stroke="var(--c1)" stroke-width="1.35" stroke-linecap="round"/>
+          <rect x="2.3" y="5.1" width="7.4" height="5.6" rx="1" fill="var(--c1)"/>
+          <circle cx="6" cy="7.7" r="0.85" fill="#FFFFFF"/>
+        </svg>
+      </span>
+      <span data-edit="1">隐含状态</span>
+    </div>
+    <div class="rule-solid-c1" style="margin-top: 2px; margin-bottom: 3px;"></div>
+    <div class="card-sub" data-edit="1">潜在驱动因子</div>
+    <div class="rule-dashed-c1"></div>
+    <svg width="150" height="44" viewBox="0 0 150 44" xmlns="http://www.w3.org/2000/svg" style="display:block; margin: 1px auto 1px;">
+      <!-- Padlock -->
+      <path d="M55 18 V12 a10.5 10.5 0 0 1 21 0 V18" fill="none" stroke="var(--c5)" stroke-width="4.4" stroke-linecap="round"/>
+      <rect x="49" y="18" width="33" height="22" rx="2.2" fill="var(--c5)"/>
+      <circle cx="65.5" cy="26.8" r="2.7" fill="var(--c1-soft)"/>
+      <polygon points="64.0,27.8 67.0,27.8 67.8,35.2 63.2,35.2" fill="var(--c1-soft)"/>
+      <!-- Question mark -->
+      <text x="108" y="38" font-family="Calibri, Segoe UI, Arial, sans-serif" font-size="31" font-weight="700" fill="var(--c5)" text-anchor="middle">?</text>
+    </svg>
+    <div class="rule-dashed-c1"></div>
+    <div class="card-foot" data-edit="1">未知变量 — 待后验重构</div>
+  </div>
+
+  <!-- Card 3: Discrete Events (sharp 90° dashed box, open top behind title) -->
+  <div class="card-left" style="top: 374px; height: 56px; padding: 11px 0 4px 0;">
+    <svg class="card-frame-svg" width="225" height="56" viewBox="0 0 225 56" xmlns="http://www.w3.org/2000/svg">
+      <rect x="0.6" y="0.6" width="223.8" height="54.8" fill="rgba(255,255,255,0.16)" stroke="none"/>
+      <path d="M 171.0,0.6 L 224.4,0.6 L 224.4,55.4 L 0.6,55.4 L 0.6,0.6 L 54.0,0.6" fill="none" stroke="var(--c1-ink)" stroke-width="1.15" stroke-dasharray="4.5 2.8"/>
+    </svg>
+    <div class="inline-title">
+      <svg width="17" height="17" viewBox="0 0 18 18" xmlns="http://www.w3.org/2000/svg">
+        <circle cx="9" cy="9" r="8.2" fill="var(--c5-ink)"/>
+        <polygon points="10.4,3.2 5.4,9.6 8.9,9.6 7.6,14.8 12.6,8.4 9.1,8.4" fill="var(--c2-tint)"/>
+      </svg>
+      <span data-edit="1">离散事件观测</span>
+    </div>
+    <svg width="150" height="22" viewBox="0 0 150 22" xmlns="http://www.w3.org/2000/svg" style="display:block; margin: 1px auto 2px;">
+      <!-- X 1 -->
+      <path d="M29 5 L42 18 M42 5 L29 18" stroke="var(--c4)" stroke-width="3.2" stroke-linecap="butt"/>
+      <!-- X 2 -->
+      <path d="M54 5 L67 18 M67 5 L54 18" stroke="var(--c4)" stroke-width="3.2" stroke-linecap="butt"/>
+      <!-- Check 1 -->
+      <path d="M79 12 L85 18 L97 5" fill="none" stroke="var(--c5-ink)" stroke-width="3.2" stroke-linecap="butt" stroke-linejoin="miter"/>
+      <!-- Check 2 -->
+      <path d="M103 12 L109 18 L121 5" fill="none" stroke="var(--c3)" stroke-width="3.2" stroke-linecap="butt" stroke-linejoin="miter"/>
+    </svg>
+    <div class="card-foot-plain" data-edit="1">二元观测 (触发 / 保留)</div>
+  </div>
+
+  <!-- ==================== CENTER COLUMN ==================== -->
+  <!-- Split Tapered Posterior Inference Arc + Short Downward Block Arrow -->
+  <svg class="arc-layer" viewBox="0 0 312 62" xmlns="http://www.w3.org/2000/svg">
+    <!-- Left tapered sweeping curve (breaks before text) -->
+    <path d="M 6,34 Q 52,22 106,18 L 106,19.8 Q 53,26.5 7,40 Z" fill="var(--c4)" opacity="0.88"/>
+    <!-- Right tapered sweeping curve with sleek arrowhead (starts after text) -->
+    <path d="M 197,18 Q 250,22 287,32.5 L 289,27 L 304,41 L 282,42 L 284.5,37 Q 248,26.5 197,19.8 Z" fill="var(--c4)" opacity="0.88"/>
+    <!-- Short wide downward block arrow into Bayesian Inference -->
+    <polygon points="139,34 163,34 163,43 172,43 151,56 130,43 139,43" fill="var(--c4)" opacity="0.82"/>
+  </svg>
+  <div class="arc-label" data-edit="1">后验推断</div>
+
+  <!-- Outer dashed Bayesian Inference container -->
+  <div class="bayes-outer">
+    <svg class="card-frame-svg" width="288" height="358" viewBox="0 0 288 358" xmlns="http://www.w3.org/2000/svg">
+      <rect x="0.6" y="0.6" width="286.8" height="356.8" rx="5" fill="rgba(255, 252, 245, 0.56)" stroke="none"/>
+      <path d="M 277.0,0.6 L 282.4,0.6 A 5,5 0 0 1 287.4,5.6 L 287.4,352.4 A 5,5 0 0 1 282.4,357.4 L 5.6,357.4 A 5,5 0 0 1 0.6,352.4 L 0.6,5.6 A 5,5 0 0 1 5.6,0.6 L 11.0,0.6" fill="none" stroke="var(--c2)" stroke-width="1.1" stroke-dasharray="4 2.5"/>
+    </svg>
+    <div class="bayes-hdr">
+      <svg width="18" height="18" viewBox="0 0 20 20" xmlns="http://www.w3.org/2000/svg">
+        <circle cx="10" cy="10" r="8.6" fill="var(--c2)" opacity="0.55"/>
+        <circle cx="10" cy="10" r="8.6" fill="none" stroke="var(--ink-primary)" stroke-width="1.35"/>
+        <circle cx="10" cy="7.4" r="2.8" fill="var(--ink-primary)"/>
+        <path d="M4.8 15.6 A5.8 5.8 0 0 1 15.2 15.6 Z" fill="var(--ink-primary)"/>
+      </svg>
+      <span data-edit="1">贝叶斯状态推断</span>
+    </div>
+
+    <!-- Sub-card 1: Latent Popularity Evolution -->
+    <div class="sub-wrap">
+      <div class="sub-float-hdr" data-edit="1">潜状态动态演化</div>
+      <div class="sub-float-body" style="height: 85px;">
+        <svg class="card-frame-svg" width="266" height="85" viewBox="0 0 266 85" xmlns="http://www.w3.org/2000/svg">
+          <rect x="0.5" y="0.5" width="265" height="84" rx="3.5" fill="rgba(255, 255, 255, 0.68)" stroke="none"/>
+          <path d="M 258.0,0.5 L 262.0,0.5 A 3.5,3.5 0 0 1 265.5,4.0 L 265.5,81.0 A 3.5,3.5 0 0 1 262.0,84.5 L 4.0,84.5 A 3.5,3.5 0 0 1 0.5,81.0 L 0.5,4.0 A 3.5,3.5 0 0 1 4.0,0.5 L 8.0,0.5" fill="none" stroke="var(--c2)" stroke-width="1"/>
+        </svg>
+        <svg width="232" height="20" viewBox="0 0 232 20" xmlns="http://www.w3.org/2000/svg" style="display:block; margin: 1px auto 0;">
+          <circle cx="24"  cy="10" r="6.4" fill="#FFFFFF" stroke="var(--ink-primary)" stroke-width="1.65"/>
+          <line x1="33" y1="10" x2="54" y2="10" stroke="var(--ink-primary)" stroke-width="1.45"/>
+          <polygon points="52,7.2 58,10 52,12.8" fill="var(--ink-primary)"/>
+
+          <circle cx="70"  cy="10" r="6.4" fill="#FFFFFF" stroke="var(--ink-primary)" stroke-width="1.65"/>
+          <line x1="79" y1="10" x2="100" y2="10" stroke="var(--ink-primary)" stroke-width="1.45"/>
+          <polygon points="98,7.2 104,10 98,12.8" fill="var(--ink-primary)"/>
+
+          <circle cx="116" cy="10" r="6.4" fill="#FFFFFF" stroke="var(--ink-primary)" stroke-width="1.65"/>
+          <line x1="125" y1="10" x2="146" y2="10" stroke="var(--ink-primary)" stroke-width="1.45"/>
+          <polygon points="144,7.2 150,10 144,12.8" fill="var(--ink-primary)"/>
+
+          <circle cx="162" cy="10" r="6.4" fill="#FFFFFF" stroke="var(--ink-primary)" stroke-width="1.65"/>
+          <line x1="171" y1="10" x2="192" y2="10" stroke="var(--ink-primary)" stroke-width="1.45"/>
+          <polygon points="190,7.2 196,10 190,12.8" fill="var(--ink-primary)"/>
+
+          <circle cx="208" cy="10" r="6.4" fill="#FFFFFF" stroke="var(--ink-primary)" stroke-width="1.65"/>
+        </svg>
+        <div class="c2-hairline"></div>
+        <div class="tick-row">
+          <span data-edit="1">周期 1</span>
+          <span data-edit="1">周期 2</span>
+          <span>···</span>
+          <span data-edit="1">周期 W</span>
+        </div>
+        <div class="flank-row" style="margin-top: 4px;">
+          <div class="flank-line"></div>
+          <div class="rw-strip" data-edit="1">随机游走 (渐进演化)</div>
+          <div class="flank-line"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Down Arrow 1 -->
+    <div class="mid-arrow-wrap">
+      <svg width="30" height="12" viewBox="0 0 30 12" xmlns="http://www.w3.org/2000/svg">
+        <polygon points="7,0 23,0 23,5.5 28,5.5 15,11.5 2,5.5 7,5.5" fill="var(--c4)"/>
+      </svg>
+    </div>
+
+    <!-- Sub-card 2: Aggregation Rules -->
+    <div class="sub-wrap">
+      <div class="sub-float-hdr" data-edit="1">信息聚合规则</div>
+      <div class="sub-float-body" style="height: 85px;">
+        <svg class="card-frame-svg" width="266" height="85" viewBox="0 0 266 85" xmlns="http://www.w3.org/2000/svg">
+          <rect x="0.5" y="0.5" width="265" height="84" rx="3.5" fill="rgba(255, 255, 255, 0.68)" stroke="none"/>
+          <path d="M 258.0,0.5 L 262.0,0.5 A 3.5,3.5 0 0 1 265.5,4.0 L 265.5,81.0 A 3.5,3.5 0 0 1 262.0,84.5 L 4.0,84.5 A 3.5,3.5 0 0 1 0.5,81.0 L 0.5,4.0 A 3.5,3.5 0 0 1 4.0,0.5 L 8.0,0.5" fill="none" stroke="var(--c2)" stroke-width="1"/>
+        </svg>
+        <div class="agg-top" data-edit="1">[秩次期]<em>vs</em>[占比期]</div>
+        <div class="c2-hairline"></div>
+        <svg width="204" height="27" viewBox="0 0 204 27" xmlns="http://www.w3.org/2000/svg" style="display:block; margin: 2px auto 1px;">
+          <!-- Medal 1 (Gold) -->
+          <polygon points="56,15 53,26 58,23.5 60.5,26 60,15" fill="var(--c4)"/>
+          <polygon points="63,15 62.5,26 65,23.5 70,26 67,15" fill="var(--c4)"/>
+          <circle cx="61.5" cy="10.2" r="6.8" fill="var(--c2)" stroke="var(--ink-primary)" stroke-width="1.15"/>
+          <circle cx="61.5" cy="10.2" r="4.0" fill="var(--c2-tint)" opacity="0.65"/>
+          <path d="M58.8 10.6 Q61.5 12.6 64.2 10.6" fill="none" stroke="var(--ink-primary)" stroke-width="0.9"/>
+          <!-- Arrow 1 -->
+          <line x1="72" y1="12" x2="85" y2="12" stroke="var(--ink-primary)" stroke-width="1.35"/>
+          <polygon points="83.5,9.5 88.5,12 83.5,14.5" fill="var(--ink-primary)"/>
+          <!-- Medal 2 (Silver) -->
+          <polygon points="96,15 93,26 98,23.5 100.5,26 100,15" fill="var(--c5)"/>
+          <polygon points="103,15 102.5,26 105,23.5 110,26 107,15" fill="var(--c5)"/>
+          <circle cx="101.5" cy="10.2" r="6.8" fill="var(--c5-tint)" stroke="var(--ink-primary)" stroke-width="1.15"/>
+          <circle cx="101.5" cy="10.2" r="4.0" fill="#FFFFFF" opacity="0.65"/>
+          <path d="M98.8 10.6 Q101.5 12.6 104.2 10.6" fill="none" stroke="var(--ink-primary)" stroke-width="0.9"/>
+          <!-- Arrow 2 -->
+          <line x1="112" y1="12" x2="125" y2="12" stroke="var(--ink-primary)" stroke-width="1.35"/>
+          <polygon points="123.5,9.5 128.5,12 123.5,14.5" fill="var(--ink-primary)"/>
+          <!-- Medal 3 (Copper / Bronze) -->
+          <polygon points="136,15 133,26 138,23.5 140.5,26 140,15" fill="var(--c4)"/>
+          <polygon points="143,15 142.5,26 145,23.5 150,26 147,15" fill="var(--c4)"/>
+          <circle cx="141.5" cy="10.2" r="6.8" fill="var(--c6)" stroke="var(--ink-primary)" stroke-width="1.15"/>
+          <circle cx="141.5" cy="10.2" r="4.0" fill="var(--c6-tint)" opacity="0.65"/>
+          <path d="M138.8 10.6 Q141.5 12.6 144.2 10.6" fill="none" stroke="var(--ink-primary)" stroke-width="0.9"/>
+        </svg>
+        <div class="flank-row">
+          <div class="flank-line"></div>
+          <div class="agg-eq" data-edit="1">0.5 + 0.3 = 0.8</div>
+          <div class="flank-line"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Down Arrow 2 -->
+    <div class="mid-arrow-wrap">
+      <svg width="30" height="12" viewBox="0 0 30 12" xmlns="http://www.w3.org/2000/svg">
+        <polygon points="7,0 23,0 23,5.5 28,5.5 15,11.5 2,5.5 7,5.5" fill="var(--c4)"/>
+      </svg>
+    </div>
+
+    <!-- Sub-card 3: Particle Filter -->
+    <div class="sub-flush-card" style="height: 105px;">
+      <div class="sub-flush-hdr">
+        <svg width="16" height="16" viewBox="0 0 18 18" xmlns="http://www.w3.org/2000/svg">
+          <circle cx="9" cy="9" r="8.2" fill="var(--c1-ink)"/>
+          <circle cx="6.2" cy="7.0" r="1.8" fill="#FFFFFF"/>
+          <circle cx="12.0" cy="6.6" r="1.4" fill="var(--c1-tint)"/>
+          <circle cx="9.6" cy="12.0" r="2.1" fill="#FFFFFF"/>
+        </svg>
+        <span data-edit="1">粒子滤波 (M=1000)</span>
+      </div>
+      <div class="sub-flush-body">
+        <div class="pf-steps">
+          <span data-edit="1">预测</span>
+          <svg width="16" height="9" viewBox="0 0 16 9" xmlns="http://www.w3.org/2000/svg">
+            <line x1="0" y1="4.5" x2="11" y2="4.5" stroke="var(--ink-primary)" stroke-width="1.25"/>
+            <polygon points="10,2 15.5,4.5 10,7" fill="var(--ink-primary)"/>
+          </svg>
+          <span data-edit="1">加权</span>
+          <svg width="16" height="9" viewBox="0 0 16 9" xmlns="http://www.w3.org/2000/svg">
+            <line x1="0" y1="4.5" x2="11" y2="4.5" stroke="var(--ink-primary)" stroke-width="1.25"/>
+            <polygon points="10,2 15.5,4.5 10,7" fill="var(--ink-primary)"/>
+          </svg>
+          <span data-edit="1">重采样</span>
+        </div>
+        <div class="c2-hairline" style="margin: 2px 10px 2px;"></div>
+        <svg width="248" height="48" viewBox="0 0 248 48" xmlns="http://www.w3.org/2000/svg" style="display:block; margin: 1px auto 0;">
+          <circle cx="174.2" cy="13.2" r="1.6" fill="var(--c1)" opacity="0.76"/>
+          <circle cx="120.7" cy="9.8" r="1.7" fill="var(--c1-tint)" opacity="0.77"/>
+          <circle cx="145.7" cy="34.0" r="1.8" fill="var(--c1-tint)" opacity="0.80"/>
+          <circle cx="59.5" cy="8.9" r="1.2" fill="var(--c1-tint)" opacity="0.76"/>
+          <circle cx="105.9" cy="39.2" r="1.1" fill="var(--c1)" opacity="0.57"/>
+          <circle cx="78.6" cy="37.4" r="1.5" fill="var(--c1-tint)" opacity="0.53"/>
+          <circle cx="92.6" cy="6.6" r="1.1" fill="var(--c1)" opacity="0.53"/>
+          <circle cx="165.8" cy="7.3" r="1.0" fill="var(--c1-tint)" opacity="0.63"/>
+          <circle cx="173.2" cy="35.6" r="1.4" fill="var(--c1)" opacity="0.55"/>
+          <circle cx="196.6" cy="19.6" r="1.7" fill="var(--c1-tint)" opacity="0.63"/>
+          <circle cx="28.7" cy="27.4" r="1.0" fill="var(--c1-tint)" opacity="0.57"/>
+          <circle cx="45.4" cy="17.5" r="1.6" fill="var(--c1-tint)" opacity="0.59"/>
+          <circle cx="77.0" cy="17.0" r="1.8" fill="var(--c1)" opacity="0.57"/>
+          <circle cx="64.2" cy="19.5" r="1.3" fill="var(--c1-tint)" opacity="0.59"/>
+          <circle cx="56.7" cy="37.5" r="1.6" fill="var(--c1-tint)" opacity="0.65"/>
+          <circle cx="215.1" cy="20.1" r="1.0" fill="var(--c1)" opacity="0.53"/>
+          <circle cx="76.7" cy="29.4" r="1.7" fill="var(--c1-tint)" opacity="0.79"/>
+          <circle cx="74.9" cy="11.2" r="1.1" fill="var(--c1-tint)" opacity="0.50"/>
+          <circle cx="194.3" cy="30.5" r="1.1" fill="var(--c1)" opacity="0.76"/>
+          <circle cx="159.6" cy="10.5" r="1.2" fill="var(--c1-tint)" opacity="0.58"/>
+          <circle cx="128.6" cy="34.4" r="1.3" fill="var(--c1-tint)" opacity="0.78"/>
+          <circle cx="63.4" cy="21.2" r="1.6" fill="var(--c1-tint)" opacity="0.51"/>
+          <circle cx="227.2" cy="24.3" r="1.0" fill="var(--c1-tint)" opacity="0.67"/>
+          <circle cx="62.3" cy="18.4" r="1.1" fill="var(--c1)" opacity="0.59"/>
+          <circle cx="72.1" cy="39.6" r="1.6" fill="var(--c1-tint)" opacity="0.79"/>
+          <circle cx="36.1" cy="24.0" r="1.3" fill="var(--c1-tint)" opacity="0.61"/>
+          <circle cx="38.3" cy="22.9" r="1.3" fill="var(--c1-tint)" opacity="0.69"/>
+          <circle cx="189.3" cy="15.1" r="1.5" fill="var(--c1-tint)" opacity="0.72"/>
+          <circle cx="35.3" cy="22.4" r="1.8" fill="var(--c1)" opacity="0.73"/>
+          <circle cx="196.9" cy="30.8" r="1.7" fill="var(--c1)" opacity="0.68"/>
+          <circle cx="206.5" cy="28.1" r="0.9" fill="var(--c1-tint)" opacity="0.56"/>
+          <circle cx="102.6" cy="38.3" r="1.3" fill="var(--c1-tint)" opacity="0.55"/>
+          <circle cx="92.9" cy="10.7" r="1.6" fill="var(--c1)" opacity="0.51"/>
+          <circle cx="106.3" cy="37.2" r="1.7" fill="var(--c1-tint)" opacity="0.74"/>
+          <circle cx="39.8" cy="21.1" r="1.7" fill="var(--c1)" opacity="0.53"/>
+          <circle cx="56.7" cy="19.0" r="1.2" fill="var(--c1)" opacity="0.53"/>
+          <circle cx="141.9" cy="5.0" r="1.2" fill="var(--c1)" opacity="0.79"/>
+          <circle cx="48.3" cy="35.2" r="1.6" fill="var(--c1-tint)" opacity="0.69"/>
+          <circle cx="39.3" cy="23.2" r="1.6" fill="var(--c1-tint)" opacity="0.57"/>
+          <circle cx="99.9" cy="5.2" r="1.1" fill="var(--c1-tint)" opacity="0.58"/>
+          <circle cx="211.8" cy="21.3" r="1.1" fill="var(--c1-tint)" opacity="0.56"/>
+          <circle cx="37.8" cy="32.2" r="1.0" fill="var(--c1-tint)" opacity="0.71"/>
+          <circle cx="94.1" cy="36.8" r="1.4" fill="var(--c1-tint)" opacity="0.56"/>
+          <circle cx="50.7" cy="24.1" r="1.6" fill="var(--c1-tint)" opacity="0.78"/>
+          <circle cx="53.0" cy="20.8" r="0.9" fill="var(--c1)" opacity="0.50"/>
+          <circle cx="147.9" cy="43.5" r="1.2" fill="var(--c1-tint)" opacity="0.79"/>
+          <circle cx="125.3" cy="15.8" r="1.0" fill="var(--c1)" opacity="0.51"/>
+          <circle cx="91.7" cy="41.5" r="1.2" fill="var(--c1-tint)" opacity="0.68"/>
+          <circle cx="189.3" cy="18.9" r="1.0" fill="var(--c1)" opacity="0.65"/>
+          <circle cx="199.0" cy="35.2" r="1.2" fill="var(--c1-tint)" opacity="0.64"/>
+          <circle cx="26.1" cy="30.7" r="1.7" fill="var(--c1)" opacity="0.53"/>
+          <circle cx="79.0" cy="28.6" r="1.7" fill="var(--c1-tint)" opacity="0.66"/>
+          <circle cx="58.5" cy="25.5" r="1.5" fill="var(--c1)" opacity="0.63"/>
+          <circle cx="53.0" cy="23.6" r="0.9" fill="var(--c1-tint)" opacity="0.78"/>
+          <circle cx="118.2" cy="40.4" r="1.8" fill="var(--c1-tint)" opacity="0.52"/>
+          <circle cx="77.3" cy="33.7" r="1.3" fill="var(--c1-tint)" opacity="0.61"/>
+          <circle cx="169.5" cy="15.3" r="1.1" fill="var(--c1-tint)" opacity="0.69"/>
+          <circle cx="212.1" cy="23.5" r="1.5" fill="var(--c1-tint)" opacity="0.63"/>
+          <circle cx="86.6" cy="41.1" r="1.1" fill="var(--c1)" opacity="0.59"/>
+          <circle cx="38.5" cy="35.6" r="1.7" fill="var(--c1-tint)" opacity="0.53"/>
+          <circle cx="168.3" cy="36.5" r="1.6" fill="var(--c1-tint)" opacity="0.58"/>
+          <circle cx="102.6" cy="37.4" r="0.9" fill="var(--c1-tint)" opacity="0.72"/>
+          <circle cx="44.8" cy="18.9" r="1.7" fill="var(--c1)" opacity="0.62"/>
+          <circle cx="42.5" cy="19.9" r="1.6" fill="var(--c1-tint)" opacity="0.71"/>
+          <circle cx="104.1" cy="40.7" r="1.1" fill="var(--c1)" opacity="0.75"/>
+          <circle cx="122.3" cy="8.5" r="1.1" fill="var(--c1-tint)" opacity="0.53"/>
+          <circle cx="186.6" cy="23.6" r="1.7" fill="var(--c1-tint)" opacity="0.69"/>
+          <circle cx="90.8" cy="33.7" r="1.4" fill="var(--c1-tint)" opacity="0.74"/>
+          <circle cx="81.1" cy="14.2" r="1.0" fill="var(--c1-tint)" opacity="0.79"/>
+          <circle cx="62.7" cy="13.1" r="1.5" fill="var(--c1-tint)" opacity="0.64"/>
+          <circle cx="90.6" cy="36.6" r="1.4" fill="var(--c1-tint)" opacity="0.69"/>
+          <circle cx="212.5" cy="19.8" r="1.7" fill="var(--c1-tint)" opacity="0.74"/>
+          <circle cx="185.3" cy="19.5" r="1.5" fill="var(--c1-tint)" opacity="0.73"/>
+          <circle cx="62.7" cy="30.2" r="1.4" fill="var(--c1-tint)" opacity="0.72"/>
+          <circle cx="107.1" cy="7.6" r="0.9" fill="var(--c1-tint)" opacity="0.65"/>
+          <circle cx="161.7" cy="12.9" r="1.3" fill="var(--c1)" opacity="0.72"/>
+          <circle cx="96.1" cy="33.6" r="1.4" fill="var(--c1-tint)" opacity="0.72"/>
+          <circle cx="71.2" cy="8.5" r="1.4" fill="var(--c1-tint)" opacity="0.69"/>
+          <circle cx="130.2" cy="39.3" r="1.5" fill="var(--c1-tint)" opacity="0.75"/>
+          <circle cx="114.7" cy="8.0" r="1.2" fill="var(--c1-tint)" opacity="0.57"/>
+          <circle cx="136.7" cy="12.7" r="1.7" fill="var(--c1-tint)" opacity="0.66"/>
+          <circle cx="48.4" cy="23.8" r="1.5" fill="var(--c1-tint)" opacity="0.54"/>
+          <circle cx="194.7" cy="23.8" r="0.9" fill="var(--c1)" opacity="0.60"/>
+          <circle cx="197.8" cy="19.2" r="1.6" fill="var(--c1-tint)" opacity="0.61"/>
+          <circle cx="191.3" cy="36.6" r="1.6" fill="var(--c1-tint)" opacity="0.66"/>
+          <circle cx="186.5" cy="26.6" r="1.6" fill="var(--c1)" opacity="0.56"/>
+          <circle cx="139.2" cy="13.5" r="1.6" fill="var(--c1)" opacity="0.62"/>
+          <circle cx="156.1" cy="9.5" r="1.4" fill="var(--c1)" opacity="0.74"/>
+          <circle cx="96.7" cy="36.6" r="1.3" fill="var(--c1-tint)" opacity="0.64"/>
+          <circle cx="36.9" cy="22.3" r="1.4" fill="var(--c1)" opacity="0.55"/>
+          <circle cx="87.5" cy="14.7" r="1.0" fill="var(--c1)" opacity="0.55"/>
+          <circle cx="206.3" cy="14.2" r="1.7" fill="var(--c1)" opacity="0.77"/>
+          <circle cx="87.1" cy="34.5" r="1.2" fill="var(--c1)" opacity="0.64"/>
+          <circle cx="153.2" cy="10.4" r="1.4" fill="var(--c1)" opacity="0.72"/>
+          <circle cx="193.4" cy="32.8" r="1.5" fill="var(--c1)" opacity="0.70"/>
+          <circle cx="42.6" cy="15.7" r="1.5" fill="var(--c1-tint)" opacity="0.60"/>
+          <circle cx="204.6" cy="24.7" r="1.6" fill="var(--c1-tint)" opacity="0.59"/>
+          <circle cx="94.3" cy="41.0" r="1.4" fill="var(--c1)" opacity="0.73"/>
+          <circle cx="151.8" cy="34.1" r="1.3" fill="var(--c1)" opacity="0.73"/>
+          <circle cx="62.1" cy="12.7" r="1.4" fill="var(--c1-tint)" opacity="0.65"/>
+          <circle cx="46.7" cy="36.0" r="1.0" fill="var(--c1)" opacity="0.52"/>
+          <circle cx="108.3" cy="39.2" r="1.0" fill="var(--c1-tint)" opacity="0.71"/>
+          <circle cx="25.2" cy="25.5" r="1.5" fill="var(--c1-tint)" opacity="0.56"/>
+          <circle cx="55.2" cy="23.0" r="1.5" fill="var(--c1)" opacity="0.60"/>
+          <circle cx="65.7" cy="32.0" r="1.6" fill="var(--c1)" opacity="0.77"/>
+          <circle cx="92.2" cy="6.2" r="1.7" fill="var(--c1-tint)" opacity="0.71"/>
+          <circle cx="201.5" cy="23.6" r="1.3" fill="var(--c1)" opacity="0.54"/>
+          <circle cx="189.2" cy="36.6" r="1.3" fill="var(--c1-tint)" opacity="0.73"/>
+          <circle cx="66.9" cy="11.9" r="1.1" fill="var(--c1-tint)" opacity="0.54"/>
+          <circle cx="225.1" cy="27.9" r="1.7" fill="var(--c1-tint)" opacity="0.61"/>
+          <circle cx="70.7" cy="31.1" r="1.1" fill="var(--c1-tint)" opacity="0.75"/>
+          <circle cx="106.8" cy="10.3" r="0.9" fill="var(--c1-tint)" opacity="0.73"/>
+          <circle cx="166.2" cy="39.6" r="1.2" fill="var(--c1)" opacity="0.53"/>
+          <circle cx="192.9" cy="17.5" r="1.6" fill="var(--c1-tint)" opacity="0.60"/>
+          <circle cx="143.7" cy="27.3" r="3.1" fill="var(--c1-ink)" opacity="0.79"/>
+          <circle cx="114.0" cy="25.6" r="2.8" fill="var(--c1)" opacity="0.87"/>
+          <circle cx="144.7" cy="27.6" r="3.2" fill="var(--c1)" opacity="0.88"/>
+          <circle cx="84.2" cy="16.1" r="3.4" fill="var(--c1)" opacity="0.91"/>
+          <circle cx="123.3" cy="20.4" r="1.9" fill="var(--c1)" opacity="0.77"/>
+          <circle cx="57.3" cy="24.5" r="1.8" fill="var(--c1)" opacity="0.79"/>
+          <circle cx="143.1" cy="19.1" r="1.9" fill="var(--c1)" opacity="0.89"/>
+          <circle cx="72.2" cy="25.3" r="3.2" fill="var(--c1)" opacity="0.93"/>
+          <circle cx="151.6" cy="31.1" r="2.2" fill="var(--c1)" opacity="0.76"/>
+          <circle cx="146.9" cy="23.0" r="1.9" fill="var(--c1-ink)" opacity="0.89"/>
+          <circle cx="112.9" cy="33.7" r="3.4" fill="var(--c1)" opacity="0.93"/>
+          <circle cx="106.3" cy="16.3" r="2.0" fill="var(--c1)" opacity="0.85"/>
+          <circle cx="115.0" cy="21.1" r="2.6" fill="var(--c1-ink)" opacity="0.84"/>
+          <circle cx="152.5" cy="23.3" r="3.5" fill="var(--c1)" opacity="0.89"/>
+          <circle cx="155.1" cy="22.9" r="3.2" fill="var(--c1-ink)" opacity="0.93"/>
+          <circle cx="150.6" cy="21.7" r="2.3" fill="var(--c1)" opacity="0.77"/>
+          <circle cx="121.0" cy="25.6" r="2.2" fill="var(--c1)" opacity="0.88"/>
+          <circle cx="79.2" cy="16.4" r="2.5" fill="var(--c1)" opacity="0.77"/>
+          <circle cx="80.4" cy="30.4" r="3.1" fill="var(--c1)" opacity="0.93"/>
+          <circle cx="203.0" cy="22.0" r="2.3" fill="var(--c1)" opacity="0.91"/>
+          <circle cx="120.1" cy="20.6" r="2.8" fill="var(--c1-ink)" opacity="0.85"/>
+          <circle cx="119.8" cy="21.0" r="2.2" fill="var(--c1)" opacity="0.78"/>
+          <circle cx="159.1" cy="27.2" r="2.4" fill="var(--c1-ink)" opacity="0.93"/>
+          <circle cx="127.3" cy="22.9" r="2.9" fill="var(--c1)" opacity="0.88"/>
+          <circle cx="123.2" cy="24.7" r="2.9" fill="var(--c1)" opacity="0.93"/>
+          <circle cx="152.2" cy="22.2" r="2.7" fill="var(--c1)" opacity="0.90"/>
+          <circle cx="187.5" cy="16.2" r="2.6" fill="var(--c1)" opacity="0.87"/>
+          <circle cx="84.5" cy="22.8" r="3.0" fill="var(--c1-ink)" opacity="0.89"/>
+          <circle cx="110.0" cy="31.6" r="3.4" fill="var(--c1)" opacity="0.81"/>
+          <circle cx="68.8" cy="33.9" r="3.0" fill="var(--c1-ink)" opacity="0.79"/>
+          <circle cx="44.6" cy="27.7" r="2.9" fill="var(--c1)" opacity="0.82"/>
+          <circle cx="49.8" cy="19.5" r="3.4" fill="var(--c1)" opacity="0.90"/>
+          <circle cx="110.5" cy="31.1" r="2.5" fill="var(--c1-ink)" opacity="0.94"/>
+          <circle cx="42.1" cy="24.2" r="2.8" fill="var(--c1)" opacity="0.81"/>
+          <circle cx="135.3" cy="26.6" r="2.0" fill="var(--c1)" opacity="0.92"/>
+          <circle cx="126.3" cy="28.1" r="2.2" fill="var(--c1)" opacity="0.79"/>
+          <circle cx="153.3" cy="19.5" r="2.5" fill="var(--c1)" opacity="0.90"/>
+          <circle cx="69.8" cy="18.7" r="2.8" fill="var(--c1-ink)" opacity="0.83"/>
+          <circle cx="164.8" cy="25.5" r="2.7" fill="var(--c1)" opacity="0.86"/>
+          <circle cx="148.4" cy="29.1" r="1.9" fill="var(--c1)" opacity="0.84"/>
+          <circle cx="162.6" cy="31.7" r="2.8" fill="var(--c1)" opacity="0.87"/>
+          <circle cx="185.6" cy="22.1" r="2.0" fill="var(--c1-ink)" opacity="0.78"/>
+          <circle cx="111.8" cy="31.6" r="2.9" fill="var(--c1)" opacity="0.88"/>
+          <circle cx="95.0" cy="27.5" r="2.2" fill="var(--c1-ink)" opacity="0.86"/>
+          <circle cx="176.8" cy="20.2" r="2.2" fill="var(--c1)" opacity="0.77"/>
+          <circle cx="127.2" cy="18.9" r="3.3" fill="var(--c1)" opacity="0.78"/>
+          <circle cx="140.7" cy="23.7" r="3.4" fill="var(--c1-ink)" opacity="0.86"/>
+          <circle cx="125.5" cy="35.9" r="2.5" fill="var(--c1)" opacity="0.79"/>
+          <circle cx="180.4" cy="21.0" r="3.2" fill="var(--c1)" opacity="0.78"/>
+          <circle cx="172.3" cy="33.1" r="2.5" fill="var(--c1)" opacity="0.88"/>
+          <circle cx="71.9" cy="25.7" r="2.4" fill="var(--c1)" opacity="0.88"/>
+          <circle cx="142.2" cy="20.7" r="3.3" fill="var(--c1)" opacity="0.82"/>
+          <circle cx="176.3" cy="13.0" r="3.0" fill="var(--c1)" opacity="0.82"/>
+          <circle cx="93.7" cy="27.1" r="2.3" fill="var(--c1)" opacity="0.89"/>
+          <circle cx="94.2" cy="24.6" r="2.3" fill="var(--c1)" opacity="0.83"/>
+          <circle cx="90.7" cy="26.0" r="2.7" fill="var(--c1)" opacity="0.77"/>
+          <circle cx="54.5" cy="25.9" r="1.9" fill="var(--c1)" opacity="0.89"/>
+          <circle cx="99.3" cy="25.4" r="2.0" fill="var(--c1)" opacity="0.78"/>
+          <circle cx="173.2" cy="22.5" r="2.7" fill="var(--c1-ink)" opacity="0.78"/>
+          <circle cx="185.5" cy="14.1" r="2.0" fill="var(--c1)" opacity="0.90"/>
+          <circle cx="80.2" cy="33.6" r="2.2" fill="var(--c1)" opacity="0.83"/>
+          <circle cx="114.6" cy="28.8" r="3.0" fill="var(--c1-ink)" opacity="0.83"/>
+          <circle cx="96.3" cy="29.7" r="2.8" fill="var(--c1)" opacity="0.86"/>
+          <circle cx="59.9" cy="23.1" r="2.9" fill="var(--c1-ink)" opacity="0.90"/>
+          <circle cx="154.6" cy="30.4" r="3.3" fill="var(--c1-ink)" opacity="0.89"/>
+          <circle cx="199.4" cy="16.9" r="2.8" fill="var(--c1)" opacity="0.84"/>
+          <circle cx="182.9" cy="28.5" r="1.8" fill="var(--c1)" opacity="0.88"/>
+          <circle cx="101.1" cy="28.8" r="2.9" fill="var(--c1)" opacity="0.92"/>
+          <circle cx="139.2" cy="13.7" r="2.3" fill="var(--c1-ink)" opacity="0.92"/>
+          <circle cx="179.7" cy="23.9" r="2.2" fill="var(--c1-ink)" opacity="0.78"/>
+          <circle cx="67.8" cy="25.4" r="2.0" fill="var(--c1)" opacity="0.76"/>
+          <circle cx="97.9" cy="11.0" r="1.9" fill="var(--c1)" opacity="0.89"/>
+          <circle cx="129.6" cy="20.8" r="2.8" fill="var(--c1)" opacity="0.76"/>
+          <circle cx="114.2" cy="27.7" r="3.0" fill="var(--c1-ink)" opacity="0.80"/>
+          <circle cx="178.4" cy="27.2" r="2.5" fill="var(--c1-ink)" opacity="0.93"/>
+          <circle cx="158.3" cy="15.2" r="3.3" fill="var(--c1)" opacity="0.83"/>
+          <circle cx="123.1" cy="32.2" r="1.9" fill="var(--c1)" opacity="0.82"/>
+          <circle cx="85.5" cy="24.0" r="2.0" fill="var(--c1)" opacity="0.90"/>
+          <circle cx="119.7" cy="14.2" r="2.3" fill="var(--c1-ink)" opacity="0.81"/>
+          <circle cx="113.4" cy="29.0" r="2.0" fill="var(--c1)" opacity="0.83"/>
+          <circle cx="101.4" cy="25.5" r="2.4" fill="var(--c1)" opacity="0.91"/>
+          <circle cx="196.4" cy="24.9" r="2.7" fill="var(--c1)" opacity="0.86"/>
+          <circle cx="146.8" cy="22.6" r="2.0" fill="var(--c1)" opacity="0.86"/>
+          <circle cx="139.6" cy="26.0" r="2.7" fill="var(--c1)" opacity="0.85"/>
+          <circle cx="124.1" cy="27.9" r="3.1" fill="var(--c1-ink)" opacity="0.92"/>
+          <circle cx="75.5" cy="20.5" r="2.0" fill="var(--c1-ink)" opacity="0.89"/>
+          <circle cx="138.5" cy="30.8" r="2.3" fill="var(--c1)" opacity="0.86"/>
+          <circle cx="114.8" cy="17.5" r="2.7" fill="var(--c1)" opacity="0.90"/>
+          <circle cx="114.1" cy="18.7" r="2.2" fill="var(--c1)" opacity="0.83"/>
+          <circle cx="121.9" cy="23.5" r="2.2" fill="var(--c1)" opacity="0.87"/>
+          <circle cx="117.8" cy="28.7" r="3.2" fill="var(--c1)" opacity="0.87"/>
+          <circle cx="113.9" cy="14.6" r="3.3" fill="var(--c1)" opacity="0.79"/>
+          <circle cx="146.7" cy="35.5" r="2.3" fill="var(--c1)" opacity="0.88"/>
+          <circle cx="119.2" cy="14.8" r="2.1" fill="var(--c1)" opacity="0.77"/>
+          <circle cx="126.3" cy="15.0" r="3.1" fill="var(--c1)" opacity="0.92"/>
+          <circle cx="204.8" cy="25.8" r="3.4" fill="var(--c1-ink)" opacity="0.94"/>
+          <circle cx="139.6" cy="29.1" r="3.3" fill="var(--c1)" opacity="0.77"/>
+          <circle cx="162.0" cy="27.7" r="3.0" fill="var(--c1)" opacity="0.78"/>
+          <circle cx="111.4" cy="23.9" r="2.1" fill="var(--c1)" opacity="0.92"/>
+          <circle cx="161.8" cy="27.3" r="3.3" fill="var(--c1)" opacity="0.80"/>
+          <circle cx="146.2" cy="23.0" r="2.8" fill="var(--c1)" opacity="0.93"/>
+          <circle cx="132.9" cy="16.4" r="2.4" fill="var(--c1)" opacity="0.93"/>
+          <circle cx="138.6" cy="21.7" r="3.0" fill="var(--c1-ink)" opacity="0.84"/>
+          <circle cx="122.9" cy="25.2" r="3.2" fill="var(--c1-ink)" opacity="0.78"/>
+          <circle cx="114.8" cy="25.4" r="2.6" fill="var(--c1-ink)" opacity="0.87"/>
+          <circle cx="97.4" cy="24.3" r="2.9" fill="var(--c1-ink)" opacity="0.78"/>
+          <circle cx="192.2" cy="32.1" r="2.9" fill="var(--c1)" opacity="0.78"/>
+          <circle cx="148.5" cy="37.7" r="3.2" fill="var(--c1)" opacity="0.91"/>
+          <circle cx="151.1" cy="23.6" r="3.3" fill="var(--c1)" opacity="0.82"/>
+          <circle cx="155.1" cy="17.5" r="3.1" fill="var(--c1)" opacity="0.93"/>
+          <circle cx="84.4" cy="32.9" r="2.6" fill="var(--c1)" opacity="0.77"/>
+          <circle cx="109.6" cy="24.5" r="3.1" fill="var(--c1-ink)" opacity="0.77"/>
+          <circle cx="137.4" cy="35.4" r="1.9" fill="var(--c1)" opacity="0.79"/>
+          <circle cx="156.9" cy="16.0" r="2.1" fill="var(--c1)" opacity="0.92"/>
+          <circle cx="89.2" cy="33.9" r="2.8" fill="var(--c1)" opacity="0.89"/>
+          <circle cx="81.4" cy="19.0" r="2.4" fill="var(--c1-ink)" opacity="0.90"/>
+          <circle cx="65.2" cy="28.5" r="3.3" fill="var(--c1)" opacity="0.90"/>
+          <circle cx="85.4" cy="14.9" r="2.1" fill="var(--c1-ink)" opacity="0.94"/>
+          <circle cx="119.1" cy="30.9" r="3.4" fill="var(--c1-ink)" opacity="0.89"/>
+          <circle cx="169.1" cy="21.9" r="3.3" fill="var(--c1-ink)" opacity="0.88"/>
+          <circle cx="133.8" cy="27.0" r="2.3" fill="var(--c1)" opacity="0.87"/>
+          <circle cx="93.7" cy="20.4" r="2.1" fill="var(--c1)" opacity="0.79"/>
+          <circle cx="126.4" cy="28.2" r="2.4" fill="var(--c1)" opacity="0.91"/>
+          <circle cx="157.5" cy="21.2" r="3.3" fill="var(--c1-ink)" opacity="0.77"/>
+          <circle cx="89.5" cy="25.7" r="1.9" fill="var(--c1)" opacity="0.92"/>
+          <circle cx="124.3" cy="21.9" r="3.0" fill="var(--c1-ink)" opacity="0.81"/>
+          <circle cx="88.8" cy="22.4" r="2.2" fill="var(--c1)" opacity="0.88"/>
+          <circle cx="105.0" cy="35.1" r="2.9" fill="var(--c1)" opacity="0.77"/>
+          <circle cx="150.3" cy="29.3" r="2.1" fill="var(--c1-ink)" opacity="0.76"/>
+          <circle cx="183.6" cy="22.4" r="2.2" fill="var(--c1)" opacity="0.86"/>
+          <circle cx="149.2" cy="37.1" r="2.3" fill="var(--c1)" opacity="0.92"/>
+          <circle cx="158.1" cy="22.6" r="3.1" fill="var(--c1)" opacity="0.85"/>
+          <circle cx="87.3" cy="27.8" r="3.3" fill="var(--c1)" opacity="0.91"/>
+          <circle cx="116.9" cy="27.5" r="2.4" fill="var(--c1)" opacity="0.87"/>
+          <circle cx="128.0" cy="19.5" r="2.5" fill="var(--c1)" opacity="0.81"/>
+          <circle cx="141.4" cy="31.5" r="2.9" fill="var(--c1-ink)" opacity="0.88"/>
+          <circle cx="104.2" cy="29.5" r="3.0" fill="var(--c1)" opacity="0.86"/>
+          <circle cx="125.7" cy="13.7" r="3.5" fill="var(--c1)" opacity="0.81"/>
+          <circle cx="130.9" cy="16.8" r="3.4" fill="var(--c1)" opacity="0.92"/>
+          <circle cx="105.5" cy="26.9" r="3.4" fill="var(--c1-ink)" opacity="0.86"/>
+          <circle cx="101.7" cy="23.1" r="3.1" fill="var(--c1-ink)" opacity="0.92"/>
+          <circle cx="104.1" cy="27.3" r="2.9" fill="var(--c1)" opacity="0.82"/>
+          <circle cx="92.3" cy="18.1" r="1.8" fill="var(--c1)" opacity="0.91"/>
+          <circle cx="121.6" cy="25.4" r="2.8" fill="var(--c1)" opacity="0.82"/>
+          <circle cx="139.0" cy="31.6" r="3.5" fill="var(--c1)" opacity="0.93"/>
+          <circle cx="80.9" cy="16.2" r="3.1" fill="var(--c1)" opacity="0.87"/>
+          <circle cx="161.5" cy="27.0" r="2.5" fill="var(--c1)" opacity="0.89"/>
+          <circle cx="135.2" cy="28.7" r="2.0" fill="var(--c1)" opacity="0.93"/>
+          <circle cx="154.7" cy="19.9" r="3.4" fill="var(--c1)" opacity="0.85"/>
+          <circle cx="103.3" cy="28.3" r="3.1" fill="var(--c1-ink)" opacity="0.78"/>
+          <circle cx="108.2" cy="15.8" r="3.0" fill="var(--c1)" opacity="0.86"/>
+          <circle cx="130.5" cy="24.7" r="2.9" fill="var(--c1)" opacity="0.94"/>
+          <circle cx="159.6" cy="28.8" r="2.8" fill="var(--c1)" opacity="0.76"/>
+          <circle cx="143.9" cy="26.5" r="3.2" fill="var(--c1)" opacity="0.91"/>
+          <circle cx="151.6" cy="25.2" r="1.9" fill="var(--c1)" opacity="0.89"/>
+          <circle cx="160.6" cy="27.1" r="3.0" fill="var(--c1)" opacity="0.83"/>
+          <circle cx="72.7" cy="30.2" r="3.3" fill="var(--c1-ink)" opacity="0.80"/>
+          <circle cx="124.4" cy="21.8" r="3.3" fill="var(--c1)" opacity="0.94"/>
+          <circle cx="156.0" cy="17.1" r="3.5" fill="var(--c1)" opacity="0.89"/>
+          <circle cx="185.8" cy="16.9" r="3.4" fill="var(--c1)" opacity="0.86"/>
+          <circle cx="104.8" cy="26.6" r="2.8" fill="var(--c1)" opacity="0.86"/>
+          <circle cx="111.2" cy="33.1" r="2.8" fill="var(--c1)" opacity="0.87"/>
+          <circle cx="132.1" cy="20.4" r="2.6" fill="var(--c1)" opacity="0.79"/>
+          <circle cx="54.5" cy="22.9" r="1.9" fill="var(--c1)" opacity="0.80"/>
+          <circle cx="152.6" cy="26.2" r="2.9" fill="var(--c1-ink)" opacity="0.85"/>
+          <circle cx="113.0" cy="29.4" r="3.3" fill="var(--c1)" opacity="0.89"/>
+          <circle cx="112.4" cy="30.3" r="3.3" fill="var(--c1)" opacity="0.83"/>
+          <circle cx="174.7" cy="22.8" r="2.7" fill="var(--c1-ink)" opacity="0.92"/>
+          <circle cx="91.3" cy="17.1" r="3.3" fill="var(--c1)" opacity="0.94"/>
+          <circle cx="86.8" cy="21.7" r="2.1" fill="var(--c1)" opacity="0.83"/>
+          <circle cx="110.0" cy="36.6" r="3.3" fill="var(--c1)" opacity="0.81"/>
+          <circle cx="92.6" cy="34.1" r="2.5" fill="var(--c1)" opacity="0.83"/>
+          <circle cx="152.7" cy="26.7" r="2.6" fill="var(--c1)" opacity="0.89"/>
+          <circle cx="147.6" cy="23.2" r="2.2" fill="var(--c1)" opacity="0.81"/>
+          <circle cx="129.2" cy="20.7" r="2.3" fill="var(--c1)" opacity="0.85"/>
+          <circle cx="69.2" cy="24.6" r="2.8" fill="var(--c1)" opacity="0.79"/>
+          <circle cx="171.6" cy="28.8" r="2.6" fill="var(--c1)" opacity="0.93"/>
+          <circle cx="65.7" cy="19.9" r="2.6" fill="var(--c1-ink)" opacity="0.92"/>
+          <circle cx="136.9" cy="19.2" r="3.4" fill="var(--c1)" opacity="0.77"/>
+          <circle cx="98.3" cy="25.8" r="2.8" fill="var(--c1)" opacity="0.77"/>
+          <circle cx="95.1" cy="32.0" r="2.3" fill="var(--c1)" opacity="0.76"/>
+          <circle cx="78.0" cy="29.0" r="2.5" fill="var(--c1)" opacity="0.77"/>
+          <circle cx="121.3" cy="25.7" r="2.5" fill="var(--c1)" opacity="0.77"/>
+          <circle cx="73.6" cy="18.0" r="2.2" fill="var(--c1)" opacity="0.93"/>
+          <circle cx="166.6" cy="27.9" r="3.4" fill="var(--c1)" opacity="0.77"/>
+          <circle cx="134.3" cy="25.6" r="3.0" fill="var(--c1)" opacity="0.90"/>
+          <circle cx="97.0" cy="22.8" r="2.9" fill="var(--c1)" opacity="0.76"/>
+          <circle cx="114.8" cy="24.9" r="2.1" fill="var(--c1)" opacity="0.82"/>
+          <circle cx="176.3" cy="25.3" r="2.5" fill="var(--c1)" opacity="0.92"/>
+          <circle cx="201.2" cy="25.7" r="3.3" fill="var(--c1)" opacity="0.77"/>
+          <circle cx="66.7" cy="26.9" r="2.9" fill="var(--c1)" opacity="0.90"/>
+          <circle cx="143.6" cy="22.5" r="1.8" fill="var(--c1)" opacity="0.76"/>
+          <circle cx="144.9" cy="28.6" r="3.5" fill="var(--c1)" opacity="0.84"/>
+          <circle cx="143.3" cy="35.9" r="2.3" fill="var(--c1)" opacity="0.80"/>
+          <circle cx="122.4" cy="22.9" r="3.5" fill="var(--c1)" opacity="0.88"/>
+          <circle cx="105.7" cy="23.9" r="2.2" fill="var(--c1)" opacity="0.81"/>
+          <circle cx="131.8" cy="27.4" r="2.2" fill="var(--c1-ink)" opacity="0.94"/>
+          <circle cx="147.0" cy="12.8" r="1.9" fill="var(--c1)" opacity="0.86"/>
+          <circle cx="117.0" cy="23.4" r="1.9" fill="var(--c1-ink)" opacity="0.84"/>
+          <circle cx="123.6" cy="22.3" r="2.5" fill="var(--c1)" opacity="0.88"/>
+          <circle cx="120.4" cy="29.8" r="3.2" fill="var(--c1-ink)" opacity="0.92"/>
+          <circle cx="179.4" cy="35.0" r="2.6" fill="var(--c1)" opacity="0.78"/>
+          <circle cx="78.2" cy="18.4" r="3.3" fill="var(--c1)" opacity="0.91"/>
+          <circle cx="113.2" cy="12.0" r="1.8" fill="var(--c1)" opacity="0.80"/>
+          <circle cx="103.8" cy="21.1" r="3.0" fill="var(--c1)" opacity="0.78"/>
+          <circle cx="96.7" cy="22.2" r="2.4" fill="var(--c1-ink)" opacity="0.85"/>
+          <circle cx="108.7" cy="20.7" r="1.9" fill="var(--c1-ink)" opacity="0.80"/>
+          <circle cx="90.5" cy="33.7" r="2.2" fill="var(--c1-ink)" opacity="0.84"/>
+          <circle cx="159.1" cy="25.3" r="1.9" fill="var(--c1)" opacity="0.79"/>
+          <circle cx="114.3" cy="21.2" r="2.9" fill="var(--c1)" opacity="0.90"/>
+          <circle cx="82.0" cy="21.2" r="2.6" fill="var(--c1-ink)" opacity="0.77"/>
+          <circle cx="141.3" cy="18.6" r="2.7" fill="var(--c1)" opacity="0.84"/>
+          <circle cx="123.9" cy="25.9" r="2.4" fill="var(--c1-ink)" opacity="0.91"/>
+          <circle cx="129.1" cy="16.4" r="2.0" fill="var(--c1-ink)" opacity="0.82"/>
+          <circle cx="90.2" cy="35.2" r="3.1" fill="var(--c1)" opacity="0.81"/>
+          <circle cx="89.8" cy="25.2" r="1.8" fill="var(--c1)" opacity="0.79"/>
+          <circle cx="150.1" cy="28.9" r="2.2" fill="var(--c1)" opacity="0.78"/>
+          <circle cx="149.9" cy="26.2" r="2.6" fill="var(--c1)" opacity="0.80"/>
+          <circle cx="120.5" cy="20.0" r="2.0" fill="var(--c1)" opacity="0.91"/>
+          <circle cx="120.7" cy="22.4" r="3.2" fill="var(--c1-ink)" opacity="0.82"/>
+          <circle cx="105.8" cy="30.2" r="2.4" fill="var(--c1)" opacity="0.92"/>
+          <circle cx="137.4" cy="17.0" r="2.3" fill="var(--c1)" opacity="0.80"/>
+          <circle cx="159.7" cy="33.6" r="2.6" fill="var(--c1)" opacity="0.86"/>
+          <circle cx="160.4" cy="22.2" r="2.9" fill="var(--c1)" opacity="0.84"/>
+          <circle cx="141.9" cy="25.5" r="3.2" fill="var(--c1)" opacity="0.91"/>
+          <circle cx="145.7" cy="18.3" r="2.8" fill="var(--c1)" opacity="0.90"/>
+          <circle cx="100.1" cy="25.7" r="3.3" fill="var(--c1)" opacity="0.89"/>
+          <circle cx="104.3" cy="30.0" r="1.9" fill="var(--c1)" opacity="0.87"/>
+          <circle cx="160.0" cy="31.3" r="1.9" fill="var(--c1)" opacity="0.86"/>
+          <circle cx="151.7" cy="34.4" r="2.6" fill="var(--c1)" opacity="0.87"/>
+          <circle cx="90.2" cy="20.0" r="2.3" fill="var(--c1)" opacity="0.91"/>
+          <circle cx="162.3" cy="26.2" r="1.8" fill="var(--c1)" opacity="0.94"/>
+          <circle cx="107.3" cy="31.9" r="2.9" fill="var(--c1-ink)" opacity="0.87"/>
+          <circle cx="105.2" cy="27.4" r="2.4" fill="var(--c1)" opacity="0.82"/>
+          <circle cx="81.5" cy="21.1" r="3.2" fill="var(--c1)" opacity="0.77"/>
+          <circle cx="50.6" cy="22.8" r="3.4" fill="var(--c1)" opacity="0.82"/>
+          <circle cx="126.8" cy="20.4" r="2.3" fill="var(--c1)" opacity="0.82"/>
+          <circle cx="95.6" cy="25.3" r="2.3" fill="var(--c1)" opacity="0.93"/>
+          <circle cx="61.0" cy="25.4" r="2.5" fill="var(--c1)" opacity="0.83"/>
+          <circle cx="102.6" cy="27.5" r="2.9" fill="var(--c1)" opacity="0.88"/>
+          <circle cx="139.7" cy="19.8" r="1.7" fill="var(--c1-ink)" opacity="0.86"/>
+          <circle cx="138.5" cy="23.7" r="1.9" fill="var(--c1-ink)" opacity="0.89"/>
+          <circle cx="139.5" cy="18.1" r="2.3" fill="var(--c1-ink)" opacity="0.85"/>
+          <circle cx="121.7" cy="25.1" r="1.6" fill="var(--c1)" opacity="0.86"/>
+          <circle cx="130.6" cy="31.5" r="2.5" fill="var(--c1)" opacity="0.87"/>
+          <circle cx="135.8" cy="24.8" r="1.6" fill="var(--c1-ink)" opacity="0.88"/>
+          <circle cx="169.9" cy="24.6" r="1.7" fill="var(--c1-ink)" opacity="0.84"/>
+          <circle cx="109.0" cy="19.8" r="2.0" fill="var(--c1-ink)" opacity="0.90"/>
+          <circle cx="129.1" cy="22.8" r="1.8" fill="var(--c1)" opacity="0.95"/>
+          <circle cx="137.3" cy="25.8" r="2.4" fill="var(--c1)" opacity="0.94"/>
+          <circle cx="128.5" cy="27.1" r="2.0" fill="var(--c1)" opacity="0.92"/>
+          <circle cx="139.0" cy="24.2" r="2.2" fill="var(--c1-ink)" opacity="0.95"/>
+          <circle cx="114.2" cy="22.5" r="1.8" fill="var(--c1-ink)" opacity="0.86"/>
+          <circle cx="111.9" cy="17.0" r="2.0" fill="var(--c1-ink)" opacity="0.93"/>
+          <circle cx="123.7" cy="27.9" r="2.1" fill="var(--c1)" opacity="0.85"/>
+          <circle cx="104.3" cy="26.3" r="1.8" fill="var(--c1-ink)" opacity="0.90"/>
+          <circle cx="128.3" cy="19.2" r="2.1" fill="var(--c1-ink)" opacity="0.85"/>
+          <circle cx="129.9" cy="20.3" r="1.6" fill="var(--c1-ink)" opacity="0.85"/>
+          <circle cx="145.9" cy="25.4" r="1.9" fill="var(--c1-ink)" opacity="0.96"/>
+          <circle cx="142.4" cy="23.1" r="2.0" fill="var(--c1-ink)" opacity="0.87"/>
+          <circle cx="126.7" cy="30.4" r="2.8" fill="var(--c1-ink)" opacity="0.95"/>
+          <circle cx="123.0" cy="26.0" r="2.2" fill="var(--c1-ink)" opacity="0.89"/>
+          <circle cx="132.8" cy="26.3" r="1.8" fill="var(--c1-ink)" opacity="0.87"/>
+          <circle cx="104.7" cy="23.7" r="1.8" fill="var(--c1)" opacity="0.92"/>
+          <circle cx="142.4" cy="25.5" r="1.7" fill="var(--c1)" opacity="0.93"/>
+          <circle cx="156.5" cy="15.5" r="2.4" fill="var(--c1-ink)" opacity="0.94"/>
+          <circle cx="153.9" cy="28.3" r="1.5" fill="var(--c1-ink)" opacity="0.93"/>
+          <circle cx="152.8" cy="18.1" r="2.0" fill="var(--c1-ink)" opacity="0.91"/>
+          <circle cx="124.0" cy="23.1" r="2.0" fill="var(--c1-ink)" opacity="0.96"/>
+          <circle cx="133.1" cy="22.6" r="2.2" fill="var(--c1-ink)" opacity="0.86"/>
+          <circle cx="128.1" cy="26.7" r="2.3" fill="var(--c1-ink)" opacity="0.92"/>
+          <circle cx="102.9" cy="24.3" r="2.0" fill="var(--c1-ink)" opacity="0.87"/>
+          <circle cx="115.3" cy="21.8" r="2.8" fill="var(--c1-ink)" opacity="0.84"/>
+          <circle cx="101.0" cy="22.6" r="2.7" fill="var(--c1-ink)" opacity="0.86"/>
+          <circle cx="73.8" cy="21.2" r="2.8" fill="var(--c1)" opacity="0.91"/>
+          <circle cx="132.5" cy="25.3" r="2.5" fill="var(--c1-ink)" opacity="0.88"/>
+          <circle cx="130.5" cy="19.5" r="2.1" fill="var(--c1-ink)" opacity="0.88"/>
+          <circle cx="139.4" cy="20.8" r="2.5" fill="var(--c1-ink)" opacity="0.92"/>
+          <circle cx="106.3" cy="16.7" r="2.8" fill="var(--c1-ink)" opacity="0.85"/>
+          <circle cx="142.1" cy="25.8" r="1.9" fill="var(--c1)" opacity="0.94"/>
+          <circle cx="113.0" cy="21.4" r="2.0" fill="var(--c1)" opacity="0.86"/>
+          <circle cx="128.6" cy="20.7" r="2.2" fill="var(--c1-ink)" opacity="0.89"/>
+          <circle cx="123.1" cy="26.8" r="2.3" fill="var(--c1-ink)" opacity="0.88"/>
+          <circle cx="101.0" cy="19.9" r="2.5" fill="var(--c1-ink)" opacity="0.90"/>
+          <circle cx="116.8" cy="25.9" r="2.3" fill="var(--c1-ink)" opacity="0.94"/>
+          <circle cx="113.0" cy="27.0" r="2.5" fill="var(--c1-ink)" opacity="0.87"/>
+          <circle cx="153.9" cy="26.1" r="2.3" fill="var(--c1-ink)" opacity="0.90"/>
+          <circle cx="135.7" cy="26.0" r="2.1" fill="var(--c1-ink)" opacity="0.93"/>
+          <circle cx="136.5" cy="19.2" r="1.7" fill="var(--c1-ink)" opacity="0.87"/>
+          <circle cx="122.4" cy="18.4" r="2.6" fill="var(--c1-ink)" opacity="0.95"/>
+          <circle cx="117.4" cy="26.3" r="2.6" fill="var(--c1-ink)" opacity="0.92"/>
+          <circle cx="158.2" cy="26.4" r="2.2" fill="var(--c1)" opacity="0.89"/>
+          <circle cx="104.7" cy="21.9" r="1.6" fill="var(--c1-ink)" opacity="0.91"/>
+          <circle cx="136.3" cy="23.3" r="1.5" fill="var(--c1)" opacity="0.87"/>
+          <circle cx="166.1" cy="23.2" r="2.2" fill="var(--c1)" opacity="0.85"/>
+          <circle cx="111.7" cy="26.2" r="1.8" fill="var(--c1)" opacity="0.94"/>
+          <circle cx="145.6" cy="26.3" r="2.1" fill="var(--c1-ink)" opacity="0.94"/>
+          <circle cx="103.5" cy="20.5" r="1.6" fill="var(--c1)" opacity="0.89"/>
+          <circle cx="107.3" cy="17.9" r="2.5" fill="var(--c1-ink)" opacity="0.90"/>
+          <circle cx="127.7" cy="27.0" r="2.0" fill="var(--c1-ink)" opacity="0.91"/>
+          <circle cx="106.2" cy="30.3" r="2.2" fill="var(--c1-ink)" opacity="0.91"/>
+          <circle cx="142.8" cy="19.2" r="2.5" fill="var(--c1-ink)" opacity="0.90"/>
+          <circle cx="124.4" cy="24.1" r="2.7" fill="var(--c1)" opacity="0.95"/>
+          <circle cx="151.1" cy="31.1" r="2.5" fill="var(--c1-ink)" opacity="0.93"/>
+          <circle cx="119.6" cy="19.0" r="1.6" fill="var(--c1-ink)" opacity="0.91"/>
+          <circle cx="138.1" cy="27.4" r="2.1" fill="var(--c1)" opacity="0.93"/>
+          <circle cx="102.4" cy="20.9" r="2.6" fill="var(--c1)" opacity="0.87"/>
+          <circle cx="132.4" cy="26.0" r="1.6" fill="var(--c1-ink)" opacity="0.89"/>
+          <circle cx="110.9" cy="22.4" r="2.1" fill="var(--c1-ink)" opacity="0.86"/>
+          <circle cx="123.7" cy="28.6" r="2.2" fill="var(--c1)" opacity="0.92"/>
+          <circle cx="87.4" cy="21.8" r="2.5" fill="var(--c1-ink)" opacity="0.92"/>
+          <circle cx="119.2" cy="24.2" r="2.0" fill="var(--c1-ink)" opacity="0.85"/>
+          <circle cx="112.2" cy="22.7" r="1.6" fill="var(--c1-ink)" opacity="0.93"/>
+          <circle cx="127.5" cy="30.2" r="1.7" fill="var(--c1)" opacity="0.90"/>
+          <circle cx="102.7" cy="25.1" r="2.1" fill="var(--c1-ink)" opacity="0.85"/>
+          <circle cx="146.1" cy="21.6" r="2.1" fill="var(--c1-ink)" opacity="0.90"/>
+          <circle cx="151.9" cy="17.4" r="2.7" fill="var(--c1-ink)" opacity="0.93"/>
+          <circle cx="117.0" cy="23.0" r="2.7" fill="var(--c1-ink)" opacity="0.86"/>
+          <circle cx="129.2" cy="20.8" r="2.0" fill="var(--c1-ink)" opacity="0.92"/>
+          <circle cx="102.7" cy="28.5" r="2.0" fill="var(--c1-ink)" opacity="0.91"/>
+          <circle cx="119.9" cy="23.9" r="2.5" fill="var(--c1-ink)" opacity="0.89"/>
+          <circle cx="136.2" cy="29.3" r="2.5" fill="var(--c1-ink)" opacity="0.91"/>
+          <circle cx="129.9" cy="21.7" r="2.2" fill="var(--c1-ink)" opacity="0.90"/>
+          <circle cx="86.5" cy="26.3" r="2.4" fill="var(--c1-ink)" opacity="0.94"/>
+          <circle cx="110.7" cy="19.3" r="2.5" fill="var(--c1-ink)" opacity="0.88"/>
+          <circle cx="145.4" cy="20.8" r="2.1" fill="var(--c1-ink)" opacity="0.84"/>
+          <circle cx="134.1" cy="23.2" r="1.8" fill="var(--c1)" opacity="0.89"/>
+          <circle cx="80.1" cy="22.2" r="1.7" fill="var(--c1)" opacity="0.87"/>
+          <circle cx="155.4" cy="27.6" r="2.2" fill="var(--c1-ink)" opacity="0.93"/>
+          <circle cx="118.7" cy="30.9" r="2.5" fill="var(--c1-ink)" opacity="0.91"/>
+          <circle cx="123.6" cy="19.8" r="2.8" fill="var(--c1-ink)" opacity="0.88"/>
+          <circle cx="144.3" cy="30.2" r="2.5" fill="var(--c1)" opacity="0.87"/>
+          <circle cx="117.2" cy="22.9" r="2.2" fill="var(--c1-ink)" opacity="0.94"/>
+          <circle cx="148.7" cy="31.5" r="1.6" fill="var(--c1)" opacity="0.89"/>
+          <circle cx="97.0" cy="23.6" r="1.9" fill="var(--c1-ink)" opacity="0.93"/>
+          <circle cx="104.3" cy="22.8" r="1.5" fill="#FFFFFF" opacity="0.91"/>
+          <circle cx="95.6" cy="20.5" r="1.5" fill="#FFFFFF" opacity="0.87"/>
+          <circle cx="154.2" cy="22.7" r="1.8" fill="#FFFFFF" opacity="0.81"/>
+          <circle cx="131.5" cy="24.3" r="1.7" fill="#FFFFFF" opacity="0.87"/>
+          <circle cx="153.1" cy="20.3" r="2.0" fill="var(--c1-soft)" opacity="0.97"/>
+          <circle cx="125.2" cy="14.7" r="1.7" fill="#FFFFFF" opacity="0.85"/>
+          <circle cx="77.5" cy="22.7" r="1.2" fill="#FFFFFF" opacity="0.96"/>
+          <circle cx="161.8" cy="18.5" r="1.2" fill="#FFFFFF" opacity="0.95"/>
+          <circle cx="138.6" cy="31.0" r="1.6" fill="#FFFFFF" opacity="0.87"/>
+          <circle cx="93.9" cy="19.4" r="1.8" fill="#FFFFFF" opacity="0.82"/>
+          <circle cx="137.5" cy="25.0" r="1.8" fill="var(--c1-soft)" opacity="0.87"/>
+          <circle cx="144.8" cy="20.0" r="1.9" fill="#FFFFFF" opacity="0.83"/>
+          <circle cx="102.2" cy="28.5" r="1.2" fill="var(--c1-soft)" opacity="0.90"/>
+          <circle cx="123.3" cy="32.3" r="1.4" fill="#FFFFFF" opacity="0.94"/>
+          <circle cx="115.4" cy="19.8" r="1.1" fill="var(--c1-soft)" opacity="0.91"/>
+          <circle cx="76.5" cy="15.5" r="1.8" fill="#FFFFFF" opacity="0.81"/>
+          <circle cx="125.4" cy="13.9" r="1.5" fill="#FFFFFF" opacity="0.90"/>
+          <circle cx="48.8" cy="30.4" r="1.7" fill="#FFFFFF" opacity="0.83"/>
+          <circle cx="127.8" cy="26.2" r="0.9" fill="#FFFFFF" opacity="0.93"/>
+          <circle cx="101.2" cy="28.3" r="1.0" fill="#FFFFFF" opacity="0.94"/>
+          <circle cx="148.2" cy="19.2" r="2.1" fill="var(--c1-soft)" opacity="0.85"/>
+          <circle cx="115.0" cy="20.9" r="2.0" fill="#FFFFFF" opacity="0.91"/>
+          <circle cx="109.5" cy="32.9" r="2.0" fill="#FFFFFF" opacity="0.85"/>
+          <circle cx="136.9" cy="28.4" r="1.4" fill="#FFFFFF" opacity="0.97"/>
+          <circle cx="128.5" cy="33.1" r="1.7" fill="#FFFFFF" opacity="0.94"/>
+          <circle cx="151.5" cy="28.8" r="1.7" fill="#FFFFFF" opacity="0.84"/>
+          <circle cx="145.7" cy="28.5" r="1.9" fill="#FFFFFF" opacity="0.97"/>
+          <circle cx="158.7" cy="18.7" r="1.8" fill="var(--c1-soft)" opacity="0.92"/>
+          <circle cx="131.2" cy="20.6" r="1.1" fill="#FFFFFF" opacity="0.82"/>
+          <circle cx="112.3" cy="20.7" r="1.1" fill="var(--c1-soft)" opacity="0.96"/>
+          <circle cx="87.5" cy="21.5" r="1.2" fill="#FFFFFF" opacity="0.80"/>
+          <circle cx="111.3" cy="22.9" r="1.2" fill="#FFFFFF" opacity="0.84"/>
+          <circle cx="86.5" cy="21.7" r="1.4" fill="#FFFFFF" opacity="0.89"/>
+          <circle cx="115.7" cy="27.4" r="1.9" fill="#FFFFFF" opacity="0.92"/>
+          <circle cx="129.5" cy="15.5" r="1.4" fill="var(--c1-soft)" opacity="0.95"/>
+          <circle cx="118.9" cy="24.6" r="1.6" fill="var(--c1-soft)" opacity="0.86"/>
+          <circle cx="82.4" cy="25.9" r="1.6" fill="#FFFFFF" opacity="0.96"/>
+          <circle cx="136.2" cy="22.3" r="1.4" fill="var(--c1-soft)" opacity="0.81"/>
+          <circle cx="194.5" cy="25.2" r="1.6" fill="#FFFFFF" opacity="0.81"/>
+          <circle cx="146.2" cy="20.7" r="1.5" fill="#FFFFFF" opacity="0.95"/>
+          <circle cx="130.0" cy="28.0" r="0.8" fill="#FFFFFF" opacity="0.93"/>
+          <circle cx="122.2" cy="27.7" r="1.2" fill="var(--c1-soft)" opacity="0.91"/>
+          <circle cx="123.9" cy="18.5" r="0.8" fill="var(--c1-soft)" opacity="0.85"/>
+          <circle cx="90.1" cy="24.8" r="1.0" fill="#FFFFFF" opacity="0.95"/>
+          <circle cx="137.0" cy="23.2" r="1.6" fill="var(--c1-soft)" opacity="0.95"/>
+          <circle cx="78.8" cy="14.4" r="1.7" fill="#FFFFFF" opacity="0.82"/>
+          <circle cx="55.0" cy="21.4" r="0.9" fill="#FFFFFF" opacity="0.81"/>
+          <circle cx="108.6" cy="17.6" r="0.9" fill="var(--c1-soft)" opacity="0.93"/>
+          <circle cx="141.1" cy="25.9" r="0.9" fill="#FFFFFF" opacity="0.93"/>
+          <circle cx="170.2" cy="12.6" r="0.9" fill="var(--c1-soft)" opacity="0.86"/>
+          <circle cx="123.7" cy="29.3" r="1.8" fill="#FFFFFF" opacity="0.83"/>
+          <circle cx="125.5" cy="13.0" r="1.5" fill="var(--c1-soft)" opacity="0.82"/>
+          <circle cx="155.4" cy="29.4" r="0.9" fill="#FFFFFF" opacity="0.81"/>
+          <circle cx="79.6" cy="18.6" r="2.1" fill="#FFFFFF" opacity="0.92"/>
+          <circle cx="74.8" cy="18.9" r="2.1" fill="#FFFFFF" opacity="0.89"/>
+          <circle cx="137.5" cy="30.0" r="1.1" fill="#FFFFFF" opacity="0.92"/>
+          <circle cx="177.4" cy="26.1" r="1.7" fill="var(--c1-soft)" opacity="0.89"/>
+          <circle cx="149.9" cy="34.6" r="1.6" fill="#FFFFFF" opacity="0.93"/>
+          <circle cx="112.8" cy="22.7" r="1.4" fill="#FFFFFF" opacity="0.96"/>
+          <circle cx="72.5" cy="19.9" r="1.5" fill="#FFFFFF" opacity="0.88"/>
+          <circle cx="149.3" cy="27.0" r="1.5" fill="var(--c1-soft)" opacity="0.88"/>
+          <circle cx="79.1" cy="20.4" r="1.2" fill="#FFFFFF" opacity="0.91"/>
+          <circle cx="111.5" cy="19.9" r="1.4" fill="#FFFFFF" opacity="0.95"/>
+          <circle cx="153.2" cy="18.3" r="1.2" fill="#FFFFFF" opacity="0.81"/>
+          <circle cx="144.5" cy="27.9" r="2.0" fill="var(--c1-soft)" opacity="0.97"/>
+          <circle cx="129.8" cy="23.6" r="1.3" fill="#FFFFFF" opacity="0.86"/>
+          <circle cx="122.0" cy="31.2" r="1.0" fill="#FFFFFF" opacity="0.94"/>
+          <circle cx="99.9" cy="23.6" r="0.9" fill="var(--c1-soft)" opacity="0.87"/>
+          <circle cx="138.8" cy="21.9" r="1.3" fill="#FFFFFF" opacity="0.93"/>
+          <circle cx="105.4" cy="27.0" r="2.0" fill="var(--c1-soft)" opacity="0.88"/>
+          <circle cx="108.2" cy="21.8" r="1.8" fill="#FFFFFF" opacity="0.81"/>
+          <circle cx="131.3" cy="17.5" r="0.9" fill="var(--c1-soft)" opacity="0.95"/>
+          <circle cx="78.4" cy="20.1" r="1.7" fill="#FFFFFF" opacity="0.96"/>
+          <circle cx="78.1" cy="20.8" r="1.1" fill="#FFFFFF" opacity="0.91"/>
+          <circle cx="81.3" cy="27.2" r="1.0" fill="var(--c1-soft)" opacity="0.87"/>
+          <circle cx="151.8" cy="18.5" r="1.5" fill="#FFFFFF" opacity="0.86"/>
+          <circle cx="102.6" cy="17.1" r="1.2" fill="#FFFFFF" opacity="0.94"/>
+          <circle cx="103.3" cy="34.0" r="1.3" fill="var(--c1-soft)" opacity="0.87"/>
+          <circle cx="114.0" cy="23.8" r="2.0" fill="var(--c1-soft)" opacity="0.83"/>
+          <circle cx="117.5" cy="23.2" r="1.7" fill="#FFFFFF" opacity="0.81"/>
+          <circle cx="145.5" cy="28.7" r="1.9" fill="#FFFFFF" opacity="0.87"/>
+          <circle cx="73.7" cy="24.0" r="1.3" fill="var(--c1-soft)" opacity="0.86"/>
+          <circle cx="137.7" cy="21.7" r="0.9" fill="var(--c1-soft)" opacity="0.92"/>
+          <circle cx="115.4" cy="18.3" r="1.7" fill="#FFFFFF" opacity="0.81"/>
+          <circle cx="181.3" cy="25.3" r="1.9" fill="#FFFFFF" opacity="0.92"/>
+          <circle cx="124.2" cy="19.9" r="1.0" fill="#FFFFFF" opacity="0.96"/>
+          <circle cx="74.7" cy="28.3" r="1.3" fill="#FFFFFF" opacity="0.92"/>
+          <circle cx="126.2" cy="16.8" r="1.9" fill="#FFFFFF" opacity="0.83"/>
+          <circle cx="66.0" cy="19.5" r="1.4" fill="var(--c1-soft)" opacity="0.89"/>
+          <circle cx="133.4" cy="22.9" r="1.9" fill="#FFFFFF" opacity="0.86"/>
+          <circle cx="155.6" cy="25.5" r="1.4" fill="#FFFFFF" opacity="0.94"/>
+          <circle cx="147.1" cy="23.1" r="1.9" fill="#FFFFFF" opacity="0.94"/>
+          <circle cx="102.3" cy="30.9" r="1.4" fill="var(--c1-soft)" opacity="0.86"/>
+          <circle cx="139.5" cy="28.0" r="1.4" fill="#FFFFFF" opacity="0.91"/>
+          <circle cx="171.8" cy="19.8" r="0.8" fill="var(--c1-soft)" opacity="0.95"/>
+        </svg>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== RIGHT COLUMN ==================== -->
+  <!-- Right Card 1: Posterior Estimates -->
+  <div class="card-right" style="top: 91px; height: 85px;">
+    <svg class="card-frame-svg" width="218" height="85" viewBox="0 0 218 85" xmlns="http://www.w3.org/2000/svg">
+      <rect x="0.6" y="0.6" width="216.8" height="83.8" rx="4.5" fill="rgba(255,255,255,0.40)" stroke="none"/>
+      <path d="M 207.0,0.6 L 213.0,0.6 A 4.4,4.4 0 0 1 217.4,5.0 L 217.4,80.0 A 4.4,4.4 0 0 1 213.0,84.4 L 5.0,84.4 A 4.4,4.4 0 0 1 0.6,80.0 L 0.6,5.0 A 4.4,4.4 0 0 1 5.0,0.6 L 11.0,0.6" fill="none" stroke="var(--c3)" stroke-width="1.15" stroke-linecap="round"/>
+    </svg>
+    <div class="pill-hdr pill-r">
+      <span class="pill-icon">
+        <svg width="10" height="10" viewBox="0 0 12 12" xmlns="http://www.w3.org/2000/svg">
+          <rect x="1.2" y="6.2" width="2.2" height="4.8" fill="var(--c3)"/>
+          <rect x="4.9" y="3.2" width="2.2" height="7.8" fill="var(--c3)"/>
+          <rect x="8.6" y="1.0" width="2.2" height="10.0" fill="var(--c3)"/>
+        </svg>
+      </span>
+      <span data-edit="1">潜变量估计</span>
+    </div>
+    <div class="rc-hairline"></div>
+    <div class="rc-main">
+      <div class="rc-text">
+        <div class="rc-metric" data-edit="1">准确率：<strong>93.6%</strong></div>
+        <div class="rc-metric" data-edit="1">不确定度：<strong>±0.47</strong></div>
+      </div>
+      <div class="rc-chart">
+        <svg width="66" height="46" viewBox="0 0 66 46" xmlns="http://www.w3.org/2000/svg">
+          <rect x="4"  y="37" width="8.5" height="6"  fill="var(--c3)"/>
+          <rect x="16" y="29" width="8.5" height="14" fill="var(--c3)"/>
+          <rect x="28" y="20" width="8.5" height="23" fill="var(--c3)"/>
+          <rect x="40" y="12" width="8.5" height="31" fill="var(--c3)"/>
+          <rect x="52" y="4"  width="8.5" height="39" fill="var(--c3)"/>
+          <line x1="0" y1="43" x2="65" y2="43" stroke="var(--ink-secondary)" stroke-width="1.05"/>
+        </svg>
+      </div>
+    </div>
+    <div class="rc-hairline"></div>
+  </div>
+
+  <!-- Right Card 2: Rule Comparison -->
+  <div class="card-right" style="top: 201px; height: 86px;">
+    <svg class="card-frame-svg" width="218" height="86" viewBox="0 0 218 86" xmlns="http://www.w3.org/2000/svg">
+      <rect x="0.6" y="0.6" width="216.8" height="84.8" rx="4.5" fill="rgba(255,255,255,0.40)" stroke="none"/>
+      <path d="M 207.0,0.6 L 213.0,0.6 A 4.4,4.4 0 0 1 217.4,5.0 L 217.4,81.0 A 4.4,4.4 0 0 1 213.0,85.4 L 5.0,85.4 A 4.4,4.4 0 0 1 0.6,81.0 L 0.6,5.0 A 4.4,4.4 0 0 1 5.0,0.6 L 11.0,0.6" fill="none" stroke="var(--c3)" stroke-width="1.15" stroke-linecap="round"/>
+    </svg>
+    <div class="pill-hdr pill-r">
+      <span class="pill-icon">
+        <svg width="10" height="10" viewBox="0 0 12 12" xmlns="http://www.w3.org/2000/svg">
+          <rect x="1.8" y="4.2" width="3.2" height="6.8" fill="var(--c3)"/>
+          <rect x="6.8" y="1.6" width="3.2" height="9.4" fill="var(--c3)"/>
+        </svg>
+      </span>
+      <span data-edit="1">规则对比分析</span>
+    </div>
+    <div class="rc-hairline"></div>
+    <div class="rc-main">
+      <div class="rc-text" style="gap: 4px;">
+        <div class="rc-italic-line" data-edit="1">秩次 vs 占比</div>
+        <div class="rc-hairline"></div>
+        <div class="rc-italic-line" data-edit="1"><strong>2.8×</strong> 放大效应</div>
+      </div>
+      <div class="rc-chart">
+        <svg width="66" height="46" viewBox="0 0 66 46" xmlns="http://www.w3.org/2000/svg">
+          <rect x="4"  y="6"  width="11" height="37" fill="var(--c5)" opacity="0.78"/>
+          <rect x="17" y="22" width="11" height="21" fill="var(--c6)"/>
+          <rect x="38" y="26" width="11" height="17" fill="var(--c6)"/>
+          <rect x="51" y="15" width="11" height="28" fill="var(--c5)"/>
+          <line x1="0" y1="43" x2="65" y2="43" stroke="var(--ink-secondary)" stroke-width="1.05"/>
+        </svg>
+      </div>
+    </div>
+    <div class="rc-hairline"></div>
+  </div>
+
+  <!-- Right Card 3: New Balanced System -->
+  <div class="card-right" style="top: 312px; height: 91px;">
+    <svg class="card-frame-svg" width="218" height="91" viewBox="0 0 218 91" xmlns="http://www.w3.org/2000/svg">
+      <rect x="0.6" y="0.6" width="216.8" height="89.8" rx="4.5" fill="rgba(255,255,255,0.40)" stroke="none"/>
+      <path d="M 207.0,0.6 L 213.0,0.6 A 4.4,4.4 0 0 1 217.4,5.0 L 217.4,86.0 A 4.4,4.4 0 0 1 213.0,90.4 L 5.0,90.4 A 4.4,4.4 0 0 1 0.6,86.0 L 0.6,5.0 A 4.4,4.4 0 0 1 5.0,0.6 L 11.0,0.6" fill="none" stroke="var(--c3)" stroke-width="1.15" stroke-linecap="round"/>
+    </svg>
+    <div class="pill-hdr pill-r">
+      <span class="pill-icon">
+        <svg width="10" height="10" viewBox="0 0 12 12" xmlns="http://www.w3.org/2000/svg">
+          <line x1="6" y1="1.6" x2="6" y2="10.2" stroke="var(--c3)" stroke-width="1.3" stroke-linecap="round"/>
+          <line x1="2" y1="3.4" x2="10" y2="3.4" stroke="var(--c3)" stroke-width="1.2" stroke-linecap="round"/>
+          <line x1="3.4" y1="10.2" x2="8.6" y2="10.2" stroke="var(--c3)" stroke-width="1.4" stroke-linecap="round"/>
+          <path d="M1.2 6.8 L2.6 3.5 L4 6.8 Z" fill="var(--c3)"/>
+          <path d="M8 6.8 L9.4 3.5 L10.8 6.8 Z" fill="var(--c3)"/>
+        </svg>
+      </span>
+      <span data-edit="1">改进均衡机制</span>
+    </div>
+    <div class="rc-hairline"></div>
+    <div class="rc-main">
+      <div class="rc-text" style="gap: 5px;">
+        <div class="rc-bullet"><span class="rc-dot"></span><span data-edit="1">截断 Z 分数</span></div>
+        <div class="rc-hairline"></div>
+        <div class="rc-bullet"><span class="rc-dot"></span><span data-edit="1">均衡与公平</span></div>
+      </div>
+      <div class="rc-chart" style="width: 62px; height: 50px; align-items: center;">
+        <svg width="60" height="48" viewBox="0 0 60 48" xmlns="http://www.w3.org/2000/svg">
+          <!-- Balance Scale -->
+          <circle cx="30" cy="6.2" r="3.1" fill="var(--c5-ink)"/>
+          <line x1="30" y1="8.5" x2="30" y2="41.5" stroke="var(--c5-ink)" stroke-width="3.2"/>
+          <line x1="10" y1="11.5" x2="50" y2="11.5" stroke="var(--c5-ink)" stroke-width="2.8" stroke-linecap="round"/>
+          <!-- Left pan strings & dish -->
+          <line x1="11" y1="12" x2="4" y2="27" stroke="var(--c5-ink)" stroke-width="1.4"/>
+          <line x1="11" y1="12" x2="18" y2="27" stroke="var(--c5-ink)" stroke-width="1.4"/>
+          <path d="M2 27 Q11 35 20 27 Z" fill="var(--c5-ink)"/>
+          <!-- Right pan strings & dish -->
+          <line x1="49" y1="12" x2="42" y2="27" stroke="var(--c5-ink)" stroke-width="1.4"/>
+          <line x1="49" y1="12" x2="56" y2="27" stroke="var(--c5-ink)" stroke-width="1.4"/>
+          <path d="M40 27 Q49 35 58 27 Z" fill="var(--c5-ink)"/>
+          <!-- Base -->
+          <rect x="17" y="40.5" width="26" height="4.8" rx="1" fill="var(--c5-ink)"/>
+        </svg>
+      </div>
+    </div>
+    <div class="rc-hairline"></div>
+  </div>
+</div>
+</body>
+</html>

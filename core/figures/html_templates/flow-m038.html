@@ -1,0 +1,462 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>flow-m038 双模型并行融合与闭环评价框架</title>
+<style>
+  :root {
+    --canvas-bg: #ffffff;
+    --ink-primary: #111111;
+    --ink-secondary: #222222;
+    --ink-muted: #444444;
+    --grid-line: #111111;
+
+    /* Exact native palette eyedropped from 2025_2514362_p05_fig2.png */
+    --c1: #4a86c8;
+    --c1-soft: #e2edf7;
+    --c1-tint: #d5e5f4;
+    --c1-ink: #111111;
+
+    --c2: #9ea3dc;
+    --c2-soft: #d7d8ec;
+    --c2-tint: #cacbe4;
+    --c2-ink: #111111;
+
+    --c3: #5ca864;
+    --c3-soft: #eef8ec;
+    --c3-tint: #dff0dc;
+    --c3-ink: #111111;
+
+    --c4: #00c9ff;
+    --c4-soft: #dff7ff;
+    --c4-tint: #b8eeff;
+    --c4-ink: #111111;
+
+    --c5: #e5936a;
+    --c5-soft: #fee6da;
+    --c5-tint: #fbd6c3;
+    --c5-ink: #111111;
+
+    --c6: #8e92cc;
+    --c6-soft: #d5d7ee;
+    --c6-tint: #bcbfe1;
+    --c6-ink: #111111;
+  }
+
+  * {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+  }
+
+  html, body {
+    margin: 0;
+    padding: 0;
+    background: var(--canvas-bg);
+    font-family: "Times New Roman", "Noto Serif SC", "Source Han Serif SC", "STSong", "SimSun", Georgia, serif;
+    color: var(--ink-primary);
+    -webkit-font-smoothing: antialiased;
+  }
+
+  .fig {
+    position: relative;
+    width: 800px;
+    height: 638px;
+    background: var(--canvas-bg);
+    overflow: hidden;
+    border: 1.6px solid var(--ink-primary);
+    border-radius: 0;
+  }
+
+  /* Flush bright cyan top & bottom framing bars */
+  .frame-bar {
+    position: absolute;
+    left: 0;
+    width: 100%;
+    height: 13px;
+    background: var(--c4);
+    z-index: 6;
+  }
+  .frame-bar.top {
+    top: 0;
+    border-bottom: 1.5px solid var(--ink-primary);
+  }
+  .frame-bar.bottom {
+    bottom: 0;
+    border-top: 1.5px solid var(--ink-primary);
+  }
+
+  /* SVG background layer for dashed double-zone rectangles */
+  .zone-layer {
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 800px;
+    height: 638px;
+    pointer-events: none;
+    z-index: 1;
+  }
+
+  /* SVG foreground layer for connectors, curly brace, arrows */
+  .wire-layer {
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 800px;
+    height: 638px;
+    pointer-events: none;
+    z-index: 4;
+  }
+
+  /* Top two lavender header stadium pills */
+  .model-pill {
+    position: absolute;
+    top: 24px;
+    height: 44px;
+    width: 384px;
+    border-radius: 22px;
+    background: var(--c2-tint);
+    border: 1.5px solid var(--ink-primary);
+    color: var(--c2-ink);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    padding: 2px 14px;
+    font-weight: 700;
+    line-height: 1.24;
+    z-index: 3;
+  }
+  .model-pill.m1 {
+    left: 10px;
+    font-size: 16px;
+  }
+  .model-pill.m2 {
+    left: 406px;
+    font-size: 14.5px;
+  }
+
+  /* Shared pale ice-blue internal model nodes */
+  .node {
+    position: absolute;
+    background: var(--c1-soft);
+    border: 1.45px solid var(--ink-primary);
+    color: var(--c1-ink);
+    border-radius: 13px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    padding: 4px 6px;
+    font-weight: 700;
+    line-height: 1.28;
+    z-index: 3;
+  }
+  .node.tall {
+    border-radius: 16px;
+  }
+  .node.compact {
+    border-radius: 8px;
+    line-height: 1.16;
+  }
+
+  /* Shared mint-green bridge cards with convex bowed vertical sides */
+  .bridge {
+    position: absolute;
+    background: var(--c3-soft);
+    border: 1.45px solid var(--ink-primary);
+    color: var(--c3-ink);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    font-weight: 700;
+    z-index: 5;
+  }
+  .bridge.top-bridge {
+    left: 330px;
+    top: 109px;
+    width: 140px;
+    height: 50px;
+    border-radius: 9px / 25px;
+    font-size: 14.5px;
+    line-height: 1.32;
+    padding: 4px 8px;
+  }
+  .bridge.bot-bridge {
+    left: 292px;
+    top: 407px;
+    width: 216px;
+    height: 78px;
+    border-radius: 12px / 39px;
+    font-size: 14.3px;
+    line-height: 1.44;
+    padding: 6px 12px;
+  }
+
+  /* Plain bold-serif floating labels (no boxes) */
+  .plain-label {
+    position: absolute;
+    text-align: center;
+    font-weight: 700;
+    color: var(--ink-primary);
+    line-height: 1.18;
+    z-index: 5;
+  }
+
+  /* Circular feedback loop label inside right zone */
+  .loop-label {
+    position: absolute;
+    left: 699px;
+    top: 403px;
+    width: 52px;
+    height: 38px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    font-size: 14.3px;
+    font-weight: 700;
+    line-height: 1.15;
+    color: var(--ink-primary);
+    z-index: 5;
+  }
+
+  /* Full-width pale mint-green Case Analysis stadium banner */
+  .case-banner {
+    position: absolute;
+    left: 11px;
+    top: 502px;
+    width: 778px;
+    height: 52px;
+    border-radius: 26px;
+    background: var(--c3-soft);
+    border: 1.5px solid var(--ink-primary);
+    color: var(--c3-ink);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    font-size: 23px;
+    font-weight: 700;
+    letter-spacing: 0.14em;
+    z-index: 3;
+  }
+
+  /* Bottom 3 pale peach-blush evaluation pills (bold italic serif) */
+  .eval-pill {
+    position: absolute;
+    top: 571px;
+    height: 51px;
+    width: 238px;
+    border-radius: 12px / 25px;
+    background: var(--c5-soft);
+    border: 1.45px solid var(--ink-primary);
+    color: var(--c5-ink);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    padding: 3px 10px;
+    font-weight: 700;
+    font-style: italic;
+    line-height: 1.24;
+    z-index: 3;
+  }
+  .eval-pill.p1 {
+    left: 8px;
+    font-size: 15.5px;
+  }
+  .eval-pill.p2 {
+    left: 281px;
+    font-size: 15.5px;
+  }
+  .eval-pill.p3 {
+    left: 554px;
+    font-size: 22px;
+    letter-spacing: 0.08em;
+  }
+</style>
+</head>
+<body>
+<div class="fig">
+
+  <!-- Flush bright cyan top & bottom framing bars -->
+  <div class="frame-bar top"></div>
+  <div class="frame-bar bottom"></div>
+
+  <!-- Sharp 90-degree double-dashed zone outlines + background tie-lines -->
+  <svg class="zone-layer" viewBox="0 0 800 638" xmlns="http://www.w3.org/2000/svg">
+    <rect x="8" y="91" width="388" height="399" fill="none" stroke="var(--ink-primary)" stroke-width="1.8" stroke-dasharray="17 8"/>
+    <rect x="404" y="91" width="388" height="399" fill="none" stroke="var(--ink-primary)" stroke-width="1.8" stroke-dasharray="17 8"/>
+
+    <!-- Top bridge finely-dashed straight tie-lines (no arrowheads, tucked behind borders) -->
+    <line x1="334" y1="135" x2="218" y2="148" stroke="var(--ink-primary)" stroke-width="1.05" stroke-dasharray="3 2.2"/>
+    <line x1="466" y1="135" x2="570" y2="148" stroke="var(--ink-primary)" stroke-width="1.05" stroke-dasharray="3 2.2"/>
+
+    <!-- Bottom bridge finely-dashed straight tie-lines (no arrowheads, tucked behind borders) -->
+    <line x1="296" y1="446" x2="214" y2="438" stroke="var(--ink-primary)" stroke-width="1.05" stroke-dasharray="3 2.2"/>
+    <line x1="504" y1="445" x2="674" y2="391" stroke="var(--ink-primary)" stroke-width="1.05" stroke-dasharray="3 2.2"/>
+  </svg>
+
+  <!-- Top two lavender model header pills -->
+  <div class="model-pill m1">
+    <span data-edit="1">模型一：多层次综合预测模型</span>
+  </div>
+
+  <div class="model-pill m2">
+    <span data-edit="1">模型二：熵权模型<br>（基于贝叶斯修正）</span>
+  </div>
+
+  <!-- Top shared bridge card -->
+  <div class="bridge top-bridge">
+    <span data-edit="1">数据清洗与<br>特征工程</span>
+  </div>
+
+  <!-- MODEL I NODES (Left dashed zone, center x = 168) -->
+  <div class="node" style="left: 114px; top: 122px; width: 108px; height: 54px; font-size: 15.5px;">
+    <span data-edit="1">数据<br>预处理</span>
+  </div>
+
+  <div class="node" style="left: 28px; top: 192px; width: 112px; height: 56px; font-size: 14.5px;">
+    <span data-edit="1">混合效应<br>负二项模型</span>
+  </div>
+
+  <div class="node" style="left: 196px; top: 192px; width: 118px; height: 56px; font-size: 14.5px;">
+    <span data-edit="1">零膨胀<br>负二项模型</span>
+  </div>
+
+  <div class="plain-label" style="left: 96px; top: 277px; width: 144px; font-size: 15.5px;" data-edit="1">事件因素分析</div>
+
+  <div class="node tall" style="left: 28px; top: 318px; width: 112px; height: 72px; font-size: 15.5px;">
+    <span data-edit="1">参数<br>Bootstrap</span>
+  </div>
+
+  <div class="node tall" style="left: 198px; top: 318px; width: 114px; height: 72px; font-size: 15.5px;">
+    <span data-edit="1">时序<br>交叉验证</span>
+  </div>
+
+  <div class="plain-label" style="left: 114px; top: 412px; width: 108px; font-size: 15.5px;" data-edit="1">模型调优</div>
+  <div class="plain-label" style="left: 114px; top: 446px; width: 108px; font-size: 15.5px;" data-edit="1">迭代反馈</div>
+
+  <!-- MODEL II NODES (Right dashed zone, center x = 620) -->
+  <div class="node" style="left: 566px; top: 122px; width: 108px; height: 54px; font-size: 15.5px;">
+    <span data-edit="1">数据<br>预处理</span>
+  </div>
+
+  <div class="node" style="left: 484px; top: 192px; width: 108px; height: 56px; font-size: 15.5px;">
+    <span data-edit="1">拉普拉斯<br>平滑</span>
+  </div>
+
+  <div class="node" style="left: 648px; top: 192px; width: 108px; height: 56px; font-size: 15.5px;">
+    <span data-edit="1">信息熵<br>计算</span>
+  </div>
+
+  <div class="node compact" style="left: 558px; top: 282px; width: 124px; height: 38px; font-size: 14.3px;">
+    <span data-edit="1">信息增益<br>IG</span>
+  </div>
+
+  <div class="node" style="left: 458px; top: 342px; width: 174px; height: 55px; font-size: 15.5px;">
+    <span data-edit="1">动态推荐<br>系统</span>
+  </div>
+
+  <div class="node" style="left: 666px; top: 342px; width: 118px; height: 55px; font-size: 15.5px;">
+    <span data-edit="1">输出与<br>反馈</span>
+  </div>
+
+  <div class="loop-label" data-edit="1">反馈<br>闭环</div>
+
+  <!-- Bottom shared bridge card -->
+  <div class="bridge bot-bridge">
+    <div data-edit="1">多维度综合预测</div>
+    <div data-edit="1">关键因素优先级排序</div>
+    <div data-edit="1">资源配置优化建议</div>
+  </div>
+
+  <!-- Full-width Case Analysis stadium banner -->
+  <div class="case-banner">
+    <span data-edit="1">案例分析</span>
+  </div>
+
+  <!-- Bottom 3 pale peach-blush evaluation pills -->
+  <div class="eval-pill p1">
+    <span data-edit="1">灵敏度分析与<br>稳健性分析</span>
+  </div>
+
+  <div class="eval-pill p2">
+    <span data-edit="1">优势与<br>不足</span>
+  </div>
+
+  <div class="eval-pill p3">
+    <span data-edit="1">研究启示</span>
+  </div>
+
+  <!-- Crisp black vector connectors, curved Y-forks, curly brace, circular feedback loop -->
+  <svg class="wire-layer" viewBox="0 0 800 638" xmlns="http://www.w3.org/2000/svg">
+    <defs>
+      <marker id="arr-blk" viewBox="0 0 10 10" refX="8.6" refY="5" markerWidth="7.5" markerHeight="6.5" orient="auto-start-reverse">
+        <path d="M0.5 1.2 L9.5 5 L0.5 8.8 L2.9 5 Z" fill="var(--ink-primary)"/>
+      </marker>
+      <marker id="arr-blk-sm" viewBox="0 0 10 10" refX="8.6" refY="5" markerWidth="6.5" markerHeight="5.5" orient="auto-start-reverse">
+        <path d="M0.5 1.2 L9.5 5 L0.5 8.8 L2.9 5 Z" fill="var(--ink-primary)"/>
+      </marker>
+    </defs>
+
+    <!-- MODEL I: Curved Y-fork from Data Preprocess into inner sides of NB models -->
+    <path d="M168 176 L168 197 Q168 220 142 220" fill="none" stroke="var(--ink-primary)" stroke-width="1.45" marker-end="url(#arr-blk)"/>
+    <path d="M168 197 Q168 220 194 220" fill="none" stroke="var(--ink-primary)" stroke-width="1.45" marker-end="url(#arr-blk)"/>
+
+    <!-- MODEL I: Straight outer vertical arrows down to Bootstrap & CV -->
+    <line x1="78" y1="248" x2="78" y2="316" stroke="var(--ink-primary)" stroke-width="1.45" marker-end="url(#arr-blk)"/>
+    <line x1="258" y1="248" x2="258" y2="316" stroke="var(--ink-primary)" stroke-width="1.45" marker-end="url(#arr-blk)"/>
+
+    <!-- MODEL I: Event Analysis sharp upward U-bracket -->
+    <line x1="108" y1="272" x2="228" y2="272" stroke="var(--ink-primary)" stroke-width="1.35"/>
+    <line x1="108" y1="272" x2="108" y2="250" stroke="var(--ink-primary)" stroke-width="1.35" marker-end="url(#arr-blk-sm)"/>
+    <line x1="228" y1="272" x2="228" y2="250" stroke="var(--ink-primary)" stroke-width="1.35" marker-end="url(#arr-blk-sm)"/>
+
+    <!-- MODEL I: Horizontal CV -> Bootstrap arrow -->
+    <line x1="198" y1="354" x2="142" y2="354" stroke="var(--ink-primary)" stroke-width="1.25" marker-end="url(#arr-blk-sm)"/>
+
+    <!-- MODEL I: Sharp orthogonal bottom Model Tuning / Feedback U-bracket -->
+    <line x1="258" y1="390" x2="258" y2="436" stroke="var(--ink-primary)" stroke-width="1.45" marker-end="url(#arr-blk)"/>
+    <line x1="258" y1="438" x2="78" y2="438" stroke="var(--ink-primary)" stroke-width="1.45"/>
+    <line x1="78" y1="438" x2="78" y2="392" stroke="var(--ink-primary)" stroke-width="1.45" marker-end="url(#arr-blk)"/>
+
+    <!-- MODEL II: Curved Y-fork from Data Preprocess into inner sides of Laplace & Entropy -->
+    <path d="M620 176 L620 197 Q620 220 594 220" fill="none" stroke="var(--ink-primary)" stroke-width="1.45" marker-end="url(#arr-blk)"/>
+    <path d="M620 197 Q620 220 646 220" fill="none" stroke="var(--ink-primary)" stroke-width="1.45" marker-end="url(#arr-blk)"/>
+
+    <!-- MODEL II: Filled lavender-periwinkle horizontal curly brace with crisp black outline -->
+    <path d="M532 250
+             C532 263, 550 261, 582 261
+             C607 261, 616 263, 620 274
+             C624 263, 633 261, 658 261
+             C690 261, 708 263, 708 250
+             C708 268, 690 267, 658 267
+             C634 267, 623 269, 620 282
+             C617 269, 606 267, 582 267
+             C550 267, 532 268, 532 250 Z"
+          fill="var(--c6-tint)" stroke="var(--ink-primary)" stroke-width="1.35" stroke-linejoin="round"/>
+
+    <!-- MODEL II: Stepped orthogonal arrow IG -> Dynamic Recommendation System -->
+    <path d="M620 320 L620 330 L545 330 L545 340" fill="none" stroke="var(--ink-primary)" stroke-width="1.45" marker-end="url(#arr-blk)"/>
+
+    <!-- MODEL II: Dynamic Recommendation System -> Output & Feedback -->
+    <line x1="632" y1="369" x2="664" y2="369" stroke="var(--ink-primary)" stroke-width="1.3" marker-end="url(#arr-blk-sm)"/>
+
+    <!-- MODEL II: Circular counter-clockwise Feedback Loop beneath Output & Feedback -->
+    <path d="M712.2 397.2 A26.5 26.5 0 1 0 738.8 398.2" fill="none" stroke="var(--ink-primary)" stroke-width="1.4" marker-end="url(#arr-blk-sm)"/>
+
+    <!-- Bottom 3 peach evaluation pills horizontal arrows -->
+    <line x1="246" y1="596" x2="279" y2="596" stroke="var(--ink-primary)" stroke-width="1.3" marker-end="url(#arr-blk-sm)"/>
+    <line x1="519" y1="596" x2="552" y2="596" stroke="var(--ink-primary)" stroke-width="1.3" marker-end="url(#arr-blk-sm)"/>
+  </svg>
+
+</div>
+</body>
+</html>

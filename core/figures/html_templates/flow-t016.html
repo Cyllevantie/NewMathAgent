@@ -1,0 +1,537 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>四象限闭环迭代建模与政策应用流程图</title>
+<style>
+  :root {
+    --canvas-bg: #ffffff;
+    --ink-primary: #111111;
+    --ink-secondary: #222222;
+    --ink-muted: #555555;
+    --grid-line: #d4d4d4;
+
+    /* Exact eyedropped MCM O-award native palette — live-recolorable */
+    --c1: #79a5ec;
+    --c1-soft: #ecf2fe;
+    --c1-tint: #c6dafd;
+    --c1-ink: #111111;
+
+    --c2: #4e6d3b;
+    --c2-soft: #e5efe4;
+    --c2-tint: #a0ca8b;
+    --c2-ink: #111111;
+
+    --c3: #9a00ff;
+    --c3-soft: #f8ebfd;
+    --c3-tint: #e1b6fe;
+    --c3-ink: #111111;
+
+    --c4: #e1b248;
+    --c4-soft: #fef4e8;
+    --c4-tint: #e1b248;
+    --c4-ink: #111111;
+
+    --c5: #f490a3;
+    --c5-soft: #ffebd2;
+    --c5-tint: #fbc4b8;
+    --c5-ink: #7c3608;
+
+    --c6: #8dc0fe;
+    --c6-soft: #f2f0e6;
+    --c6-tint: #d6cfc0;
+    --c6-ink: #4a4339;
+  }
+
+  * {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+  }
+
+  html, body {
+    width: 800px;
+    height: 572px;
+    margin: 0;
+    padding: 0;
+    overflow: hidden;
+    background: var(--canvas-bg);
+    font-family: "Times New Roman", "Noto Serif SC", "Source Han Serif SC", "STSong", "SimSun", Georgia, serif;
+    color: var(--ink-primary);
+    -webkit-font-smoothing: antialiased;
+  }
+
+  .fig {
+    position: relative;
+    width: 800px;
+    height: 572px;
+    overflow: hidden;
+    background: var(--canvas-bg);
+  }
+
+  /* Outer tight black dotted/short-dashed frame */
+  .outer-frame-svg {
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 800px;
+    height: 572px;
+    pointer-events: none;
+    z-index: 10;
+  }
+
+  /* Quadrant zone titles — classic regular-weight academic serif */
+  .zone-title {
+    position: absolute;
+    height: 19px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 14.2px;
+    font-weight: 400;
+    letter-spacing: 0.4px;
+    color: var(--ink-primary);
+    line-height: 1.1;
+    z-index: 4;
+  }
+  .zt-q1 { left: 31px; top: 3px; width: 367px; }
+  .zt-q2 { left: 448px; top: 3px; width: 317px; }
+  .zt-q3 { left: 31px; top: 548px; width: 438px; }
+  .zt-q4 { left: 489px; top: 548px; width: 276px; }
+
+  /* 4 quadrant containers — sharp 90° corners, subtle outer halo, dark olive-green SVG dashed frame */
+  .quad {
+    position: absolute;
+    border-radius: 0;
+    box-shadow: 0 0 7px rgba(0, 0, 0, 0.10);
+  }
+  .q1 {
+    left: 31px; top: 23px; width: 367px; height: 315px;
+    background: var(--c4-soft);
+  }
+  .q2 {
+    left: 448px; top: 25px; width: 317px; height: 312px;
+    background: var(--c3-soft);
+  }
+  .q3 {
+    left: 31px; top: 361px; width: 438px; height: 183px;
+    background: var(--c1-soft);
+  }
+  .q4 {
+    left: 489px; top: 360px; width: 276px; height: 181px;
+    background: var(--c2-soft);
+  }
+
+  /* Inline SVG dashed border + internal arrow layer inside each quadrant */
+  .quad-svg {
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 100%;
+    height: 100%;
+    pointer-events: none;
+    overflow: visible;
+    z-index: 3;
+  }
+
+  /* Shared node styling — borderless sharp 90° flat blocks with soft Office drop shadow */
+  .node {
+    position: absolute;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    border: none;
+    border-radius: 0;
+    line-height: 1.24;
+    padding: 2px 5px;
+    font-size: 14px;
+    font-weight: 400;
+    color: var(--ink-primary);
+    box-shadow: -2px 2px 6px rgba(0, 0, 0, 0.18);
+    z-index: 2;
+  }
+
+  /* Q1: Data Processing */
+  .q1-amber {
+    background: var(--c4);
+    color: var(--ink-primary);
+  }
+  .q1-green {
+    background: color-mix(in srgb, var(--c2-tint) 84%, #ffffff 16%);
+    color: var(--ink-primary);
+  }
+
+  /* Q2: Model Design */
+  .q2-soft {
+    background: var(--c3-tint);
+    color: var(--ink-primary);
+  }
+  .q2-hero {
+    background: var(--c3);
+    color: #ffffff;
+  }
+  .q2-icon-wrap {
+    position: absolute;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    z-index: 4;
+  }
+
+  /* Q3: Programming & Inspection */
+  .q3-spo {
+    background: var(--c1);
+    color: var(--ink-primary);
+    font-size: 14.5px;
+  }
+  .q3-soft {
+    background: var(--c1-tint);
+    color: var(--ink-primary);
+  }
+
+  /* Q4: Model Application */
+  .q4-green {
+    background: var(--c2-tint);
+    color: var(--ink-primary);
+  }
+
+  /* Overlay SVG for the 3 signature curved ribbon arrows */
+  .cycle-arrows {
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 800px;
+    height: 572px;
+    pointer-events: none;
+    z-index: 6;
+  }
+</style>
+</head>
+<body>
+<div class="fig">
+  <!-- Outer tight black dotted/short-dashed perimeter frame -->
+  <svg class="outer-frame-svg" viewBox="0 0 800 572" xmlns="http://www.w3.org/2000/svg">
+    <rect x="1.5" y="1.5" width="797" height="569" fill="none" stroke="var(--ink-primary)" stroke-width="1.8" stroke-dasharray="2.6 2.6"/>
+  </svg>
+
+  <!-- Quadrant Titles -->
+  <div class="zone-title zt-q1" data-edit="1">数据处理</div>
+  <div class="zone-title zt-q2" data-edit="1">模型设计</div>
+  <div class="zone-title zt-q3" data-edit="1">规划求解与检验</div>
+  <div class="zone-title zt-q4" data-edit="1">模型推广应用</div>
+
+  <!-- ==================== Q1: Top-Left Data Processing ==================== -->
+  <div class="quad q1">
+    <svg class="quad-svg" viewBox="0 0 367 315" xmlns="http://www.w3.org/2000/svg">
+      <defs>
+        <marker id="arr-q1" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="6.2" markerHeight="6.2" orient="auto">
+          <path d="M0.5,1 L7.5,4 L0.5,7 L2.2,4 Z" fill="var(--ink-primary)"/>
+        </marker>
+      </defs>
+      <!-- Dark olive-green dashed border -->
+      <rect x="0.9" y="0.9" width="365.2" height="313.2" fill="none" stroke="var(--c2)" stroke-width="1.8" stroke-dasharray="7 4.5"/>
+      <!-- Row 1 -> Col 1 (straight through to Research) -->
+      <line x1="55" y1="58" x2="55" y2="175" stroke="var(--ink-primary)" stroke-width="1.0" marker-end="url(#arr-q1)"/>
+      <!-- Row 1 -> Col 2 (CVM + Fuzzy) -->
+      <line x1="181.5" y1="58" x2="181.5" y2="92" stroke="var(--ink-primary)" stroke-width="1.0" marker-end="url(#arr-q1)"/>
+      <!-- Row 1 -> Col 3 (ARIMA) -->
+      <line x1="311.5" y1="58" x2="311.5" y2="92" stroke="var(--ink-primary)" stroke-width="1.0" marker-end="url(#arr-q1)"/>
+      <!-- Row 2 -> Row 3 -->
+      <line x1="181.5" y1="141" x2="181.5" y2="175" stroke="var(--ink-primary)" stroke-width="1.0" marker-end="url(#arr-q1)"/>
+      <line x1="311.5" y1="141" x2="311.5" y2="175" stroke="var(--ink-primary)" stroke-width="1.0" marker-end="url(#arr-q1)"/>
+      <!-- Row 3 Center (Parameter Estimation) -> Row 4 (Calculation) — single center arrow as in original -->
+      <line x1="181.5" y1="217" x2="181.5" y2="252" stroke="var(--ink-primary)" stroke-width="0.9" marker-end="url(#arr-q1)"/>
+    </svg>
+
+    <div class="node q1-amber" style="left:21px; top:18px; width:330px; height:40px; font-size:15px;" data-edit="1">数据采集</div>
+
+    <div class="node q1-green" style="left:111px; top:93px; width:141px; height:48px; font-size:14.2px;" data-edit="1">
+      <span>CVM +</span>
+      <span>模糊统计法</span>
+    </div>
+    <div class="node q1-green" style="left:272px; top:93px; width:79px; height:48px; font-size:15px;" data-edit="1">ARIMA</div>
+
+    <div class="node q1-amber" style="left:21px; top:176px; width:68px; height:41px; padding:2px 2px; font-size:14.2px;" data-edit="1">文献调研</div>
+    <div class="node q1-amber" style="left:111px; top:176px; width:141px; height:41px; font-size:14.5px;" data-edit="1">参数估计</div>
+    <div class="node q1-amber" style="left:272px; top:176px; width:79px; height:41px; font-size:14.5px;" data-edit="1">趋势预测</div>
+
+    <div class="node q1-amber" style="left:21px; top:253px; width:330px; height:45px; font-size:15px;" data-edit="1">模型计算</div>
+  </div>
+
+  <!-- ==================== Q2: Top-Right Model Design ==================== -->
+  <div class="quad q2">
+    <svg class="quad-svg" viewBox="0 0 317 312" xmlns="http://www.w3.org/2000/svg">
+      <defs>
+        <marker id="arr-q2" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="6.2" markerHeight="6.2" orient="auto">
+          <path d="M0.5,1 L7.5,4 L0.5,7 L2.2,4 Z" fill="var(--ink-primary)"/>
+        </marker>
+      </defs>
+      <!-- Dark olive-green dashed border -->
+      <rect x="0.9" y="0.9" width="315.2" height="310.2" fill="none" stroke="var(--c2)" stroke-width="1.8" stroke-dasharray="7 4.5"/>
+      <!-- Bar 1 -> 3 pillars -->
+      <line x1="61.5" y1="46" x2="61.5" y2="68" stroke="var(--ink-primary)" stroke-width="1.0" marker-end="url(#arr-q2)"/>
+      <line x1="153" y1="46" x2="153" y2="68" stroke="var(--ink-primary)" stroke-width="1.0" marker-end="url(#arr-q2)"/>
+      <line x1="250" y1="46" x2="250" y2="68" stroke="var(--ink-primary)" stroke-width="1.0" marker-end="url(#arr-q2)"/>
+      <!-- 3 icons -> Bar 2 -->
+      <line x1="61.5" y1="141" x2="61.5" y2="164" stroke="var(--ink-primary)" stroke-width="1.0" marker-end="url(#arr-q2)"/>
+      <line x1="153" y1="141" x2="153" y2="164" stroke="var(--ink-primary)" stroke-width="1.0" marker-end="url(#arr-q2)"/>
+      <line x1="250" y1="141" x2="250" y2="164" stroke="var(--ink-primary)" stroke-width="1.0" marker-end="url(#arr-q2)"/>
+      <!-- Bar 2 -> Bar 3 -->
+      <line x1="158.5" y1="194" x2="158.5" y2="214" stroke="var(--ink-primary)" stroke-width="1.0" marker-end="url(#arr-q2)"/>
+      <!-- Bar 3 -> Bar 4 -->
+      <line x1="158.5" y1="244" x2="158.5" y2="263" stroke="var(--ink-primary)" stroke-width="1.0" marker-end="url(#arr-q2)"/>
+    </svg>
+
+    <div class="node q2-soft" style="left:21px; top:16px; width:275px; height:30px; font-size:14.5px;" data-edit="1">影响因素分析</div>
+
+    <!-- 3 Dimension Boxes -->
+    <div class="node q2-soft" style="left:21px; top:69px; width:81px; height:30px; font-size:14.2px;" data-edit="1">经济</div>
+    <div class="node q2-soft" style="left:112px; top:69px; width:82px; height:30px; font-size:14.2px;" data-edit="1">环境</div>
+    <div class="node q2-soft" style="left:204px; top:69px; width:92px; height:30px; font-size:14.2px;" data-edit="1">社会福利</div>
+
+    <!-- Icon 1: Economy (Burlap Linen Money Sack with black $ and tied string loop) -->
+    <div class="q2-icon-wrap" style="left:21px; top:97px; width:81px; height:45px;">
+      <svg width="40" height="45" viewBox="0 0 44 50" xmlns="http://www.w3.org/2000/svg">
+        <!-- Ruffled burlap top -->
+        <path d="M17.5 12.2 L11.5 6.8 C13.2 5.4 15.2 6.0 16.5 4.2 C18.2 2.4 20.6 3.5 22.2 2.6 C24.4 2.8 25.8 4.4 27.6 3.2 C29.2 4.2 30.8 5.2 31.2 6.8 L25.8 12.2 Z"
+              fill="#ece8dc" stroke="#7d7466" stroke-width="0.9" stroke-linejoin="round"/>
+        <!-- Top folds shading -->
+        <path d="M17.5 5.2 L19.4 11.4 M22.2 3.8 L22.0 11.4 M26.5 4.8 L24.2 11.4" stroke="#a69c8c" stroke-width="0.9" stroke-linecap="round"/>
+        <!-- Main linen sack pouch -->
+        <path d="M17.2 13.0 C12.0 18.8 7.6 28.4 8.2 38.6 C8.5 43.4 10.6 45.2 15.5 46.2 C20.8 47.2 28.2 46.8 33.4 45.4 C36.2 44.5 36.8 41.2 35.8 36.2 C34.4 28.0 31.8 18.6 26.2 13.0 Z"
+              fill="#f1efe5" stroke="#7d7466" stroke-width="1.0" stroke-linejoin="round"/>
+        <!-- Right-side burlap shading & realistic creases -->
+        <path d="M25.5 13.4 C30.6 19.2 33.4 28.6 34.4 36.6 C35.2 41.0 34.6 43.8 32.2 44.8 C28.2 46.0 22.0 46.4 16.0 45.4 C20.8 44.6 25.4 42.4 26.8 37.8 C28.6 31.8 27.6 22.0 24.5 15.4 Z"
+              fill="#cec6b6" opacity="0.88"/>
+        <path d="M28.0 19.5 C31.4 25.2 33.2 32.4 33.6 38.4 C33.9 41.6 32.2 43.6 29.0 44.4 C30.6 41.8 30.8 37.4 29.8 31.2 Z"
+              fill="#b0a796" opacity="0.72"/>
+        <path d="M10.4 39.2 C12.0 42.4 16.2 44.0 21.8 44.2" fill="none" stroke="#c8c0b0" stroke-width="1.4" stroke-linecap="round"/>
+        <path d="M13.0 24.5 C11.4 29.2 10.6 34.0 11.0 38.2" fill="none" stroke="#ffffff" stroke-width="1.3" stroke-linecap="round" opacity="0.85"/>
+        <!-- Dark knotted neck cord & dangling loop -->
+        <rect x="16.2" y="10.8" width="11.0" height="3.2" rx="1.4" fill="#2d241c"/>
+        <path d="M17.2 13.8 C18.8 18.6 23.6 20.6 30.2 19.4" fill="none" stroke="#2d241c" stroke-width="1.25" stroke-linecap="round"/>
+        <!-- Bold black $ symbol -->
+        <path d="M21.8 21.8 V41.2" stroke="#181818" stroke-width="2.1" stroke-linecap="round"/>
+        <path d="M26.6 26.8 C26.2 24.4 24.2 23.2 21.6 23.2 C18.8 23.2 16.9 24.8 16.9 27.0 C16.9 29.4 18.8 30.4 21.8 31.1 C25.0 31.9 27.1 33.0 27.1 35.6 C27.1 38.2 24.8 39.8 21.7 39.8 C18.8 39.8 16.9 38.4 16.4 36.0"
+              fill="none" stroke="#181818" stroke-width="2.5" stroke-linecap="round"/>
+      </svg>
+    </div>
+
+    <!-- Icon 2: Environment (Natural Leafy Green Tree with Brown Trunk & Spreading Roots) -->
+    <div class="q2-icon-wrap" style="left:112px; top:97px; width:82px; height:46px;">
+      <svg width="46" height="46" viewBox="0 0 46 50" xmlns="http://www.w3.org/2000/svg">
+        <!-- Back dark-green foliage clusters -->
+        <g fill="#6ea61a">
+          <circle cx="13.8" cy="18.2" r="5.0"/>
+          <circle cx="32.2" cy="18.2" r="5.0"/>
+          <circle cx="18.5" cy="9.8" r="4.8"/>
+          <circle cx="27.5" cy="9.8" r="4.8"/>
+          <circle cx="23" cy="6.2" r="4.4"/>
+          <circle cx="12.2" cy="24.2" r="4.2"/>
+          <circle cx="33.4" cy="24.4" r="4.2"/>
+          <circle cx="23" cy="15.5" r="5.8"/>
+        </g>
+        <!-- Brown trunk, forked upper limbs & spreading ecological roots -->
+        <path d="M21.4 38.2 C21.9 31.5 21.8 25.0 21.5 21.0 L16.0 15.8 L17.3 14.8 L21.7 18.6 L21.2 12.0 L22.5 11.8 L23.2 17.5 L27.8 12.8 L29.0 13.8 L24.2 19.2 L29.4 18.2 L29.7 19.6 L24.3 21.2 C24.0 25.5 24.4 32.0 25.2 38.2
+                 C26.4 41.2 29.4 43.0 33.2 43.8 C30.6 44.2 28.4 43.8 26.8 42.8 C28.2 44.4 29.8 45.8 31.4 46.8 C28.8 46.0 26.8 44.8 25.2 43.2 C25.8 45.0 26.2 46.6 26.4 48.0 C24.8 46.4 24.0 44.6 23.2 42.6
+                 C22.4 44.8 21.6 46.6 20.0 48.0 C20.4 46.2 20.8 44.6 21.2 43.0 C19.4 44.8 17.4 46.0 14.8 46.8 C16.4 45.4 18.0 44.2 19.2 42.8 C17.6 43.6 15.4 44.0 13.0 43.6 C17.0 42.6 20.2 41.0 21.4 38.2 Z"
+              fill="#a86d37"/>
+        <!-- Subtle darker trunk core shading -->
+        <path d="M22.2 38.8 C22.5 32.5 22.5 25.5 22.4 20.2 L23.5 20.2 C23.4 25.5 23.7 32.5 24.2 38.8 Z" fill="#885223" opacity="0.65"/>
+        <!-- Bright lime-green foreground leaf bunches (letting branches peek through) -->
+        <g fill="#8ec626">
+          <circle cx="22.8" cy="5.5" r="2.8"/>
+          <circle cx="18.8" cy="8.0" r="2.9"/>
+          <circle cx="26.8" cy="8.2" r="2.9"/>
+          <circle cx="14.4" cy="12.2" r="3.0"/>
+          <circle cx="30.6" cy="12.4" r="2.9"/>
+          <circle cx="11.6" cy="17.2" r="2.8"/>
+          <circle cx="17.2" cy="14.6" r="2.6"/>
+          <circle cx="25.2" cy="13.2" r="2.6"/>
+          <circle cx="33.4" cy="17.4" r="2.8"/>
+          <circle cx="10.8" cy="22.6" r="2.7"/>
+          <circle cx="15.8" cy="21.4" r="2.6"/>
+          <circle cx="29.0" cy="21.6" r="2.6"/>
+          <circle cx="34.4" cy="22.6" r="2.6"/>
+          <circle cx="14.8" cy="27.0" r="2.5"/>
+          <circle cx="18.8" cy="26.0" r="2.2"/>
+          <circle cx="27.4" cy="26.6" r="2.4"/>
+          <circle cx="31.8" cy="27.4" r="2.3"/>
+        </g>
+        <!-- Crisp sun-lit yellow-green leaf highlights -->
+        <g fill="#b0de42">
+          <circle cx="22.4" cy="4.6" r="1.5"/>
+          <circle cx="18.2" cy="7.2" r="1.5"/>
+          <circle cx="26.5" cy="7.4" r="1.5"/>
+          <circle cx="13.8" cy="11.4" r="1.5"/>
+          <circle cx="30.2" cy="11.6" r="1.4"/>
+          <circle cx="11.2" cy="16.6" r="1.4"/>
+          <circle cx="32.8" cy="16.8" r="1.4"/>
+          <circle cx="14.6" cy="26.2" r="1.3"/>
+          <circle cx="31.2" cy="26.6" r="1.3"/>
+        </g>
+      </svg>
+    </div>
+
+    <!-- Icon 3: Social Welfare (Cute Flat-Vector Smiling Girl Portrait with Peach Hair Bow) -->
+    <div class="q2-icon-wrap" style="left:204px; top:98px; width:92px; height:45px;">
+      <svg width="46" height="45" viewBox="0 0 52 50" xmlns="http://www.w3.org/2000/svg">
+        <!-- Back chestnut wavy hair silhouette -->
+        <path d="M12.2 22.0 C12.0 10.2 17.8 3.6 26.0 3.6 C34.2 3.6 40.0 10.2 39.8 22.0
+                 C40.0 27.6 41.2 31.4 43.2 34.4 C44.6 36.6 43.6 39.8 40.8 40.6 C38.8 41.2 36.8 40.4 35.8 39.0
+                 L35.4 42.2 L16.6 42.2 L16.2 39.0 C14.8 40.8 12.2 41.4 10.4 39.8 C8.8 38.4 9.0 35.8 10.2 34.2
+                 C11.4 32.2 12.2 27.8 12.2 22.0 Z"
+              fill="#7c3608"/>
+        <!-- Side wavy outer hair curls -->
+        <path d="M11.6 27.8 C8.6 30.8 7.0 34.6 8.4 37.6 C9.6 39.8 12.4 39.8 14.2 38.4 Z" fill="#7c3608"/>
+        <path d="M40.4 27.8 C43.4 30.8 45.0 34.6 43.6 37.6 C42.4 39.8 39.6 39.8 37.8 38.4 Z" fill="#7c3608"/>
+        <!-- Pink shirt shoulders -->
+        <path d="M15.4 46.8 C16.4 40.6 19.6 37.4 26.0 37.4 C32.4 37.4 35.6 40.6 36.6 46.8 Z" fill="var(--c5)"/>
+        <!-- Collar trim -->
+        <path d="M21.0 38.2 C22.5 40.4 29.5 40.4 31.0 38.2" fill="none" stroke="#fbd2da" stroke-width="1.6" stroke-linecap="round"/>
+        <!-- Neck -->
+        <rect x="23.2" y="34.2" width="5.6" height="4.8" rx="2" fill="#f9d8bc"/>
+        <!-- Ears -->
+        <circle cx="14.2" cy="24.2" r="2.6" fill="#ffebd2"/>
+        <circle cx="37.8" cy="24.2" r="2.6" fill="#ffebd2"/>
+        <!-- Round warm-cream face -->
+        <ellipse cx="26.0" cy="23.4" rx="11.6" ry="12.2" fill="#ffebd2"/>
+        <!-- Side-swept bangs -->
+        <path d="M14.4 21.6 C14.6 12.6 19.4 6.2 26.0 6.2 C32.8 6.2 37.6 12.4 37.6 21.6
+                 C33.8 21.0 27.0 18.2 20.6 12.6 C19.4 16.4 17.2 19.6 14.4 21.6 Z"
+              fill="#843a0a"/>
+        <!-- Cute peach-pink hair bow on upper right -->
+        <g transform="translate(35.8, 13.8) rotate(32)">
+          <ellipse cx="-2.8" cy="0" rx="2.7" ry="1.9" fill="#ffb8a6" stroke="#f09684" stroke-width="0.6"/>
+          <ellipse cx="2.8" cy="0" rx="2.7" ry="1.9" fill="#ffb8a6" stroke="#f09684" stroke-width="0.6"/>
+          <circle cx="0" cy="0" r="1.2" fill="#f69e8c"/>
+        </g>
+        <!-- Happy curved smiling eyes (^ ^) -->
+        <path d="M18.8 24.0 C19.8 22.4 22.0 22.4 23.0 24.0" fill="none" stroke="#5a2e14" stroke-width="1.45" stroke-linecap="round"/>
+        <path d="M29.0 24.0 C30.0 22.4 32.2 22.4 33.2 24.0" fill="none" stroke="#5a2e14" stroke-width="1.45" stroke-linecap="round"/>
+        <!-- Rosy cheeks -->
+        <circle cx="19.6" cy="27.2" r="2.0" fill="var(--c5-tint)" opacity="0.88"/>
+        <circle cx="32.4" cy="27.2" r="2.0" fill="var(--c5-tint)" opacity="0.88"/>
+        <!-- Gentle pink smile -->
+        <path d="M23.5 28.6 C24.6 30.2 27.4 30.2 28.5 28.6" fill="none" stroke="#e49488" stroke-width="1.35" stroke-linecap="round"/>
+      </svg>
+    </div>
+
+    <div class="node q2-soft" style="left:21px; top:165px; width:275px; height:29px; font-size:14.5px;" data-edit="1">结合地区实际现状</div>
+    <div class="node q2-hero" style="left:21px; top:215px; width:275px; height:29px; font-size:14.5px;" data-edit="1">分别筛选核心因子</div>
+    <div class="node q2-soft" style="left:21px; top:264px; width:275px; height:29px; font-size:14.5px;" data-edit="1">总社会效用函数构建</div>
+  </div>
+
+  <!-- ==================== Q3: Bottom-Left Programming & Inspection ==================== -->
+  <div class="quad q3">
+    <svg class="quad-svg" viewBox="0 0 438 183" xmlns="http://www.w3.org/2000/svg">
+      <defs>
+        <marker id="arr-q3" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="6.2" markerHeight="6.2" orient="auto">
+          <path d="M0.5,1 L7.5,4 L0.5,7 L2.2,4 Z" fill="var(--ink-primary)"/>
+        </marker>
+      </defs>
+      <!-- Dark olive-green dashed border -->
+      <rect x="0.9" y="0.9" width="436.2" height="181.2" fill="none" stroke="var(--c2)" stroke-width="1.8" stroke-dasharray="7 4.5"/>
+      <!-- SPO -> Results -->
+      <line x1="86" y1="65" x2="114" y2="65" stroke="var(--ink-primary)" stroke-width="1.0" marker-end="url(#arr-q3)"/>
+      <!-- Results -> Sensitivity -->
+      <line x1="189" y1="65" x2="226" y2="65" stroke="var(--ink-primary)" stroke-width="1.0" marker-end="url(#arr-q3)"/>
+      <!-- Results -> Final Suggestion -->
+      <line x1="152" y1="88" x2="152" y2="127" stroke="var(--ink-primary)" stroke-width="1.0" marker-end="url(#arr-q3)"/>
+      <!-- Sensitivity -> Final Suggestion -->
+      <line x1="269" y1="88" x2="269" y2="127" stroke="var(--ink-primary)" stroke-width="1.0" marker-end="url(#arr-q3)"/>
+    </svg>
+
+    <div class="node q3-spo" style="left:21px; top:42px; width:65px; height:46px; font-size:15px;" data-edit="1">SPO</div>
+    <div class="node q3-soft" style="left:115px; top:41px; width:74px; height:47px; font-size:14.5px;" data-edit="1">求解结果</div>
+    <div class="node q3-soft" style="left:227px; top:41px; width:84px; height:47px; font-size:14.5px;" data-edit="1">
+      <span>灵敏度</span>
+      <span>分析</span>
+    </div>
+
+    <div class="node q3-soft" style="left:336px; top:15px; width:83px; height:37px; font-size:14.2px;" data-edit="1">估计参数</div>
+    <div class="node q3-soft" style="left:336px; top:67px; width:83px; height:37px; font-size:14.2px;" data-edit="1">政策变量</div>
+
+    <div class="node q3-soft" style="left:20px; top:128px; width:406px; height:37px; font-size:15px;" data-edit="1">最终政策建议</div>
+  </div>
+
+  <!-- ==================== Q4: Bottom-Right Model Application ==================== -->
+  <div class="quad q4">
+    <svg class="quad-svg" viewBox="0 0 276 181" xmlns="http://www.w3.org/2000/svg">
+      <defs>
+        <marker id="arr-q4" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="6.2" markerHeight="6.2" orient="auto">
+          <path d="M0.5,1 L7.5,4 L0.5,7 L2.2,4 Z" fill="var(--ink-primary)"/>
+        </marker>
+      </defs>
+      <!-- Dark olive-green dashed border -->
+      <rect x="0.9" y="0.9" width="274.2" height="179.2" fill="none" stroke="var(--c2)" stroke-width="1.8" stroke-dasharray="7 4.5"/>
+      <!-- Top-Left (Transfer & Application) -> Bottom-Left (Comparison & Analysis) -->
+      <line x1="76.5" y1="79" x2="76.5" y2="102" stroke="var(--ink-primary)" stroke-width="1.0" marker-end="url(#arr-q4)"/>
+      <!-- Bottom-Left (Comparison & Analysis) -> Bottom-Right (Discussion of Place & Factor) -->
+      <line x1="122" y1="124" x2="144" y2="124" stroke="var(--ink-primary)" stroke-width="1.0" marker-end="url(#arr-q4)"/>
+      <!-- Bottom-Right (Discussion of Place & Factor) -> Top-Right (Memorandum) -->
+      <line x1="190.5" y1="103" x2="190.5" y2="80" stroke="var(--ink-primary)" stroke-width="1.0" marker-end="url(#arr-q4)"/>
+    </svg>
+
+    <div class="node q4-green" style="left:31px; top:37px; width:91px; height:42px; font-size:14.5px;" data-edit="1">迁移应用</div>
+    <div class="node q4-green" style="left:145px; top:37px; width:91px; height:42px; font-size:14.5px;" data-edit="1">政策备忘录</div>
+    <div class="node q4-green" style="left:31px; top:103px; width:91px; height:42px; font-size:14.5px;" data-edit="1">对比分析</div>
+    <div class="node q4-green" style="left:145px; top:103px; width:91px; height:42px; font-size:14.2px;" data-edit="1">
+      <span>地区与</span>
+      <span>因素讨论</span>
+    </div>
+  </div>
+
+  <!-- ==================== 3 Signature Curved Tapered Ribbon Arrows ==================== -->
+  <svg class="cycle-arrows" viewBox="0 0 800 572" xmlns="http://www.w3.org/2000/svg">
+    <defs>
+      <linearGradient id="blue-ribbon-grad" x1="0%" y1="0%" x2="100%" y2="100%">
+        <stop offset="0%" stop-color="var(--c6)" stop-opacity="0.82"/>
+        <stop offset="55%" stop-color="var(--c6)" stop-opacity="1"/>
+        <stop offset="100%" stop-color="color-mix(in srgb, var(--c6) 72%, var(--c1) 28%)" stop-opacity="1"/>
+      </linearGradient>
+    </defs>
+
+    <!-- Arrow 1: Golden-Amber Q1 (bottom of Calculation) -> Q3 (above SPO) -->
+    <path d="M 59 317
+             C 88 323, 108 340, 116 367
+             L 122 365
+             L 113 384
+             L 97 370
+             L 104 368
+             C 96 344, 79 329, 57 319 Z"
+          fill="var(--c4)"/>
+
+    <!-- Arrow 2: Soft Sky-Blue Q3 (right of Final Suggestion) -> Q4 (left edge between Transfer & Comparison) -->
+    <path d="M 451 503
+             C 482 501, 505 486, 515 460
+             L 523 463
+             L 512 433
+             L 491 456
+             L 500 459
+             C 491 479, 474 494, 451 500 Z"
+          fill="url(#blue-ribbon-grad)"/>
+    <!-- Subtle inner highlight bevel on sky-blue curved arrow (faithful to original 3D sheen) -->
+    <path d="M 454 500
+             C 476 494, 493 480, 502 459
+             L 495 456
+             L 511 437"
+          fill="none" stroke="#c8e3ff" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" opacity="0.65"/>
+
+    <!-- Arrow 3: Soft Lavender-Purple Q2 (bottom-left) -> Q1 (upper-middle right edge) -->
+    <path d="M 458 321
+             C 436 297, 420 264, 414 218
+             L 422 213
+             L 402 158
+             L 391 227
+             L 399 223
+             C 406 273, 426 308, 455 326
+             C 458 327, 461 324, 458 321 Z"
+          fill="var(--c3-tint)"/>
+  </svg>
+</div>
+</body>
+</html>

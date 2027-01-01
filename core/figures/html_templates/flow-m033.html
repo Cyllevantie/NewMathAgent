@@ -1,0 +1,458 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>四象限递进式分布特征、政策效应与动因关联框架</title>
+<style>
+  :root {
+    --canvas-bg: #FFFFFF;
+    --ink-primary: #000000;
+    --ink-secondary: #222222;
+    --ink-muted: #555555;
+    --grid-line: #B3CFC4;
+
+    /* c1: Sky / Navy Blue (Q2 Policy DID & Q1 Top Dark Navy) */
+    --c1: #8AA3B7;
+    --c1-soft: #EDF4FA;
+    --c1-tint: #BDD7EE;
+    --c1-ink: #1F4E78;
+
+    /* c2: Warm Cream / Burnt Orange (Q1 Frame & Pattern Highlight) */
+    --c2: #C35A11;
+    --c2-soft: #FFF9E5;
+    --c2-tint: #F6DFB8;
+    --c2-ink: #8C3D08;
+
+    /* c3: Sage / Olive Green (Q3 SEM Network & Q1 Model Sub-cluster) */
+    --c3: #A8D18D;
+    --c3-soft: #EFF6EB;
+    --c3-tint: #C5E0B3;
+    --c3-ink: #538234;
+
+    /* c4: Blush Pink / Salmon Coral (Q4 Synthesis & Feature Bars) */
+    --c4: #FDA7AB;
+    --c4-soft: #FDECEC;
+    --c4-tint: #FECFD1;
+    --c4-ink: #EA736B;
+
+    /* c5: Warm Slate Gray & Mint-Gray Block Arrows */
+    --c5: #7D7C77;
+    --c5-soft: #F2F2F0;
+    --c5-tint: #B3CFC4;
+    --c5-ink: #3E3E3B;
+
+    /* c6: Periwinkle Light Blue (Q2 Survival Analysis Sub-branch) */
+    --c6: #8FAADC;
+    --c6-soft: #EEF2FA;
+    --c6-tint: #C1D3F1;
+    --c6-ink: #2F5597;
+  }
+
+  * {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+  }
+
+  html, body {
+    margin: 0;
+    padding: 0;
+    background: var(--canvas-bg);
+    font-family: "Times New Roman", "Noto Serif SC", "Source Han Serif SC", "STSong", "SimSun", Georgia, serif;
+    color: var(--ink-primary);
+    -webkit-font-smoothing: antialiased;
+  }
+
+  .fig {
+    position: relative;
+    width: 840px;
+    height: 484px;
+    background: var(--canvas-bg);
+    overflow: hidden;
+  }
+
+  .canvas-svg {
+    position: absolute;
+    inset: 0;
+    width: 840px;
+    height: 484px;
+    pointer-events: none;
+    z-index: 4;
+  }
+
+  /* Outer bold italic serif titles — pure black, no badges */
+  .q-title {
+    position: absolute;
+    font-size: 16.5px;
+    font-weight: 700;
+    font-style: italic;
+    color: var(--ink-primary);
+    line-height: 1.18;
+    letter-spacing: 0.1px;
+    z-index: 5;
+    white-space: nowrap;
+  }
+  .q-title-1 { left: 20px; top: 14px; }
+  .q-title-3 { left: 448px; top: 14px; }
+  .q-title-2 { left: 16px; top: 452px; }
+  .q-title-4 { left: 448px; top: 452px; }
+
+  /* Sharp 90-degree quadrant containers (dashed black outline rendered crisply in canvas-svg) */
+  .quad {
+    position: absolute;
+    border-radius: 0;
+    z-index: 2;
+  }
+  .q1 { left: 16px;  top: 42px;  width: 376px; height: 174px; background: var(--c2-soft); }
+  .q3 { left: 448px; top: 42px;  width: 376px; height: 174px; background: var(--c3-soft); }
+  .q2 { left: 16px;  top: 252px; width: 376px; height: 190px; background: var(--c1-soft); }
+  .q4 { left: 448px; top: 252px; width: 376px; height: 190px; background: var(--c4-soft); }
+
+  .quad svg.q-wires {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    pointer-events: none;
+    z-index: 2;
+  }
+
+  /* Sharp flat academic boxes — 0px radius, no borders, no drop shadows */
+  .node {
+    position: absolute;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    border-radius: 0;
+    font-size: 13.5px;
+    font-weight: 700;
+    font-style: italic;
+    line-height: 1.22;
+    padding: 1px 4px;
+    z-index: 3;
+  }
+
+  /* Q1 styles */
+  .q1-navy {
+    background: var(--c1-ink);
+    color: var(--canvas-bg);
+    font-size: 13.5px;
+  }
+  .q1-mini {
+    background: var(--c3);
+    color: var(--ink-primary);
+    font-size: 13.2px;
+    padding: 0 2px;
+    white-space: nowrap;
+  }
+  .q1-gray {
+    background: var(--c5);
+    color: var(--canvas-bg);
+    font-size: 13.5px;
+  }
+  .q1-orange {
+    background: var(--c2);
+    color: var(--canvas-bg);
+    font-size: 14px;
+  }
+
+  /* Q3 styles */
+  .q3-callout {
+    position: absolute;
+    left: 10px;
+    top: 42px;
+    width: 72px;
+    height: 92px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    color: var(--c3-ink);
+    font-size: 13.5px;
+    font-weight: 700;
+    font-style: italic;
+    line-height: 1.32;
+    z-index: 3;
+  }
+  .q3-mid-green {
+    background: var(--c3);
+    color: var(--canvas-bg);
+    font-size: 13.5px;
+  }
+  .q3-sem {
+    background: var(--c3);
+    color: var(--canvas-bg);
+    font-size: 14.5px;
+  }
+  .q3-pale-green {
+    background: var(--c3-tint);
+    color: var(--ink-primary);
+    font-size: 13.5px;
+  }
+  .q3-dark-green {
+    background: var(--c3-ink);
+    color: var(--canvas-bg);
+    font-size: 13.5px;
+  }
+
+  /* Q2 styles */
+  .q2-sky {
+    background: var(--c1-tint);
+    color: var(--ink-primary);
+    font-size: 13.5px;
+  }
+  .q2-peri {
+    background: var(--c6-tint);
+    color: var(--ink-primary);
+    font-size: 13.5px;
+  }
+  .q2-question {
+    position: absolute;
+    left: 300px;
+    top: 32px;
+    width: 70px;
+    height: 132px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    color: var(--ink-primary);
+    font-size: 14px;
+    font-weight: 700;
+    font-style: italic;
+    line-height: 1.42;
+    z-index: 3;
+  }
+
+  /* Q4 styles */
+  .q4-bar {
+    position: absolute;
+    left: 10px;
+    width: 232px;
+    height: 28px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    background: var(--c4-tint);
+    color: var(--ink-primary);
+    border-radius: 0;
+    font-size: 13.5px;
+    font-weight: 700;
+    font-style: italic;
+    z-index: 3;
+  }
+  .q4-synthesis {
+    position: absolute;
+    left: 294px;
+    top: 16px;
+    width: 76px;
+    height: 158px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    color: var(--c4-ink);
+    font-size: 13.5px;
+    font-weight: 700;
+    font-style: italic;
+    line-height: 1.42;
+    z-index: 3;
+  }
+</style>
+</head>
+<body>
+<div class="fig">
+
+  <!-- Crisp black dashed quadrant frames + borderless flat mint-gray block arrows -->
+  <svg class="canvas-svg" viewBox="0 0 840 484" xmlns="http://www.w3.org/2000/svg">
+    <!-- 4 Sharp Black Dashed Outer Borders -->
+    <rect x="16"  y="42"  width="376" height="174" fill="none" stroke="var(--ink-primary)" stroke-width="2.5" stroke-dasharray="11 6.5"/>
+    <rect x="448" y="42"  width="376" height="174" fill="none" stroke="var(--ink-primary)" stroke-width="2.5" stroke-dasharray="11 6.5"/>
+    <rect x="16"  y="252" width="376" height="190" fill="none" stroke="var(--ink-primary)" stroke-width="2.5" stroke-dasharray="11 6.5"/>
+    <rect x="448" y="252" width="376" height="190" fill="none" stroke="var(--ink-primary)" stroke-width="2.5" stroke-dasharray="11 6.5"/>
+
+    <!-- Q1 -> Q3 horizontal flat block arrow (borderless, no shadow) -->
+    <polygon points="395,129 428,129 428,120 444,136 428,152 428,143 395,143" fill="var(--c5-tint)"/>
+
+    <!-- Q2 -> Q4 horizontal flat block arrow -->
+    <polygon points="395,337 428,337 428,328 444,344 428,360 428,351 395,351" fill="var(--c5-tint)"/>
+
+    <!-- Q1 -> Q2 vertical down flat block arrow -->
+    <polygon points="197,219 213,219 213,237 222,237 205,251 188,237 197,237" fill="var(--c5-tint)"/>
+
+    <!-- Q3 -> Q4 vertical down flat block arrow -->
+    <polygon points="628,219 644,219 644,237 653,237 636,251 619,237 628,237" fill="var(--c5-tint)"/>
+  </svg>
+
+  <!-- Outer Quadrant Titles (Bold Italic Serif, Pure Black, No Badges) -->
+  <div class="q-title q-title-1" data-edit="1">问题一：目标现象的全局分布与模式识别</div>
+  <div class="q-title q-title-3" data-edit="1">问题三：社会人口因素与分布格局的关联</div>
+  <div class="q-title q-title-2" data-edit="1">问题二：多期政策干预与持续效应评估</div>
+  <div class="q-title q-title-4" data-edit="1">若干延伸特征与差异化策略启示</div>
+
+  <!-- ================= Q1: TOP-LEFT ================= -->
+  <div class="quad q1">
+    <svg class="q-wires" viewBox="0 0 376 174" xmlns="http://www.w3.org/2000/svg">
+      <!-- Thin black dashed right bracket wrapping top two navy rectangles -->
+      <path d="M 151 24 L 160 24 L 160 56 L 151 56"
+            fill="none" stroke="var(--ink-primary)" stroke-width="1.2" stroke-dasharray="4 3"/>
+      <!-- Thin black arrow from bracket to gray card -->
+      <line x1="160" y1="40" x2="195" y2="40" stroke="var(--ink-primary)" stroke-width="1.2"/>
+      <polygon points="200,40 193.5,37 193.5,43" fill="var(--ink-primary)"/>
+
+      <!-- Inner sharp green dashed subbox (transparent fill) -->
+      <rect x="11" y="79" width="179" height="85" fill="none" stroke="var(--c3-ink)" stroke-opacity="0.72" stroke-width="1.15" stroke-dasharray="5 3"/>
+
+      <!-- Thin black arrow from inner subbox right edge to orange card -->
+      <line x1="190" y1="124" x2="210" y2="124" stroke="var(--ink-primary)" stroke-width="1.2"/>
+      <polygon points="215,124 208.5,121 208.5,127" fill="var(--ink-primary)"/>
+
+      <!-- Thin black arrow from gray card down to orange card -->
+      <line x1="282" y1="59" x2="282" y2="91" stroke="var(--ink-primary)" stroke-width="1.2"/>
+      <polygon points="282,96 279,89.5 285,89.5" fill="var(--ink-primary)"/>
+    </svg>
+
+    <!-- Top-Left Navy Rectangles -->
+    <div class="node q1-navy" style="left: 14px; top: 12px; width: 130px; height: 24px;" data-edit="1">描述性统计分析</div>
+    <div class="node q1-navy" style="left: 14px; top: 44px; width: 130px; height: 24px;" data-edit="1">多维可视化呈现</div>
+
+    <!-- Bottom-Left 5 Sage-Green Rectangles inside Dashed Subbox -->
+    <div class="node q1-mini" style="left: 16px; top: 84px; width: 75px; height: 22px;" data-edit="1">共线性检验</div>
+    <div class="node q1-mini" style="left: 96px; top: 84px; width: 89px; height: 22px;" data-edit="1">多层回归模型</div>
+    <div class="node q1-mini" style="left: 16px; top: 111px; width: 169px; height: 22px;" data-edit="1">无序多分类 Logistic 回归</div>
+    <div class="node q1-mini" style="left: 16px; top: 137px; width: 94px; height: 22px;" data-edit="1">核心词属性</div>
+    <div class="node q1-mini" style="left: 115px; top: 137px; width: 70px; height: 22px;" data-edit="1">VBGMM</div>
+
+    <!-- Right Outcome Rectangles (wide gray banner over taller burnt-orange card) -->
+    <div class="node q1-gray" style="left: 201px; top: 21px; width: 162px; height: 38px;" data-edit="1">
+      目标现象全局<br>时空分布特征
+    </div>
+    <div class="node q1-orange" style="left: 216px; top: 96px; width: 132px; height: 57px;" data-edit="1">
+      核心分布模式<br>与异质性规律
+    </div>
+  </div>
+
+  <!-- ================= Q3: TOP-RIGHT ================= -->
+  <div class="quad q3">
+    <svg class="q-wires" viewBox="0 0 376 174" xmlns="http://www.w3.org/2000/svg">
+      <!-- Green dashed '[' grouping bracket (no arrow, matching original 1:1) -->
+      <path d="M 208 14 L 200 14 L 200 54 L 208 54"
+            fill="none" stroke="var(--c3-ink)" stroke-opacity="0.72" stroke-width="1.15" stroke-dasharray="4 3"/>
+
+      <!-- Top -> SEM thin black arrow down -->
+      <line x1="150" y1="49" x2="150" y2="70" stroke="var(--ink-primary)" stroke-width="1.2"/>
+      <polygon points="150,75 147,68.5 153,68.5" fill="var(--ink-primary)"/>
+
+      <!-- Bottom -> SEM thin black arrow up -->
+      <line x1="150" y1="131" x2="150" y2="108" stroke="var(--ink-primary)" stroke-width="1.2"/>
+      <polygon points="150,103 147,109.5 153,109.5" fill="var(--ink-primary)"/>
+
+      <!-- Mid-Right -> SEM thin black arrow left -->
+      <line x1="234" y1="89" x2="195" y2="89" stroke="var(--ink-primary)" stroke-width="1.2"/>
+      <polygon points="190,89 196.5,86 196.5,92" fill="var(--ink-primary)"/>
+
+      <!-- Bottom-Right -> SEM thin black diagonal arrow up-left -->
+      <line x1="236" y1="140" x2="195.1" y2="108.0" stroke="var(--ink-primary)" stroke-width="1.2"/>
+      <polygon points="190,104 197.0,105.6 193.3,110.4" fill="var(--ink-primary)"/>
+
+      <!-- SEM -> Left callout olive-green dashed arrow left -->
+      <line x1="112" y1="89" x2="89" y2="89" stroke="var(--c3-ink)" stroke-width="1.3" stroke-dasharray="4 3"/>
+      <polygon points="84,89 90.5,86 90.5,92" fill="var(--c3-ink)"/>
+    </svg>
+
+    <!-- Left Olive-Green Italic Callout -->
+    <div class="q3-callout" data-edit="1">
+      关键因素<br>是否支撑<br>分布格局<br>演化...
+    </div>
+
+    <!-- Center Vertical Spine -->
+    <div class="node q3-mid-green" style="left: 110px; top: 14px; width: 80px; height: 34px; line-height: 1.16;" data-edit="1">
+      社会人口<br>统计特征
+    </div>
+    <div class="node q3-sem" style="left: 112px; top: 75px; width: 76px; height: 28px;" data-edit="1">
+      SEM
+    </div>
+    <div class="node q3-pale-green" style="left: 110px; top: 132px; width: 84px; height: 28px;" data-edit="1">
+      分类识别
+    </div>
+
+    <!-- Right Factor Cluster -->
+    <div class="node q3-pale-green" style="left: 214px; top: 8px; width: 70px; height: 24px;" data-edit="1">网络普及</div>
+    <div class="node q3-pale-green" style="left: 290px; top: 8px; width: 70px; height: 24px;" data-edit="1">财富水平</div>
+    <div class="node q3-pale-green" style="left: 214px; top: 38px; width: 146px; height: 24px;" data-edit="1">教育发展水平</div>
+
+    <div class="node q3-pale-green" style="left: 236px; top: 68px; width: 124px; height: 42px;" data-edit="1">
+      目标现象核心<br>分布模式特征
+    </div>
+
+    <div class="node q3-dark-green" style="left: 236px; top: 126px; width: 124px; height: 34px;" data-edit="1">
+      拟合优度检验
+    </div>
+  </div>
+
+  <!-- ================= Q2: BOTTOM-LEFT ================= -->
+  <div class="quad q2">
+    <svg class="q-wires" viewBox="0 0 376 190" xmlns="http://www.w3.org/2000/svg">
+      <!-- Top two test boxes converging via thin black V-lines (no arrowheads, exact original) -->
+      <line x1="120" y1="32" x2="158" y2="53" stroke="var(--ink-primary)" stroke-width="1.2"/>
+      <line x1="120" y1="82" x2="158" y2="53" stroke="var(--ink-primary)" stroke-width="1.2"/>
+
+      <!-- Thin black dashed right bracket wrapping bottom two periwinkle boxes + right arrow -->
+      <path d="M 120 126 L 129 126 L 129 161 L 120 161"
+            fill="none" stroke="var(--ink-primary)" stroke-width="1.2" stroke-dasharray="4 3"/>
+      <line x1="129" y1="143" x2="162" y2="143" stroke="var(--ink-primary)" stroke-width="1.2"/>
+      <polygon points="167,143 160.5,140 160.5,146" fill="var(--ink-primary)"/>
+
+      <!-- Converging slate-blue straight rays meeting the left-curving '(' arc (exact original geometry) -->
+      <line x1="266" y1="54" x2="286" y2="102" stroke="var(--c1)" stroke-width="1.25"/>
+      <line x1="260" y1="143" x2="286" y2="102" stroke="var(--c1)" stroke-width="1.25"/>
+      <path d="M 302 44 Q 270 102 302 160"
+            fill="none" stroke="var(--c1)" stroke-width="2" stroke-linecap="round"/>
+    </svg>
+
+    <!-- Upper Branch: Sky Blue -->
+    <div class="node q2-sky" style="left: 16px; top: 18px; width: 104px; height: 28px;" data-edit="1">平行趋势检验</div>
+    <div class="node q2-sky" style="left: 16px; top: 68px; width: 104px; height: 28px;" data-edit="1">安慰剂检验</div>
+    <div class="node q2-sky" style="left: 158px; top: 24px; width: 108px; height: 56px; font-size: 13.5px;" data-edit="1">
+      多期双重差分<br>模型 (DID)
+    </div>
+
+    <!-- Lower Branch: Periwinkle Blue -->
+    <div class="node q2-peri" style="left: 16px; top: 112px; width: 100px; height: 28px;" data-edit="1">滞后效应检验</div>
+    <div class="node q2-peri" style="left: 16px; top: 147px; width: 100px; height: 28px;" data-edit="1">Cox TVPH</div>
+    <div class="node q2-peri" style="left: 168px; top: 120px; width: 92px; height: 46px; font-size: 13.5px;" data-edit="1">
+      生存分析<br>风险模型
+    </div>
+
+    <!-- Right Guiding Question (pure black bold italic serif) -->
+    <div class="q2-question" data-edit="1">
+      如何制定<br>有效可行<br>的干预<br>政策？
+    </div>
+  </div>
+
+  <!-- ================= Q4: BOTTOM-RIGHT ================= -->
+  <div class="quad q4">
+    <svg class="q-wires" viewBox="0 0 376 190" xmlns="http://www.w3.org/2000/svg">
+      <!-- Right-curving ')' parenthesis arc + thin horizontal stem (no arrowhead, exact original) -->
+      <path d="M 255 44 Q 285 95 255 146"
+            fill="none" stroke="var(--c4)" stroke-width="2" stroke-linecap="round"/>
+      <line x1="270" y1="95" x2="292" y2="95" stroke="var(--c4)" stroke-width="1.25"/>
+    </svg>
+
+    <!-- Left 3 Flat Pastel-Pink Bars -->
+    <div class="q4-bar" style="top: 31px;" data-edit="1">目标现象的核心演化特征</div>
+    <div class="q4-bar" style="top: 81px;" data-edit="1">何种机制能有效抑制风险？</div>
+    <div class="q4-bar" style="top: 131px;" data-edit="1">区域差异化治理政策路径</div>
+
+    <!-- Right Salmon-Coral Italic Synthesis Callout -->
+    <div class="q4-synthesis" data-edit="1">
+      挖掘治理<br>政策有效性<br>的深层规律<br>与可迁移<br>模式
+    </div>
+  </div>
+
+</div>
+</body>
+</html>

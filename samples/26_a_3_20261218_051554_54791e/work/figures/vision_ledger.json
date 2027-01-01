@@ -1,0 +1,361 @@
+{
+  "schema_version": 1,
+  "entries": {
+    "a3f34443b5b3e3f4bd5040eaac9711b9a23d852375073374ebefa8bc0775d1f3": {
+      "fig_id": "fig_tech_roadmap",
+      "sha256": "a3f34443b5b3e3f4bd5040eaac9711b9a23d852375073374ebefa8bc0775d1f3",
+      "exit_code": 0,
+      "issues": [],
+      "reviewer": "vision",
+      "vision_checked": true,
+      "updated_at": "2026-12-18T08:20:14.161809+00:00"
+    },
+    "9c6f1aec208510e1a5b62b54831ccdf3cff62dc7f169b2976942e00abdfc4f30": {
+      "fig_id": "fig_q3_replan_flow",
+      "sha256": "9c6f1aec208510e1a5b62b54831ccdf3cff62dc7f169b2976942e00abdfc4f30",
+      "exit_code": 0,
+      "issues": [
+        {
+          "code": "vision_polish_note",
+          "severity": "info",
+          "location": "",
+          "description": "The dashed feedback banner (反馈闭环) spans the full width but has no explicit return arrow to the execution layer; consider a curved feedback arrow if a closed loop is intended (non-blocking).",
+          "fix_hint": "",
+          "source": "vision_reviewer"
+        },
+        {
+          "code": "vision_polish_note",
+          "severity": "info",
+          "location": "",
+          "description": "Large empty whitespace below the footnote; canvas could be cropped tighter for balance.",
+          "fix_hint": "",
+          "source": "vision_reviewer"
+        },
+        {
+          "code": "vision_polish_note",
+          "severity": "info",
+          "location": "",
+          "description": "Left and right column box heights differ slightly from the central box; minor vertical alignment polish possible.",
+          "fix_hint": "",
+          "source": "vision_reviewer"
+        }
+      ],
+      "reviewer": "vision",
+      "vision_checked": true,
+      "updated_at": "2026-12-18T08:20:56.890390+00:00"
+    },
+    "3f90057def217ddc9ef32df649ee5170c71633127f23507a3d493ee9c8b21442": {
+      "fig_id": "fig_spatial",
+      "sha256": "3f90057def217ddc9ef32df649ee5170c71633127f23507a3d493ee9c8b21442",
+      "exit_code": 0,
+      "issues": [
+        {
+          "code": "vision_polish_note",
+          "severity": "info",
+          "location": "",
+          "description": "The annotation box ('区内 15 户，含订单 12 户') sits close to a data point near the top edge (~x=-3, y=40); consider moving it slightly or making it semi-transparent to guarantee no point is obscured.",
+          "fix_hint": "",
+          "source": "vision_reviewer"
+        },
+        {
+          "code": "vision_polish_note",
+          "severity": "info",
+          "location": "",
+          "description": "Inside-zone (green) and outside-zone (blue) customers use the same circular marker; in grayscale they differ mainly by tone and size. Adding a distinct marker shape (e.g., filled vs. open circle) would improve print robustness.",
+          "fix_hint": "",
+          "source": "vision_reviewer"
+        }
+      ],
+      "reviewer": "vision",
+      "vision_checked": true,
+      "updated_at": "2026-12-18T08:22:32.803674+00:00"
+    },
+    "75d05747de45afb04e61ef9571f91084bf6d1ba9761bc1a0e4fa6a1219651ccd": {
+      "fig_id": "fig_cost_structure",
+      "sha256": "75d05747de45afb04e61ef9571f91084bf6d1ba9761bc1a0e4fa6a1219651ccd",
+      "exit_code": 0,
+      "issues": [
+        {
+          "code": "vision_polish_note",
+          "severity": "info",
+          "location": "",
+          "description": "Adjacent value labels (e.g., 49600/49200 and 17048/17287) sit close together; adding a small horizontal offset or slight font reduction would improve separation at print size.",
+          "fix_hint": "",
+          "source": "vision_reviewer"
+        },
+        {
+          "code": "vision_polish_note",
+          "severity": "info",
+          "location": "",
+          "description": "The two series differ mainly in hue (blue vs teal); for grayscale print consider adding a hatch pattern to one series to guarantee distinguishability.",
+          "fix_hint": "",
+          "source": "vision_reviewer"
+        }
+      ],
+      "reviewer": "vision",
+      "vision_checked": true,
+      "updated_at": "2026-12-18T08:23:08.214445+00:00"
+    },
+    "21635e9baa18347ebb4f1fb3c98bac997291d4d6cd85e11c007365985f268f0f": {
+      "fig_id": "fig_fleet_mix",
+      "sha256": "21635e9baa18347ebb4f1fb3c98bac997291d4d6cd85e11c007365985f268f0f",
+      "exit_code": 0,
+      "issues": [
+        {
+          "code": "vision_polish_note",
+          "severity": "info",
+          "location": "",
+          "description": "The two series (green vs. terracotta) differ mainly in hue; for grayscale print consider adding a hatch pattern or edge marker to one series to guarantee distinguishability.",
+          "fix_hint": "",
+          "source": "vision_reviewer"
+        },
+        {
+          "code": "vision_polish_note",
+          "severity": "info",
+          "location": "",
+          "description": "The top-right callout '电动 1.25t -8 辆' sits close to the canvas edge; a small margin increase would give it more breathing room, though it is not clipped.",
+          "fix_hint": "",
+          "source": "vision_reviewer"
+        }
+      ],
+      "reviewer": "vision",
+      "vision_checked": true,
+      "updated_at": "2026-12-18T08:23:51.727137+00:00"
+    },
+    "fc5e6d67e97f8c5a55b8ad323d09c66ae998d06385020cf019f8bcbf0af6a8d9": {
+      "fig_id": "fig_sensitivity",
+      "sha256": "fc5e6d67e97f8c5a55b8ad323d09c66ae998d06385020cf019f8bcbf0af6a8d9",
+      "exit_code": 1,
+      "issues": [
+        {
+          "code": "annotation_box_hides_bar",
+          "severity": "major",
+          "location": "right peak bar (油价 +5%)",
+          "description": "The opaque '峰值 6.71%' callout box is placed over the upper portion of the 油价 +5% bar (~y=6.0-6.2), masking part of the primary data column.",
+          "fix_hint": "Move the callout box into empty space left of the peak bar (e.g. above the 等待 -5% gap) and keep only the arrow pointing to the peak marker, or set the box facecolor to transparent with the bar drawn on top.",
+          "source": "vision_reviewer"
+        },
+        {
+          "code": "vision_polish_note",
+          "severity": "info",
+          "location": "",
+          "description": "Value labels and axis ticks are clear; consider aligning the peak marker dot exactly with the bar top for consistency.",
+          "fix_hint": "",
+          "source": "vision_reviewer"
+        }
+      ],
+      "reviewer": "vision",
+      "vision_checked": true,
+      "updated_at": "2026-12-18T08:24:40.248934+00:00"
+    },
+    "ef37d90a217909fff1ed3d55a92e9c29cc1bf596c733efaaadb0b8b1a5020900": {
+      "fig_id": "fig_sensitivity",
+      "sha256": "ef37d90a217909fff1ed3d55a92e9c29cc1bf596c733efaaadb0b8b1a5020900",
+      "exit_code": 0,
+      "issues": [],
+      "reviewer": "vision",
+      "vision_checked": true,
+      "updated_at": "2026-12-18T08:25:37.816616+00:00"
+    },
+    "501aa9412cbc1ab5f9a856eccf7211851196450adda85221e7db3ec7d6d66ada": {
+      "fig_id": "fig_q3_events",
+      "sha256": "501aa9412cbc1ab5f9a856eccf7211851196450adda85221e7db3ec7d6d66ada",
+      "exit_code": 1,
+      "issues": [
+        {
+          "code": "legend_overlaps_data",
+          "severity": "major",
+          "location": "top-center legend box",
+          "description": "The opaque legend box sits directly on the dashed completion-rate line at value 1.0; the line and a data marker pass through/behind the legend, obscuring the series and crossing the legend text.",
+          "fix_hint": "Move the legend outside the plot area (e.g., upper-left empty region above the bars or below the title) or place it where no line/marker runs, and use framealpha so it does not hide the curve.",
+          "source": "vision_reviewer"
+        },
+        {
+          "code": "vision_polish_note",
+          "severity": "info",
+          "location": "",
+          "description": "The -3.4 value label sits on the zero gridline; nudge it slightly below the negative bar for clarity.",
+          "fix_hint": "",
+          "source": "vision_reviewer"
+        },
+        {
+          "code": "vision_polish_note",
+          "severity": "info",
+          "location": "",
+          "description": "Consider distinct marker shapes for the two series to aid grayscale printing.",
+          "fix_hint": "",
+          "source": "vision_reviewer"
+        }
+      ],
+      "reviewer": "vision",
+      "vision_checked": true,
+      "updated_at": "2026-12-18T08:26:19.702670+00:00"
+    },
+    "e8b26b814144139898ecb74b04deb663831d443bb13a7efd9eee1370bc778f85": {
+      "fig_id": "fig_q3_events",
+      "sha256": "e8b26b814144139898ecb74b04deb663831d443bb13a7efd9eee1370bc778f85",
+      "exit_code": 1,
+      "issues": [
+        {
+          "code": "value_label_crossed_by_bar",
+          "severity": "major",
+          "location": "x category 新订单, negative bar value label",
+          "description": "The '-3.4' numeric label sits on the zero line/bar edge and is struck through by the bar, reducing legibility.",
+          "fix_hint": "Offset the negative-bar label below the bar (e.g., va='top', y = value - padding) so text does not overlap the bar or zero gridline.",
+          "source": "vision_reviewer"
+        }
+      ],
+      "reviewer": "vision",
+      "vision_checked": true,
+      "updated_at": "2026-12-18T08:27:33.350118+00:00"
+    },
+    "690d23a70b8458b1703be4a5303eef9a7c45ae9947eac1c94f7562dda20cbe2b": {
+      "fig_id": "fig_q3_events",
+      "sha256": "690d23a70b8458b1703be4a5303eef9a7c45ae9947eac1c94f7562dda20cbe2b",
+      "exit_code": 0,
+      "issues": [
+        {
+          "code": "vision_polish_note",
+          "severity": "info",
+          "location": "",
+          "description": "Consider clarifying the dual-axis mapping (e.g., color-matching each y-axis label to its series) since the completion-rate line overlays the savings bars; not a readability defect.",
+          "fix_hint": "",
+          "source": "vision_reviewer"
+        }
+      ],
+      "reviewer": "vision",
+      "vision_checked": true,
+      "updated_at": "2026-12-18T08:28:24.689964+00:00"
+    },
+    "5df2a3a906dd85d91de635c246b02ccca0ed7ec2dec5f7aaf742090172c486b4": {
+      "fig_id": "fig_cost_structure",
+      "sha256": "5df2a3a906dd85d91de635c246b02ccca0ed7ec2dec5f7aaf742090172c486b4",
+      "exit_code": 1,
+      "issues": [
+        {
+          "code": "overlapping_value_labels",
+          "severity": "major",
+          "location": "top of first bar group (启停) and last bar group (时间窗)",
+          "description": "Adjacent bar value labels touch/merge with no gap: '49600' and '49200' read as '4960049200', and '17048' and '17287' read as '1704817287', making individual values ambiguous.",
+          "fix_hint": "Reduce label font size, offset each label horizontally over its own bar center, or stagger vertically so the two numbers in each pair are clearly separated.",
+          "source": "vision_reviewer"
+        },
+        {
+          "code": "vision_polish_note",
+          "severity": "info",
+          "location": "",
+          "description": "Consider adding a thin white edge or distinct hatch between the blue and green bars to improve grayscale separation.",
+          "fix_hint": "",
+          "source": "vision_reviewer"
+        },
+        {
+          "code": "vision_polish_note",
+          "severity": "info",
+          "location": "",
+          "description": "The '总成本 +1,784 元' callout is fine but could be aligned with the legend row for tidiness.",
+          "fix_hint": "",
+          "source": "vision_reviewer"
+        }
+      ],
+      "reviewer": "vision",
+      "vision_checked": true,
+      "updated_at": "2026-12-18T08:32:36.414952+00:00"
+    },
+    "0d40fe3f8d9e7643521f3f37e4b8f62ce38855dcea4e9c225f9e5a7b9a1ae40b": {
+      "fig_id": "fig_cost_structure",
+      "sha256": "0d40fe3f8d9e7643521f3f37e4b8f62ce38855dcea4e9c225f9e5a7b9a1ae40b",
+      "exit_code": 0,
+      "issues": [
+        {
+          "code": "vision_polish_note",
+          "severity": "info",
+          "location": "",
+          "description": "For grayscale print safety, consider adding a hatch pattern to one series (Q1 vs Q2 blue/teal have only moderate luminance separation).",
+          "fix_hint": "",
+          "source": "vision_reviewer"
+        },
+        {
+          "code": "vision_polish_note",
+          "severity": "info",
+          "location": "",
+          "description": "The top-right callout '总成本 +1,784 元' sits near the 50000 gridline; a slight upward offset would avoid any future collision if data ranges change.",
+          "fix_hint": "",
+          "source": "vision_reviewer"
+        }
+      ],
+      "reviewer": "vision",
+      "vision_checked": true,
+      "updated_at": "2026-12-18T08:33:38.063056+00:00"
+    },
+    "0fd8b5aeed6f59455075fc7b6bd14a0fdf10b658813ed8d85176120eab180fb7": {
+      "fig_id": "fig_fleet_mix",
+      "sha256": "0fd8b5aeed6f59455075fc7b6bd14a0fdf10b658813ed8d85176120eab180fb7",
+      "exit_code": 0,
+      "issues": [
+        {
+          "code": "vision_polish_note",
+          "severity": "info",
+          "location": "",
+          "description": "For grayscale print, the green and orange fills have fairly close luminance; consider adding a hatch pattern to one series to guarantee distinction.",
+          "fix_hint": "",
+          "source": "vision_reviewer"
+        },
+        {
+          "code": "vision_polish_note",
+          "severity": "info",
+          "location": "",
+          "description": "The top-right callout '电动 1.25t -8 辆' sits close to the canvas edge; a small right margin increase would add safety.",
+          "fix_hint": "",
+          "source": "vision_reviewer"
+        }
+      ],
+      "reviewer": "vision",
+      "vision_checked": true,
+      "updated_at": "2026-12-18T08:33:54.608602+00:00"
+    },
+    "c42411c1a0794d6408331319977bd40553b7120add22621245b813fbad9f4a88": {
+      "fig_id": "fig_sensitivity",
+      "sha256": "c42411c1a0794d6408331319977bd40553b7120add22621245b813fbad9f4a88",
+      "exit_code": 0,
+      "issues": [
+        {
+          "code": "vision_polish_note",
+          "severity": "info",
+          "location": "",
+          "description": "The peak callout arrow terminates very close to the '6.71' value label; consider nudging the label slightly up or the arrow endpoint to the bar top edge to keep them clearly separated.",
+          "fix_hint": "",
+          "source": "vision_reviewer"
+        },
+        {
+          "code": "vision_polish_note",
+          "severity": "info",
+          "location": "",
+          "description": "The '最大断崖 0%' box reads like a legend but is a stat callout; a subtle label or different styling would clarify its role.",
+          "fix_hint": "",
+          "source": "vision_reviewer"
+        }
+      ],
+      "reviewer": "vision",
+      "vision_checked": true,
+      "updated_at": "2026-12-18T08:34:10.025373+00:00"
+    },
+    "d9102ba53bf8bee0dba0dde4f20cf5a97e0f97e3374bbb3ba88d7e9bab26f80c": {
+      "fig_id": "fig_q3_events",
+      "sha256": "d9102ba53bf8bee0dba0dde4f20cf5a97e0f97e3374bbb3ba88d7e9bab26f80c",
+      "exit_code": 0,
+      "issues": [
+        {
+          "code": "vision_polish_note",
+          "severity": "info",
+          "location": "",
+          "description": "Consider adding a brief dual-axis cue (e.g., matching tick/label colors to each series) so readers can quickly map the dashed line to the right axis and bars to the left axis; not a readability defect.",
+          "fix_hint": "",
+          "source": "vision_reviewer"
+        }
+      ],
+      "reviewer": "vision",
+      "vision_checked": true,
+      "updated_at": "2026-12-18T08:34:28.266548+00:00"
+    }
+  }
+}

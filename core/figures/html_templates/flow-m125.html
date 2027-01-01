@@ -1,0 +1,403 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>GAME四维耦合演化与闭环反馈研究框架</title>
+<style>
+  :root {
+    --canvas-bg: #ffffff;
+    --ink-primary: #000000;
+    --ink-secondary: #332b26;
+    --ink-muted: #7f7f7f;
+    --grid-line: #d9d9d9;
+
+    --c1: #bf0001;
+    --c1-soft: #febebf;
+    --c1-tint: #fdd6d7;
+    --c1-ink: #8c0001;
+
+    --c2: #c55b13;
+    --c2-soft: #ffe69a;
+    --c2-tint: #fff1c2;
+    --c2-ink: #813c11;
+
+    --c3: #5b8c47;
+    --c3-soft: #c4dfb5;
+    --c3-tint: #dcecd3;
+    --c3-ink: #2b4d1e;
+
+    --c4: #7e6425;
+    --c4-soft: #fbe4d6;
+    --c4-tint: #fdf1ea;
+    --c4-ink: #4a3715;
+
+    --c5: #828282;
+    --c5-soft: #f2f2f2;
+    --c5-tint: #e6e6e6;
+    --c5-ink: #404040;
+
+    --c6: #595959;
+    --c6-soft: #f5f5f5;
+    --c6-tint: #e8e8e8;
+    --c6-ink: #262626;
+  }
+
+  * {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+  }
+
+  html, body {
+    margin: 0;
+    padding: 0;
+    background: var(--canvas-bg);
+    font-family: "Calibri", "Arial", "Noto Sans SC", "Microsoft YaHei", "PingFang SC", sans-serif;
+    color: var(--ink-primary);
+    -webkit-font-smoothing: antialiased;
+  }
+
+  .fig {
+    position: relative;
+    width: 800px;
+    height: 644px;
+    background: var(--canvas-bg);
+    overflow: hidden;
+  }
+
+  /* Vector connectors layer */
+  .wires {
+    position: absolute;
+    inset: 0;
+    width: 800px;
+    height: 644px;
+    pointer-events: none;
+    z-index: 2;
+  }
+
+  /* Top Apex Objective Box (flat pink, crisp black border) */
+  .apex-box {
+    position: absolute;
+    left: 309px;
+    top: 14px;
+    width: 194px;
+    height: 112px;
+    background: var(--c1-soft);
+    border: 1.5px solid var(--ink-primary);
+    border-radius: 15px;
+    padding: 8px 16px;
+    display: flex;
+    align-items: center;
+    justify-content: flex-start;
+    z-index: 4;
+  }
+
+  .apex-title {
+    font-size: 18.5px;
+    font-weight: 400;
+    line-height: 1.28;
+    color: var(--ink-primary);
+    text-align: left;
+    letter-spacing: 0.3px;
+  }
+
+  /* Middle 4 GAME Pillars (flat warm peach, crisp black border, top-aligned) */
+  .pillar {
+    position: absolute;
+    top: 174px;
+    background: var(--c4-soft);
+    border: 1.5px solid var(--ink-primary);
+    border-radius: 7px;
+    display: flex;
+    flex-direction: column;
+    z-index: 4;
+    overflow: hidden;
+  }
+
+  .pillar-g { left: 14px;  width: 158px; height: 118px; }
+  .pillar-a { left: 210px; width: 168px; height: 152px; }
+  .pillar-m { left: 418px; width: 154px; height: 118px; }
+  .pillar-e { left: 616px; width: 170px; height: 118px; }
+
+  .pillar-head {
+    padding: 5px 8px 4px 10px;
+    border-bottom: 1.8px dashed var(--c4);
+    font-size: 14.2px;
+    font-weight: 400;
+    line-height: 1.24;
+    color: var(--ink-primary);
+    text-align: left;
+  }
+
+  .pillar-head .init {
+    color: var(--c1);
+    font-weight: 700;
+    font-size: 15.8px;
+    margin-right: 1px;
+  }
+
+  .bullet-list {
+    list-style: none;
+    padding: 5px 8px 6px 9px;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+  }
+
+  .bullet-item {
+    display: flex;
+    align-items: flex-start;
+    gap: 5px;
+    font-size: 13.2px;
+    line-height: 1.3;
+    color: var(--ink-secondary);
+    font-weight: 600;
+  }
+
+  .dot {
+    width: 6.5px;
+    height: 6.5px;
+    border-radius: 50%;
+    background: var(--ink-secondary);
+    margin-top: 5px;
+    flex-shrink: 0;
+  }
+
+  .sub-note {
+    display: block;
+    font-size: 12.6px;
+    line-height: 1.18;
+    color: var(--ink-muted);
+    font-weight: 400;
+    margin-top: 0px;
+  }
+
+  /* Bottom Core Entity Box (flat warm yellow, crisp black border) */
+  .entity-box {
+    position: absolute;
+    left: 358px;
+    top: 382px;
+    width: 96px;
+    height: 34px;
+    background: var(--c2-soft);
+    border: 1.5px solid var(--ink-primary);
+    border-radius: 5px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 18px;
+    font-weight: 400;
+    color: var(--ink-primary);
+    z-index: 4;
+  }
+
+  /* Bottom Macro Cycle Box (flat sage green, crisp black border) */
+  .cycle-box {
+    position: absolute;
+    left: 352px;
+    top: 574px;
+    width: 108px;
+    height: 58px;
+    background: var(--c3-soft);
+    border: 1.5px solid var(--ink-primary);
+    border-radius: 9px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    font-size: 18px;
+    font-weight: 400;
+    line-height: 1.24;
+    color: var(--ink-primary);
+    z-index: 4;
+  }
+
+  /* Vertical Side Labels beside Cycle Arcs (borderless plain black text) */
+  .cycle-vlabel {
+    position: absolute;
+    writing-mode: vertical-rl;
+    text-orientation: upright;
+    font-size: 15px;
+    font-weight: 400;
+    line-height: 1.25;
+    letter-spacing: 1px;
+    color: var(--ink-primary);
+    text-align: center;
+    z-index: 4;
+  }
+
+  .cycle-vlabel-left {
+    left: 292px;
+    top: 448px;
+    height: 104px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  .cycle-vlabel-right {
+    left: 484px;
+    top: 444px;
+    height: 112px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  /* Bottom-Right Borderless THE GAME MODEL Typographic Emblem */
+  .emblem-wrap {
+    position: absolute;
+    left: 550px;
+    top: 376px;
+    width: 200px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    z-index: 4;
+  }
+
+  .emblem-the {
+    font-family: "Calibri", "Arial", sans-serif;
+    font-size: 35px;
+    font-weight: 400;
+    line-height: 1.02;
+    letter-spacing: 1px;
+    color: var(--c2);
+    margin-bottom: 3px;
+  }
+
+  .emblem-game {
+    font-family: "Calibri", "Arial", sans-serif;
+    font-size: 46px;
+    font-weight: 700;
+    line-height: 1.0;
+    letter-spacing: 12px;
+    padding-left: 12px;
+    color: var(--c1);
+    margin-bottom: 8px;
+  }
+
+  .emblem-model {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    font-family: "Calibri", "Arial", sans-serif;
+    font-size: 21px;
+    font-weight: 400;
+    line-height: 1.02;
+    color: var(--c2-ink);
+  }
+</style>
+</head>
+<body>
+<div class="fig">
+  <!-- Vector connectors & arrows -->
+  <svg class="wires" viewBox="0 0 800 644" xmlns="http://www.w3.org/2000/svg">
+    <defs>
+      <marker id="arr-grey" viewBox="0 0 10 10" refX="7.8" refY="5" markerWidth="5.5" markerHeight="5.5" orient="auto">
+        <path d="M 1 1.6 L 8.5 5 L 1 8.4 L 2.8 5 z" fill="var(--c5)"/>
+      </marker>
+      <marker id="arr-black" viewBox="0 0 10 10" refX="7.8" refY="5" markerWidth="6.0" markerHeight="6.0" orient="auto">
+        <path d="M 0.8 1.5 L 8.8 5 L 0.8 8.5 L 2.6 5 z" fill="var(--ink-primary)"/>
+      </marker>
+    </defs>
+
+    <!-- TOP CONVERGING CURVES: 4 pillars -> Apex Pink Box (grey) -->
+    <path d="M 93 174 C 93 112, 182 70, 306 68" fill="none" stroke="var(--c5)" stroke-width="1.8" marker-end="url(#arr-grey)"/>
+    <path d="M 294 174 C 294 144, 395 156, 405 129" fill="none" stroke="var(--c5)" stroke-width="1.8" marker-end="url(#arr-grey)"/>
+    <path d="M 495 174 C 495 144, 418 156, 407 129" fill="none" stroke="var(--c5)" stroke-width="1.8" marker-end="url(#arr-grey)"/>
+    <path d="M 701 174 C 701 112, 620 70, 506 68" fill="none" stroke="var(--c5)" stroke-width="1.8" marker-end="url(#arr-grey)"/>
+
+    <!-- MIDDLE HORIZONTAL SEQUENTIAL SOLID BLACK BLOCK ARROWS: G -> A -> M -> E -->
+    <polygon points="173,234 201,234 201,230.2 209,237 201,243.8 201,240 173,240" fill="var(--ink-primary)"/>
+    <polygon points="379,234 409,234 409,230.2 417,237 409,243.8 409,240 379,240" fill="var(--ink-primary)"/>
+    <polygon points="573,234 607,234 607,230.2 615,237 607,243.8 607,240 573,240" fill="var(--ink-primary)"/>
+
+    <!-- BOTTOM DIVERGING CURVES: Yellow Entity top-center -> 4 pillars bottom-centers (grey) -->
+    <path d="M 406 382 C 388 348, 134 384, 94 295" fill="none" stroke="var(--c5)" stroke-width="1.8" marker-end="url(#arr-grey)"/>
+    <path d="M 406 382 C 397 350, 308 364, 294 329" fill="none" stroke="var(--c5)" stroke-width="1.8" marker-end="url(#arr-grey)"/>
+    <path d="M 406 382 C 415 346, 486 356, 495 295" fill="none" stroke="var(--c5)" stroke-width="1.8" marker-end="url(#arr-grey)"/>
+    <path d="M 406 382 C 424 348, 660 384, 700 295" fill="none" stroke="var(--c5)" stroke-width="1.8" marker-end="url(#arr-grey)"/>
+
+    <!-- BOTTOM CLOSED-LOOP FEEDBACK: Slender tall black curved arcs (Entity <-> Macro Cycle) -->
+    <path d="M 358 399 C 330 438, 329 554, 350 601" fill="none" stroke="var(--ink-primary)" stroke-width="1.8" marker-end="url(#arr-black)"/>
+    <path d="M 460 601 C 483 554, 482 438, 456 401" fill="none" stroke="var(--ink-primary)" stroke-width="1.8" marker-end="url(#arr-black)"/>
+  </svg>
+
+  <!-- Top Apex Pink Box -->
+  <div class="apex-box">
+    <div class="apex-title" data-edit="1">对复杂生态系统中<br>核心主体作用机理<br>与多过程演化规律<br>的综合理解与评估</div>
+  </div>
+
+  <!-- Pillar 1: G -->
+  <div class="pillar pillar-g">
+    <div class="pillar-head" data-edit="1"><span class="init">G</span> 高斯竞争模型<br>与种群演化预测</div>
+    <ul class="bullet-list">
+      <li class="bullet-item"><span class="dot"></span><span data-edit="1">种群增殖速率</span></li>
+      <li class="bullet-item"><span class="dot"></span><span data-edit="1">空间扩张速率</span></li>
+      <li class="bullet-item"><span class="dot"></span><span data-edit="1">环境承载力上限</span></li>
+    </ul>
+  </div>
+
+  <!-- Pillar 2: A -->
+  <div class="pillar pillar-a">
+    <div class="pillar-head" data-edit="1"><span class="init">A</span> 拮抗效应与<br>系统稳定性分析</div>
+    <ul class="bullet-list">
+      <li class="bullet-item">
+        <span class="dot"></span>
+        <span>
+          <span data-edit="1">多情景环境模拟</span>
+          <span class="sub-note" data-edit="1">稳态、周期波动</span>
+        </span>
+      </li>
+      <li class="bullet-item"><span class="dot"></span><span data-edit="1">代表性主体筛选</span></li>
+      <li class="bullet-item"><span class="dot"></span><span data-edit="1">特征曲线插值</span></li>
+      <li class="bullet-item"><span class="dot"></span><span data-edit="1">环境耐受因子</span></li>
+    </ul>
+  </div>
+
+  <!-- Pillar 3: M -->
+  <div class="pillar pillar-m">
+    <div class="pillar-head" data-edit="1"><span class="init">M</span> 多环境工况<br>对照仿真实验</div>
+    <ul class="bullet-list">
+      <li class="bullet-item"><span class="dot"></span><span data-edit="1">五类典型气候工况</span></li>
+      <li class="bullet-item"><span class="dot"></span><span data-edit="1">五类代表性主体</span></li>
+      <li class="bullet-item"><span class="dot"></span><span data-edit="1">多元主体组合实验</span></li>
+    </ul>
+  </div>
+
+  <!-- Pillar 4: E -->
+  <div class="pillar pillar-e">
+    <div class="pillar-head" data-edit="1"><span class="init">E</span> 效率、鲁棒性<br>与多样性量化</div>
+    <ul class="bullet-list">
+      <li class="bullet-item"><span class="dot"></span><span data-edit="1">主体种类缩减分析</span></li>
+      <li class="bullet-item"><span class="dot"></span><span data-edit="1">环境波动稳健校验</span></li>
+      <li class="bullet-item"><span class="dot"></span><span data-edit="1">系统多样性量化</span></li>
+    </ul>
+  </div>
+
+  <!-- Bottom Core Entity Yellow Box -->
+  <div class="entity-box" data-edit="1">核心主体</div>
+
+  <!-- Bottom Macro Cycle Green Box -->
+  <div class="cycle-box" data-edit="1">物质能量<br>宏观循环</div>
+
+  <!-- Left & Right Borderless Vertical Cycle Labels -->
+  <div class="cycle-vlabel cycle-vlabel-left" data-edit="1">分解转化<br>有机基质</div>
+  <div class="cycle-vlabel cycle-vlabel-right" data-edit="1">发挥关键作用</div>
+
+  <!-- Bottom-Right Borderless THE GAME MODEL Emblem -->
+  <div class="emblem-wrap">
+    <div class="emblem-the" data-edit="1">THE</div>
+    <div class="emblem-game" data-edit="1">GAME</div>
+    <div class="emblem-model" data-edit="1">
+      <span>M</span>
+      <span>O</span>
+      <span>D</span>
+      <span>E</span>
+      <span>L</span>
+    </div>
+  </div>
+</div>
+</body>
+</html>

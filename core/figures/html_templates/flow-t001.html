@@ -1,0 +1,640 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>竞赛总览图（三任务虚线分区协同路线）</title>
+<style>
+  :root {
+    /* Native MCM/ICM O-award (2025 #2521556 Fig.2) eyedropped palette;
+       overridden live by Atlas palette injector */
+    --canvas-bg: #ffffff;
+    --ink-primary: #111111;
+    --ink-secondary: #2b2b2b;
+    --ink-muted: #555555;
+    --grid-line: #cfd8e3;
+
+    /* --c1 = Dusty Rose (Task 2), --c2 = Sky Blue (Task 1),
+       --c3 = Olive Sage (Task 3), --c4 = Periwinkle/Steel Blue (Sketch & + circle),
+       --c5 = Butter Cream & Pale Yellow (Preprocess & + cross),
+       --c6 = Steel Slate (3D SARIMAX architecture slabs) */
+    --c1: #d47a79;
+    --c1-soft: #faeded;
+    --c1-tint: #ecb8b7;
+    --c1-ink: #111111;
+
+    --c2: #6ba8e5;
+    --c2-soft: #f0f5fb;
+    --c2-tint: #bfdcfc;
+    --c2-ink: #111111;
+
+    --c3: #7ea858;
+    --c3-soft: #f2f7ed;
+    --c3-tint: #b2d196;
+    --c3-ink: #111111;
+
+    --c4: #6c8ebf;
+    --c4-soft: #e4ecfc;
+    --c4-tint: #b9cafb;
+    --c4-ink: #111111;
+
+    --c5: #d6b656;
+    --c5-soft: #ffffa6;
+    --c5-tint: #fdf2d0;
+    --c5-ink: #111111;
+
+    --c6: #6f86a3;
+    --c6-soft: #dce6f4;
+    --c6-tint: #c9d7e9;
+    --c6-ink: #38495e;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  html, body {
+    margin: 0;
+    padding: 0;
+    background: var(--canvas-bg);
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    min-height: 100vh;
+    font-family: "Helvetica Neue", "Arial", "Calibri", "Noto Sans SC", "Microsoft YaHei", "PingFang SC", sans-serif;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  .fig {
+    position: relative;
+    width: 840px;
+    height: 392px;
+    background: var(--canvas-bg);
+    color: var(--ink-primary);
+    overflow: hidden;
+    box-sizing: border-box;
+  }
+
+  /* ---- Outer zone flat pastel backgrounds (z-index: 1);
+          crisp long-dashed black borders rendered in SVG layer ---- */
+  .zone {
+    position: absolute;
+    z-index: 1;
+    border-radius: 0;
+    box-sizing: border-box;
+  }
+  .zone-t1 { left: 82px;  top: 36px;  width: 334px; height: 322px; background: var(--c2-soft); }
+  .zone-t2 { left: 426px; top: 36px;  width: 234px; height: 322px; background: var(--c1-soft); }
+  .zone-t3 { left: 671px; top: 106px; width: 160px; height: 184px; background: var(--c3-soft); }
+
+  .zone-title {
+    position: absolute;
+    z-index: 4;
+    text-align: center;
+    font-size: 15.6px;
+    font-weight: 500;
+    line-height: 1.16;
+    color: var(--ink-primary);
+    letter-spacing: 0.1px;
+  }
+  .zt-t1 { left: 82px;  top: 41px;  width: 334px; }
+  .zt-t2 { left: 426px; top: 41px;  width: 234px; }
+  .zt-t3 { left: 671px; top: 112px; width: 160px; font-size: 14.2px; letter-spacing: 0px; }
+
+  /* ---- Nested subzone fills (z-index: 2);
+          crisp dotted black borders rendered in SVG layer ---- */
+  .subzone {
+    position: absolute;
+    z-index: 2;
+    border-radius: 0;
+    box-sizing: border-box;
+  }
+  .sz-core { left: 153px; top: 65px;  width: 154px; height: 285px; background: var(--c2-tint); }
+  .sz-scad { left: 435px; top: 60px;  width: 109px; height: 137px; background: var(--c1-tint); }
+  .sz-anom { left: 467px; top: 207px; width: 186px; height: 56px;  background: var(--c1-tint); }
+  .sz-vars { left: 435px; top: 267px; width: 134px; height: 87px;  background: var(--c1-tint); }
+
+  .sz-title {
+    position: absolute;
+    z-index: 4;
+    text-align: center;
+    font-size: 12.8px;
+    font-weight: 400;
+    line-height: 1.14;
+    color: var(--ink-primary);
+  }
+  .sz-title-lg {
+    font-size: 13.2px;
+    line-height: 1.12;
+  }
+
+  /* ---- Crisp academic flowchart nodes (z-index: 4) ---- */
+  .node {
+    position: absolute;
+    z-index: 4;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    font-size: 12.8px;
+    font-weight: 400;
+    line-height: 1.14;
+    padding: 1px 2px;
+    box-sizing: border-box;
+    border-radius: 0;
+    color: var(--ink-primary);
+  }
+
+  .node-pre {
+    background: var(--c5-tint);
+    border: 0.9px solid var(--ink-primary);
+    border-radius: 0;
+    font-size: 13px;
+  }
+
+  .node-t1-pill {
+    background: var(--c2-tint);
+    border: 0.9px solid var(--ink-primary);
+    border-radius: 5px;
+    font-size: 13px;
+  }
+
+  .node-t1-card {
+    background: var(--canvas-bg);
+    border: 0.9px solid var(--ink-primary);
+    border-radius: 0;
+  }
+
+  .node-t1-mc {
+    background: var(--c2-tint);
+    border: 0.9px solid var(--ink-primary);
+    border-radius: 0;
+    font-size: 13px;
+  }
+
+  /* Sketchy hand-drawn boxes have their hatched SVG frames in layer z-index: 3 */
+  .node-sketch {
+    background: transparent;
+    border: none;
+    z-index: 5;
+  }
+
+  .node-t2-target {
+    background: linear-gradient(rgba(255, 255, 255, 0.52), rgba(255, 255, 255, 0.52)), var(--c1-tint);
+    border: none;
+    border-radius: 0;
+  }
+
+  .node-t2-inner {
+    background: linear-gradient(rgba(255, 255, 255, 0.52), rgba(255, 255, 255, 0.52)), var(--c1-tint);
+    border: 0.9px solid var(--ink-primary);
+    border-radius: 0;
+  }
+
+  .node-t2-solid {
+    background: var(--c1-tint);
+    border: 0.9px solid var(--ink-primary);
+    border-radius: 0;
+  }
+
+  .node-t3 {
+    background: var(--c3-tint);
+    border: 0.9px solid var(--ink-primary);
+    border-radius: 0;
+    font-size: 13px;
+  }
+
+  /* ---- Serif LaTeX-style math variable chips ---- */
+  .chip-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-around;
+    width: 100%;
+    padding: 0 4px;
+  }
+
+  .mchip {
+    display: inline-flex;
+    align-items: baseline;
+    justify-content: center;
+    padding: 2px 4px;
+    min-height: 22px;
+    background: var(--canvas-bg);
+    border: 0.85px solid var(--ink-primary);
+    border-radius: 0;
+    font-family: "Times New Roman", "STIX Two Math", "Cambria Math", Georgia, serif;
+    font-size: 14.5px;
+    line-height: 1.05;
+    color: var(--ink-primary);
+    white-space: nowrap;
+  }
+
+  .mchip-tall {
+    align-items: center;
+    padding: 1px 4px;
+    min-height: 26px;
+  }
+
+  .mchip sub, .mchip sup {
+    font-size: 12.8px;
+    line-height: 1;
+  }
+  .mchip sub { vertical-align: -0.22em; }
+  .mchip sup { vertical-align: 0.28em; }
+
+  .hat-wrap {
+    position: relative;
+    display: inline-block;
+    padding-top: 3px;
+  }
+  .hat-svg {
+    position: absolute;
+    top: 0px;
+    left: 50%;
+    transform: translateX(-50%);
+    display: block;
+    overflow: visible;
+  }
+  .hat-sigma {
+    padding-top: 2px;
+    padding-right: 1px;
+  }
+  .hat-sigma .hat-svg {
+    top: 2.2px;
+    left: 54%;
+  }
+
+  .ss-stack {
+    display: inline-flex;
+    flex-direction: column;
+    align-items: flex-start;
+    justify-content: center;
+    margin-left: 1.5px;
+  }
+  .ss-sup, .ss-sub {
+    display: block;
+    font-size: 12.8px;
+    line-height: 0.92;
+  }
+
+  .vars-grid {
+    position: absolute;
+    z-index: 4;
+    left: 441px;
+    top: 299px;
+    width: 122px;
+    height: 49px;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    grid-template-rows: 1fr 1fr;
+    place-items: center;
+    gap: 2px 6px;
+  }
+
+  .vars-grid .mchip {
+    font-size: 16px;
+    min-height: 22px;
+    padding: 1px 5px;
+    line-height: 1.02;
+  }
+  .vars-grid .mchip sub {
+    font-size: 12.8px;
+  }
+  .mchip-bold {
+    font-weight: 700;
+  }
+
+  /* ---- SVG layers ---- */
+  svg.frames {
+    position: absolute;
+    left: 0; top: 0;
+    width: 840px; height: 392px;
+    z-index: 3;
+    pointer-events: none;
+  }
+
+  svg.wires {
+    position: absolute;
+    left: 0; top: 0;
+    width: 840px; height: 392px;
+    z-index: 6;
+    pointer-events: none;
+  }
+
+  /* ---- 3D stacked slab-prism architecture inside SARIMAX ---- */
+  .mini-3d {
+    width: 84px;
+    height: 53px;
+    display: block;
+    margin-top: 0;
+  }
+</style>
+</head>
+<body>
+<div class="fig">
+
+  <!-- ===================== OUTER ZONE BACKGROUNDS ===================== -->
+  <div class="zone zone-t1"></div>
+  <div class="zone zone-t2"></div>
+  <div class="zone zone-t3"></div>
+
+  <div class="zone-title zt-t1" data-edit="1">任务一：指标预测与仿真模型</div>
+  <div class="zone-title zt-t2" data-edit="1">任务二：关键干预效应识别</div>
+  <div class="zone-title zt-t3" data-edit="1">任务三：原创机理洞察</div>
+
+  <!-- ===================== NESTED SUBZONE BACKGROUNDS ===================== -->
+  <div class="subzone sz-core"></div>
+  <div class="sz-title" style="left:154px; top:67px; width:152px; letter-spacing:-0.25px;" data-edit="1">TrueSkill-SARIMAX-RF<br>协同性能预测模型</div>
+
+  <div class="subzone sz-scad"></div>
+  <div class="sz-title sz-title-lg" style="left:436px; top:62px; width:107px;" data-edit="1">变量筛选模型<br>LR-SCAD</div>
+
+  <div class="subzone sz-anom"></div>
+  <div class="sz-title" style="left:469px; top:209px; width:182px; font-size:13px;" data-edit="1">异常突变检测</div>
+
+  <div class="subzone sz-vars"></div>
+  <div class="sz-title" style="left:437px; top:269px; width:130px; line-height:1.12;" data-edit="1">识别受关键干预<br>影响的潜在变量</div>
+
+  <!-- ===================== SVG FRAMES LAYER (DASHED ZONES, DOTTED SUBZONES, SKETCH BOXES, + ICON) ===================== -->
+  <svg class="frames" viewBox="0 0 840 392" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+    <defs>
+      <!-- Draw.io sketchy fine diagonal blue hachure (bottom-left to top-right /) -->
+      <pattern id="hatch-blue" width="3.8" height="3.8" patternUnits="userSpaceOnUse" patternTransform="rotate(42)">
+        <rect width="3.8" height="3.8" fill="var(--c4-soft)"/>
+        <line x1="0" y1="0" x2="0" y2="3.8" stroke="var(--c4)" stroke-opacity="0.34" stroke-width="0.85"/>
+      </pattern>
+      <!-- Draw.io sketchy fine diagonal pink hachure -->
+      <pattern id="hatch-pink" width="4.2" height="4.2" patternUnits="userSpaceOnUse" patternTransform="rotate(40)">
+        <rect width="4.2" height="4.2" fill="var(--c1-tint)"/>
+        <line x1="0" y1="0" x2="0" y2="4.2" stroke="var(--c1)" stroke-opacity="0.26" stroke-width="0.8"/>
+      </pattern>
+    </defs>
+
+    <!-- Outer 3 long-dashed sharp-cornered black zone borders -->
+    <rect x="82"  y="36"  width="334" height="322" fill="none" stroke="var(--ink-primary)" stroke-width="1.55" stroke-dasharray="11 7.5"/>
+    <rect x="426" y="36"  width="234" height="322" fill="none" stroke="var(--ink-primary)" stroke-width="1.55" stroke-dasharray="11 7.5"/>
+    <rect x="671" y="106" width="160" height="184" fill="none" stroke="var(--ink-primary)" stroke-width="1.55" stroke-dasharray="11 7.5"/>
+
+    <!-- Nested 4 fine-dotted sharp-cornered dark subzone borders -->
+    <rect x="153" y="65"  width="154" height="285" fill="none" stroke="var(--ink-primary)" stroke-opacity="0.82" stroke-width="0.85" stroke-dasharray="2.2 1.8"/>
+    <rect x="435" y="60"  width="109" height="137" fill="none" stroke="var(--ink-primary)" stroke-opacity="0.82" stroke-width="0.85" stroke-dasharray="2.2 1.8"/>
+    <rect x="467" y="207" width="186" height="56"  fill="none" stroke="var(--ink-primary)" stroke-opacity="0.82" stroke-width="0.85" stroke-dasharray="2.2 1.8"/>
+    <rect x="435" y="267" width="134" height="87"  fill="none" stroke="var(--ink-primary)" stroke-opacity="0.82" stroke-width="0.85" stroke-dasharray="2.2 1.8"/>
+
+    <!-- Circle with black-outlined bright yellow + cross (center: 337, 115) -->
+    <circle cx="337" cy="115" r="9.5" fill="var(--c4-tint)" stroke="var(--ink-primary)" stroke-width="0.85"/>
+    <polygon points="335,108.6 339,108.6 339,113 343.4,113 343.4,117 339,117 339,121.4 335,121.4 335,117 330.6,117 330.6,113 335,113"
+             fill="var(--c5-soft)" stroke="var(--ink-primary)" stroke-width="0.7" stroke-linejoin="miter"/>
+
+    <!-- Sketchy Blue Box 1: Medal Table (x:351..413, y:97..133) -->
+    <g>
+      <rect x="351.5" y="97.5" width="61" height="35" rx="4.8" fill="url(#hatch-blue)"/>
+      <path d="M356.0,97.4 C371,96.7 396,98.1 408.2,97.3 C411.6,97.5 412.8,100.6 412.5,104.0 C413.0,113 412.2,123 412.6,128.0 C412.3,131.5 410.0,132.8 406.8,132.6 C392,133.2 371,131.9 356.2,132.7 C352.6,132.5 351.2,130.0 351.5,126.8 C351.1,118.5 352.0,109 351.4,102.8 C351.6,99.5 353.4,97.6 356.0,97.4 Z"
+            fill="none" stroke="var(--ink-primary)" stroke-width="0.88"/>
+      <path d="M354.8,98.1 C372,97.6 395,97.0 409.0,98.0 C412.0,98.6 411.8,103.2 412.0,115 C412.2,125 412.2,131.2 407.5,132.0 C391,132.1 372,132.8 355.0,131.9 C351.8,131.2 352.1,125 352.0,114.5 C351.8,106 352.0,99.0 354.8,98.1 Z"
+            fill="none" stroke="var(--ink-primary)" stroke-opacity="0.45" stroke-width="0.55"/>
+    </g>
+
+    <!-- Sketchy Blue Box 2: First Ever Medal (x:347..412, y:209..245) -->
+    <g>
+      <rect x="347.5" y="209.5" width="64" height="35" rx="4.8" fill="url(#hatch-blue)"/>
+      <path d="M352.0,209.4 C368,208.7 394,210.1 407.2,209.3 C410.6,209.5 411.8,212.6 411.5,216.0 C412.0,225 411.1,235 411.6,240.0 C411.3,243.5 409.0,244.8 405.8,244.6 C390,245.2 368,243.9 352.2,244.7 C348.6,244.5 347.2,242.0 347.5,238.8 C347.1,230.5 348.0,221 347.4,214.8 C347.6,211.5 349.4,209.6 352.0,209.4 Z"
+            fill="none" stroke="var(--ink-primary)" stroke-width="0.88"/>
+      <path d="M350.8,210.1 C369,209.6 393,209.0 408.0,210.0 C411.0,210.6 410.8,215.2 411.0,227 C411.1,237 411.2,243.2 406.5,244.0 C389,244.1 369,244.8 351.0,243.9 C347.9,243.2 348.1,237 348.0,226.5 C347.8,218 348.0,211.0 350.8,210.1 Z"
+            fill="none" stroke="var(--ink-primary)" stroke-opacity="0.45" stroke-width="0.55"/>
+    </g>
+
+    <!-- Sketchy Blue Box 3: Most Important Sports (x:313..403, y:253..287) -->
+    <g>
+      <rect x="313.5" y="253.5" width="89" height="33" rx="4.8" fill="url(#hatch-blue)"/>
+      <path d="M318.4,253.4 C340,252.6 376,254.1 398.2,253.4 C401.7,253.6 402.9,256.6 402.6,260.0 C403.1,268 402.2,277 402.7,282.0 C402.4,285.5 400.1,286.8 397.0,286.6 C375,287.2 339,285.9 318.2,286.7 C314.6,286.5 313.2,284.0 313.5,280.8 C313.1,272.5 314.0,264 313.4,258.8 C313.6,255.5 315.6,253.6 318.4,253.4 Z"
+            fill="none" stroke="var(--ink-primary)" stroke-width="0.88"/>
+      <path d="M317.2,254.1 C341,253.6 375,253.0 399.0,254.0 C402.1,254.6 401.9,259.2 402.1,270 C402.2,279 402.3,285.2 397.6,286.0 C374,286.1 341,286.8 317.2,285.9 C314.0,285.2 314.1,279 314.0,269.5 C313.8,261 314.0,255.0 317.2,254.1 Z"
+            fill="none" stroke="var(--ink-primary)" stroke-opacity="0.45" stroke-width="0.55"/>
+    </g>
+
+    <!-- Sketchy Pink Box: Select & Hire (x:562..653, y:92..134) -->
+    <g>
+      <rect x="562.5" y="92.5" width="90" height="41" rx="6.8" fill="url(#hatch-pink)"/>
+      <path d="M569.0,92.3 C592,91.6 628,93.1 646.5,92.3 C651.2,92.7 652.8,96.4 652.5,101.0 C653.2,110 652.1,121 652.6,127.4 C652.3,131.8 649.4,133.9 645.2,133.6 C624,134.3 590,132.9 569.2,133.8 C564.3,133.5 562.3,130.4 562.6,126.0 C562.0,117 563.1,106.5 562.4,99.8 C562.7,95.2 565.3,92.6 569.0,92.3 Z"
+            fill="none" stroke="var(--ink-primary)" stroke-width="0.9"/>
+      <path d="M567.6,93.1 C593,92.6 627,91.9 647.4,93.0 C651.8,93.9 651.8,99.8 652.0,113.0 C652.2,123.8 652.0,131.6 646.0,132.8 C623,133.0 591,133.8 568.0,132.8 C563.6,131.9 563.4,124.4 563.3,112.5 C563.1,102.2 563.5,94.1 567.6,93.1 Z"
+            fill="none" stroke="var(--ink-primary)" stroke-opacity="0.45" stroke-width="0.55"/>
+    </g>
+  </svg>
+
+  <!-- ===================== FAR LEFT: DATA PREPROCESSING ===================== -->
+  <div class="node node-pre" style="left:5px; top:183px; width:67px; height:36px;" data-edit="1">数据<br>预处理</div>
+
+  <!-- ===================== TASK 1 NODES ===================== -->
+  <div class="node node-t1-pill" style="left:87px; top:100px; width:62px; height:30px;" data-edit="1">新增样本</div>
+  <div class="node node-t1-pill" style="left:87px; top:294px; width:62px; height:30px;" data-edit="1">传统样本</div>
+
+  <!-- Core Card 1: Random Forest -->
+  <div class="node node-t1-card" style="left:165px; top:98px; width:130px; height:34px;" data-edit="1">面向新增样本的<br>随机森林模型</div>
+
+  <!-- Core Card 2: SARIMAX-Bayesian + Original-style 3D Slab/Columns/Pins Graphic -->
+  <div class="node node-t1-card" style="left:161px; top:141px; width:138px; height:123px; justify-content:flex-start; padding-top:3px; gap:2px;">
+    <div style="font-size:12.8px; font-weight:400; line-height:1.12;" data-edit="1">SARIMAX-贝叶斯<br>未来指标预测模型</div>
+    <div class="chip-row">
+      <span class="mchip"><span class="hat-wrap"><svg class="hat-svg" viewBox="0 0 10 4.5" width="8" height="3.5" aria-hidden="true"><path d="M1,3.8 L5,0.8 L9,3.8" fill="none" stroke="currentColor" stroke-width="1.15" stroke-linecap="round" stroke-linejoin="round"/></svg>Perf</span><sub><i>t</i>+1</sub></span>
+      <span class="mchip mchip-tall"><span class="hat-wrap hat-sigma"><svg class="hat-svg" viewBox="0 0 9 4.2" width="6.8" height="3.2" aria-hidden="true"><path d="M1,3.5 L4.5,0.8 L8,3.5" fill="none" stroke="currentColor" stroke-width="1.15" stroke-linecap="round" stroke-linejoin="round"/></svg><i>σ</i></span><span class="ss-stack"><span class="ss-sup">2</span><span class="ss-sub"><i>t</i>+1</span></span></span>
+    </div>
+    <!-- Faithful pale steel-blue 3D slab + middle column prisms + vertical pins + bottom slab -->
+    <svg class="mini-3d" viewBox="0 0 96 62" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+      <!-- Bottom 3D rectangular slab -->
+      <polygon points="16,52 34,43 82,43 64,52" fill="var(--c6-tint)" stroke="var(--c6)" stroke-width="0.75" stroke-linejoin="round"/>
+      <polygon points="16,52 64,52 64,57 16,57" fill="var(--c6-soft)" stroke="var(--c6)" stroke-width="0.75" stroke-linejoin="round"/>
+      <polygon points="64,52 82,43 82,48 64,57" fill="var(--c6)" fill-opacity="0.45" stroke="var(--c6)" stroke-width="0.75" stroke-linejoin="round"/>
+
+      <!-- Vertical thin pins dropping from middle 3D blocks onto bottom slab -->
+      <g stroke="var(--ink-secondary)" stroke-width="0.62">
+        <line x1="29" y1="35" x2="29" y2="49"/>
+        <line x1="35" y1="36" x2="35" y2="50"/>
+        <line x1="41" y1="35" x2="41" y2="49"/>
+        <line x1="46" y1="36" x2="46" y2="50"/>
+        <line x1="52" y1="35" x2="52" y2="49"/>
+        <line x1="57" y1="36" x2="57" y2="50"/>
+        <line x1="63" y1="35" x2="63" y2="49"/>
+        <line x1="69" y1="34" x2="69" y2="47"/>
+      </g>
+
+      <!-- Middle layer: back row of 4 vertical 3D prisms -->
+      <g stroke="var(--c6)" stroke-width="0.68" stroke-linejoin="round">
+        <!-- Prism 1 -->
+        <polygon points="27,24 32,21 38,21 33,24" fill="var(--c6-soft)"/>
+        <polygon points="27,24 33,24 33,36 27,36" fill="var(--c6-tint)"/>
+        <polygon points="33,24 38,21 38,33 33,36" fill="var(--c6)" fill-opacity="0.42"/>
+        <!-- Prism 2 -->
+        <polygon points="38,24 43,21 49,21 44,24" fill="var(--c6-soft)"/>
+        <polygon points="38,24 44,24 44,36 38,36" fill="var(--c6-tint)"/>
+        <polygon points="44,24 49,21 49,33 44,36" fill="var(--c6)" fill-opacity="0.42"/>
+        <!-- Prism 3 -->
+        <polygon points="49,24 54,21 60,21 55,24" fill="var(--c6-soft)"/>
+        <polygon points="49,24 55,24 55,36 49,36" fill="var(--c6-tint)"/>
+        <polygon points="55,24 60,21 60,33 55,36" fill="var(--c6)" fill-opacity="0.42"/>
+        <!-- Prism 4 -->
+        <polygon points="60,24 65,21 71,21 66,24" fill="var(--c6-soft)"/>
+        <polygon points="60,24 66,24 66,36 60,36" fill="var(--c6-tint)"/>
+        <polygon points="66,24 71,21 71,33 66,36" fill="var(--c6)" fill-opacity="0.42"/>
+      </g>
+
+      <!-- Front stepped sub-blocks for crisp 3D depth -->
+      <g stroke="var(--c6)" stroke-width="0.62" stroke-linejoin="round">
+        <polygon points="24,28 28,26 33,26 29,28" fill="var(--c6-soft)"/>
+        <polygon points="24,28 29,28 29,37 24,37" fill="var(--c6-tint)"/>
+        <polygon points="29,28 33,26 33,35 29,37" fill="var(--c6)" fill-opacity="0.38"/>
+
+        <polygon points="36,28 40,26 45,26 41,28" fill="var(--c6-soft)"/>
+        <polygon points="36,28 41,28 41,37 36,37" fill="var(--c6-tint)"/>
+        <polygon points="41,28 45,26 45,35 41,37" fill="var(--c6)" fill-opacity="0.38"/>
+
+        <polygon points="48,28 52,26 57,26 53,28" fill="var(--c6-soft)"/>
+        <polygon points="48,28 53,28 53,37 48,37" fill="var(--c6-tint)"/>
+        <polygon points="53,28 57,26 57,35 53,37" fill="var(--c6)" fill-opacity="0.38"/>
+
+        <polygon points="59,28 63,26 68,26 64,28" fill="var(--c6-soft)"/>
+        <polygon points="59,28 64,28 64,37 59,37" fill="var(--c6-tint)"/>
+        <polygon points="64,28 68,26 68,35 64,37" fill="var(--c6)" fill-opacity="0.38"/>
+      </g>
+
+      <!-- Short upper pins from top slab to middle prisms -->
+      <g stroke="var(--ink-secondary)" stroke-width="0.6">
+        <line x1="33" y1="15" x2="33" y2="21"/>
+        <line x1="44" y1="15" x2="44" y2="21"/>
+        <line x1="55" y1="15" x2="55" y2="21"/>
+        <line x1="65" y1="15" x2="65" y2="21"/>
+      </g>
+
+      <!-- Top 3D rectangular slab -->
+      <polygon points="16,13 34,4 82,4 64,13" fill="var(--c6-tint)" stroke="var(--c6)" stroke-width="0.75" stroke-linejoin="round"/>
+      <polygon points="16,13 64,13 64,18 16,18" fill="var(--c6-soft)" stroke="var(--c6)" stroke-width="0.75" stroke-linejoin="round"/>
+      <polygon points="64,13 82,4 82,9 64,18" fill="var(--c6)" fill-opacity="0.45" stroke="var(--c6)" stroke-width="0.75" stroke-linejoin="round"/>
+    </svg>
+  </div>
+
+  <!-- Core Card 3: TrueSkill -->
+  <div class="node node-t1-card" style="left:161px; top:274px; width:138px; height:70px; gap:4px;">
+    <div style="font-size:12.8px; font-weight:400; line-height:1.14;" data-edit="1">TrueSkill 动态表现<br>综合评估模型</div>
+    <div class="chip-row">
+      <span class="mchip">Perf<sub>sys</sub></span>
+      <span class="mchip"><i>σ</i><sub>sys</sub></span>
+    </div>
+  </div>
+
+  <!-- Task 1 Right Column -->
+  <div class="node node-sketch" style="left:351px; top:97px; width:62px; height:36px;" data-edit="1">综合预测<br>结果表</div>
+  <div class="node node-t1-mc" style="left:313px; top:158px; width:91px; height:40px;" data-edit="1">蒙特卡洛<br>随机仿真</div>
+  <div class="node node-sketch" style="left:347px; top:209px; width:65px; height:36px;" data-edit="1">首次突破<br>指标预测</div>
+  <div class="node node-sketch" style="left:313px; top:253px; width:90px; height:34px;" data-edit="1">核心关键<br>驱动维度</div>
+
+  <!-- ===================== TASK 2 NODES ===================== -->
+  <!-- Top-left LR-SCAD stack -->
+  <div class="node node-t2-target" style="left:447px; top:95px;  width:85px; height:32px;" data-edit="1">目标变量：<br>响应指标</div>
+  <div class="node node-t2-inner"  style="left:447px; top:133px; width:85px; height:22px;" data-edit="1">LR-SCAD</div>
+  <div class="node node-t2-inner"  style="left:447px; top:161px; width:85px; height:31px;" data-edit="1">定义干预<br>特征变量</div>
+
+  <!-- Top-right sketchy outcome + middle-right sharp box -->
+  <div class="node node-sketch"   style="left:562px; top:92px;  width:91px; height:42px;" data-edit="1">锁定关键维度<br>优化干预策略</div>
+  <div class="node node-t2-solid" style="left:564px; top:156px; width:89px; height:36px;" data-edit="1">干预效应可能<br>发生的时段</div>
+
+  <!-- Middle Anomaly Detection inner pair -->
+  <div class="node node-t2-inner" style="left:475px; top:227px; width:82px; height:32px;" data-edit="1">马氏距离<br>异常检验</div>
+  <div class="node node-t2-inner" style="left:562px; top:227px; width:84px; height:32px;" data-edit="1">CUSUM<br>突变检测</div>
+
+  <!-- Bottom-left 2x2 affected variables grid -->
+  <div class="vars-grid">
+    <span class="mchip">Var<sub><i>t</i></sub></span>
+    <span class="mchip"><i>y</i><sub><i>ik</i></sub></span>
+    <span class="mchip">Perf<sub><i>t</i></sub></span>
+    <span class="mchip mchip-bold">N</span>
+  </div>
+
+  <!-- Bottom-right VARMAX -->
+  <div class="node node-t2-solid" style="left:580px; top:295px; width:64px; height:29px; font-size:13px;" data-edit="1">VARMAX</div>
+
+  <!-- ===================== TASK 3 NODES ===================== -->
+  <div class="node node-t3" style="left:723px; top:135px; width:56px; height:34px;" data-edit="1">模型<br>分析</div>
+  <div class="node node-t3" style="left:684px; top:198px; width:58px; height:29px;" data-edit="1">洞察 1</div>
+  <div class="node node-t3" style="left:760px; top:198px; width:58px; height:29px;" data-edit="1">洞察 2</div>
+  <div class="node node-t3" style="left:684px; top:252px; width:58px; height:29px;" data-edit="1">建议 1</div>
+  <div class="node node-t3" style="left:760px; top:252px; width:58px; height:29px;" data-edit="1">建议 2</div>
+
+  <!-- ===================== CONNECTORS SVG LAYER ===================== -->
+  <svg class="wires" viewBox="0 0 840 392" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+    <defs>
+      <!-- Sharp macro black arrowhead -->
+      <marker id="arr-macro" viewBox="0 0 10 10" refX="8.6" refY="5" markerWidth="6.2" markerHeight="6.2" orient="auto">
+        <path d="M1,1.4 L9.2,5 L1,8.6 L2.9,5 Z" fill="var(--ink-primary)"/>
+      </marker>
+      <!-- Crisp thin local black arrowhead -->
+      <marker id="arr-thin" viewBox="0 0 10 10" refX="8.6" refY="5" markerWidth="5.8" markerHeight="5.8" orient="auto">
+        <path d="M1,1.5 L9,5 L1,8.5 L2.9,5 Z" fill="var(--ink-primary)"/>
+      </marker>
+    </defs>
+
+    <!-- ============ 1. MACRO THICK BLACK CONNECTORS ============ -->
+    <!-- Top Bus: Task 1 top-center + Task 2 top-center -> Task 3 top-center -->
+    <polyline points="249,36 249,7 751,7 751,104" fill="none" stroke="var(--ink-primary)" stroke-width="1.8" stroke-linejoin="miter" marker-end="url(#arr-macro)"/>
+    <line x1="543" y1="36" x2="543" y2="7" stroke="var(--ink-primary)" stroke-width="1.8"/>
+
+    <!-- Bottom Bus: Preprocess bottom-center -> Task 2 Affected Vars bottom-center -->
+    <polyline points="38.5,219 38.5,383 502,383 502,355.5" fill="none" stroke="var(--ink-primary)" stroke-width="1.8" stroke-linejoin="miter" marker-end="url(#arr-macro)"/>
+
+    <!-- Upper Cross-Zone: Task 1 right border -> Target: Response -->
+    <line x1="416" y1="111" x2="445.5" y2="111" stroke="var(--ink-primary)" stroke-width="1.8" marker-end="url(#arr-macro)"/>
+
+    <!-- Lower Cross-Zone: TrueSkill right edge -> Affected Vars left edge -->
+    <line x1="299" y1="309" x2="433.5" y2="309" stroke="var(--ink-primary)" stroke-width="1.8" marker-end="url(#arr-macro)"/>
+
+    <!-- ============ 2. PREPROCESS -> TASK 1 T-SPLIT ============ -->
+    <!-- Exits Preprocess right-center, crosses Task 1 left dashed border to center-x=118, splits UP & DOWN -->
+    <line x1="72"  y1="201" x2="118" y2="201" stroke="var(--ink-primary)" stroke-width="0.85"/>
+    <line x1="118" y1="201" x2="118" y2="131.5" stroke="var(--ink-primary)" stroke-width="0.85" marker-end="url(#arr-thin)"/>
+    <line x1="118" y1="201" x2="118" y2="292.5" stroke="var(--ink-primary)" stroke-width="0.85" marker-end="url(#arr-thin)"/>
+
+    <!-- ============ 3. TASK 1 INTERNAL CONNECTORS ============ -->
+    <!-- New Events -> RF -->
+    <line x1="149" y1="115" x2="163.5" y2="115" stroke="var(--ink-primary)" stroke-width="0.85" marker-end="url(#arr-thin)"/>
+    <!-- Traditional Events -> TrueSkill -->
+    <line x1="149" y1="309" x2="159.5" y2="309" stroke="var(--ink-primary)" stroke-width="0.85" marker-end="url(#arr-thin)"/>
+    <!-- TrueSkill -> SARIMAX -->
+    <line x1="230" y1="274" x2="230" y2="265.5" stroke="var(--ink-primary)" stroke-width="0.85" marker-end="url(#arr-thin)"/>
+    <!-- RF -> Plus circle -->
+    <line x1="295" y1="115" x2="326" y2="115" stroke="var(--ink-primary)" stroke-width="0.85" marker-end="url(#arr-thin)"/>
+    <!-- Plus circle -> Medal Table -->
+    <line x1="346.8" y1="115" x2="352" y2="115" stroke="var(--ink-primary)" stroke-width="0.85" marker-end="url(#arr-thin)"/>
+    <!-- SARIMAX -> Monte Carlo -->
+    <line x1="299" y1="178" x2="311.5" y2="178" stroke="var(--ink-primary)" stroke-width="0.85" marker-end="url(#arr-thin)"/>
+    <!-- Monte Carlo top -> stepped UP-LEFT-UP -> Plus circle bottom -->
+    <polyline points="357,158 357,143 337,143 337,126" fill="none" stroke="var(--ink-primary)" stroke-width="0.85" stroke-linejoin="miter" marker-end="url(#arr-thin)"/>
+    <!-- Monte Carlo bottom-right -> First Ever Medal -->
+    <line x1="380" y1="198" x2="380" y2="208.5" stroke="var(--ink-primary)" stroke-width="0.85" marker-end="url(#arr-thin)"/>
+    <!-- Monte Carlo bottom-left -> bypasses left of First Ever Medal -> Most Important Sports -->
+    <line x1="335" y1="198" x2="335" y2="251.5" stroke="var(--ink-primary)" stroke-width="0.85" marker-end="url(#arr-thin)"/>
+
+    <!-- ============ 4. TASK 2 INTERNAL CONNECTORS (COUNTER-CLOCKWISE FLOW) ============ -->
+    <!-- Affected Vars -> VARMAX -->
+    <line x1="569" y1="309.5" x2="578.5" y2="309.5" stroke="var(--ink-primary)" stroke-width="0.85" marker-end="url(#arr-thin)"/>
+    <!-- VARMAX -> UP -> Anomaly Detection -->
+    <line x1="612" y1="295" x2="612" y2="264.5" stroke="var(--ink-primary)" stroke-width="0.85" marker-end="url(#arr-thin)"/>
+    <!-- Anomaly Detection -> UP -> Years Where Effects Occur -->
+    <line x1="608.5" y1="207" x2="608.5" y2="193.5" stroke="var(--ink-primary)" stroke-width="0.85" marker-end="url(#arr-thin)"/>
+    <!-- Years -> LEFT -> Define Coach Variable -->
+    <line x1="564" y1="175" x2="533.5" y2="175" stroke="var(--ink-primary)" stroke-width="0.85" marker-end="url(#arr-thin)"/>
+    <!-- Plain vertical connectors inside LR-SCAD stack (matching original) -->
+    <line x1="489.5" y1="161" x2="489.5" y2="155" stroke="var(--ink-primary)" stroke-width="0.85"/>
+    <line x1="489.5" y1="133" x2="489.5" y2="127" stroke="var(--ink-primary)" stroke-width="0.85"/>
+    <!-- LR-SCAD subzone right edge -> Select & Optimize -->
+    <line x1="544" y1="113" x2="560.5" y2="113" stroke="var(--ink-primary)" stroke-width="0.85" marker-end="url(#arr-thin)"/>
+
+    <!-- ============ 5. TASK 3 TREE CONNECTORS ============ -->
+    <line x1="751" y1="169" x2="751" y2="183" stroke="var(--ink-primary)" stroke-width="0.85"/>
+    <line x1="713" y1="183" x2="789" y2="183" stroke="var(--ink-primary)" stroke-width="0.85"/>
+    <line x1="713" y1="183" x2="713" y2="196.5" stroke="var(--ink-primary)" stroke-width="0.85" marker-end="url(#arr-thin)"/>
+    <line x1="789" y1="183" x2="789" y2="196.5" stroke="var(--ink-primary)" stroke-width="0.85" marker-end="url(#arr-thin)"/>
+    <line x1="713" y1="227" x2="713" y2="250.5" stroke="var(--ink-primary)" stroke-width="0.85" marker-end="url(#arr-thin)"/>
+    <line x1="789" y1="227" x2="789" y2="250.5" stroke="var(--ink-primary)" stroke-width="0.85" marker-end="url(#arr-thin)"/>
+  </svg>
+
+</div>
+</body>
+</html>

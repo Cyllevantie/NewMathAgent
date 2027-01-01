@@ -1,0 +1,285 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>问题四总体思路技术路线图</title>
+<style>
+html, body { margin: 0; padding: 0; background: var(--canvas-bg, #ffffff); }
+body { -webkit-font-smoothing: antialiased; text-rendering: geometricPrecision; }
+.fig { position: relative; overflow: hidden; background: var(--canvas-bg, #ffffff); box-sizing: border-box; line-height: 1.22; color: var(--ink-primary, #1e293b); font-family: "Lexend", "Microsoft YaHei", "PingFang SC", "Noto Sans CJK SC", sans-serif; }
+.fig *, .fig *::before, .fig *::after { box-sizing: border-box; }
+.fig img { display: block; }
+.fig .svg-layer { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; overflow: visible; }
+.slot { display: inline; }
+.katex { font-size: 1em; }
+.katex-display { margin: 0; }
+</style>
+<link rel="stylesheet" href="/api/figures/html-assets/katex/katex.min.css">
+<style>
+  
+  .fig {
+    width: 1316px;
+    height: 1280px;
+    display: grid;
+    /* column lines: 0,23,58,153,157,203,212,248,336,407,509,511,555,559,565,713,810,852,855,862,939,1010,1028,1107,1112,1136,1195,1201,1296,1316 */
+    grid-template-columns: 23px 35.5px 95px 3.5px 56px 35px 87.5px 73px 100.5px 2px 45px 4px 6.5px 147.5px 98px 40.3px 3.7px 6px 78.5px 69.5px 18px 80px 5.5px 22px 59.5px 5.5px 95.5px 20px;
+    /* row lines: 0,22,130,201,211,282,296,310,318,357,388,470,500,538,562,570,578,659,721,765,773,798,807,833,855,868,873,957,990,1030,1038,1056,1067,1144,1148,1226,1230,1260,1280 */
+    grid-template-rows: 22px 108px 71.5px 10px 71.5px 13px 14px 9.5px 38.5px 30.5px 81px 31px 37.5px 25px 8px 7px 81px 63px 43px 9px 25px 9px 25.5px 21.5px 14px 4.5px 84.5px 32.5px 40px 8px 17.5px 11px 78px 4px 77px 4px 30px 20px;
+    background: var(--canvas-bg, #ffffff);
+    font-family: Arial, "SimHei", "Microsoft YaHei", sans-serif;
+    color: var(--ink-primary, #1e293b);
+  }
+
+  .box {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    background: var(--c1-tint, #e8eef7);
+    border: 4.2px solid var(--c1, #465B8C);
+    border-radius: 0;
+    padding: 0 6px;
+    font-size: 28px;
+    line-height: 1.1;
+    white-space: nowrap;
+    z-index: 1;
+  }
+  /* CJK glyphs in the raster are slightly squatter than SimHei's default em box */
+  .box .slot {
+    display: inline-block;
+    transform: translate(var(--tx, -1px), var(--ty, 0px)) scaleY(0.87);
+    transform-origin: center;
+    -webkit-text-stroke: 0.45px currentColor;
+  }
+  .box .slot .en { transform: none; font-family: Arial, sans-serif; -webkit-text-stroke: 0; }
+  .box .slot.lat { --tx: 0px; -webkit-text-stroke: 0; font-family: Arial, sans-serif; }
+  .vbox .slot {
+    --tx: -2.5px;
+    writing-mode: vertical-rl;
+    text-orientation: upright;
+    letter-spacing: 7.3px;
+    line-height: 1;
+    white-space: nowrap;
+  }
+  .vbox { padding: 0; }
+
+  /* top-left document-stack labels (1km / 3km / 7km), positioned over the SVG page icons */
+  .icon-labels {
+    grid-area: 2 / 2 / 7 / 16;
+    position: relative;
+    z-index: 3;
+    pointer-events: none;
+  }
+  .icon-label {
+    position: absolute;
+    transform: translate(-50%, -50%);
+    font-family: Arial, sans-serif;
+    font-size: 28px;
+    line-height: 1;
+    color: var(--c1-ink, #122d47);
+    white-space: nowrap;
+    pointer-events: auto;
+  }
+  .icon-label .slot { display: inline-block; transform: translateY(var(--ty, 0px)) scaleY(0.93); -webkit-text-stroke: 0; }
+
+  .km3 {
+    flex-direction: column;
+    gap: 0;
+    line-height: 30.8px;
+  }
+  .km3 .slot { --tx: 0px; font-family: Arial, sans-serif; }
+  .km3 .ln { display: block; line-height: 30.8px; }
+
+  /* right-hand vertical region labels */
+  .vlabel {
+    z-index: 1;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: var(--c1-ink, #122d47);
+  }
+  .vlabel .slot {
+    display: inline-block;
+    writing-mode: vertical-rl;
+    text-orientation: upright;
+    letter-spacing: 7.3px;
+    line-height: 1;
+    font-size: 28px;
+    transform: translateY(var(--ty, 0px)) scaleY(0.87);
+    transform-origin: center;
+    -webkit-text-stroke: 0.35px currentColor;
+  }
+  .vl1 { grid-area: 2 / 27 / 7 / 28; transform: translate(19.25px, -12px); }
+  .vl2 { grid-area: 8 / 27 / 33 / 28; transform: translate(19.25px, 45.5px); }
+  .vl3 { grid-area: 33 / 27 / 38 / 28; transform: translate(19.75px, -7px); }
+
+  .wires { position: absolute; left: 0; top: 0; width: 1316px; height: 1280px; pointer-events: none; z-index: 2; }
+
+  /* Live palette slot bindings */
+  .fig .box, .fig .b, .fig .node, .fig .card, .fig .step { background: var(--c1-tint, #e8eef7); border-color: var(--c1, #1e4e79); color: var(--c1-ink, #122d47); }
+  .fig .box:nth-of-type(3n+2), .fig .b:nth-of-type(3n+2), .fig .c2, .fig .attn, .fig .hl { background: var(--c2-tint, #d3eeea); border-color: var(--c2, #0f766e); color: var(--c2-ink, #0a4f4a); }
+  .fig .box:nth-of-type(3n+3), .fig .b:nth-of-type(3n+3), .fig .c3 { background: var(--c3-tint, #fae5cf); border-color: var(--c3, #b45309); color: var(--c3-ink, #7c3a06); }
+  .fig .c4 { background: var(--c4-tint, #ebe3fb); border-color: var(--c4, #7c3aed); color: var(--c4-ink, #4c1d95); }
+  .fig svg rect[stroke]:not([fill="none"]) { stroke: var(--c1, #1e4e79); }
+  .fig svg path[stroke="#000"], .fig svg path[stroke="#000000"], .fig svg line[stroke="#000"], .fig svg line[stroke="#000000"] { stroke: var(--c1, #1e4e79); }
+  .fig svg polygon[fill="#000"], .fig svg polygon[fill="#000000"] { fill: var(--c1, #1e4e79); }
+
+  /* semantic palette bindings */
+  .fig .box[data-slot="s01"], .fig .box[data-slot="s02"], .fig .box[data-slot="s15"] { background: var(--c1-tint, #e8eef7); border-color: var(--c1, #1e4e79); color: var(--c1-ink, #122d47); }
+.fig .box[data-slot="s03"], .fig .box[data-slot="s04"], .fig .box[data-slot="s05"], .fig .box[data-slot="s06"], .fig .box[data-slot="s07"], .fig .box[data-slot="s08"], .fig .box[data-slot="s11"] { background: var(--c2-tint, #d3eeea); border-color: var(--c2, #0f766e); color: var(--c2-ink, #0a4f4a); }
+.fig .box[data-slot="s09"], .fig .box[data-slot="s10"], .fig .box[data-slot="s12"], .fig .box[data-slot="s13"], .fig .box[data-slot="s14"] { background: var(--c3-tint, #fae5cf); border-color: var(--c3, #b45309); color: var(--c3-ink, #7c3a06); }
+.fig .box[data-slot="s16"] { background: var(--c4-tint, #ebe3fb); border-color: var(--c4, #7c3aed); color: var(--c4-ink, #4c1d95); }
+.fig .icon-label[data-slot="s17"], .fig .icon-label[data-slot="s18"], .fig .icon-label[data-slot="s19"] { color: var(--c1-ink, #122d47); }
+.fig .vlabel.vl1 { color: var(--c1-ink, #122d47); }
+.fig .vlabel.vl2 { color: var(--c2-ink, #0a4f4a); }
+.fig .vlabel.vl3 { color: var(--c3-ink, #7c3a06); }
+.fig svg g[fill="none"][stroke="#111111"] { stroke: var(--c1, #1e4e79); }
+.fig svg g[fill="none"][stroke="#4f4f4f"] { stroke: var(--c2, #0f766e); }
+.fig svg marker#ah path { fill: var(--c2, #0f766e); }
+.fig svg g[fill="#ffffff"][stroke="#111111"] { fill: var(--c3-tint, #fae5cf); stroke: var(--c3, #b45309); }
+.fig svg #page path { fill: var(--c1-soft, #f0f5fa); stroke: var(--c1, #1e4e79); }
+</style>
+</head>
+<body>
+<div class="fig" data-template-id="fig_00214" data-source-fig="fig_00214" data-width="1316" data-height="1280" data-category="flowchart">
+
+  <!-- ===== nodes (CSS Grid tracks) ===== -->
+  <div class="box" style="grid-area: 4 / 4 / 6 / 13; --ty: 1.8px;" data-slot="s01" data-edit="card"><span class="slot" spellcheck="false">数据预处理与多目录匹配</span></div>
+  <div class="box" style="grid-area: 3 / 15 / 5 / 21; --ty: 0.8px;" data-slot="s02" data-edit="card"><span class="slot" spellcheck="false">微物理特征信息</span></div>
+
+  <div class="box vbox" style="grid-area: 16 / 3 / 22 / 5; --ty: 2.5px;" data-slot="s03" data-edit="card"><span class="slot" spellcheck="false">数据融合</span></div>
+  <div class="box vbox" style="grid-area: 9 / 7 / 14 / 8; --ty: 3.3px;" data-slot="s04" data-edit="card"><span class="slot" spellcheck="false">特征拼接方式</span></div>
+  <div class="box vbox" style="grid-area: 15 / 7 / 23 / 8; --ty: 0px;" data-slot="s05" data-edit="card"><span class="slot" spellcheck="false">多尺度特征融合</span></div>
+  <div class="box vbox" style="grid-area: 24 / 7 / 30 / 8; --ty: 1px;" data-slot="s06" data-edit="card"><span class="slot" spellcheck="false">多源数据融合</span></div>
+
+  <div class="box" style="grid-area: 11 / 13 / 12 / 18; --ty: -2px;" data-slot="s07" data-edit="card"><span class="slot" spellcheck="false"><span class="en">3D</span> 卷积</span></div>
+  <div class="box" style="grid-area: 17 / 12 / 18 / 17; --ty: 1px;" data-slot="s08" data-edit="card"><span class="slot lat" spellcheck="false">Unet</span></div>
+  <div class="box" style="grid-area: 21 / 14 / 25 / 19; --ty: 0px;" data-slot="s09" data-edit="card"><span class="slot" spellcheck="false">注意力机制</span></div>
+  <div class="box" style="grid-area: 28 / 14 / 31 / 19; --ty: 0.8px;" data-slot="s10" data-edit="card"><span class="slot" spellcheck="false">图神经网络<span class="en">GNN</span></span></div>
+  <div class="box km3" style="grid-area: 27 / 9 / 29 / 11; --ty: 1px;" data-slot="s11" data-edit="card"><span class="slot lat" spellcheck="false"><span class="ln">1km</span><span class="ln">3km</span><span class="ln">7km</span></span></div>
+
+  <div class="box vbox" style="grid-area: 10 / 23 / 13 / 26; --ty: 2.3px;" data-slot="s12" data-edit="card"><span class="slot" spellcheck="false">局部性</span></div>
+  <div class="box vbox" style="grid-area: 19 / 24 / 26 / 27; --ty: 1.5px;" data-slot="s13" data-edit="card"><span class="slot" spellcheck="false">突发性</span></div>
+  <div class="box vbox" style="grid-area: 20 / 20 / 32 / 22; --ty: 2px;" data-slot="s14" data-edit="card"><span class="slot" spellcheck="false">位置关系/多源特征</span></div>
+
+  <div class="box" style="grid-area: 34 / 6 / 36 / 10; --ty: 0.5px;" data-slot="s15" data-edit="card"><span class="slot" spellcheck="false">双偏振雷达</span></div>
+  <div class="box" style="grid-area: 35 / 16 / 37 / 25; --ty: 0.5px;" data-slot="s16" data-edit="card"><span class="slot" spellcheck="false">强对流降水短临预报</span></div>
+
+  <!-- labels of the three top-left data stacks -->
+  <div class="icon-labels">
+    <div class="icon-label" style="left: 171px; top: 96px; --ty: 0.5px;" data-slot="s17"><span class="slot" spellcheck="false">1km</span></div>
+    <div class="icon-label" style="left: 340px; top: 96.5px; --ty: 1.5px;" data-slot="s18"><span class="slot" spellcheck="false">3km</span></div>
+    <div class="icon-label" style="left: 506px; top: 97px; --ty: 1.5px;" data-slot="s19"><span class="slot" spellcheck="false">7km</span></div>
+  </div>
+
+  <!-- vertical region labels on the right -->
+  <div class="vlabel vl1" style="--ty: 3px;" data-slot="s20"><span class="slot" spellcheck="false">数据预处理</span></div>
+  <div class="vlabel vl2" style="--ty: 3.5px;" data-slot="s21"><span class="slot" spellcheck="false">针对性分析</span></div>
+  <div class="vlabel vl3" style="--ty: 3.5px;" data-slot="s22"><span class="slot" spellcheck="false">雷达贡献</span></div>
+
+  <!-- ===== SVG layer: dashed frames, doc-stack icons, connectors, big arrows ===== -->
+  <svg data-edit="illustration" class="wires" viewBox="0 0 1316 1280" xmlns="http://www.w3.org/2000/svg">
+    <defs>
+      <marker id="ah" viewBox="0 0 11 10" markerWidth="11" markerHeight="10" refX="10.5" refY="5" orient="auto-start-reverse" markerUnits="userSpaceOnUse">
+        <path d="M0 0 L11 5 L0 10 Z" fill="var(--c2, #0f766e)"/>
+      </marker>
+      <g id="page">
+        <path d="M0 0 H71.5 L114 38.5 V102 H0 Z" fill="var(--c1-soft, #f0f5fa)" stroke="var(--c1, #45608F)" stroke-width="4.2" stroke-linejoin="miter"/>
+        <path d="M71.5 0 V38.5 H114" fill="none" stroke="var(--c1, #45608F)" stroke-width="4.2" stroke-linejoin="miter"/>
+      </g>
+    </defs>
+
+    <!-- dashed region frames -->
+    <g fill="none" stroke="var(--c1, #1e4e79)" stroke-width="3.1" stroke-linecap="butt">
+      <!-- region 1 (数据预处理) -->
+      <path d="M23 23.5 H1296" stroke-dasharray="12.4 13.1" stroke-dashoffset="23.5"/>
+      <path d="M23 295.8 H1296" stroke-dasharray="12.4 13.2" stroke-dashoffset="9"/>
+      <path d="M24.5 22 V297" stroke-dasharray="11.2 12.05" stroke-dashoffset="-10"/>
+      <path d="M1294.5 22 V297" stroke-dasharray="11.2 12.05" stroke-dashoffset="-9"/>
+      <!-- region 2 (针对性分析) -->
+      <path d="M23 310.5 H1296" stroke-dasharray="12.4 13.1" stroke-dashoffset="23.5"/>
+      <path d="M23 1066.5 H1296" stroke-dasharray="12.4 13.2" stroke-dashoffset="8"/>
+      <path d="M24.5 309 V1068" stroke-dasharray="11.2 12.05" stroke-dashoffset="-8"/>
+      <path d="M1294.5 309 V1068" stroke-dasharray="11.2 12.05" stroke-dashoffset="-8"/>
+      <!-- region 3 (雷达贡献), shares the middle bottom line as its top edge -->
+      <path d="M24.5 1067 V1260" stroke-dasharray="11.2 12.05" stroke-dashoffset="-12"/>
+      <path d="M1294.5 1067 V1260" stroke-dasharray="11.2 12.05" stroke-dashoffset="-6"/>
+      <path d="M23 1259 H1296" stroke-dasharray="12.4 13.1" stroke-dashoffset="17.5"/>
+    </g>
+
+    <!-- three stacks of 3 folded-corner pages (1km / 3km / 7km) -->
+    <g>
+      <use href="#page" transform="translate(97 48)"/>
+      <use href="#page" transform="translate(118 58.5)"/>
+      <use href="#page" transform="translate(136 68.5)"/>
+      <use href="#page" transform="translate(265 49.5)"/>
+      <use href="#page" transform="translate(285 59)"/>
+      <use href="#page" transform="translate(304 68.5)"/>
+      <use href="#page" transform="translate(431 51)"/>
+      <use href="#page" transform="translate(452 60.5)"/>
+      <use href="#page" transform="translate(471 70)"/>
+    </g>
+
+    <!-- thin connectors -->
+    <g fill="none" stroke="var(--c2, #0f766e)" stroke-width="2.3" stroke-linecap="butt">
+      <!-- document stacks converge onto 数据预处理与多目录匹配 -->
+      <path d="M252 150 L352 201.2" marker-end="url(#ah)"/>
+      <path d="M357 171 V201.2" marker-end="url(#ah)"/>
+      <path d="M470 151 L362 201.2" marker-end="url(#ah)"/>
+      <!-- 数据预处理与多目录匹配 -> 微物理特征信息 -->
+      <path d="M560 202.2 L715 171.4" marker-end="url(#ah)"/>
+
+      <!-- left branch: 数据融合 -> three fusion boxes -->
+      <path d="M157 685.05 H202.5"/>
+      <path d="M202.5 428.7 V932.05"/>
+      <path d="M202.5 428.7 H247.5" marker-end="url(#ah)"/>
+      <path d="M202.5 685.05 H247.5" marker-end="url(#ah)"/>
+      <path d="M202.5 932.05 H247.5" marker-end="url(#ah)"/>
+
+      <!-- fusion boxes -> models -->
+      <path d="M335.5 428.7 H559.5" marker-end="url(#ah)"/>
+      <path d="M335.5 674 L556 619.3" marker-end="url(#ah)"/>
+      <path d="M335.5 932.05 H408" marker-end="url(#ah)"/>
+      <path d="M511 945.6 L565.5 959.3" marker-end="url(#ah)"/>
+
+      <!-- 针对性分析 -> models -->
+      <path d="M1108 429.05 H857" marker-end="url(#ah)"/>
+      <path d="M1108 456.6 L853 616.5" marker-end="url(#ah)"/>
+      <path d="M1108 486.6 L866 807" />
+      <path d="M1113.5 743 L856.5 431.8" marker-end="url(#ah)"/>
+      <path d="M1113.5 769.5 L853 621.9" marker-end="url(#ah)"/>
+      <!-- 突发性 -> 位置关系 -->
+      <path d="M1113.5 833.6 L1031.5 905.4" marker-end="url(#ah)"/>
+      <!-- 局部性 -> 位置关系 -->
+      <path d="M1134 500.5 L1029.5 894" marker-end="url(#ah)"/>
+      <!-- 图神经网络GNN -> 位置关系 -->
+      <path d="M820 958 L940 911" marker-end="url(#ah)"/>
+      <!-- 突发性 -> 注意力机制 (passes behind 位置关系 box: drawn in two visible pieces; single left arrowhead) -->
+      <path d="M1113.5 798.2 L1028 803.6"/>
+      <path d="M940.5 809.1 L863.5 813.8" marker-end="url(#ah)"/>
+    </g>
+
+    <!-- two large block arrows crossing between region 2 and region 3 -->
+    <g fill="var(--c3-tint, #fae5cf)" stroke="var(--c3, #b45309)" stroke-width="5" stroke-linejoin="miter">
+      <polygon points="392,1129 406,1141 451,1099 465,1110 467,1072 424,1077 440,1087"/>
+      <polygon points="889,1069 871,1081 921,1132 908,1141 947.5,1144.5 947.5,1108 934,1119"/>
+    </g>
+  </svg>
+</div>
+<script src="/api/figures/html-assets/katex/katex.min.js"></script>
+<script src="/api/figures/html-assets/katex/contrib/auto-render.min.js"></script>
+<script>
+  document.addEventListener("DOMContentLoaded", function () {
+    if (window.renderMathInElement) {
+      renderMathInElement(document.querySelector(".fig"), {
+        delimiters: [
+          {left: "\\(", right: "\\)", display: false},
+          {left: "$$", right: "$$", display: true}
+        ],
+        throwOnError: false
+      });
+    }
+  });
+</script>
+</body>
+</html>

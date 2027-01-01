@@ -1,0 +1,476 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>外环闭环四任务指标评价与情景模拟路线</title>
+<style>
+  :root {
+    --canvas-bg: #FFFFFF;
+    --ink-primary: #262626;
+    --ink-secondary: #4D4D4D;
+    --ink-muted: #989898;
+    --grid-line: #E0E0E0;
+
+    --c1: #64B5F6;
+    --c1-soft: #E3F2FD;
+    --c1-tint: #BBDEFB;
+    --c1-ink: #262626;
+
+    --c2: #A5D6A7;
+    --c2-soft: #F5F5F5;
+    --c2-tint: #C8E6C9;
+    --c2-ink: #262626;
+
+    --c3: #EF9A9A;
+    --c3-soft: #FFF5F6;
+    --c3-tint: #FFCDD2;
+    --c3-ink: #262626;
+
+    --c4: #FFB74D;
+    --c4-soft: #FFF3E0;
+    --c4-tint: #FFB74D;
+    --c4-ink: #262626;
+
+    --c5: #323232;
+    --c5-soft: #F5F5F5;
+    --c5-tint: #E0E0E0;
+    --c5-ink: #1A1A1A;
+
+    --c6: #989898;
+    --c6-soft: #F5F5F5;
+    --c6-tint: #E5E5E5;
+    --c6-ink: #262626;
+  }
+
+  * {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+  }
+
+  html, body {
+    background: var(--canvas-bg);
+    font-family: "Times New Roman", "Noto Serif SC", "Source Han Serif SC", "STSong", "SimSun", Georgia, serif;
+    color: var(--ink-primary);
+    -webkit-font-smoothing: antialiased;
+  }
+
+  .fig {
+    position: relative;
+    width: 840px;
+    height: 420px;
+    background: var(--canvas-bg);
+    overflow: hidden;
+    box-sizing: border-box;
+  }
+
+  .svg-layer {
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 840px;
+    height: 420px;
+    pointer-events: none;
+  }
+
+  /* Outer loop ovals: borderless solid pale blue */
+  .loop-oval {
+    position: absolute;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    border-radius: 50%;
+    background: var(--c1-tint);
+    color: var(--ink-primary);
+    font-size: 15.5px;
+    font-weight: 700;
+    line-height: 1.12;
+    z-index: 9;
+  }
+
+  /* Orange Task oval badges: borderless solid warm orange, bold italic serif */
+  .task-badge {
+    position: absolute;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 50%;
+    background: var(--c4);
+    color: var(--ink-primary);
+    font-size: 17px;
+    font-weight: 700;
+    font-style: italic;
+    letter-spacing: 0.3px;
+    z-index: 6;
+  }
+
+  /* Base card styles */
+  .card {
+    position: absolute;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    color: var(--ink-primary);
+    font-size: 15px;
+    font-weight: 700;
+    line-height: 1.12;
+    padding: 0 2px;
+    z-index: 5;
+  }
+
+  /* Borderless solid sage green */
+  .card-green {
+    background: var(--c2-tint);
+    border-radius: 3px;
+  }
+
+  .card-green-sharp {
+    background: var(--c2-tint);
+    border-radius: 0px;
+  }
+
+  /* Off-white card with delicate sage green border */
+  .card-gray-green {
+    background: var(--c2-soft);
+    border: 1.6px solid var(--c2-tint);
+    border-radius: 2px;
+  }
+
+  .card-gray-green-sharp {
+    background: var(--c2-soft);
+    border: 1.6px solid var(--c2-tint);
+    border-radius: 0px;
+  }
+
+  /* Borderless solid blush pink */
+  .card-pink {
+    background: var(--c3-tint);
+    border-radius: 3px;
+  }
+
+  .card-pink-round {
+    background: var(--c3-tint);
+    border-radius: 4px;
+  }
+
+  .card-pink-sharp {
+    background: var(--c3-tint);
+    border-radius: 0px;
+  }
+
+  /* EWM label centered inside SVG dash-dot ellipse */
+  .ewm-label {
+    position: absolute;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    font-size: 15px;
+    font-weight: 700;
+    color: var(--ink-primary);
+    letter-spacing: 0.2px;
+    z-index: 6;
+  }
+
+  /* Unboxed Level labels below Task 1 green boxes */
+  .sub-label {
+    position: absolute;
+    text-align: center;
+    font-size: 15px;
+    font-weight: 700;
+    color: var(--ink-primary);
+    line-height: 1.15;
+    z-index: 5;
+  }
+
+  /* Cloud text */
+  .cloud-text {
+    position: absolute;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    font-size: 15px;
+    font-weight: 700;
+    line-height: 1.14;
+    color: var(--ink-primary);
+    z-index: 9;
+  }
+
+  /* Diamond labels */
+  .diamond-label {
+    position: absolute;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    font-size: 15px;
+    font-weight: 700;
+    line-height: 1.1;
+    color: var(--ink-primary);
+    z-index: 6;
+  }
+</style>
+</head>
+<body>
+<div class="fig">
+
+  <!-- Background SVG: Outer cycle dash-dot lines & dashed task zone frames -->
+  <svg class="svg-layer" viewBox="0 0 840 420" xmlns="http://www.w3.org/2000/svg" style="z-index: 2;">
+    <defs>
+      <marker id="arr-loop" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto">
+        <path d="M1,1.8 L9,5 L1,8.2 Z" fill="var(--c6)"/>
+      </marker>
+    </defs>
+
+    <!-- Clockwise outer dash-dot cycle -->
+    <!-- Up from 问题界定 -> top-left corner -> right into 问题分析 -->
+    <path d="M58,203 L58,36 L435.5,36"
+          fill="none" stroke="var(--c6)" stroke-width="1.2" stroke-dasharray="9,3,2,3"
+          marker-end="url(#arr-loop)"/>
+
+    <!-- Right from 问题分析 -> top-right corner -> down into 问题求解 -->
+    <path d="M525,36 L781,36 L781,197.5"
+          fill="none" stroke="var(--c6)" stroke-width="1.2" stroke-dasharray="9,3,2,3"
+          marker-end="url(#arr-loop)"/>
+
+    <!-- Down from 问题求解 -> bottom-right corner -> left into 问题解决 -->
+    <path d="M781,243.5 L781,374 L466.5,374"
+          fill="none" stroke="var(--c6)" stroke-width="1.2" stroke-dasharray="9,3,2,3"
+          marker-end="url(#arr-loop)"/>
+
+    <!-- Left from 问题解决 -> left into blue cloud -->
+    <path d="M377,374 L149,374"
+          fill="none" stroke="var(--c6)" stroke-width="1.2" stroke-dasharray="9,3,2,3"
+          marker-end="url(#arr-loop)"/>
+
+    <!-- Up from blue cloud -> up into 问题界定 -->
+    <path d="M58,342 L58,248.5"
+          fill="none" stroke="var(--c6)" stroke-width="1.2" stroke-dasharray="9,3,2,3"
+          marker-end="url(#arr-loop)"/>
+
+    <!-- 4 Crisp Black/Charcoal Dashed Task Zone Containers (near-sharp 2px corners) -->
+    <!-- Task 1 zone -->
+    <rect x="95.5" y="63.5" width="532.5" height="143.5" rx="2" ry="2"
+          fill="none" stroke="var(--c5)" stroke-width="1.5" stroke-dasharray="7,4"/>
+    <!-- Task 2 zone -->
+    <rect x="99" y="215" width="434" height="128.5" rx="2" ry="2"
+          fill="none" stroke="var(--c5)" stroke-width="1.5" stroke-dasharray="7,4"/>
+    <!-- Task 3 zone -->
+    <rect x="541" y="215" width="225.5" height="128.5" rx="2" ry="2"
+          fill="none" stroke="var(--c5)" stroke-width="1.5" stroke-dasharray="7,4"/>
+    <!-- Task 4 zone -->
+    <rect x="632" y="160" width="120" height="47" rx="2" ry="2"
+          fill="none" stroke="var(--c5)" stroke-width="1.5" stroke-dasharray="7,4"/>
+
+    <!-- Task 1 inner sharp gray dash-dot group box -->
+    <rect x="287.5" y="75.5" width="94" height="123" rx="0" ry="0"
+          fill="none" stroke="var(--c6)" stroke-width="1.05" stroke-dasharray="7,3,2,3"/>
+  </svg>
+
+  <!-- Midground SVG: Shapes (EWM oval, diamonds, cloud) & Arrows/Connectors -->
+  <svg class="svg-layer" viewBox="0 0 840 420" xmlns="http://www.w3.org/2000/svg" style="z-index: 4;">
+    <defs>
+      <marker id="arr-sky" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto">
+        <path d="M1,1.5 L9,5 L1,8.5 Z" fill="var(--c1-tint)"/>
+      </marker>
+      <marker id="arr-black" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+        <path d="M1,1.5 L9,5 L1,8.5 Z" fill="var(--c5-ink)"/>
+      </marker>
+    </defs>
+
+    <!-- Task 1: EWM dash-dot ellipse (NO vertical line below it) -->
+    <ellipse cx="233" cy="89.5" rx="46" ry="14.5"
+             fill="var(--c6-soft)" stroke="var(--c5)" stroke-width="1.05" stroke-dasharray="7,2.5,1.5,2.5"/>
+
+    <!-- Task 1: Borderless solid sky-blue block arrows -->
+    <!-- Arrow 1: 25 indicators -> 14 indicators -->
+    <polygon points="175,143.2 188.5,143.2 188.5,139.5 195.5,146 188.5,152.5 188.5,148.8 175,148.8"
+             fill="var(--c1-tint)"/>
+    <!-- Arrow 2: 14 indicators -> inner dashed group -->
+    <polygon points="267.5,143 280.5,143 280.5,139 286.5,146 280.5,153 280.5,149 267.5,149"
+             fill="var(--c1-tint)"/>
+    <!-- Arrow 3: inner dashed group -> Definition -->
+    <polygon points="382.5,143 397.5,143 397.5,139 404.5,146 397.5,153 397.5,149 382.5,149"
+             fill="var(--c1-tint)"/>
+
+    <!-- Task 1: Split orthogonal sky-blue arrows from TOP & BOTTOM center of Definition box -->
+    <path d="M461.5,122 L461.5,109.5 L523.5,109.5"
+          fill="none" stroke="var(--c1-tint)" stroke-width="2" marker-end="url(#arr-sky)"/>
+    <path d="M461.5,170 L461.5,175.5 L523.5,175.5"
+          fill="none" stroke="var(--c1-tint)" stroke-width="2" marker-end="url(#arr-sky)"/>
+
+    <!-- Task 4 -> Sensitivity analysis: Iconic SOLID BLACK tilted up-right block arrow -->
+    <polygon points="669.2,160.9 674.8,165.1 692.6,141.0 696.1,143.5 696.0,130.5 683.5,134.3 687.0,136.8"
+             fill="var(--c5-ink)"/>
+
+    <!-- Task 2: Wide borderless solid sky-blue downward block arrows -->
+    <polygon points="160.5,256.5 179.5,256.5 179.5,265.5 191.5,265.5 170,274.5 148.5,265.5 160.5,265.5"
+             fill="var(--c1-tint)"/>
+    <polygon points="160.5,301 179.5,301 179.5,309.5 191.5,309.5 170,318 148.5,309.5 160.5,309.5"
+             fill="var(--c1-tint)"/>
+
+    <!-- Task 2: Horizontal borderless solid sky-blue block arrow (Sale & Allocation -> Impacts) -->
+    <polygon points="225.5,327 239,327 239,323.5 245.5,330 239,336.5 239,333 225.5,333"
+             fill="var(--c1-tint)"/>
+
+    <!-- Task 2: Crisp black bus bracket from 3 stakeholder cards turning UP into bottom-right of 准备阶段 -->
+    <path d="M230,236.5 L218.5,236.5 L218.5,289.5 L230,289.5 M230,263.5 L218.5,263.5"
+          fill="none" stroke="var(--c5-ink)" stroke-width="1.35"/>
+    <path d="M218.5,265 L199.5,265 L199.5,255"
+          fill="none" stroke="var(--c5-ink)" stroke-width="1.35" marker-end="url(#arr-black)"/>
+
+    <!-- Task 2: Classic crisp black curly brace '}' -->
+    <path d="M338,218.5 C344,218.5 344,224 344,231 L344,268.5 C344,274.5 346.5,279 352,279 C346.5,279 344,283.5 344,289.5 L344,327 C344,334 344,339.5 338,339.5"
+          fill="none" stroke="var(--c5-ink)" stroke-width="1.75" stroke-linecap="round"/>
+
+    <!-- Task 3: Borderless solid sage-green diamonds -->
+    <!-- Top-right diamond -->
+    <polygon points="712,238.5 761,262.5 712,286.5 663,262.5"
+             fill="var(--c2-tint)"/>
+    <!-- Bottom-left diamond -->
+    <polygon points="598,278.5 649,306 598,333.5 547,306"
+             fill="var(--c2-tint)"/>
+
+    <!-- Task 3: Single crisp solid black orthogonal stepped arrow (约束条件变更 -> 全球公平性) -->
+    <path d="M631,241.5 L655,241.5 L655,309.5 L667,309.5"
+          fill="none" stroke="var(--c5-ink)" stroke-width="1.5" stroke-linejoin="miter"
+          marker-end="url(#arr-black)"/>
+
+    <!-- Bottom-left borderless vivid sky-blue cloud -->
+    <path d="M49,386
+             C38,383 34,371 40.5,361.5
+             C39.5,349 51,339.5 64,342.5
+             C68.5,333.5 83,332 92,337.5
+             C100,329.5 119,331 125,342
+             C138.5,341 149.5,350.5 148,363.5
+             C154,373 148,387.5 137,390.5
+             C133,401 118,407 106.5,403
+             C97.5,409 82,408 75,400.5
+             C61.5,403 49,396 49,386 Z"
+          fill="var(--c1)"/>
+  </svg>
+
+  <!-- Outer loop ovals -->
+  <div class="loop-oval" style="left: 14px; top: 203px; width: 88px; height: 44px;" data-edit="1">
+    <span>问题</span><span>界定</span>
+  </div>
+  <div class="loop-oval" style="left: 437px; top: 14px; width: 88px; height: 44px;" data-edit="1">
+    <span>问题</span><span>分析</span>
+  </div>
+  <div class="loop-oval" style="left: 737px; top: 199.5px; width: 88px; height: 44px;" data-edit="1">
+    <span>问题</span><span>求解</span>
+  </div>
+  <div class="loop-oval" style="left: 377px; top: 352px; width: 88px; height: 44px;" data-edit="1">
+    <span>问题</span><span>解决</span>
+  </div>
+
+  <!-- Cloud label -->
+  <div class="cloud-text" style="left: 47px; top: 342px; width: 94px; height: 55px;" data-edit="1">
+    <span>公平性</span>
+    <span>综合评价</span>
+    <span>模型</span>
+  </div>
+
+  <!-- Orange Task oval badges -->
+  <div class="task-badge" style="left: 108px; top: 45px; width: 75px; height: 48px;" data-edit="1">任务 1</div>
+  <div class="task-badge" style="left: 62.5px; top: 266px; width: 75px; height: 48px;" data-edit="1">任务 2</div>
+  <div class="task-badge" style="left: 703.5px; top: 321px; width: 75px; height: 48px;" data-edit="1">任务 3</div>
+  <div class="task-badge" style="left: 716px; top: 139px; width: 75px; height: 48px;" data-edit="1">任务 4</div>
+
+  <!-- TASK 1 NODES -->
+  <div class="ewm-label" style="left: 187px; top: 75.5px; width: 92px; height: 28px;" data-edit="1">EWM 赋权</div>
+
+  <div class="card card-green" style="left: 103.5px; top: 124px; width: 70px; height: 44px;" data-edit="1">
+    <span>25项</span>
+    <span>三级指标</span>
+  </div>
+  <div class="sub-label" style="left: 103.5px; top: 177px; width: 70px;" data-edit="1">三级层</div>
+
+  <div class="card card-green" style="left: 196.5px; top: 123px; width: 69.5px; height: 46px;" data-edit="1">
+    <span>14项</span>
+    <span>二级指标</span>
+  </div>
+  <div class="sub-label" style="left: 196.5px; top: 177px; width: 69.5px;" data-edit="1">二级层</div>
+
+  <!-- Task 1 inner dashed group: 3 sharp pink bars -->
+  <div class="card card-pink-sharp" style="left: 293px; top: 85px; width: 83px; height: 25px;" data-edit="1">群体差异</div>
+  <div class="card card-pink-sharp" style="left: 293px; top: 127px; width: 83px; height: 25px;" data-edit="1">资源禀赋</div>
+  <div class="card card-pink-sharp" style="left: 293px; top: 168px; width: 83px; height: 25px;" data-edit="1">产出成效</div>
+
+  <!-- Core Definition -->
+  <div class="card card-pink-round" style="left: 406px; top: 122px; width: 111px; height: 48px; font-size: 15.5px;" data-edit="1">
+    <span>全球公平性</span>
+    <span>指数定义</span>
+  </div>
+
+  <!-- Historical & Regional analyses -->
+  <div class="card card-green" style="left: 525.5px; top: 90px; width: 88px; height: 39px;" data-edit="1">
+    <span>历史趋势</span>
+    <span>分析</span>
+  </div>
+  <div class="card card-green" style="left: 525.5px; top: 156px; width: 88px; height: 39px;" data-edit="1">
+    <span>区域对比</span>
+    <span>分析</span>
+  </div>
+
+  <!-- TOP-RIGHT EVALUATION STACK & TASK 4 -->
+  <div class="card card-gray-green" style="left: 647px; top: 48px; width: 124px; height: 35px; font-size: 15.5px;" data-edit="1">优缺点评价</div>
+  <div class="card card-gray-green" style="left: 647px; top: 98px; width: 124px; height: 29px; font-size: 15.5px;" data-edit="1">灵敏度分析</div>
+
+  <!-- Policy Setting sits cleanly in front of Task 4 oval's lower-left rim -->
+  <div class="card card-pink" style="left: 640px; top: 168px; width: 84px; height: 30px; z-index: 7;" data-edit="1">政策制定</div>
+
+  <!-- TASK 2 NODES -->
+  <div class="card card-pink-sharp" style="left: 108px; top: 229.5px; width: 104px; height: 23.5px;" data-edit="1">准备阶段</div>
+  <div class="card card-pink-sharp" style="left: 138px; top: 276.5px; width: 72px; height: 22.5px;" data-edit="1">开发实施</div>
+  <div class="card card-pink-sharp" style="left: 124px; top: 318.5px; width: 99px; height: 23px;" data-edit="1">分配与交易</div>
+
+  <div class="card card-gray-green-sharp" style="left: 230px; top: 225px; width: 105px; height: 23px;" data-edit="1">开发主体</div>
+  <div class="card card-gray-green-sharp" style="left: 230px; top: 252px; width: 105px; height: 23px;" data-edit="1">出资主体</div>
+  <div class="card card-gray-green-sharp" style="left: 230px; top: 278px; width: 105px; height: 23px;" data-edit="1">目标筛选</div>
+
+  <div class="card card-pink-sharp" style="left: 247px; top: 318.5px; width: 83px; height: 23px;" data-edit="1">效益影响</div>
+
+  <div class="card card-pink-round" style="left: 355px; top: 221.5px; width: 66px; height: 115px;" data-edit="1">
+    <span style="font-size: 16.5px; line-height: 1.25;">典型</span>
+    <span style="font-size: 16.5px; line-height: 1.25;">案例:</span>
+    <span style="font-size: 15px; margin-top: 14px; letter-spacing: -0.3px;">实证场景</span>
+  </div>
+
+  <div class="card card-green-sharp" style="left: 424.5px; top: 229px; width: 102px; height: 38px;" data-edit="1">
+    <span>产业演进</span>
+    <span>未来预测</span>
+  </div>
+  <div class="card card-green-sharp" style="left: 424.5px; top: 291px; width: 102px; height: 38px;" data-edit="1">
+    <span>公平格局</span>
+    <span>影响评估</span>
+  </div>
+
+  <!-- TASK 3 NODES -->
+  <div class="card card-pink" style="left: 548px; top: 223px; width: 83px; height: 37px;" data-edit="1">
+    <span>约束条件</span>
+    <span>变更</span>
+  </div>
+
+  <div class="diamond-label" style="left: 681px; top: 244px; width: 62px; height: 37px;" data-edit="1">
+    <span>吞吐量</span>
+    <span>变动</span>
+  </div>
+
+  <div class="diamond-label" style="left: 564px; top: 287px; width: 68px; height: 38px;" data-edit="1">
+    <span>更多主体</span>
+    <span>准入</span>
+  </div>
+
+  <div class="card card-pink" style="left: 669px; top: 297px; width: 90px; height: 25px; z-index: 7;" data-edit="1">全球公平性</div>
+
+</div>
+</body>
+</html>

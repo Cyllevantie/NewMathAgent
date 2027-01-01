@@ -1,0 +1,25 @@
+{
+  "schema_version": 1,
+  "profile": "template_default_cumcm",
+  "template": "cumcm",
+  "structure": {
+    "order": [
+      "title",
+      "abstract",
+      "restatement",
+      "analysis",
+      "assumptions",
+      "symbols",
+      "model",
+      "check",
+      "evaluation",
+      "ai_statement",
+      "references",
+      "appendix",
+      "materials_list"
+    ],
+    "disabled": [],
+    "supplement": [],
+    "problem_count_source": "auto"
+  }
+}

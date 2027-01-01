@@ -1,0 +1,318 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>flow-m159 串联系统风险—能力—安全集成模型框架</title>
+<style>
+  :root {
+    --canvas-bg: #ffffff;
+    --card-bg: #ffffff;
+    --ink-primary: #000000;
+    --ink-secondary: #1a1a1a;
+    --ink-muted: #595959;
+    --grid-line: #d8d8d8;
+
+    --c1: #000000;
+    --c1-soft: #ebebeb;
+    --c1-tint: #d8d8d8;
+    --c1-ink: #000000;
+
+    --c2: #000000;
+    --c2-soft: #f4f4f4;
+    --c2-tint: #e4e4e4;
+    --c2-ink: #000000;
+
+    --c3: #000000;
+    --c3-soft: #f4f4f4;
+    --c3-tint: #e4e4e4;
+    --c3-ink: #000000;
+
+    --c4: #000000;
+    --c4-soft: #f4f4f4;
+    --c4-tint: #e4e4e4;
+    --c4-ink: #000000;
+
+    --c5: #000000;
+    --c5-soft: #f4f4f4;
+    --c5-tint: #e4e4e4;
+    --c5-ink: #000000;
+
+    --c6: #000000;
+    --c6-soft: #f4f4f4;
+    --c6-tint: #e4e4e4;
+    --c6-ink: #000000;
+  }
+
+  * {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+  }
+
+  body {
+    background: #ffffff;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 100vh;
+    font-family: "Calibri", "Arial", "Noto Sans SC", "Microsoft YaHei", "PingFang SC", sans-serif;
+    color: var(--ink-primary);
+  }
+
+  .fig {
+    position: relative;
+    width: 840px;
+    height: 448px;
+    background: var(--canvas-bg);
+    overflow: hidden;
+  }
+
+  /* SVG dashed container background layer */
+  .zones-svg {
+    position: absolute;
+    inset: 0;
+    width: 840px;
+    height: 448px;
+    pointer-events: none;
+    z-index: 1;
+  }
+
+  /* SVG orthogonal connector & arrow overlay */
+  .wires-svg {
+    position: absolute;
+    inset: 0;
+    width: 840px;
+    height: 448px;
+    pointer-events: none;
+    z-index: 3;
+  }
+
+  /* Common crisp block style */
+  .blk {
+    position: absolute;
+    background: var(--card-bg);
+    border: 2.1px solid var(--ink-primary);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    color: var(--ink-primary);
+    font-size: 20.5px;
+    font-weight: 400;
+    line-height: 1.35;
+    z-index: 2;
+  }
+
+  .blk-line {
+    display: block;
+    white-space: nowrap;
+  }
+
+  /* Left tall slightly rounded pillar: Input data */
+  .pillar-left {
+    left: 4px;
+    top: 3px;
+    width: 76px;
+    height: 442px;
+    border-radius: 6px;
+  }
+
+  /* Upper-left thick-bordered rounded nodes */
+  .round-node {
+    border-width: 2.8px;
+    border-radius: 15px;
+  }
+
+  .n-loss {
+    left: 132px;
+    top: 14px;
+    width: 151px;
+    height: 73px;
+  }
+
+  .n-invest {
+    left: 132px;
+    top: 110px;
+    width: 151px;
+    height: 73px;
+    line-height: 1.28;
+  }
+
+  /* Middle sharp rectangular model blocks */
+  .sharp-node {
+    border-radius: 0;
+  }
+
+  .n-risk-model {
+    left: 367px;
+    top: 46px;
+    width: 208px;
+    height: 64px;
+  }
+
+  .n-supply-model {
+    left: 367px;
+    top: 192px;
+    width: 208px;
+    height: 64px;
+    line-height: 1.25;
+  }
+
+  .n-safety-model {
+    left: 367px;
+    top: 351px;
+    width: 208px;
+    height: 64px;
+  }
+
+  /* Plain bold label directly on shaded dashed container */
+  .eval-heading {
+    position: absolute;
+    left: 356px;
+    top: 132px;
+    width: 230px;
+    height: 34px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    font-size: 21px;
+    font-weight: 700;
+    letter-spacing: 0.6px;
+    color: var(--c1-ink);
+    white-space: nowrap;
+    z-index: 2;
+  }
+
+  /* Right tall sharp rectangular pillar */
+  .pillar-right {
+    left: 683px;
+    top: 31px;
+    width: 151px;
+    height: 388px;
+    border-radius: 0;
+    line-height: 1.48;
+  }
+
+  /* Bottom-left plain floating legend label */
+  .legend-label {
+    position: absolute;
+    left: 176px;
+    top: 371px;
+    height: 24px;
+    display: flex;
+    align-items: center;
+    font-size: 16.5px;
+    font-weight: 400;
+    color: var(--ink-primary);
+    white-space: nowrap;
+    z-index: 2;
+  }
+</style>
+</head>
+<body>
+<div class="fig">
+
+  <!-- Background Dashed Containers (Sharp 90 deg corners, exact long Visio dashes) -->
+  <svg class="zones-svg" viewBox="0 0 840 448" xmlns="http://www.w3.org/2000/svg">
+    <!-- Upper-left transparent dashed container -->
+    <rect x="121" y="3" width="171" height="197"
+          fill="none"
+          stroke="var(--c2)"
+          stroke-width="2"
+          stroke-dasharray="31 16"
+          stroke-dashoffset="16"/>
+
+    <!-- Middle shaded gray dashed container (Single Unit Evaluation) -->
+    <rect x="344" y="12" width="262" height="264"
+          fill="var(--c1-tint)"
+          stroke="var(--c1)"
+          stroke-width="2"
+          stroke-dasharray="31 16"
+          stroke-dashoffset="32"/>
+  </svg>
+
+  <!-- Left Tall Rounded Box: Input Data -->
+  <div class="blk pillar-left">
+    <span class="blk-line" data-edit="1">输入</span>
+    <span class="blk-line" data-edit="1">数据</span>
+  </div>
+
+  <!-- Upper-Left Rounded Boxes -->
+  <div class="blk round-node n-loss">
+    <span class="blk-line"><span data-edit="1">风险</span><span data-edit="1">损失</span></span>
+  </div>
+
+  <div class="blk round-node n-invest">
+    <span class="blk-line"><span data-edit="1">基础</span><span data-edit="1">建设</span></span>
+    <span class="blk-line"><span data-edit="1">资金</span><span data-edit="1">投入</span></span>
+  </div>
+
+  <!-- Middle Shaded Box Contents -->
+  <div class="blk sharp-node n-risk-model">
+    <span class="blk-line"><span data-edit="1">风险成本</span><span data-edit="1">模型</span></span>
+  </div>
+
+  <div class="eval-heading">
+    <span data-edit="1">单体单元</span><span data-edit="1">综合评价</span>
+  </div>
+
+  <div class="blk sharp-node n-supply-model">
+    <span class="blk-line" data-edit="1">系统供给</span>
+    <span class="blk-line" data-edit="1">能力模型</span>
+  </div>
+
+  <!-- Bottom Standalone Sharp Box -->
+  <div class="blk sharp-node n-safety-model">
+    <span class="blk-line"><span data-edit="1">串联安全</span><span data-edit="1">模型</span></span>
+  </div>
+
+  <!-- Right Tall Sharp Box: Integrated Model -->
+  <div class="blk sharp-node pillar-right">
+    <span class="blk-line" data-edit="1">串联系统</span>
+    <span class="blk-line" data-edit="1">综合集成</span>
+    <span class="blk-line" data-edit="1">模型</span>
+  </div>
+
+  <!-- Bottom-Left Plain Legend Label -->
+  <div class="legend-label">
+    <span data-edit="1">数据流向</span>
+  </div>
+
+  <!-- Crisp Black Orthogonal Connectors & Sharp Flat-Back Triangle Arrowheads -->
+  <svg class="wires-svg" viewBox="0 0 840 448" xmlns="http://www.w3.org/2000/svg">
+    <!-- 1. Main horizontal data bus: Input data -> Power Supply Ability Model -->
+    <line x1="80" y1="224" x2="357" y2="224" stroke="var(--ink-primary)" stroke-width="2"/>
+    <polygon points="367,224 356,218.5 356,229.5" fill="var(--ink-primary)"/>
+
+    <!-- 2. Upward branch from bus -> Upper-left dashed box bottom edge -->
+    <line x1="206.5" y1="224" x2="206.5" y2="209.5" stroke="var(--ink-primary)" stroke-width="2"/>
+    <polygon points="206.5,200 201.5,210.5 211.5,210.5" fill="var(--ink-primary)"/>
+
+    <!-- 3. Upper-left dashed box right edge -> Risk Cost Model -->
+    <line x1="292" y1="78" x2="356" y2="78" stroke="var(--ink-primary)" stroke-width="2"/>
+    <polygon points="367,78 354.5,72.5 354.5,83.5" fill="var(--ink-primary)"/>
+
+    <!-- 4. Downward orthogonal branch from bus -> Series Safety Model -->
+    <polyline points="287.5,224 287.5,383 357,383" fill="none" stroke="var(--ink-primary)" stroke-width="2"/>
+    <polygon points="367,383 356,377.5 356,388.5" fill="var(--ink-primary)"/>
+
+    <!-- 5. Output bus: Power Supply Ability Model -> Right Integrated Pillar -->
+    <line x1="575" y1="224" x2="673" y2="224" stroke="var(--ink-primary)" stroke-width="2"/>
+    <polygon points="683,224 672,218.5 672,229.5" fill="var(--ink-primary)"/>
+
+    <!-- 6. Risk Cost Model output drops inside shaded box to join output bus -->
+    <polyline points="575,78 589,78 589,224" fill="none" stroke="var(--ink-primary)" stroke-width="2"/>
+
+    <!-- 7. Series Safety Model output rises outside shaded box to join output bus -->
+    <polyline points="575,383 652,383 652,224" fill="none" stroke="var(--ink-primary)" stroke-width="2"/>
+
+    <!-- 8. Bottom-left legend arrow -->
+    <line x1="123" y1="383" x2="152" y2="383" stroke="var(--ink-primary)" stroke-width="2"/>
+    <polygon points="166,383 151,378.2 151,387.8" fill="var(--ink-primary)"/>
+  </svg>
+
+</div>
+</body>
+</html>

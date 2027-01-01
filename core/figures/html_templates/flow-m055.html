@@ -1,0 +1,294 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>四象限递进式研究路线图</title>
+<style>
+  :root {
+    --canvas-bg: #FAF9F5;
+    --card-bg: #FFFFFF;
+    --ink-primary: #141828;
+    --ink-secondary: #3A4254;
+    --ink-muted: #667085;
+    --grid-line: #CBD5E1;
+
+    --c1: #1F4274;
+    --c1-soft: #F3F8FE;
+    --c1-tint: #DCE8F8;
+    --c1-ink: #1F4274;
+
+    --c2: #A23526;
+    --c2-soft: #FDF2F2;
+    --c2-tint: #F7DEDC;
+    --c2-ink: #A23526;
+
+    --c3: #1F4375;
+    --c3-soft: #D8E5F5;
+    --c3-tint: #C2D5EE;
+    --c3-ink: #1F4375;
+
+    --c4: #A23425;
+    --c4-soft: #E8D4CD;
+    --c4-tint: #DBC0B6;
+    --c4-ink: #A23425;
+
+    --c5: #2C6E63;
+    --c5-soft: #ECF6F4;
+    --c5-tint: #CEE8E3;
+    --c5-ink: #1B4E45;
+
+    --c6: #5C4D8C;
+    --c6-soft: #F3F0FA;
+    --c6-tint: #DFD8F2;
+    --c6-ink: #3C3063;
+  }
+
+  * {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+  }
+
+  html, body {
+    background: var(--canvas-bg);
+    font-family: "Times New Roman", "Noto Serif SC", "Source Han Serif SC", "STSong", "SimSun", Georgia, serif;
+    color: var(--ink-primary);
+    -webkit-font-smoothing: antialiased;
+  }
+
+  .fig {
+    position: relative;
+    width: 840px;
+    height: 448px;
+    background: var(--canvas-bg);
+    overflow: hidden;
+  }
+
+  .zone-svg {
+    position: absolute;
+    inset: 0;
+    width: 840px;
+    height: 448px;
+    pointer-events: none;
+    z-index: 1;
+  }
+
+  .wire-svg {
+    position: absolute;
+    inset: 0;
+    width: 840px;
+    height: 448px;
+    pointer-events: none;
+    z-index: 3;
+  }
+
+  /* Academic italic serif quadrant captions (Task 1 & 3 above; Task 2 & 4 below) */
+  .zone-caption {
+    position: absolute;
+    font-family: "Times New Roman", "Noto Serif SC", "Source Han Serif SC", "STSong", "SimSun", Georgia, serif;
+    font-size: 15px;
+    font-style: italic;
+    font-weight: 400;
+    line-height: 1.2;
+    color: var(--ink-primary);
+    white-space: nowrap;
+    z-index: 4;
+  }
+  .zone-caption.h1 { left: 17px; top: 8px; }
+  .zone-caption.h3 { left: 432px; top: 8px; }
+  .zone-caption.h2 { left: 17px; top: 419px; }
+  .zone-caption.h4 { left: 432px; top: 419px; }
+
+  /* Sharp 90-degree white academic nodes with solid crisp borders */
+  .node {
+    position: absolute;
+    background: var(--card-bg);
+    border-radius: 0px;
+    border: 1.9px solid var(--c1);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    padding: 2px 3px;
+    z-index: 2;
+  }
+
+  .node.t1 { border-color: var(--c1); color: var(--c1-ink); }
+  .node.t2 { border-color: var(--c2); color: var(--c2-ink); }
+  .node.t3 { border-color: var(--c3); color: var(--c3-ink); }
+  .node.t4 { border-color: var(--c4); color: var(--c4-ink); }
+
+  .n-text {
+    font-family: "Times New Roman", "Noto Serif SC", "Source Han Serif SC", "STSong", "SimSun", Georgia, serif;
+    font-size: 15.2px;
+    font-weight: 700;
+    line-height: 1.22;
+    color: inherit;
+    letter-spacing: 0.1px;
+  }
+</style>
+</head>
+<body>
+<div class="fig">
+
+  <!-- 2x2 Sharp-Corner Long-Dashed Quadrant Zones -->
+  <svg class="zone-svg" viewBox="0 0 840 448" xmlns="http://www.w3.org/2000/svg">
+    <rect x="13.5" y="33.5" width="394.5" height="173" fill="var(--c1-soft)" stroke="var(--ink-primary)" stroke-width="1.5" stroke-dasharray="16 7.5"/>
+    <rect x="428.5" y="33.5" width="394.5" height="173" fill="var(--c3-soft)" stroke="var(--ink-primary)" stroke-width="1.5" stroke-dasharray="16 7.5"/>
+    <rect x="13.5" y="239" width="394.5" height="173" fill="var(--c2-soft)" stroke="var(--ink-primary)" stroke-width="1.5" stroke-dasharray="16 7.5"/>
+    <rect x="428.5" y="239" width="394.5" height="173" fill="var(--c4-soft)" stroke="var(--ink-primary)" stroke-width="1.5" stroke-dasharray="16 7.5"/>
+  </svg>
+
+  <!-- Quadrant Italic Serif Captions -->
+  <div class="zone-caption h1" data-edit="1">Task 1：动态演化过程中的主体表现评估</div>
+  <div class="zone-caption h3" data-edit="1">Task 3：势能演化预测、关键影响因素与调控建议</div>
+  <div class="zone-caption h2" data-edit="1">Task 2：是否随机？系统势能效应的显著性检验</div>
+  <div class="zone-caption h4" data-edit="1">Task 4：跨场景泛化检验——多类动态系统拓展验证</div>
+
+  <!-- ==================== TASK 1 NODES (13.5..408, 33.5..206.5) ==================== -->
+  <div class="node t1" style="left: 28px; top: 50px; width: 99px; height: 45px;">
+    <div class="n-text" data-edit="1">Markov 模型</div>
+  </div>
+
+  <div class="node t1" style="left: 161px; top: 50px; width: 141px; height: 45px;">
+    <div class="n-text" data-edit="1">演化胜率与转移<br>概率预测</div>
+  </div>
+
+  <div class="node t1" style="left: 28px; top: 140px; width: 274px; height: 45px;">
+    <div class="n-text" data-edit="1">系统势能指标的定量定义</div>
+  </div>
+
+  <div class="node t1" style="left: 309px; top: 75.5px; width: 91px; height: 84px;">
+    <div class="n-text" data-edit="1">主体动态<br>综合表现<br>定量评估</div>
+  </div>
+
+  <!-- ==================== TASK 2 NODES (13.5..408, 239..412) ==================== -->
+  <div class="node t2" style="left: 28px; top: 252.5px; width: 84.5px; height: 45px;">
+    <div class="n-text" data-edit="1">随机性</div>
+  </div>
+
+  <div class="node t2" style="left: 154.5px; top: 252.5px; width: 246px; height: 45px;">
+    <div class="n-text" data-edit="1">系统势能效应是否具有<br>统计显著性</div>
+  </div>
+
+  <div class="node t2" style="left: 28px; top: 332px; width: 84.5px; height: 45px;">
+    <div class="n-text" data-edit="1">统计假设<br>检验</div>
+  </div>
+
+  <div class="node t2" style="left: 154.5px; top: 332px; width: 148px; height: 45px;">
+    <div class="n-text" data-edit="1">Logistic 回归</div>
+  </div>
+
+  <!-- ==================== TASK 3 NODES (428.5..823, 33.5..206.5) ==================== -->
+  <div class="node t3" style="left: 443px; top: 39.5px; width: 75px; height: 66px;">
+    <div class="n-text" data-edit="1">状态<br>空间<br>模型</div>
+  </div>
+
+  <div class="node t3" style="left: 443px; top: 128px; width: 75px; height: 45px;">
+    <div class="n-text" data-edit="1">Kalman<br>滤波</div>
+  </div>
+
+  <div class="node t3" style="left: 533px; top: 89px; width: 74.5px; height: 45px;">
+    <div class="n-text" data-edit="1">动态预测<br>模型</div>
+  </div>
+
+  <div class="node t3" style="left: 622px; top: 89px; width: 67.5px; height: 45px; padding: 2px 1px;">
+    <div class="n-text" data-edit="1" style="font-size: 15px; letter-spacing: 0;">预测结果</div>
+  </div>
+
+  <div class="node t3" style="left: 700px; top: 50px; width: 117px; height: 45px;">
+    <div class="n-text" data-edit="1">关键影响因素</div>
+  </div>
+
+  <div class="node t3" style="left: 700px; top: 128px; width: 120px; height: 45px;">
+    <div class="n-text" data-edit="1">调控优化建议</div>
+  </div>
+
+  <!-- ==================== TASK 4 NODES (428.5..823, 239..412) ==================== -->
+  <div class="node t4" style="left: 443px; top: 303px; width: 75px; height: 45px;">
+    <div class="n-text" data-edit="1">泛化评估</div>
+  </div>
+
+  <div class="node t4" style="left: 533px; top: 242px; width: 74.5px; height: 66px;">
+    <div class="n-text" data-edit="1">高动态<br>时序<br>场景 A</div>
+  </div>
+
+  <div class="node t4" style="left: 533px; top: 343px; width: 74.5px; height: 66px;">
+    <div class="n-text" data-edit="1">强耦合<br>多主体<br>场景 B</div>
+  </div>
+
+  <div class="node t4" style="left: 654px; top: 284px; width: 163px; height: 84px;">
+    <div class="n-text" data-edit="1">核心模型改进：<br>系统非线性演化特征<br>的精细刻画</div>
+  </div>
+
+  <!-- ==================== SVG ARROWS & CONNECTORS ==================== -->
+  <svg class="wire-svg" viewBox="0 0 840 448" xmlns="http://www.w3.org/2000/svg">
+    <defs>
+      <marker id="arr-ink" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="5.2" markerHeight="5.2" orient="auto-start-reverse">
+        <path d="M 0.5 1.2 L 9.2 5 L 0.5 8.8 Z" fill="var(--ink-primary)"/>
+      </marker>
+      <marker id="arr-c1" viewBox="0 0 10 10" refX="8.2" refY="5" markerWidth="5.5" markerHeight="5.5" orient="auto-start-reverse">
+        <path d="M 0.5 1.2 L 9 5 L 0.5 8.8 Z" fill="var(--c1)"/>
+      </marker>
+      <marker id="arr-c2" viewBox="0 0 10 10" refX="8.2" refY="5" markerWidth="5.5" markerHeight="5.5" orient="auto-start-reverse">
+        <path d="M 0.5 1.2 L 9 5 L 0.5 8.8 Z" fill="var(--c2)"/>
+      </marker>
+      <marker id="arr-c3" viewBox="0 0 10 10" refX="8.2" refY="5" markerWidth="5.5" markerHeight="5.5" orient="auto-start-reverse">
+        <path d="M 0.5 1.2 L 9 5 L 0.5 8.8 Z" fill="var(--c3)"/>
+      </marker>
+      <marker id="arr-c4" viewBox="0 0 10 10" refX="8.2" refY="5" markerWidth="5.5" markerHeight="5.5" orient="auto-start-reverse">
+        <path d="M 0.5 1.2 L 9 5 L 0.5 8.8 Z" fill="var(--c4)"/>
+      </marker>
+    </defs>
+
+    <!-- ===== OUTER INTER-QUADRANT THIN BLACK ARROWS ===== -->
+    <!-- Task 1 -> Task 3 (right) -->
+    <line x1="408" y1="120" x2="427" y2="120" stroke="var(--ink-primary)" stroke-width="1.15" marker-end="url(#arr-ink)"/>
+    <!-- Task 1 -> Task 2 (down) -->
+    <line x1="210.7" y1="206.5" x2="210.7" y2="237.5" stroke="var(--ink-primary)" stroke-width="1.15" marker-end="url(#arr-ink)"/>
+    <!-- Task 3 -> Task 4 (down) -->
+    <line x1="625.7" y1="206.5" x2="625.7" y2="237.5" stroke="var(--ink-primary)" stroke-width="1.15" marker-end="url(#arr-ink)"/>
+
+    <!-- ===== TASK 1 INTERNAL CONNECTORS ===== -->
+    <!-- Wide solid navy block arrow: Markov 模型 -> 演化胜率预测 -->
+    <path d="M 127 67.6 L 150.5 67.6 L 150.5 60.5 L 160.8 72.5 L 150.5 84.5 L 150.5 77.4 L 127 77.4 Z" fill="var(--c1)"/>
+
+    <!-- Upper gentle horizontal-to-top curve: 演化胜率预测 -> top edge of 主体动态综合表现 -->
+    <path d="M 302 72.0 C 325 72.0, 344 72.0, 353.5 74.6" fill="none" stroke="var(--c1)" stroke-width="1.9" marker-end="url(#arr-c1)"/>
+
+    <!-- Lower gentle horizontal-to-bottom curve: 系统势能指标定义 -> bottom edge of 主体动态综合表现 -->
+    <path d="M 302 163.0 C 325 163.0, 344 163.0, 353.5 160.4" fill="none" stroke="var(--c1)" stroke-width="1.9" marker-end="url(#arr-c1)"/>
+
+    <!-- ===== TASK 2 INTERNAL CONNECTORS ===== -->
+    <!-- Double-headed horizontal arrow: 随机性 <-> 势能效应显著性 -->
+    <line x1="114.3" y1="275" x2="152.7" y2="275" stroke="var(--c2)" stroke-width="1.9" marker-start="url(#arr-c2)" marker-end="url(#arr-c2)"/>
+
+    <!-- Symmetric upward trumpet merge from 统计假设检验 & Logistic 回归 into underside of double-arrow -->
+    <path d="M 112.5 354.5 C 127 354.5, 133.5 342, 133.5 292 L 133.5 277.3" fill="none" stroke="var(--c2)" stroke-width="1.9" marker-end="url(#arr-c2)"/>
+    <path d="M 154.5 354.5 C 140 354.5, 133.5 342, 133.5 292" fill="none" stroke="var(--c2)" stroke-width="1.9"/>
+
+    <!-- ===== TASK 3 INTERNAL CONNECTORS ===== -->
+    <!-- Smooth curly-brace merge: 状态空间模型 & Kalman 滤波 -> 动态预测模型 -->
+    <path d="M 518 72.5 C 526 72.5, 524.2 86, 525.2 97 C 526 106, 526.2 111.5, 531.3 111.5" fill="none" stroke="var(--c3)" stroke-width="1.9" marker-end="url(#arr-c3)"/>
+    <path d="M 518 150.5 C 526 150.5, 524.2 137, 525.2 126 C 526 117, 526.2 111.5, 531.3 111.5" fill="none" stroke="var(--c3)" stroke-width="1.9"/>
+
+    <!-- Straight horizontal arrow: 动态预测模型 -> 预测结果 -->
+    <line x1="607.5" y1="111.5" x2="620.3" y2="111.5" stroke="var(--c3)" stroke-width="1.9" marker-end="url(#arr-c3)"/>
+
+    <!-- Concave bow divergence strictly outside right edge of 预测结果 -> 关键影响因素 & 调控优化建议 -->
+    <path d="M 690.4 111.5 C 690.4 92, 693.5 80, 699.1 73.5" fill="none" stroke="var(--c3)" stroke-width="1.9" marker-end="url(#arr-c3)"/>
+    <path d="M 690.4 111.5 C 690.4 131, 693.5 143, 699.1 149.5" fill="none" stroke="var(--c3)" stroke-width="1.9" marker-end="url(#arr-c3)"/>
+
+    <!-- ===== TASK 4 INTERNAL CONNECTORS ===== -->
+    <!-- Curly-brace divergence: 泛化评估 -> 高动态时序场景 A & 强耦合多主体场景 B -->
+    <path d="M 518 325.5 C 524.5 325.5, 526 318, 524 302 C 522.2 287, 523 275, 531.2 275" fill="none" stroke="var(--c4)" stroke-width="1.9" marker-end="url(#arr-c4)"/>
+    <path d="M 518 325.5 C 524.5 325.5, 526 333, 524 349 C 522.2 364, 523 376, 531.2 376" fill="none" stroke="var(--c4)" stroke-width="1.9" marker-end="url(#arr-c4)"/>
+
+    <!-- Smooth convex bow + horizontal right arrow: 场景 A & 场景 B -> 核心模型改进 -->
+    <path d="M 607.5 275 Q 628.5 325.5, 607.5 376" fill="none" stroke="var(--c4)" stroke-width="1.9"/>
+    <line x1="618" y1="325.5" x2="652.2" y2="325.5" stroke="var(--c4)" stroke-width="1.9" marker-end="url(#arr-c4)"/>
+  </svg>
+
+</div>
+</body>
+</html>

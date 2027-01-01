@@ -1,0 +1,416 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>四阶段阶梯式多目标优化与场景均衡研究框架</title>
+<style>
+  :root {
+    --canvas-bg: #FFFFFF;
+    --ink-primary: #1A1A1A;
+    --ink-secondary: #333333;
+    --ink-muted: #7A7A7A;
+    --grid-line: #B5B5B5;
+
+    /* c1: Sage/Mint Green — Main modeling, application & discussion blocks */
+    --c1: #6A9F79;
+    --c1-soft: #E5F1E8;
+    --c1-tint: #CBE2D1;
+    --c1-ink: #1A1A1A;
+
+    /* c2: Soft Sky Blue — Central synthesis system hub */
+    --c2: #5EB1E5;
+    --c2-soft: #E3F4FE;
+    --c2-tint: #C7E9FD;
+    --c2-ink: #1A1A1A;
+
+    /* c3: Warm Peach/Apricot — Indicator & sub-indicator bars */
+    --c3: #E6A957;
+    --c3-soft: #FEF0D4;
+    --c3-tint: #FCDDA6;
+    --c3-ink: #1A1A1A;
+
+    /* c4: Deep Burgundy / Dusty Rose — Flow arrows & Step 1–4 badges */
+    --c4: #911C28;
+    --c4-soft: #F4DDE0;
+    --c4-tint: #E2B4B8;
+    --c4-ink: #111111;
+
+    /* c5: Warm Neutral Slate/Gray — Analytical overlay stamps & category headers */
+    --c5: #7E7F78;
+    --c5-soft: #E6E7E4;
+    --c5-tint: #C8CAC7;
+    --c5-ink: #FFFFFF;
+
+    /* c6: Bright Lemon Yellow — Highlighted constraint bars */
+    --c6: #CFC434;
+    --c6-soft: #FAF7C4;
+    --c6-tint: #F5EE83;
+    --c6-ink: #1A1A1A;
+  }
+
+  * {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+  }
+
+  html, body {
+    background: var(--canvas-bg);
+    font-family: "Calibri", "Arial", "Noto Sans SC", "Microsoft YaHei", "PingFang SC", sans-serif;
+    color: var(--ink-primary);
+    -webkit-font-smoothing: antialiased;
+  }
+
+  .fig {
+    position: relative;
+    width: 800px;
+    height: 464px;
+    background: var(--canvas-bg);
+    overflow: hidden;
+  }
+
+  .bg-svg, .fg-svg {
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 800px;
+    height: 464px;
+    pointer-events: none;
+  }
+
+  .bg-svg { z-index: 1; }
+  .node-layer { position: absolute; left: 0; top: 0; width: 800px; height: 464px; z-index: 2; }
+  .fg-svg { z-index: 4; }
+  .badge-layer { position: absolute; left: 0; top: 0; width: 800px; height: 464px; z-index: 5; }
+
+  /* Step 1-4 flat dusty-rose rectangular tags */
+  .step-tag {
+    position: absolute;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 0;
+    background: var(--c4-tint);
+    color: var(--c4-ink);
+    font-size: 14.2px;
+    font-weight: 700;
+    letter-spacing: 0.2px;
+    line-height: 1;
+  }
+
+  /* Inner long-dashed sharp containers inside Step 1 Col 1 (dashed stroke rendered in bg-svg for exact long-dash rhythm) */
+  .sub-dashed {
+    position: absolute;
+    border: none;
+    border-radius: 0;
+    background: transparent;
+    display: flex;
+    flex-direction: column;
+  }
+
+  /* Plain unframed indicator stacks in Step 1 bottom row */
+  .ind-group {
+    position: absolute;
+    display: flex;
+    flex-direction: column;
+  }
+
+  /* Flat gray category header rectangles */
+  .cat-hdr {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    border-radius: 0;
+    background: var(--c5-tint);
+    color: var(--ink-primary);
+    font-size: 13.2px;
+    font-weight: 500;
+    line-height: 1.2;
+    flex-shrink: 0;
+  }
+
+  /* Flat peach/apricot single-line indicator bars */
+  .bar-peach {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    border-radius: 0;
+    background: var(--c3-tint);
+    color: var(--c3-ink);
+    font-size: 12.8px;
+    font-weight: 400;
+    line-height: 1;
+  }
+
+  /* Highlighted lemon-yellow constraint rectangles (subtle soft bottom shadow as in original) */
+  .bar-yellow {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    border-radius: 0;
+    background: var(--c6-tint);
+    color: var(--c6-ink);
+    font-size: 13px;
+    font-weight: 400;
+    line-height: 1;
+    box-shadow: 0 1.5px 3px rgba(0, 0, 0, 0.14);
+  }
+
+  /* 2x2 peach grid inside Sustainability decomposition (wider left col matching original) */
+  .grid-2x2 {
+    display: grid;
+    grid-template-columns: 63px 52px;
+    column-gap: 3px;
+    row-gap: 3px;
+  }
+
+  .grid-2x2 .cell-peach {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    border-radius: 0;
+    background: var(--c3-tint);
+    color: var(--c3-ink);
+    font-size: 12.8px;
+    font-weight: 400;
+    line-height: 1.22;
+    padding: 0 2px;
+  }
+
+  /* Flat borderless sage-mint modeling / application blocks */
+  .box-mint {
+    position: absolute;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    border-radius: 0;
+    background: var(--c1-tint);
+    color: var(--c1-ink);
+    font-size: 14px;
+    font-weight: 400;
+    line-height: 1.48;
+    padding: 4px 6px;
+  }
+
+  .box-mint-compact {
+    font-size: 13.4px;
+    line-height: 1.32;
+  }
+
+  /* Flat borderless sky-blue synthesis hub */
+  .box-blue {
+    position: absolute;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    border-radius: 0;
+    background: var(--c2-tint);
+    color: var(--c2-ink);
+    font-size: 14.5px;
+    font-weight: 400;
+    line-height: 1.2;
+    padding: 4px 6px;
+  }
+
+  /* Flat borderless dark warm-gray overlay blocks (white text) */
+  .box-dark {
+    position: absolute;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    border-radius: 0;
+    background: var(--c5);
+    color: var(--c5-ink);
+    font-size: 14px;
+    font-weight: 400;
+    line-height: 1.32;
+    padding: 4px 6px;
+  }
+</style>
+</head>
+<body>
+<div class="fig">
+
+  <!-- Background SVG: Crisp sharp-cornered dashed frames (fine outer frames + bolder long-dash inner sub-frames) -->
+  <svg class="bg-svg" viewBox="0 0 800 464" xmlns="http://www.w3.org/2000/svg">
+    <!-- Step 1: Stepped-L sharp dashed frame -->
+    <path d="M 16,21 L 426,21 L 426,284 L 292,284 L 292,449 L 16,449 Z"
+          fill="none" stroke="var(--ink-muted)" stroke-width="0.95" stroke-dasharray="5 2.8"/>
+
+    <!-- Step 1 Inner long-dashed sub-frames (Col 1 top & mid) -->
+    <rect x="31" y="40" width="114" height="147"
+          fill="none" stroke="var(--ink-muted)" stroke-width="1.65" stroke-dasharray="11 4.5"/>
+    <rect x="31" y="214" width="114" height="69"
+          fill="none" stroke="var(--ink-muted)" stroke-width="1.65" stroke-dasharray="11 4.5"/>
+
+    <!-- Step 2: Sharp rectangular dashed frame -->
+    <rect x="453" y="89" width="174" height="249"
+          fill="none" stroke="var(--ink-muted)" stroke-width="0.95" stroke-dasharray="5 2.8"/>
+
+    <!-- Step 3: Sharp rectangular dashed frame -->
+    <rect x="468" y="354" width="301" height="76"
+          fill="none" stroke="var(--ink-muted)" stroke-width="0.95" stroke-dasharray="5 2.8"/>
+
+    <!-- Step 4: Sharp rectangular dashed frame -->
+    <rect x="317" y="352" width="135" height="77"
+          fill="none" stroke="var(--ink-muted)" stroke-width="0.95" stroke-dasharray="5 2.8"/>
+  </svg>
+
+  <!-- Node Layer -->
+  <div class="node-layer">
+
+    <!-- ===== STEP 1: ROW 1 ===== -->
+    <!-- Col 1: Superior Indicators long-dashed sub-box -->
+    <div class="sub-dashed" style="left:31px; top:40px; width:114px; height:147px; padding:5px 6px; justify-content:space-between;">
+      <div class="cat-hdr" style="height:36px;" data-edit="1">一级核心<br>评价指标</div>
+      <div style="display:flex; flex-direction:column; gap:3px;">
+        <div class="bar-peach" style="height:16.8px;" data-edit="1">供给保障</div>
+        <div class="bar-peach" style="height:16.8px;" data-edit="1">社会民生</div>
+        <div class="bar-peach" style="height:16.8px;" data-edit="1">运行效率</div>
+        <div class="bar-peach" style="height:16.8px;" data-edit="1">经济发展</div>
+        <div class="bar-peach" style="height:16.8px;" data-edit="1">应急韧性</div>
+      </div>
+    </div>
+
+    <!-- Col 2: Identification of Indicators -->
+    <div class="box-mint" style="left:161px; top:40px; width:118px; height:147px;" data-edit="1">
+      评价指标<br>筛选与识别
+    </div>
+
+    <!-- Col 3: Basic System Model -->
+    <div class="box-mint" style="left:306px; top:40px; width:99px; height:147px; line-height:1.62;" data-edit="1">
+      基础<br>评价<br>系统
+    </div>
+
+    <!-- ===== STEP 1: ROW 2 ===== -->
+    <!-- Col 1: Equity & Sustainability yellow constraints long-dashed sub-box -->
+    <div class="sub-dashed" style="left:31px; top:214px; width:114px; height:69px; padding:7px 6px; justify-content:space-between;">
+      <div class="bar-yellow" style="height:22px;" data-edit="1">公平性约束</div>
+      <div class="bar-yellow" style="height:22px;" data-edit="1">可持续约束</div>
+    </div>
+
+    <!-- Col 2: Optimization Model -->
+    <div class="box-mint" style="left:161px; top:214px; width:118px; height:69px; line-height:1.45;" data-edit="1">
+      多目标<br>优化模型
+    </div>
+
+    <!-- Col 3: Central Blue Hub -->
+    <div class="box-blue" style="left:300px; top:224px; width:110px; height:49px;" data-edit="1">
+      综合优化系统
+    </div>
+
+    <!-- ===== STEP 1: ROW 3 (Decomposition) ===== -->
+    <!-- Col 1: Equity breakdown -->
+    <div class="ind-group" style="left:35px; top:292px; width:107px;">
+      <div class="cat-hdr" style="height:37px; font-size:13.6px;" data-edit="1">公平性维度</div>
+      <div style="display:flex; flex-direction:column; gap:3.5px; margin-top:8px;">
+        <div class="bar-peach" style="height:17.5px;" data-edit="1">区域差异</div>
+        <div class="bar-peach" style="height:17.5px;" data-edit="1">安全保障</div>
+        <div class="bar-peach" style="height:17.5px;" data-edit="1">政策覆盖</div>
+        <div class="bar-peach" style="height:17.5px;" data-edit="1">群体均衡</div>
+      </div>
+    </div>
+
+    <!-- Col 2: Sustainability breakdown (2x2 + bottom full-width bar) -->
+    <div class="ind-group" style="left:161px; top:292px; width:118px;">
+      <div class="cat-hdr" style="height:37px; font-size:13.6px;" data-edit="1">可持续维度</div>
+      <div class="grid-2x2" style="margin-top:8px;">
+        <div class="cell-peach" style="height:37px;" data-edit="1">气候<br>变化</div>
+        <div class="cell-peach" style="height:37px;" data-edit="1">用水<br>负荷</div>
+        <div class="cell-peach" style="height:43px;" data-edit="1">土地系统<br>演变</div>
+        <div class="cell-peach" style="height:43px;" data-edit="1">氮磷<br>循环</div>
+      </div>
+      <div class="bar-peach" style="height:17.5px; margin-top:3.5px;" data-edit="1">生态多样性</div>
+    </div>
+
+    <!-- ===== STEP 2: Two Scenario Application Blocks ===== -->
+    <div class="box-mint box-mint-compact" style="left:493px; top:165px; width:99px; height:62px;" data-edit="1">
+      高发展水平<br>区域场景<br>实证应用
+    </div>
+
+    <div class="box-mint box-mint-compact" style="left:493px; top:268px; width:99px; height:62px;" data-edit="1">
+      发展中水平<br>区域场景<br>推广应用
+    </div>
+
+    <!-- ===== STEP 3: Discussing Priorities ===== -->
+    <div class="box-mint" style="left:493px; top:365px; width:95px; height:58px; line-height:1.42;" data-edit="1">
+      优先级<br>排序讨论
+    </div>
+
+    <!-- ===== STEP 4: Discussing Scalability and Adaptability ===== -->
+    <div class="box-mint box-mint-compact" style="left:330px; top:364px; width:109px; height:60px;" data-edit="1">
+      可扩展性<br>与适应性<br>讨论
+    </div>
+
+  </div>
+
+  <!-- Foreground SVG: Crisp sharp-cornered orthogonal burgundy arrows with open-chevron heads -->
+  <svg class="fg-svg" viewBox="0 0 800 464" xmlns="http://www.w3.org/2000/svg">
+    <defs>
+      <marker id="arr-c4" viewBox="0 0 14 14" refX="11.4" refY="7"
+              markerWidth="13" markerHeight="13" markerUnits="userSpaceOnUse" orient="auto">
+        <path d="M 3,2.2 L 11.4,7 L 3,11.8" fill="none" stroke="var(--c4)"
+              stroke-width="2.35" stroke-linecap="round" stroke-linejoin="round"/>
+      </marker>
+    </defs>
+
+    <!-- Step 1: Identification -> Basic System -->
+    <line x1="279" y1="114" x2="303.8" y2="114"
+          stroke="var(--c4)" stroke-width="2.5" marker-end="url(#arr-c4)"/>
+
+    <!-- Step 1: Basic System -> Synthesis Hub -->
+    <line x1="355.5" y1="187" x2="355.5" y2="221.8"
+          stroke="var(--c4)" stroke-width="2.5" marker-end="url(#arr-c4)"/>
+
+    <!-- Step 1: Optimization Model -> Synthesis Hub -->
+    <line x1="279" y1="248.5" x2="297.8" y2="248.5"
+          stroke="var(--c4)" stroke-width="2.5" marker-end="url(#arr-c4)"/>
+
+    <!-- Step 1 -> Step 2: Sharp orthogonal split inside Step 2 left boundary -->
+    <line x1="410" y1="248.5" x2="464" y2="248.5"
+          stroke="var(--c4)" stroke-width="2.5"/>
+    <polyline points="464,248.5 464,196 490.8,196"
+              fill="none" stroke="var(--c4)" stroke-width="2.5" stroke-linejoin="miter" marker-end="url(#arr-c4)"/>
+    <polyline points="464,248.5 464,299 490.8,299"
+              fill="none" stroke="var(--c4)" stroke-width="2.5" stroke-linejoin="miter" marker-end="url(#arr-c4)"/>
+
+    <!-- Step 2 -> Equilibrium -> Step 3: Sharp orthogonal merge, continuous stem behind Equilibrium box into Priorities -->
+    <polyline points="592,196 616,196 616,299 592,299"
+              fill="none" stroke="var(--c4)" stroke-width="2.5" stroke-linejoin="miter"/>
+    <polyline points="616,247.5 669,247.5 669,394 590.2,394"
+              fill="none" stroke="var(--c4)" stroke-width="2.5" stroke-linejoin="miter" marker-end="url(#arr-c4)"/>
+
+    <!-- Step 3 -> Step 4: Horizontal return arrow -->
+    <line x1="493" y1="394" x2="441.2" y2="394"
+          stroke="var(--c4)" stroke-width="2.5" marker-end="url(#arr-c4)"/>
+  </svg>
+
+  <!-- Overlapping Badges & Analytical Overlay Layer -->
+  <div class="badge-layer">
+    <!-- Step 1-4 Flat Dusty-Rose Corner Tags -->
+    <div class="step-tag" style="left:65px; top:9px; width:59px; height:21px;" data-edit="1">Step 1</div>
+    <div class="step-tag" style="left:480px; top:71px; width:55px; height:25px;" data-edit="1">Step 2</div>
+    <div class="step-tag" style="left:679px; top:421px; width:56px; height:23px;" data-edit="1">Step 3</div>
+    <div class="step-tag" style="left:357px; top:335px; width:54px; height:22px;" data-edit="1">Step 4</div>
+
+    <!-- Dark Warm-Gray Overlay: Sensitivity Analysis -->
+    <div class="box-dark" style="left:586px; top:93px; width:99px; height:62px;" data-edit="1">
+      敏感性<br>分析
+    </div>
+
+    <!-- Dark Warm-Gray Overlay: Finding Equilibrium Point -->
+    <div class="box-dark" style="left:651px; top:331px; width:139px; height:49px;" data-edit="1">
+      寻求<br>多目标均衡点
+    </div>
+  </div>
+
+</div>
+</body>
+</html>

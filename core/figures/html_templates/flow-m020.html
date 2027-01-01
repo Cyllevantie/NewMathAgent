@@ -1,0 +1,620 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>多阶段研究路线与潜变量反演评估框架</title>
+<style>
+  :root {
+    --canvas-bg: #ffffff;
+    --ink-primary: #111111;
+    --ink-secondary: #222222;
+    --ink-muted: #555555;
+    --grid-line: #66cbb4;
+
+    /* c1: 数据预处理 — 薄荷青绿 */
+    --c1: #3bc19f;
+    --c1-soft: #e6f8f9;
+    --c1-tint: #b6e9dc;
+    --c1-ink: #1f9d6c;
+    --c1-hdr: color-mix(in srgb, var(--c1) 36%, #ffffff);
+    --c1-cyan: var(--c1);
+
+    /* c2: 任务一（潜变量估计）— 宝蓝/长春花蓝 */
+    --c2: #2c5ef5;
+    --c2-soft: #e9eeff;
+    --c2-tint: #bcccff;
+    --c2-ink: #2b58e6;
+    --c2-mid: #6666ff;
+    --c2-sky: color-mix(in srgb, var(--c2) 32%, #ffffff);
+
+    /* c3: 任务二（机制对比）— 珊瑚粉红 */
+    --c3: #fd877a;
+    --c3-soft: #fdecec;
+    --c3-tint: #fecfd1;
+    --c3-ink: #e26458;
+    --c3-red: color-mix(in srgb, var(--c3) 60%, #0f172a);
+
+    /* c4: 任务三（特征分析）— 湖水天蓝 */
+    --c4: #37b8da;
+    --c4-soft: #e6f6fa;
+    --c4-tint: #b5e5f1;
+    --c4-ink: #2283a8;
+    --c4-dark: #247e96;
+
+    /* c5: 任务四（新规则设计）— 皇家紫罗兰 */
+    --c5: #8d43d0;
+    --c5-soft: #f1e8f9;
+    --c5-tint: #b98ce2;
+    --c5-ink: #722cb3;
+
+    /* c6: 高亮权重与验证节点 — 亮玫紫/浅丁香 */
+    --c6: #ca00fc;
+    --c6-soft: #e3d1f3;
+    --c6-tint: #e37bfe;
+    --c6-ink: #a822d4;
+  }
+
+  * {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+  }
+
+  html, body {
+    background: var(--canvas-bg);
+    font-family: "Times New Roman", "Noto Serif SC", "Source Han Serif SC", "STSong", "SimSun", Georgia, serif;
+    color: var(--ink-primary);
+    -webkit-font-smoothing: antialiased;
+  }
+
+  .fig {
+    position: relative;
+    width: 800px;
+    height: 492px;
+    background: var(--canvas-bg);
+    overflow: hidden;
+    box-sizing: border-box;
+  }
+
+  /* 学术衬线上下标：保证最小印刷字号 >= 6.88pt (12.15px @ 800px=160mm) */
+  sub, sup {
+    font-size: 12.15px;
+    line-height: 0;
+    position: relative;
+    vertical-align: baseline;
+    font-weight: 700;
+  }
+  sub { bottom: -0.18em; }
+  sup { top: -0.30em; }
+
+  .math {
+    font-family: "Times New Roman", Georgia, serif;
+    font-style: italic;
+    font-weight: 700;
+  }
+  .mvar {
+    font-family: "Times New Roman", Georgia, serif;
+    font-style: italic;
+    font-weight: 700;
+    font-size: 13.2px;
+  }
+  .it {
+    font-style: italic;
+  }
+
+  /* ================= 五大黑色虚线分区框（锐角90°、无阴影） ================= */
+  .zone {
+    position: absolute;
+    border-radius: 0;
+    border: 2.2px dashed var(--ink-primary);
+  }
+  .zone-prep {
+    left: 8px; top: 6px; width: 784px; height: 112px;
+    background: var(--c1-soft);
+  }
+  .zone-t4 {
+    left: 8px; top: 127px; width: 235px; height: 358px;
+    background: var(--c5-soft);
+  }
+  .zone-t2 {
+    left: 257px; top: 127px; width: 263px; height: 151px;
+    background: var(--c3-soft);
+  }
+  .zone-t3 {
+    left: 257px; top: 287px; width: 263px; height: 198px;
+    background: var(--c4-soft);
+  }
+  .zone-t1 {
+    left: 534px; top: 127px; width: 258px; height: 358px;
+    background: var(--c2-soft);
+  }
+
+  .zone-title {
+    position: absolute;
+    top: 3px; left: 6px;
+    font-size: 14px;
+    font-weight: 700;
+    font-style: italic;
+    color: var(--ink-primary);
+    line-height: 1.15;
+    letter-spacing: 0.1px;
+  }
+
+  /* ================= 锐角扁平学术节点（border-radius: 0，无多余描边/阴影） ================= */
+  .node {
+    position: absolute;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    border-radius: 0;
+    line-height: 1.14;
+    font-size: 12.2px;
+    font-weight: 700;
+    padding: 0 2px;
+  }
+  .node > .inner {
+    display: block;
+    width: 100%;
+    text-align: center;
+    line-height: 1.14;
+  }
+
+  /* 数据预处理配色 */
+  .stage-hdr {
+    position: absolute;
+    top: 29px;
+    height: 20px;
+    background: var(--c1-hdr);
+    color: var(--ink-primary);
+    border-radius: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 12.2px;
+    font-weight: 700;
+    font-style: italic;
+  }
+  .n-c1-cyan  { background: var(--c1-cyan); color: var(--ink-primary); }
+  .n-c1-solid { background: var(--c1);      color: var(--ink-primary); }
+  .n-c1-tint  { background: var(--c1-tint); color: var(--ink-primary); }
+  .n-csv-top  { background: var(--c4);      color: #ffffff; font-style: italic; }
+  .n-csv-bot  { background: var(--c4-dark); color: #ffffff; font-style: italic; }
+
+  /* 任务一配色 */
+  .n-c2-tint    { background: var(--c2-tint); color: var(--ink-primary); }
+  .n-c2-sky     { background: var(--c2-sky);  color: var(--ink-primary); }
+  .n-c2-solid   { background: var(--c2);      color: #ffffff; font-style: italic; }
+  .n-c2-softmax { background: var(--c2);      color: #ffffff; font-style: italic; border: 1.2px solid var(--ink-primary); }
+  .n-c2-mid     { background: var(--c2-mid);  color: #ffffff; font-style: italic; }
+  .n-c2-lilac   { background: var(--c6-soft); color: var(--ink-primary); font-style: italic; }
+  .n-c2-consist { background: var(--c2-tint); color: var(--c2-ink); font-style: italic; }
+
+  /* 任务二配色 */
+  .n-c3-tint { background: var(--c3-tint); color: var(--ink-primary); }
+  .sfd-hub {
+    position: absolute;
+    width: 50px; height: 50px;
+    border-radius: 50%;
+    background: var(--c3);
+    box-shadow: 0 0 6px rgba(253, 135, 122, 0.45);
+    color: #ffffff;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 14px;
+    font-weight: 700;
+    font-style: italic;
+    letter-spacing: 0.3px;
+  }
+
+  /* 任务三配色 */
+  .n-c4-dashed {
+    background: var(--c4-tint);
+    color: var(--ink-primary);
+    border: 1.2px dashed var(--c4);
+  }
+  .n-c4-oval {
+    background: var(--c4);
+    color: #ffffff;
+    border-radius: 50%;
+    font-style: italic;
+  }
+  .n-c4-bar {
+    background: color-mix(in srgb, var(--c4) 92%, #ffffff);
+    color: #ffffff;
+    font-style: italic;
+  }
+
+  /* 任务四配色 */
+  .n-c5-tint  { background: var(--c5-tint); color: #ffffff; font-style: italic; }
+  .n-c5-solid { background: var(--c5);      color: #ffffff; font-style: italic; }
+  .n-c6-pink  { background: var(--c6-tint); color: var(--ink-primary); }
+  .n-c6-sig   { background: color-mix(in srgb, var(--c6) 48%, #ffffff);        color: #ffffff; font-style: italic; }
+  .n-c6-vivid { background: var(--c6);      color: #ffffff; font-style: italic; }
+
+  /* 内部子虚线/点线框 */
+  .sub-dotted {
+    position: absolute;
+    border-radius: 0;
+    background: transparent;
+  }
+
+  /* 纯文字标签 */
+  .lbl {
+    position: absolute;
+    font-size: 12.2px;
+    font-weight: 700;
+    line-height: 1.12;
+    text-align: center;
+  }
+
+  /* 任务三偏好对比框内部 */
+  .band-t3 {
+    position: absolute;
+    left: 265px; top: 412px; width: 247px; height: 43px;
+    background: var(--c4-tint);
+    border: 1.2px dashed var(--c4);
+    border-radius: 0;
+  }
+  .band-tag {
+    position: absolute;
+    left: 5px; width: 34px; height: 17px;
+    background: var(--c4-soft);
+    color: var(--c4-ink);
+    font-size: 12.2px;
+    font-weight: 700;
+    font-style: italic;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    line-height: 1;
+  }
+  .band-txt {
+    position: absolute;
+    left: 84px; width: 158px; height: 17px;
+    color: var(--c2-ink);
+    font-size: 12.2px;
+    font-weight: 700;
+    font-style: italic;
+    display: flex;
+    align-items: center;
+    justify-content: flex-start;
+    gap: 4px;
+    line-height: 1;
+  }
+  .band-amp {
+    color: var(--c1-ink);
+    font-weight: 700;
+    font-style: italic;
+  }
+
+  .wires {
+    position: absolute;
+    inset: 0;
+    width: 800px;
+    height: 492px;
+    pointer-events: none;
+    z-index: 4;
+  }
+  .wires-front {
+    position: absolute;
+    inset: 0;
+    width: 800px;
+    height: 492px;
+    pointer-events: none;
+    z-index: 12;
+  }
+  .layer-nodes {
+    position: absolute;
+    inset: 0;
+    z-index: 6;
+  }
+</style>
+</head>
+<body>
+<div class="fig">
+
+  <!-- ================= 背景五大黑色虚线分区框 ================= -->
+  <div class="zone zone-prep">
+    <div class="zone-title" data-edit="1">数据预处理</div>
+  </div>
+  <div class="zone zone-t4">
+    <div class="zone-title" data-edit="1">任务四：新规则设计</div>
+  </div>
+  <div class="zone zone-t2">
+    <div class="zone-title" data-edit="1">任务二：机制对比</div>
+  </div>
+  <div class="zone zone-t3">
+    <div class="zone-title" data-edit="1">任务三：特征分析</div>
+  </div>
+  <div class="zone zone-t1">
+    <div class="zone-title" data-edit="1">任务一：潜变量估计</div>
+  </div>
+
+  <!-- ================= 内部子点线框（锐角90°） ================= -->
+  <div class="sub-dotted" style="left:664px; top:160px; width:122px; height:206px; border:1.8px dotted var(--c2);"></div>
+  <div class="sub-dotted" style="left:264px; top:155px; width:88px; height:69px; border:1.5px dotted color-mix(in srgb, var(--c3) 92%, #0f172a);"></div>
+
+  <!-- ================= 底层与同层连接线、括号与箭头 ================= -->
+  <svg class="wires" viewBox="0 0 800 492" xmlns="http://www.w3.org/2000/svg">
+    <defs>
+      <marker id="arw-blk" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="5.5" markerHeight="5.5" orient="auto-start-reverse">
+        <path d="M 0 1.2 L 9 5 L 0 8.8 z" fill="var(--ink-primary)"/>
+      </marker>
+      <marker id="arw-c3" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="5.5" markerHeight="5.5" orient="auto-start-reverse">
+        <path d="M 0 1.2 L 9 5 L 0 8.8 z" fill="var(--c3)"/>
+      </marker>
+      <marker id="arw-c3s" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse">
+        <path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="var(--c3)"/>
+      </marker>
+      <marker id="arw-c4" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="5.5" markerHeight="5.5" orient="auto-start-reverse">
+        <path d="M 0 1.2 L 9 5 L 0 8.8 z" fill="var(--c4)"/>
+      </marker>
+      <marker id="arw-lilac" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="5.5" markerHeight="5.5" orient="auto-start-reverse">
+        <path d="M 0 1.2 L 9 5 L 0 8.8 z" fill="var(--c5-mid)"/>
+      </marker>
+      <marker id="arw-vpurp" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto">
+        <path d="M 1 1.5 L 8.5 5 L 1 8.5" fill="none" stroke="var(--c5-tint)" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+      </marker>
+    </defs>
+
+    <!-- 顶层：阶段标题绿色点线串联 & 右侧垂直分割点线 -->
+    <line x1="154" y1="39" x2="179" y2="39" stroke="var(--c1-ink)" stroke-width="1.9" stroke-dasharray="2 4"/>
+    <line x1="338" y1="39" x2="363" y2="39" stroke="var(--c1-ink)" stroke-width="1.9" stroke-dasharray="2 4"/>
+    <line x1="520" y1="39" x2="545" y2="39" stroke="var(--c1-ink)" stroke-width="1.9" stroke-dasharray="2 4"/>
+    <line x1="708" y1="10" x2="708" y2="115" stroke="var(--grid-line)" stroke-width="1.8" stroke-dasharray="2 3.8"/>
+
+    <!-- Stage I -->
+    <line x1="62" y1="72" x2="106" y2="72" stroke="var(--ink-primary)" stroke-width="1.3" marker-end="url(#arw-blk)"/>
+
+    <!-- Stage II -->
+    <path d="M 227 53 C 223 53, 224 67, 221 67 C 224 67, 223 80, 227 80" fill="none" stroke="var(--ink-primary)" stroke-width="1.2"/>
+    <line x1="248" y1="56" x2="268" y2="56" stroke="var(--ink-primary)" stroke-width="1.2" marker-end="url(#arw-blk)"/>
+    <line x1="248" y1="76" x2="268" y2="76" stroke="var(--ink-primary)" stroke-width="1.2" marker-end="url(#arw-blk)"/>
+    <path d="M 285 53 C 290 53, 289 67, 293 67 C 289 67, 290 80, 285 80 M 293 67 L 299 67" fill="none" stroke="var(--ink-primary)" stroke-width="1.2"/>
+    <line x1="220" y1="101" x2="268" y2="101" stroke="var(--ink-primary)" stroke-width="1.3" marker-end="url(#arw-blk)"/>
+
+    <!-- Stage III -->
+    <line x1="408" y1="69" x2="468" y2="69" stroke="var(--ink-primary)" stroke-width="1.3" marker-end="url(#arw-blk)"/>
+    <line x1="408" y1="101" x2="468" y2="101" stroke="var(--ink-primary)" stroke-width="1.3" marker-end="url(#arw-blk)"/>
+
+    <!-- Stage IV -->
+    <path d="M 603 67 L 611 67 L 611 99 L 603 99" fill="none" stroke="var(--ink-primary)" stroke-width="1.2"/>
+    <line x1="611" y1="83" x2="644" y2="83" stroke="var(--ink-primary)" stroke-width="1.3" marker-end="url(#arw-blk)"/>
+
+    <!-- CSV 垂直实心薄荷箭头（无描边） -->
+    <polygon points="747,48 753,48 753,68 758,68 750,77 742,68 747,68" fill="var(--c1-mid)"/>
+
+    <!-- ===== 任务一内部连线 ===== -->
+    <!-- 先验信息 & 观测 花括号 -->
+    <path d="M 603 162 C 607 162, 606 182, 610 182 C 606 182, 607 203, 603 203" fill="none" stroke="var(--ink-primary)" stroke-width="1.2"/>
+    <path d="M 605 220 C 609 220, 608 240, 612 240 C 608 240, 609 260, 605 260" fill="none" stroke="var(--ink-primary)" stroke-width="1.2"/>
+    <!-- 汇聚圆弧与水平接出线进入 Softmax -->
+    <path d="M 644 195 C 660 212, 660 250, 644 268" fill="none" stroke="var(--ink-primary)" stroke-width="1.6"/>
+    <line x1="656" y1="233" x2="672" y2="233" stroke="var(--ink-primary)" stroke-width="1.6"/>
+    <!-- 排名制 & 占比制 蓝色弧形汇入 Softmax -->
+    <path d="M 695 196 Q 725 212, 755 196" fill="none" stroke="var(--c2)" stroke-width="1.8"/>
+    <line x1="725" y1="204" x2="725" y2="217" stroke="var(--c2)" stroke-width="1.8"/>
+    <!-- Softmax → MCMC 垂直黑色箭头 -->
+    <line x1="712" y1="251" x2="712" y2="302" stroke="var(--ink-primary)" stroke-width="1.5" marker-end="url(#arw-blk)"/>
+    <!-- MCMC → ME-DBM 浅蓝粗块箭头（无描边） -->
+    <polygon points="670,316 670,330 651,330 651,336 639,323 651,310 651,316" fill="var(--c2-tint)"/>
+    <!-- ME-DBM → 潜变量 Z_F -->
+    <line x1="591" y1="336" x2="591" y2="362" stroke="var(--ink-primary)" stroke-width="1.4" marker-end="url(#arw-blk)"/>
+    <!-- 潜变量 Z_F → 一致性 & 可信度（黑色细虚线分叉） -->
+    <line x1="591" y1="387" x2="566" y2="402" stroke="var(--ink-primary)" stroke-width="1.2" stroke-dasharray="3 2"/>
+    <line x1="591" y1="387" x2="627" y2="402" stroke="var(--ink-primary)" stroke-width="1.2" stroke-dasharray="3 2"/>
+    <!-- 一致性 & 可信度 淡紫箭头 -->
+    <line x1="585" y1="422" x2="585" y2="454" stroke="var(--c5-mid)" stroke-width="1.4" marker-end="url(#arw-lilac)"/>
+    <line x1="654" y1="413" x2="726" y2="413" stroke="var(--c5-mid)" stroke-width="1.4" marker-end="url(#arw-lilac)"/>
+    <line x1="627" y1="422" x2="627" y2="454" stroke="var(--c5-mid)" stroke-width="1.4" marker-end="url(#arw-lilac)"/>
+
+    <!-- ===== 任务二内部连线 ===== -->
+    <!-- 珊瑚色分叉回放轨道 -->
+    <line x1="352" y1="190" x2="362" y2="190" stroke="var(--c3)" stroke-width="1.8"/>
+    <rect x="362" y="174" width="90" height="32" rx="4" ry="4" fill="none" stroke="var(--c3)" stroke-width="1.8"/>
+    <line x1="452" y1="190" x2="462" y2="190" stroke="var(--c3)" stroke-width="1.8"/>
+    <!-- 上下虚线辅助说明箭头 -->
+    <line x1="410" y1="154" x2="446" y2="140" stroke="var(--c3)" stroke-width="1.3" stroke-dasharray="4 3" marker-end="url(#arw-c3s)"/>
+    <line x1="406" y1="226" x2="324" y2="245" stroke="var(--c3)" stroke-width="1.3" stroke-dasharray="4 3" marker-end="url(#arw-c3s)"/>
+    <!-- SFD → 结果框 -->
+    <line x1="487" y1="214" x2="487" y2="235" stroke="var(--c3)" stroke-width="1.6" marker-end="url(#arw-c3)"/>
+
+    <!-- ===== 任务三内部连线 ===== -->
+    <!-- 特征框 → LME & SUR -->
+    <line x1="388" y1="347" x2="336" y2="368" stroke="var(--c4)" stroke-width="1.3" marker-end="url(#arw-c4)"/>
+    <line x1="388" y1="347" x2="440" y2="368" stroke="var(--c4)" stroke-width="1.3" marker-end="url(#arw-c4)"/>
+    <!-- LME 向左上实线箭头 → 微观效应；SUR 向右上虚线箭头 → 宏观相关 -->
+    <line x1="307" y1="372" x2="292" y2="354" stroke="var(--c4)" stroke-width="1.4" marker-end="url(#arw-c4)"/>
+    <line x1="469" y1="372" x2="484" y2="358" stroke="var(--c4)" stroke-width="1.4" stroke-dasharray="4 2.5" marker-end="url(#arw-c4)"/>
+    <!-- LME & SUR → 偏好对比框 -->
+    <line x1="333" y1="400" x2="356" y2="411" stroke="var(--c4)" stroke-width="1.3" marker-end="url(#arw-c4)"/>
+    <line x1="443" y1="400" x2="420" y2="411" stroke="var(--c4)" stroke-width="1.3" marker-end="url(#arw-c4)"/>
+
+    <!-- ===== 任务四内部连线 ===== -->
+    <!-- λ → 评委代理 & 大众代理 -->
+    <line x1="79" y1="212" x2="101" y2="168" stroke="var(--ink-primary)" stroke-width="1.3" marker-end="url(#arw-blk)"/>
+    <line x1="79" y1="212" x2="101" y2="258" stroke="var(--ink-primary)" stroke-width="1.3" marker-end="url(#arw-blk)"/>
+    <!-- 纵向短黑箭头 -->
+    <line x1="144" y1="182" x2="144" y2="192" stroke="var(--ink-primary)" stroke-width="1.3" marker-end="url(#arw-blk)"/>
+    <line x1="144" y1="232" x2="144" y2="242" stroke="var(--ink-primary)" stroke-width="1.3" marker-end="url(#arw-blk)"/>
+    <!-- 右侧浅紫旁路括号 → MESS 综合得分 -->
+    <path d="M 186 167 L 201 167 L 201 259 L 186 259" fill="none" stroke="var(--c5-tint)" stroke-width="1.3"/>
+    <path d="M 201 213 L 226 213 L 226 306 L 209 306" fill="none" stroke="var(--c5-tint)" stroke-width="1.3" marker-end="url(#arw-vpurp)"/>
+    <!-- MESS 综合得分 → 稳定性演化 & 争议案例 -->
+    <line x1="121" y1="326" x2="72" y2="348" stroke="var(--ink-primary)" stroke-width="1.4" marker-end="url(#arw-blk)"/>
+    <line x1="121" y1="326" x2="172" y2="348" stroke="var(--ink-primary)" stroke-width="1.4" marker-end="url(#arw-blk)"/>
+    <!-- 标签 → 亮玫紫结果块 -->
+    <line x1="68" y1="379" x2="62" y2="391" stroke="var(--ink-primary)" stroke-width="1.3" marker-end="url(#arw-blk)"/>
+    <line x1="173" y1="379" x2="179" y2="391" stroke="var(--ink-primary)" stroke-width="1.3" marker-end="url(#arw-blk)"/>
+    <!-- 底部水平浅紫向下花括号 ⏟ -->
+    <path d="M 66 430 C 66 437, 72 437, 82 437 L 116 437 C 122 437, 125 439, 125 445 C 125 439, 128 437, 134 437 L 168 437 C 178 437, 184 437, 184 430" fill="none" stroke="var(--c5-tint)" stroke-width="1.5"/>
+  </svg>
+
+  <!-- ================= 跨区域宽体导向箭头 + 偏好框内黑箭头（顶层） ================= -->
+  <svg class="wires-front" viewBox="0 0 800 492" xmlns="http://www.w3.org/2000/svg">
+    <defs>
+      <marker id="arw-blk2" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="5.2" markerHeight="5.2" orient="auto-start-reverse">
+        <path d="M 0 1.2 L 9 5 L 0 8.8 z" fill="var(--ink-primary)"/>
+      </marker>
+    </defs>
+
+    <!-- 1. 预处理 → 任务一（向下薄荷粗箭头） -->
+    <polygon points="744,107 756,107 756,134 763,134 750,147 737,134 744,134" fill="var(--c1-tint)" stroke="var(--c1)" stroke-width="1.3"/>
+    <!-- 2. 任务一 → 任务二（向左长春花蓝粗箭头） -->
+    <polygon points="541,241 541,255 525,255 525,262 512,248 525,234 525,241" fill="var(--c2-tint)" stroke="var(--c5-dark)" stroke-width="1.2"/>
+    <!-- 3. 任务一 → 任务三（向左长春花蓝粗箭头） -->
+    <polygon points="541,368 541,382 525,382 525,389 512,375 525,361 525,368" fill="var(--c2-tint)" stroke="var(--c5-dark)" stroke-width="1.2"/>
+    <!-- 4. 任务二 → 任务四（向左珊瑚粉粗箭头） -->
+    <polygon points="263,241 263,255 248,255 248,262 235,248 248,234 248,241" fill="var(--c3-tint)" stroke="var(--c3-mid)" stroke-width="1.1"/>
+    <!-- 5. 任务三 → 任务四（向左湖蓝粗箭头） -->
+    <polygon points="263,368 263,382 248,382 248,389 235,375 248,361 248,368" fill="var(--c4-tint)" stroke="var(--c4-mid)" stroke-width="1.1"/>
+
+    <!-- 任务三偏好框内两条黑色水平箭头 -->
+    <line x1="307" y1="422" x2="345" y2="422" stroke="var(--ink-primary)" stroke-width="1.3" marker-end="url(#arw-blk2)"/>
+    <line x1="307" y1="444" x2="345" y2="444" stroke="var(--ink-primary)" stroke-width="1.3" marker-end="url(#arw-blk2)"/>
+  </svg>
+
+  <!-- ================= 节点与文字层 ================= -->
+  <div class="layer-nodes">
+
+    <!-- >>>>> 顶层：数据预处理 I - IV + CSV >>>>> -->
+    <div class="stage-hdr" style="left:18px; width:136px;" data-edit="1">I. 结构转换</div>
+    <div class="stage-hdr" style="left:180px; width:158px;" data-edit="1">II. 标记与掩码</div>
+    <div class="stage-hdr" style="left:364px; width:156px;" data-edit="1">III. 指标标准化</div>
+    <div class="stage-hdr" style="left:546px; width:146px;" data-edit="1">IV. 多源融合</div>
+
+    <!-- Stage I -->
+    <div class="node n-c1-cyan" style="left:16px; top:54px; width:46px; height:32px;" data-edit="1"><div class="inner">静态<br>宽表</div></div>
+    <div class="lbl it" style="left:65px; top:55px; width:38px; color:var(--c1-ink);" data-edit="1">重塑</div>
+    <div class="node n-c1-solid" style="left:108px; top:54px; width:52px; height:32px;" data-edit="1"><div class="inner">动态<br>面板</div></div>
+    <div class="node n-c1-solid it" style="left:16px; top:90px; width:144px; height:22px;" data-edit="1"><div class="inner">构建(对象, 周期)矩阵</div></div>
+
+    <!-- Stage II -->
+    <div class="node n-c1-tint it" style="left:174px; top:56px; width:46px; height:22px;" data-edit="1"><div class="inner">剔除</div></div>
+    <div class="lbl it" style="left:228px; top:49px; width:18px; color:var(--c3-red);" data-edit="1">是</div>
+    <div class="lbl it" style="left:228px; top:69px; width:18px; color:var(--c1-ink);" data-edit="1">否</div>
+    <div class="lbl it" style="left:269px; top:49px; width:14px; color:var(--c3-red);">1</div>
+    <div class="lbl it" style="left:269px; top:69px; width:14px; color:var(--c1-ink);">0</div>
+    <div class="node n-c1-solid it" style="left:299px; top:56px; width:44px; height:23px;" data-edit="1"><div class="inner">状态</div></div>
+    <div class="node n-c1-tint it" style="left:182px; top:90px; width:38px; height:22px;"><div class="inner">N/A</div></div>
+    <div class="lbl it" style="left:222px; top:86px; width:44px; color:var(--c1-ink);" data-edit="1">掩码</div>
+    <div class="node n-c1-solid it" style="left:270px; top:90px; width:73px; height:22px;" data-edit="1"><div class="inner">排除估计</div></div>
+
+    <!-- Stage III -->
+    <div class="node n-c1-tint" style="left:356px; top:54px; width:52px; height:30px;" data-edit="1"><div class="inner">原始<br>绝对量</div></div>
+    <div class="lbl it" style="left:410px; top:53px; width:56px; color:var(--c1-ink);">Z-score</div>
+    <div class="node n-c1-solid" style="left:470px; top:54px; width:54px; height:30px;" data-edit="1"><div class="inner">标准<br>相对量</div></div>
+    <div class="node n-c1-tint" style="left:359px; top:90px; width:46px; height:22px;" data-edit="1"><div class="inner"><span class="mvar">S</span><sub><span class="math">J</span></sub>, <span class="mvar">V</span><sub><span class="math">F</span></sub></div></div>
+    <div class="lbl it" style="left:410px; top:85px; width:56px; color:var(--c1-ink);">Z-score</div>
+    <div class="node n-c1-solid" style="left:470px; top:90px; width:54px; height:22px;" data-edit="1"><div class="inner"><span class="mvar">Z</span><sub><span class="math">J</span></sub>, <span class="mvar">Z</span><sub><span class="math">F</span></sub></div></div>
+
+    <!-- Stage IV -->
+    <div class="node n-c1-tint" style="left:538px; top:54px; width:64px; height:26px;" data-edit="1"><div class="inner">热度 <span class="mvar">V</span><sub><span class="math">t</span></sub></div></div>
+    <div class="node n-c1-tint" style="left:538px; top:86px; width:64px; height:26px;" data-edit="1"><div class="inner">趋势 <span class="mvar">H</span><sub><span class="math">i</span></sub></div></div>
+    <div class="lbl it" style="left:611px; top:67px; width:34px; color:var(--c1-ink);" data-edit="1">融合</div>
+    <div class="node n-c1-solid" style="left:646px; top:67px; width:52px; height:32px;" data-edit="1"><div class="inner">先验<br>信息</div></div>
+
+    <!-- Right CSV Strip（锐角直角矩形） -->
+    <div class="node n-csv-top" style="left:716px; top:20px; width:68px; height:26px;" data-edit="1"><div class="inner">Data.CSV</div></div>
+    <div class="node n-csv-bot" style="left:716px; top:79px; width:68px; height:26px;" data-edit="1"><div class="inner">Data_t.CSV</div></div>
+
+    <!-- >>>>> 任务一：潜变量估计（右侧） >>>>> -->
+    <div class="node n-c2-tint it" style="left:542px; top:158px; width:59px; height:22px;" data-edit="1"><div class="inner">趋势 <span class="mvar">H</span><sub><span class="math">i</span></sub></div></div>
+    <div class="node n-c2-tint it" style="left:542px; top:185px; width:59px; height:22px;" data-edit="1"><div class="inner">热度 <span class="mvar">V</span><sub><span class="math">t</span></sub></div></div>
+    <div class="lbl it" style="left:611px; top:168px; width:34px; color:var(--c2-ink);" data-edit="1">先验<br>信息</div>
+
+    <div class="node n-c2-tint it" style="left:542px; top:216px; width:61px; height:22px;" data-edit="1"><div class="inner">评分 <span class="mvar">Z</span><sub><span class="math">J</span></sub></div></div>
+    <div class="node n-c2-tint it" style="left:550px; top:243px; width:46px; height:22px;" data-edit="1"><div class="inner">状态</div></div>
+    <div class="lbl it" style="left:613px; top:233px; width:32px; color:var(--c2-ink);" data-edit="1">观测</div>
+
+    <div class="lbl it" style="left:542px; top:273px; width:100px; color:var(--c2-ink);" data-edit="1">基于淘汰样本<br>进行逆向推导</div>
+
+    <!-- 逆向反演点线框内 -->
+    <div class="node n-c2-tint it" style="left:670px; top:167px; width:50px; height:26px;" data-edit="1"><div class="inner">排名制</div></div>
+    <div class="node n-c2-tint it" style="left:730px; top:167px; width:50px; height:26px;" data-edit="1"><div class="inner">占比制</div></div>
+    <div class="node n-c2-softmax" style="left:673px; top:217px; width:104px; height:34px;" data-edit="1"><div class="inner">规则自适应<br>Softmax</div></div>
+    <div class="lbl it" style="left:717px; top:263px; width:66px; color:var(--c2-ink);" data-edit="1">构建 95%<br>HDB 区间</div>
+    <div class="node n-c2-mid" style="left:682px; top:304px; width:86px; height:34px;" data-edit="1"><div class="inner">MCMC<br>引擎</div></div>
+    <div class="lbl it" style="left:672px; top:345px; width:106px; color:var(--c2-ink);" data-edit="1">逆向反演推断</div>
+
+    <!-- ME-DBM & 潜变量 -->
+    <div class="node n-c2-solid" style="left:544px; top:310px; width:94px; height:26px;" data-edit="1"><div class="inner">ME-DBM 模型</div></div>
+    <div class="node n-c2-sky it" style="left:544px; top:364px; width:94px; height:23px;" data-edit="1"><div class="inner">潜变量：<span class="mvar">Z</span><sub><span class="math">F</span></sub></div></div>
+
+    <!-- 一致性 & 可信度校验树 -->
+    <div class="node n-c2-lilac" style="left:539px; top:402px; width:54px; height:20px;" data-edit="1"><div class="inner">一致性</div></div>
+    <div class="node n-c2-lilac" style="left:600px; top:402px; width:54px; height:20px;" data-edit="1"><div class="inner">可信度</div></div>
+
+    <div class="lbl it" style="left:536px; top:424px; width:42px; text-align:right; line-height:1.08; color:var(--c2-ink);" data-edit="1">80.5%<br>命中率</div>
+    <div class="lbl it" style="left:656px; top:395px; width:70px; color:var(--c2-ink);" data-edit="1">I. 时间维度</div>
+    <div class="lbl it" style="left:633px; top:432px; width:76px; text-align:left; color:var(--c2-ink);" data-edit="1">II. 主体维度</div>
+    <div class="node n-c2-tint" style="left:728px; top:399px; width:58px; height:30px;" data-edit="1"><div class="inner">周期↑<br>可信度↓</div></div>
+
+    <div class="node n-c2-consist" style="left:539px; top:456px; width:54px; height:24px;" data-edit="1"><div class="inner">高度<br>一致</div></div>
+    <div class="node n-c2-tint it" style="left:600px; top:456px; width:186px; height:24px;" data-edit="1"><div class="inner">淘汰样本具有更高可信度</div></div>
+
+    <!-- >>>>> 任务二：机制对比（中上） >>>>> -->
+    <div class="node n-c3-tint it" style="left:269px; top:161px; width:78px; height:24px;" data-edit="1"><div class="inner">潜变量：<span class="mvar">Z</span><sub><span class="math">F</span></sub></div></div>
+    <div class="node n-c3-tint it" style="left:269px; top:193px; width:78px; height:24px;" data-edit="1"><div class="inner">评委分：<span class="mvar">Z</span><sub><span class="math">J</span></sub></div></div>
+    <div class="lbl it" style="left:368px; top:156px; width:78px; color:var(--c3-ink);" data-edit="1">排名制回放</div>
+    <div class="lbl it" style="left:368px; top:209px; width:78px; color:var(--c3-ink);" data-edit="1">占比制回放</div>
+    <div class="lbl it" style="left:447px; top:133px; width:66px; color:var(--c3-ink);" data-edit="1">排名映射</div>
+    <div class="lbl it" style="left:262px; top:248px; width:58px; color:var(--c3-ink);" data-edit="1">直接求和</div>
+    <div class="sfd-hub" style="left:462px; top:164px;" data-edit="1">SFD</div>
+    <div class="node n-c3-tint it" style="left:340px; top:237px; width:168px; height:36px;" data-edit="1">
+      <div class="inner">结果：占比制一致性 +12.2%<br>核心发现：方差溢出效应</div>
+    </div>
+
+    <!-- >>>>> 任务三：特征分析（中下） >>>>> -->
+    <div class="node n-c4-dashed it" style="left:316px; top:311px; width:144px; height:36px;" data-edit="1">
+      <div class="inner">标准化得分 <span class="mvar">Z</span><sub><span class="math">J</span></sub> 与 <span class="mvar">Z</span><sub><span class="math">F</span></sub><br>特征：年龄·类别·搭档</div>
+    </div>
+    <div class="lbl it" style="left:466px; top:292px; width:48px; color:var(--c4-ink);" data-edit="1">多维<br>特征</div>
+    <div class="lbl it" style="left:262px; top:320px; width:44px; color:var(--c4-ink);" data-edit="1">微观<br>效应</div>
+    <div class="lbl it" style="left:470px; top:325px; width:44px; color:var(--c4-ink);" data-edit="1">宏观<br>相关</div>
+    <div class="node n-c4-oval" style="left:299px; top:369px; width:68px; height:31px;" data-edit="1"><div class="inner">LME<br>模型</div></div>
+    <div class="node n-c4-oval" style="left:409px; top:369px; width:68px; height:31px;" data-edit="1"><div class="inner">SUR<br>模型</div></div>
+
+    <div class="band-t3">
+      <div class="band-tag" style="top:3px;" data-edit="1">评委</div>
+      <div class="band-tag" style="top:23px;" data-edit="1">公众</div>
+      <div class="band-txt" style="top:3px;" data-edit="1"><span>实力型</span><span class="band-amp">&amp;</span><span>技术型搭档</span></div>
+      <div class="band-txt" style="top:23px;" data-edit="1"><span>流量型</span><span class="band-amp">&amp;</span><span>情感型搭档</span></div>
+    </div>
+    <div class="lbl it" style="left:311px; top:427px; width:30px; color:var(--c3-red);" data-edit="1">偏好</div>
+
+    <div class="node n-c4-bar" style="left:280px; top:460px; width:218px; height:21px;" data-edit="1"><div class="inner">结论：两类偏好效应存在显著差异</div></div>
+
+    <!-- >>>>> 任务四：新规则设计（左侧） >>>>> -->
+    <div class="node n-c5-tint" style="left:15px; top:196px; width:64px; height:32px;" data-edit="1"><div class="inner">政策<br>参数 <span class="math">λ</span></div></div>
+    <div class="lbl it" style="left:41px; top:160px; width:46px; color:var(--c6-ink);" data-edit="1">权重<br>(1−<span class="math">λ</span>)</div>
+    <div class="lbl it" style="left:43px; top:238px; width:42px; color:var(--c6-ink);" data-edit="1">权重 <span class="math">λ</span></div>
+
+    <div class="node n-c6-pink it" style="left:102px; top:152px; width:84px; height:30px;" data-edit="1"><div class="inner">评委代理<br><span class="mvar">Z</span><sub><span class="math">J</span></sub></div></div>
+    <div class="node n-c6-sig" style="left:96px; top:194px; width:96px; height:38px;" data-edit="1"><div class="inner">Sigmoid 动态<br>加权函数：<span class="math">Ψ</span></div></div>
+    <div class="node n-c6-pink it" style="left:102px; top:244px; width:84px; height:30px;" data-edit="1"><div class="inner">大众代理<br><span class="mvar">Z</span><sub><span class="math">F</span></sub></div></div>
+
+    <div class="node n-c5-solid" style="left:34px; top:286px; width:174px; height:40px;" data-edit="1">
+      <div class="inner">MESS 综合得分：<br>Score=(1−<span class="math">λ</span>)<span class="math">Z</span><sub><span class="math">J</span></sub> + <span class="math">λ</span>·<span class="math">Ψ</span>(<span class="math">Z</span><sub><span class="math">J</span></sub>)·<span class="math">Z</span><sub><span class="math">F</span></sub></div>
+    </div>
+
+    <div class="lbl it" style="left:24px; top:350px; width:90px; color:var(--c6-ink);" data-edit="1">稳定性演化<br>分析</div>
+    <div class="lbl it" style="left:132px; top:350px; width:84px; color:var(--c6-ink);" data-edit="1">争议案例<br>回放</div>
+
+    <div class="node n-c6-vivid" style="left:14px; top:392px; width:106px; height:36px;" data-edit="1">
+      <div class="inner"><span class="math">λ</span>: 0.31(旧) →<br>0.83(MESS)</div>
+    </div>
+    <div class="node n-c6-vivid" style="left:124px; top:392px; width:112px; height:36px;" data-edit="1">
+      <div class="inner">样本 A(S2): 2→3<br>样本 B(S27): 1→4</div>
+    </div>
+
+    <div class="node n-c5-solid" style="left:50px; top:447px; width:150px; height:32px;" data-edit="1">
+      <div class="inner">最终决策：设定 <span class="math">λ</span> = 0.5<br>安全冗余度 &gt; 30%</div>
+    </div>
+
+  </div>
+</div>
+</body>
+</html>

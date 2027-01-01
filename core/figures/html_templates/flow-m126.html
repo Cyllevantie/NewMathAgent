@@ -1,0 +1,402 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>时空扩散与贝叶斯融合闭环流程图</title>
+<style>
+  :root {
+    --canvas-bg: #ffffff;
+    --ink-primary: #1a1a1a;
+    --ink-secondary: #333333;
+    --ink-muted: #595959;
+    --grid-line: #d9d9d9;
+
+    /* Native MCM Office Classic Blue monochrome flowchart palette */
+    --c1: #4472c4;
+    --c1-soft: #eef3fb;
+    --c1-tint: #d9e2f3;
+    --c1-ink: #2f528f;
+
+    --c2: #375c9e;
+    --c2-soft: #eaf0fa;
+    --c2-tint: #d5e0f2;
+    --c2-ink: #274478;
+
+    --c3: #4472c4;
+    --c3-soft: #eef3fb;
+    --c3-tint: #d9e2f3;
+    --c3-ink: #2f528f;
+
+    --c4: #4472c4;
+    --c4-soft: #eef3fb;
+    --c4-tint: #d9e2f3;
+    --c4-ink: #2f528f;
+
+    --c5: #4472c4;
+    --c5-soft: #eef3fb;
+    --c5-tint: #d9e2f3;
+    --c5-ink: #2f528f;
+
+    --c6: #4472c4;
+    --c6-soft: #eef3fb;
+    --c6-tint: #d9e2f3;
+    --c6-ink: #2f528f;
+  }
+
+  * {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+  }
+
+  html, body {
+    background: var(--canvas-bg);
+    font-family: "Calibri", "Arial", "Noto Sans SC", "Microsoft YaHei", "PingFang SC", sans-serif;
+    color: var(--ink-primary);
+    -webkit-font-smoothing: antialiased;
+  }
+
+  .fig {
+    position: relative;
+    width: 840px;
+    height: 478px;
+    background: var(--canvas-bg);
+    overflow: hidden;
+  }
+
+  /* White framed model containers (crisp hairline dark outline, sharp 90deg corners) */
+  .frame {
+    position: absolute;
+    z-index: 1;
+    background: #ffffff;
+    border: 0.9px solid var(--ink-secondary);
+    border-radius: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    text-align: center;
+  }
+
+  .frame-ca {
+    left: 47px;
+    top: 178px;
+    width: 233px;
+    height: 155px;
+    padding-top: 8px;
+  }
+
+  .frame-nb {
+    left: 468px;
+    top: 248px;
+    width: 191px;
+    height: 145px;
+    padding-top: 7px;
+  }
+
+  .frame-title {
+    font-size: 15px;
+    font-weight: 400;
+    line-height: 1.28;
+    color: var(--ink-primary);
+  }
+
+  .frame-title-bold {
+    font-size: 15.5px;
+    font-weight: 700;
+    line-height: 1.28;
+    color: var(--ink-primary);
+    margin-top: 1px;
+  }
+
+  /* Solid Office Classic Blue rectangular blocks (sharp 90deg corners, subtle steel-blue border) */
+  .block {
+    position: absolute;
+    z-index: 2;
+    background: var(--c1);
+    border: 0.9px solid var(--c1-ink);
+    border-radius: 0;
+    color: #ffffff;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    font-size: 15px;
+    font-weight: 400;
+    line-height: 1.2;
+    padding: 2px 6px;
+  }
+
+  /* Exact block coordinates mapped 1:1 from original 1266x720 -> 840x478 */
+  .b-banner {
+    left: 24px;
+    top: 8px;
+    width: 804px;
+    height: 39px;
+    font-size: 15.5px;
+  }
+
+  .b-pop {
+    left: 81px;
+    top: 64px;
+    width: 161px;
+    height: 40px;
+  }
+
+  .b-suit {
+    left: 81px;
+    top: 122px;
+    width: 161px;
+    height: 37px;
+  }
+
+  .b-st {
+    left: 293px;
+    top: 64px;
+    width: 154px;
+    height: 64px;
+  }
+
+  .b-img {
+    left: 504px;
+    top: 65px;
+    width: 120px;
+    height: 39px;
+  }
+
+  .b-vgg {
+    left: 504px;
+    top: 123px;
+    width: 120px;
+    height: 40px;
+  }
+
+  .b-score {
+    left: 504px;
+    top: 180px;
+    width: 120px;
+    height: 40px;
+  }
+
+  .b-ind {
+    left: 688px;
+    top: 64px;
+    width: 118px;
+    height: 40px;
+  }
+
+  .b-cell {
+    left: 81px;
+    top: 235px;
+    width: 161px;
+    height: 41px;
+  }
+
+  .b-rules {
+    left: 81px;
+    top: 285px;
+    width: 161px;
+    height: 41px;
+  }
+
+  .b-dist {
+    left: 86px;
+    top: 349px;
+    width: 156px;
+    height: 41px;
+  }
+
+  .b-cred {
+    left: 504px;
+    top: 323px;
+    width: 120px;
+    height: 61px;
+  }
+
+  .b-bw {
+    left: 310px;
+    top: 426px;
+    width: 120px;
+    height: 40px;
+  }
+
+  /* Block arrow SVG overlay (z-index 3 so curved arrow cleanly crosses CA left border) */
+  .arrows {
+    position: absolute;
+    inset: 0;
+    width: 840px;
+    height: 478px;
+    z-index: 3;
+    pointer-events: none;
+  }
+
+  .blk-arrow {
+    fill: var(--c1);
+    stroke: var(--c1-ink);
+    stroke-width: 0.85;
+    stroke-linejoin: miter;
+  }
+
+  /* Plain black edge labels directly on white canvas (no pills or boxes) */
+  .edge-label {
+    position: absolute;
+    z-index: 4;
+    transform: translate(-50%, -50%);
+    font-size: 15px;
+    font-weight: 400;
+    line-height: 1.2;
+    color: var(--ink-primary);
+    white-space: nowrap;
+  }
+
+  .lbl-pred-st   { left: 414px; top: 258px; }
+  .lbl-pred-img  { left: 586px; top: 233px; }
+  .lbl-pred-dist { left: 351px; top: 355px; }
+  .lbl-val       { left: 710px; top: 305px; }
+  .lbl-upd       { left: 204px; top: 433px; }
+</style>
+</head>
+<body>
+<div class="fig" role="img" aria-label="时空扩散与贝叶斯融合闭环流程图">
+
+  <!-- Left White Framed Container: Cellular Automata -->
+  <div class="frame frame-ca">
+    <span class="frame-title" data-edit="1">时空扩散过程建模：</span>
+    <span class="frame-title-bold" data-edit="1">元胞自动机</span>
+  </div>
+
+  <!-- Right White Framed Container: Naïve Bayes Inference -->
+  <div class="frame frame-nb">
+    <span class="frame-title" data-edit="1">多源公众上报</span>
+    <span class="frame-title" data-edit="1">信息判别：</span>
+    <span class="frame-title-bold" data-edit="1">朴素贝叶斯推断</span>
+  </div>
+
+  <!-- Top Full-Width Banner -->
+  <div class="block b-banner">
+    <span data-edit="1">数据清洗与预处理</span>
+  </div>
+
+  <!-- Col 1 -->
+  <div class="block b-pop">
+    <span data-edit="1">人口密度与</span>
+    <span data-edit="1">空间分布</span>
+  </div>
+
+  <div class="block b-suit">
+    <span data-edit="1">生境适宜性指数</span>
+  </div>
+
+  <div class="block b-cell">
+    <span data-edit="1">元胞状态：区域</span>
+    <span data-edit="1">事件规模</span>
+  </div>
+
+  <div class="block b-rules">
+    <span data-edit="1">状态更新规则</span>
+  </div>
+
+  <div class="block b-dist">
+    <span data-edit="1">时空扩散预测分布</span>
+  </div>
+
+  <!-- Col 2 -->
+  <div class="block b-st">
+    <span data-edit="1">上报记录的</span>
+    <span data-edit="1">空间与时间</span>
+    <span data-edit="1">分布特征</span>
+  </div>
+
+  <!-- Col 3 -->
+  <div class="block b-img">
+    <span data-edit="1">图像数据</span>
+  </div>
+
+  <div class="block b-vgg">
+    <span data-edit="1">VGG-11 + SVM</span>
+  </div>
+
+  <div class="block b-score">
+    <span data-edit="1">图像置信评分</span>
+  </div>
+
+  <div class="block b-cred">
+    <span data-edit="1">上报信息的</span>
+    <span data-edit="1">可信度</span>
+  </div>
+
+  <!-- Col 4 -->
+  <div class="block b-ind">
+    <span data-edit="1">个体实测</span>
+    <span data-edit="1">上报记录</span>
+  </div>
+
+  <!-- Bottom Center -->
+  <div class="block b-bw">
+    <span data-edit="1">Baum-Welch</span>
+    <span data-edit="1">算法</span>
+  </div>
+
+  <!-- Inline SVG PowerPoint-Style Solid Block Arrows -->
+  <svg class="arrows" viewBox="0 0 840 478" xmlns="http://www.w3.org/2000/svg">
+    <!-- 1. Banner -> SpatialTemporal (down block arrow) -->
+    <path class="blk-arrow" d="M 367,47 L 373,47 L 373,58 L 376,58 L 370,63.5 L 364,58 L 367,58 Z" />
+
+    <!-- 2. Banner -> Image (down block arrow) -->
+    <path class="blk-arrow" d="M 561,47 L 567,47 L 567,59 L 570,59 L 564,64.5 L 558,59 L 561,59 Z" />
+
+    <!-- 3. Banner -> Individual Report (down block arrow) -->
+    <path class="blk-arrow" d="M 744,47 L 750,47 L 750,58 L 753,58 L 747,63.5 L 741,58 L 744,58 Z" />
+
+    <!-- 4. SpatialTemporal -> HumanPop (left block arrow) -->
+    <path class="blk-arrow" d="M 293,80.4 L 251.5,80.4 L 251.5,76.5 L 242.5,84 L 251.5,91.5 L 251.5,87.6 L 293,87.6 Z" />
+
+    <!-- 5. HumanPop -> Suitability (down block arrow) -->
+    <path class="blk-arrow" d="M 158.7,104 L 164.3,104 L 164.3,116.5 L 167,116.5 L 161.5,121.5 L 156,116.5 L 158.7,116.5 Z" />
+
+    <!-- 6. Curved Right 3D Ribbon Arrow: Suitability -> Update Rules -->
+    <!-- Back shaded upper fold -->
+    <path d="M 81,136 A 65,87 0 0,0 16,223 A 65,68 0 0,1 81,155 Z"
+          fill="var(--c1)" stroke="none" />
+    <path d="M 81,136 A 65,87 0 0,0 16,223 A 65,68 0 0,1 81,155 Z"
+          fill="#000000" fill-opacity="0.22" stroke="var(--c1-ink)" stroke-width="0.85" stroke-linejoin="round" />
+    <!-- Front bright sweeping ribbon + arrowhead pointing into Update Rules -->
+    <path d="M 16,223 A 65,92 0 0,0 65.5,313 L 65.5,320.5 L 81,305 L 65.5,289.5 L 65.5,297 A 65,75 0 0,1 16,223 Z"
+          fill="var(--c1)" stroke="var(--c1-ink)" stroke-width="0.85" stroke-linejoin="round" />
+
+    <!-- 7. SpatialTemporal -> Naïve Bayes (L-shaped bent block arrow) -->
+    <path class="blk-arrow" d="M 367,128 L 373,128 L 373,269 L 456.5,269 L 456.5,264.5 L 467.5,272 L 456.5,279.5 L 456.5,275 L 367,275 Z" />
+
+    <!-- 8. Image -> VGG-11 + SVM -->
+    <path class="blk-arrow" d="M 561,104 L 567,104 L 567,117.5 L 570,117.5 L 564,122.5 L 558,117.5 L 561,117.5 Z" />
+
+    <!-- 9. VGG-11 + SVM -> Score of Image -->
+    <path class="blk-arrow" d="M 561,163 L 567,163 L 567,174.5 L 570,174.5 L 564,179.5 L 558,174.5 L 561,174.5 Z" />
+
+    <!-- 10. Score of Image -> Naïve Bayes -->
+    <path class="blk-arrow" d="M 561,220 L 567,220 L 567,242 L 570,242 L 564,247.5 L 558,242 L 561,242 Z" />
+
+    <!-- 11. CA Frame -> Distribution output -->
+    <path class="blk-arrow" d="M 158.7,333 L 164.3,333 L 164.3,343.5 L 167,343.5 L 161.5,348.5 L 156,343.5 L 158.7,343.5 Z" />
+
+    <!-- 12. Distribution output -> Naïve Bayes (long horizontal block arrow) -->
+    <path class="blk-arrow" d="M 242,366.3 L 460,366.3 L 460,363.5 L 467.5,369.5 L 460,375.5 L 460,372.7 L 242,372.7 Z" />
+
+    <!-- 13. Individual Report vertical spine -> Validation branch (left into NB) + bottom-left L-turn into Baum-Welch -->
+    <path class="blk-arrow" d="M 744,104 L 750,104 L 750,450 L 438,450 L 438,454 L 430.5,447 L 438,440 L 438,444 L 744,444 L 744,323.5 L 675,323.5 L 675,336 L 659.5,320 L 675,304 L 675,316.5 L 744,316.5 Z" />
+
+    <!-- 14. Bottom-left feedback bent block arrow: Baum-Welch -> UP into CA Frame -->
+    <path class="blk-arrow" d="M 310,444 L 310,450 L 66.5,450 L 66.5,346 L 56.5,346 L 70,333.5 L 83.5,346 L 73.5,346 L 73.5,444 Z" />
+  </svg>
+
+  <!-- Plain Black Edge Labels (no pill borders) -->
+  <span class="edge-label lbl-pred-st" data-edit="1">预测</span>
+  <span class="edge-label lbl-pred-img" data-edit="1">预测</span>
+  <span class="edge-label lbl-pred-dist" data-edit="1">预测</span>
+  <span class="edge-label lbl-val" data-edit="1">验证</span>
+  <span class="edge-label lbl-upd" data-edit="1">更新</span>
+
+</div>
+</body>
+</html>

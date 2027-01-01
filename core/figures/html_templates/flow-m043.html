@@ -1,0 +1,477 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>flow-m043</title>
+<style>
+  :root {
+    --canvas-bg: #FFFFFF;
+    --card-bg: #FFFFFF;
+    --ink-primary: #111111;
+    --ink-secondary: #595959;
+    --ink-muted: #7F7F7F;
+    --grid-line: #CBD5E1;
+
+    --c1: #97CEDD;
+    --c1-soft: #B0D6ED;
+    --c1-tint: #BDD7EE;
+    --c1-ink: #111111;
+
+    --c2: #6DAA89;
+    --c2-soft: #B3C7BB;
+    --c2-tint: #92CEB5;
+    --c2-ink: #111111;
+
+    --c3: #D99B72;
+    --c3-soft: #FBE6D5;
+    --c3-tint: #F6CDAF;
+    --c3-ink: #111111;
+
+    --c4: #DDD38C;
+    --c4-soft: #FCFBDC;
+    --c4-tint: #FCF7CC;
+    --c4-ink: #111111;
+
+    --c5: #DCA297;
+    --c5-soft: #F6E5E1;
+    --c5-tint: #E9C1B9;
+    --c5-ink: #111111;
+
+    --c6: #C4D5A3;
+    --c6-soft: #EBF1DF;
+    --c6-tint: #D7E3BE;
+    --c6-ink: #111111;
+  }
+
+  * {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+  }
+
+  html, body {
+    margin: 0;
+    padding: 0;
+    background: var(--canvas-bg);
+    font-family: "Times New Roman", "Noto Serif SC", "Source Han Serif SC", "STSong", "SimSun", Georgia, serif;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  .fig {
+    position: relative;
+    width: 800px;
+    height: 628px;
+    background: var(--canvas-bg);
+    overflow: hidden;
+    color: var(--ink-primary);
+  }
+
+  .canvas-svg {
+    position: absolute;
+    inset: 0;
+    width: 800px;
+    height: 628px;
+    pointer-events: none;
+  }
+
+  /* Top Dual Banners */
+  .top-banner {
+    position: absolute;
+    top: 3px;
+    height: 50px;
+    border-radius: 10px;
+    border: 1px solid var(--ink-primary);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 19.5px;
+    font-weight: 700;
+    color: var(--ink-primary);
+    letter-spacing: 0.2px;
+  }
+
+  .top-banner.left {
+    left: 3px;
+    width: 414px;
+    background: var(--c2-tint);
+  }
+
+  .top-banner.right {
+    left: 427px;
+    width: 370px;
+    background: var(--c2);
+  }
+
+  /* Main Dashed Zones (containers for local positioning; dashed outline rendered in SVG for crisp long dashes) */
+  .zone {
+    position: absolute;
+    background: transparent;
+  }
+
+  .zone.left {
+    left: 7px;
+    top: 68px;
+    width: 410px;
+    height: 412px;
+  }
+
+  .zone.right {
+    left: 428px;
+    top: 70px;
+    width: 367px;
+    height: 414px;
+  }
+
+  .zone-svg {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    pointer-events: none;
+  }
+
+  /* Model I Nodes */
+  .m1-box {
+    position: absolute;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    border-radius: 11px;
+    background: var(--c1-tint);
+    border: 1px solid var(--ink-primary);
+    color: var(--ink-primary);
+    font-size: 16.5px;
+    font-weight: 400;
+    line-height: 1.22;
+  }
+
+  .m1-box.compact {
+    font-size: 15.5px;
+  }
+
+  .m1-box.insured {
+    background: var(--c1-soft);
+    font-size: 17px;
+    line-height: 1.26;
+  }
+
+  .m1-box.region {
+    border: none;
+    border-radius: 0;
+    background: var(--c1-tint);
+    font-size: 16.5px;
+  }
+
+  .v-notch-label {
+    position: absolute;
+    left: 229px;
+    top: 172px;
+    width: 82px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    font-size: 15.5px;
+    font-weight: 700;
+    color: var(--ink-primary);
+    line-height: 1.18;
+  }
+
+  /* Model II Nodes */
+  .m2-header {
+    position: absolute;
+    left: 11px;
+    top: 14px;
+    width: 344px;
+    height: 38px;
+    border-radius: 9px;
+    background: var(--c4-soft);
+    border: 1px solid var(--ink-primary);
+    color: var(--ink-primary);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 17.5px;
+    font-weight: 700;
+  }
+
+  .m2-criterion {
+    position: absolute;
+    left: 18px;
+    width: 130px;
+    border-radius: 10px;
+    background: var(--c3-tint);
+    border: 1px solid var(--ink-primary);
+    color: var(--ink-primary);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    font-size: 16.5px;
+    font-weight: 400;
+    line-height: 1.26;
+    padding: 4px 6px;
+  }
+
+  .m2-ind {
+    position: absolute;
+    left: 172px;
+    width: 164px;
+    background: var(--c4);
+    border: 1px solid var(--ink-primary);
+    color: var(--ink-primary);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 16px;
+    font-weight: 400;
+  }
+
+  .m2-ind.pill {
+    border-radius: 16px;
+  }
+
+  .m2-ind.rect {
+    border-radius: 0;
+  }
+
+  .m2-ind.snip {
+    border: none;
+    background: transparent;
+  }
+
+  .m2-weight-text {
+    position: absolute;
+    top: 342px;
+    font-size: 15.5px;
+    font-weight: 400;
+    color: var(--ink-primary);
+    line-height: 1.2;
+  }
+
+  .m2-output {
+    position: absolute;
+    left: 44px;
+    top: 372px;
+    width: 230px;
+    height: 36px;
+    border-radius: 9px;
+    background: var(--c4-tint);
+    border: 1px solid var(--ink-primary);
+    color: var(--ink-primary);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 17.5px;
+    font-weight: 400;
+  }
+
+  /* Lower-Middle Case Analysis Banner */
+  .case-banner {
+    position: absolute;
+    left: 9px;
+    top: 492px;
+    width: 786px;
+    height: 61px;
+    border-radius: 10px;
+    background: var(--c5);
+    border: 1px solid var(--ink-primary);
+    color: var(--ink-primary);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 20.5px;
+    font-weight: 700;
+    letter-spacing: 0.3px;
+  }
+
+  /* Bottom Validation & Policy Row */
+  .bottom-card {
+    position: absolute;
+    top: 568px;
+    height: 54px;
+    border-radius: 10px;
+    border: 1px solid var(--ink-primary);
+    color: var(--ink-primary);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    font-size: 17px;
+    font-weight: 400;
+    line-height: 1.24;
+  }
+
+  .bottom-card.c-sens {
+    left: 9px;
+    width: 266px;
+    background: var(--c3-tint);
+  }
+
+  .bottom-card.c-eval {
+    left: 309px;
+    width: 192px;
+    background: var(--c2-soft);
+  }
+
+  .bottom-card.c-policy {
+    left: 530px;
+    width: 265px;
+    background: var(--c2-soft);
+  }
+</style>
+</head>
+<body>
+<div class="fig">
+
+  <!-- Global Dashed Zone Outlines & Bottom Row Horizontal Arrows -->
+  <svg class="canvas-svg" viewBox="0 0 800 628" xmlns="http://www.w3.org/2000/svg">
+    <defs>
+      <marker id="arr-black" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto">
+        <path d="M 0 1.2 L 9.5 5 L 0 8.8 z" fill="var(--ink-primary)"/>
+      </marker>
+    </defs>
+
+    <!-- Left & Right Long-Dashed Containers (pure white interior, large rounded corners) -->
+    <rect x="7" y="68" width="410" height="412" rx="44" ry="44"
+          fill="none" stroke="var(--ink-primary)" stroke-width="1.6" stroke-dasharray="13 7"/>
+    <rect x="428" y="70" width="367" height="414" rx="44" ry="44"
+          fill="none" stroke="var(--ink-primary)" stroke-width="1.6" stroke-dasharray="13 7"/>
+
+    <!-- Bottom Row Crisp Black Arrows -->
+    <line x1="275" y1="595" x2="307" y2="595" stroke="var(--ink-primary)" stroke-width="1.4" marker-end="url(#arr-black)"/>
+    <line x1="501" y1="595" x2="528" y2="595" stroke="var(--ink-primary)" stroke-width="1.4" marker-end="url(#arr-black)"/>
+  </svg>
+
+  <!-- Top Dual Banners -->
+  <div class="top-banner left" data-edit="1">模型一：风险定价与动态决策模型</div>
+  <div class="top-banner right" data-edit="1">模型二：多准则价值评估模型</div>
+
+  <!-- MODEL I DASHED ZONE (Left) -->
+  <div class="zone left">
+    <svg class="zone-svg" viewBox="0 0 410 412" xmlns="http://www.w3.org/2000/svg">
+      <!-- Top plain black merge bracket: EAL & CRF -> Risk (no arrowheads) -->
+      <path d="M 145 38.5 H 162 V 82.5 H 145 M 162 60.5 H 179"
+            fill="none" stroke="var(--ink-primary)" stroke-width="1.5" stroke-linejoin="miter"/>
+
+      <!-- Horizontal block arrow: Risk -> Risk levels -->
+      <polygon points="270,53.5 290,53.5 290,47 303,60.5 290,74 290,67.5 270,67.5"
+               fill="var(--c6)" stroke="var(--ink-primary)" stroke-width="1" stroke-linejoin="miter"/>
+
+      <!-- Vertical block arrow: Risk levels -> GNI -->
+      <polygon points="344,95 358,95 358,120 366,120 351,134 336,120 344,120"
+               fill="var(--c6)" stroke="var(--ink-primary)" stroke-width="1" stroke-linejoin="miter"/>
+
+      <!-- Middle plain black merge bracket: Pure & Additional -> Premium (no arrowheads) -->
+      <path d="M 112 142 H 129 V 199 H 112 M 129 170.5 H 146"
+            fill="none" stroke="var(--ink-primary)" stroke-width="1.5" stroke-linejoin="miter"/>
+
+      <!-- Wide borderless converging green V-chevron: Premium & GNI -> Insured -->
+      <polygon points="177,194 218,194 269,214 320,194 361,194 269,233"
+               fill="var(--c6)" stroke="none"/>
+
+      <!-- Borderless cyan downward V-chevron: Insured -> Revenue -->
+      <polygon points="244,306 269,320 294,306 294,319 269,333 244,319"
+               fill="var(--c1)" stroke="none"/>
+
+      <!-- Borderless grey left-pointing chevron < : Revenue -> Regions -->
+      <polygon points="173,357 166,357 156,370.5 166,384 173,384 163,370.5"
+               fill="var(--ink-muted)" stroke="none"/>
+    </svg>
+
+    <!-- Top risk row -->
+    <div class="m1-box compact" style="left:37px; top:22px; width:108px; height:33px;" data-edit="1">期望损失 EAL</div>
+    <div class="m1-box compact" style="left:37px; top:66px; width:108px; height:33px;" data-edit="1">资本回收 CRF</div>
+    <div class="m1-box" style="left:179px; top:36px; width:83px; height:49px;" data-edit="1">综合风险</div>
+    <div class="m1-box" style="left:310px; top:36px; width:82px; height:49px;" data-edit="1">风险<br>等级</div>
+
+    <!-- Middle pricing & affordability row -->
+    <div class="m1-box" style="left:26px; top:118px; width:86px; height:48px;" data-edit="1">基础<br>费率</div>
+    <div class="m1-box" style="left:14px; top:176px; width:98px; height:46px;" data-edit="1">附加<br>溢价</div>
+    <div class="m1-box" style="left:146px; top:147px; width:83px; height:47px;" data-edit="1">综合定价</div>
+    <div class="m1-box compact" style="left:311px; top:147px; width:80px; height:47px;" data-edit="1">支付能力<br>GNI</div>
+
+    <!-- Bold serif label inside the V-chevron notch -->
+    <div class="v-notch-label">
+      <span data-edit="1">破产违约</span>
+      <span data-edit="1">概率</span>
+    </div>
+
+    <!-- Insured scale box -->
+    <div class="m1-box insured" style="left:192px; top:235px; width:154px; height:60px;" data-edit="1">有效覆盖规模<br>与参保人数</div>
+
+    <!-- Borderless sharp regional comparison rectangles -->
+    <div class="m1-box region" style="left:44px; top:334px; width:105px; height:32px;" data-edit="1">基准区域 A</div>
+    <div class="m1-box region" style="left:30px; top:370px; width:119px; height:32px;" data-edit="1">对比区域 B</div>
+
+    <!-- Company revenue box -->
+    <div class="m1-box" style="left:180px; top:344px; width:178px; height:53px;" data-edit="1">企业综合收益</div>
+  </div>
+
+  <!-- MODEL II DASHED ZONE (Right) -->
+  <div class="zone right">
+    <svg class="zone-svg" viewBox="0 0 367 414" xmlns="http://www.w3.org/2000/svg">
+      <!-- 3 Grey rounded-square brackets (-[) -->
+      <path d="M 171 75 Q 160 75 160 86 L 160 145 Q 160 156 171 156 M 148 117 L 160 117"
+            fill="none" stroke="var(--ink-secondary)" stroke-width="2.2" stroke-linecap="round"/>
+      <path d="M 171 193 Q 160 193 160 203 L 160 226 Q 160 236 171 236 M 148 211 L 160 211"
+            fill="none" stroke="var(--ink-secondary)" stroke-width="2.2" stroke-linecap="round"/>
+      <path d="M 171 275 Q 160 275 160 285 L 160 310 Q 160 320 171 320 M 148 297 L 160 297"
+            fill="none" stroke="var(--ink-secondary)" stroke-width="2.2" stroke-linecap="round"/>
+
+      <!-- 3 Snip-and-round single corner rectangles (TL rounded r=10, TR 45-deg snip 14px, BL & BR sharp 90-deg) -->
+      <path d="M 182 138 L 322 138 L 336 152 L 336 173 L 172 173 L 172 148 Q 172 138 182 138 Z"
+            fill="var(--c4)" stroke="var(--ink-primary)" stroke-width="1" stroke-linejoin="miter"/>
+      <path d="M 182 218 L 322 218 L 336 232 L 336 253 L 172 253 L 172 228 Q 172 218 182 218 Z"
+            fill="var(--c4)" stroke="var(--ink-primary)" stroke-width="1" stroke-linejoin="miter"/>
+      <path d="M 182 303 L 322 303 L 336 317 L 336 337 L 172 337 L 172 313 Q 172 303 182 303 Z"
+            fill="var(--c4)" stroke="var(--ink-primary)" stroke-width="1" stroke-linejoin="miter"/>
+
+      <!-- Solid borderless grey downward block arrow (AHP / CRITIC) -->
+      <polygon points="151,338 167,338 167,358 175,358 159,371 143,358 151,358"
+               fill="var(--ink-muted)" stroke="none"/>
+    </svg>
+
+    <!-- Model II Inner Title -->
+    <div class="m2-header" data-edit="1">核心目标综合价值量化</div>
+
+    <!-- Group 1: Cultural Values & Community influence -->
+    <div class="m2-criterion" style="top:76px; height:82px;" data-edit="1">文化价值与<br>社区影响力</div>
+    <div class="m2-ind pill" style="top:60px; height:30px;" data-edit="1">社会关注度 NG</div>
+    <div class="m2-ind rect" style="top:100px; height:30px;" data-edit="1">公众参与度 P</div>
+    <div class="m2-ind snip" style="top:138px; height:35px;" data-edit="1">美学价值 ANV</div>
+
+    <!-- Group 2: Economy -->
+    <div class="m2-criterion" style="top:187px; height:48px;" data-edit="1">经济效益</div>
+    <div class="m2-ind pill" style="top:179px; height:29px;" data-edit="1">区位价值 LV</div>
+    <div class="m2-ind snip" style="top:218px; height:35px;" data-edit="1">维护成本 CC</div>
+
+    <!-- Group 3: History -->
+    <div class="m2-criterion" style="top:279px; height:36px;" data-edit="1">历史价值</div>
+    <div class="m2-ind pill" style="top:261px; height:28px;" data-edit="1">稀缺属性 NH</div>
+    <div class="m2-ind snip" style="top:303px; height:34px;" data-edit="1">受损风险 DP</div>
+
+    <!-- Plain Floating Weighting Labels -->
+    <div class="m2-weight-text" style="left:88px; width:52px; text-align:right;" data-edit="1">AHP</div>
+    <div class="m2-weight-text" style="left:176px; width:72px; text-align:left;" data-edit="1">CRITIC</div>
+
+    <!-- Final Output Box -->
+    <div class="m2-output" data-edit="1">目标对象综合价值</div>
+  </div>
+
+  <!-- Case Analysis Full-Width Banner -->
+  <div class="case-banner" data-edit="1">案例实证分析：典型目标多情景验证</div>
+
+  <!-- Bottom Row: Validation, Evaluation, Policy -->
+  <div class="bottom-card c-sens" data-edit="1">灵敏度分析与<br>鲁棒性检验</div>
+  <div class="bottom-card c-eval" data-edit="1">模型优势与局限</div>
+  <div class="bottom-card c-policy" data-edit="1">致利益相关方的政策建议</div>
+
+</div>
+</body>
+</html>

@@ -1,0 +1,492 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>flow-m061 双通道胜率与PCA-SVM降维融合动量框架</title>
+<style>
+  :root {
+    --canvas-bg: #f9ffee;
+    --ink-primary: #693749;
+    --ink-secondary: #7b485a;
+    --ink-muted: #986979;
+    --grid-line: #ece9d8;
+
+    /* Native 1:1 MCM O-award warm apricot / salmon-peach / amber / deep-plum palette */
+    --c1: #e18800;
+    --c1-soft: #fde4c2;
+    --c1-tint: #fbc1a5;
+    --c1-ink: #693749;
+
+    --c2: #e18800;
+    --c2-soft: #fde4c2;
+    --c2-tint: #fbc1a5;
+    --c2-ink: #693749;
+
+    --c3: #e18800;
+    --c3-soft: #fde4c2;
+    --c3-tint: #fbc1a5;
+    --c3-ink: #693749;
+
+    --c4: #e18800;
+    --c4-soft: #fbfedc;
+    --c4-tint: #fbc1a5;
+    --c4-ink: #693749;
+
+    --c5: #e18800;
+    --c5-soft: #fde4c2;
+    --c5-tint: #fbc1a5;
+    --c5-ink: #693749;
+
+    --c6: #693749;
+    --c6-soft: #f5ece8;
+    --c6-tint: #d8c2c8;
+    --c6-ink: #4a2433;
+  }
+
+  * {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+  }
+
+  body {
+    background: #eef1f5;
+    font-family: "Calibri", "Arial", "Noto Sans SC", "Microsoft YaHei", "PingFang SC", sans-serif;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    min-height: 100vh;
+    padding: 16px;
+  }
+
+  .fig {
+    position: relative;
+    width: 800px;
+    height: 600px;
+    background: var(--canvas-bg);
+    overflow: hidden;
+    box-sizing: border-box;
+  }
+
+  /* Four flat borderless soft-rounded background zones matching original staggered layout */
+  .zone {
+    position: absolute;
+    border: none;
+  }
+
+  .zone-tr {
+    left: 374px;
+    top: 25px;
+    width: 426px;
+    height: 162px;
+    background: var(--c2-soft);
+    border-radius: 26px 0 0 26px;
+    box-shadow: -2px 3px 8px rgba(195, 155, 105, 0.08);
+    z-index: 1;
+  }
+
+  .zone-tl {
+    left: 0px;
+    top: 68px;
+    width: 406px;
+    height: 143px;
+    background: var(--c1-soft);
+    border-radius: 0 26px 26px 0;
+    box-shadow: 4px 4px 9px rgba(190, 148, 98, 0.14);
+    z-index: 2;
+  }
+
+  .zone-bl {
+    left: 0px;
+    top: 262px;
+    width: 298px;
+    height: 282px;
+    background: var(--c3-soft);
+    border-radius: 0 42px 42px 0;
+    z-index: 1;
+  }
+
+  .zone-br {
+    left: 538px;
+    top: 267px;
+    width: 241px;
+    height: 333px;
+    background: var(--c5-soft);
+    border-radius: 36px 36px 0 0;
+    z-index: 1;
+  }
+
+  /* Pale butter-cream PCA-SVM circular backdrop inside bottom-left zone */
+  .pca-circle {
+    position: absolute;
+    left: 169px;
+    top: 409px;
+    width: 109px;
+    height: 109px;
+    border-radius: 50%;
+    background: var(--c4-soft);
+    z-index: 2;
+  }
+
+  /* SVG Connector Layer */
+  .wires {
+    position: absolute;
+    inset: 0;
+    width: 800px;
+    height: 600px;
+    z-index: 3;
+    pointer-events: none;
+  }
+
+  /* Pure White Borderless Input Pills */
+  .pill {
+    position: absolute;
+    background: #ffffff;
+    border: none;
+    border-radius: 999px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    color: var(--ink-primary);
+    font-weight: 700;
+    line-height: 1.15;
+    z-index: 4;
+  }
+
+  .pill-tl {
+    left: 2px;
+    width: 170px;
+    height: 37px;
+    font-size: 15.5px;
+    padding: 0 10px;
+  }
+
+  .pill-tr {
+    left: 620px;
+    width: 170px;
+    height: 36px;
+    font-size: 15.5px;
+    padding: 0 10px;
+  }
+
+  .pill-bl {
+    left: 2px;
+    width: 108px;
+    height: 37px;
+    font-size: 14.3px;
+    padding: 0 5px;
+  }
+
+  /* Salmon-Peach Borderless Module & Analysis Cards */
+  .peach-card {
+    position: absolute;
+    border: none;
+    border-radius: 5px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    color: var(--ink-primary);
+    font-weight: 700;
+    line-height: 1.28;
+    z-index: 4;
+  }
+
+  .card-tl {
+    left: 265px;
+    top: 106px;
+    width: 114px;
+    height: 64px;
+    background: var(--c1-tint);
+    font-size: 17px;
+    padding: 4px 6px;
+  }
+
+  .card-tr {
+    left: 421px;
+    top: 76px;
+    width: 114px;
+    height: 65px;
+    background: var(--c2-tint);
+    font-size: 17px;
+    padding: 4px 6px;
+  }
+
+  .card-win {
+    left: 331px;
+    top: 243px;
+    width: 138px;
+    height: 51px;
+    background: var(--c4-tint);
+    font-size: 17.5px;
+    line-height: 1.22;
+    padding: 3px 8px;
+  }
+
+  .card-pot {
+    left: 172px;
+    top: 286px;
+    width: 98px;
+    height: 49px;
+    background: var(--c3-tint);
+    font-size: 15.5px;
+    line-height: 1.22;
+    padding: 3px 6px;
+  }
+
+  .card-corr {
+    left: 545px;
+    top: 298px;
+    width: 226px;
+    height: 34px;
+    background: var(--c5-tint);
+    font-size: 18px;
+    line-height: 1.1;
+  }
+
+  .card-sens {
+    left: 545px;
+    top: 339px;
+    width: 226px;
+    height: 34px;
+    background: var(--c5-tint);
+    font-size: 18px;
+    line-height: 1.1;
+  }
+
+  .card-pred {
+    left: 552px;
+    top: 464px;
+    width: 216px;
+    height: 38px;
+    background: var(--c5-tint);
+    font-size: 17.5px;
+    line-height: 1.18;
+  }
+
+  .card-adv {
+    left: 614px;
+    top: 540px;
+    width: 94px;
+    height: 26px;
+    background: var(--c5-tint);
+    font-size: 16px;
+    line-height: 1.1;
+  }
+
+  /* Central Solid Amber Hero Hub (Momentum) */
+  .hero-hub {
+    position: absolute;
+    left: 315px;
+    top: 357px;
+    width: 170px;
+    height: 77px;
+    border-radius: 26px;
+    background: var(--c4);
+    border: none;
+    color: #ffffff;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    font-size: 27px;
+    font-weight: 700;
+    letter-spacing: 2px;
+    line-height: 1.1;
+    z-index: 5;
+  }
+
+  /* Floating Plain Amber Algorithm Labels (No Boxes/Borders) */
+  .algo-label {
+    position: absolute;
+    font-weight: 700;
+    line-height: 1;
+    letter-spacing: 0.4px;
+    z-index: 5;
+    white-space: nowrap;
+  }
+
+  .algo-rnn-tl {
+    left: 204px;
+    top: 112px;
+    font-size: 17.5px;
+    color: var(--c1);
+  }
+
+  .algo-rnn-tr {
+    left: 556px;
+    top: 82px;
+    font-size: 17.5px;
+    color: var(--c2);
+  }
+
+  .algo-pca {
+    left: 161px;
+    top: 443px;
+    font-size: 14.3px;
+    color: var(--c3);
+  }
+
+  .algo-svm {
+    left: 250px;
+    top: 443px;
+    font-size: 14.3px;
+    color: var(--c3);
+  }
+
+  .algo-arima {
+    left: 437px;
+    top: 457px;
+    font-size: 17.5px;
+    color: var(--c4);
+  }
+
+  /* Plain Dark-Plum Principal Component Labels Inside Circle */
+  .x-label {
+    position: absolute;
+    left: 209px;
+    width: 28px;
+    height: 16px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 14.3px;
+    font-weight: 700;
+    color: var(--ink-primary);
+    line-height: 1;
+    z-index: 5;
+  }
+</style>
+</head>
+<body>
+<div class="fig">
+  <!-- 4 Borderless Warm-Apricot Zones -->
+  <div class="zone zone-tr"></div>
+  <div class="zone zone-tl"></div>
+  <div class="zone zone-bl"></div>
+  <div class="zone zone-br"></div>
+
+  <!-- Pale Butter-Cream PCA-SVM Circle -->
+  <div class="pca-circle"></div>
+
+  <!-- Crisp Vector Connectors Layer -->
+  <svg class="wires" viewBox="0 0 800 600" xmlns="http://www.w3.org/2000/svg">
+    <defs>
+      <marker id="arr" viewBox="0 0 10 10" refX="7.6" refY="5" markerWidth="5.0" markerHeight="5.0" orient="auto">
+        <path d="M 1.5 1.7 L 8.4 5 L 1.5 8.3 Z" fill="var(--ink-primary)" stroke="var(--ink-primary)" stroke-width="1.3" stroke-linejoin="round"/>
+      </marker>
+    </defs>
+
+    <!-- Zone TL: 3-input bracket -> RNN -> Serving Win Prob -->
+    <path d="M 172 89 L 191 89 Q 194 89 194 92 L 194 186 Q 194 189 191 189 L 172 189"
+          fill="none" stroke="var(--ink-primary)" stroke-width="3.1" stroke-linecap="round" stroke-linejoin="round"/>
+    <line x1="172" y1="138" x2="257" y2="138"
+          stroke="var(--ink-primary)" stroke-width="3.2" stroke-linecap="round" marker-end="url(#arr)"/>
+
+    <!-- Zone TR: 3-input bracket -> RNN -> Receiving Win Prob -->
+    <path d="M 622 51 L 608 51 Q 605 51 605 54 L 605 159 Q 605 162 608 162 L 622 162"
+          fill="none" stroke="var(--ink-primary)" stroke-width="3.1" stroke-linecap="round" stroke-linejoin="round"/>
+    <line x1="622" y1="108" x2="543" y2="108"
+          stroke="var(--ink-primary)" stroke-width="3.2" stroke-linecap="round" marker-end="url(#arr)"/>
+
+    <!-- Top Dual Convergence U-Bar -> Winning Probability -> Momentum -->
+    <path d="M 322 170 L 322 188 Q 322 206 340 206 L 460 206 Q 478 206 478 188 L 478 141"
+          fill="none" stroke="var(--ink-primary)" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/>
+    <line x1="400" y1="206" x2="400" y2="243"
+          stroke="var(--ink-primary)" stroke-width="3.2"/>
+    <line x1="400" y1="294" x2="400" y2="357"
+          stroke="var(--ink-primary)" stroke-width="3.2"/>
+
+    <!-- Zone BL: First vertical spine linking Pills 1..4 -->
+    <path d="M 109 285 L 127 285 Q 130 285 130 288 L 130 439 Q 130 442 127 442 L 109 442"
+          fill="none" stroke="var(--ink-primary)" stroke-width="3.1" stroke-linecap="round" stroke-linejoin="round"/>
+    <!-- Pill 3 horizontal stub into spine -->
+    <line x1="109" y1="383" x2="130" y2="383"
+          stroke="var(--ink-primary)" stroke-width="3.1" stroke-linecap="round"/>
+    <!-- Pill 2 smooth S-curve across spine into Potential Point -->
+    <path d="M 109 333 L 139 333 Q 147 333 147 322 Q 147 311 157 311 L 172 311"
+          fill="none" stroke="var(--ink-primary)" stroke-width="3.1" stroke-linecap="round" stroke-linejoin="round"/>
+
+    <!-- Zone BL: Secondary branch from spine -> Pill 5 -> PCA entry -->
+    <path d="M 130 396 L 153 396 Q 156 396 156 399 L 156 519 Q 156 522 153 522 L 111 522"
+          fill="none" stroke="var(--ink-primary)" stroke-width="3.1" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M 156 472 Q 156 464 164 464 L 200 464"
+          fill="none" stroke="var(--ink-primary)" stroke-width="3.0" stroke-linecap="round" stroke-linejoin="round"/>
+
+    <!-- Inside PCA Circle: thin crisp square brackets framing X1, X2, X3 -->
+    <path d="M 209 435 L 199 435 L 199 493 L 209 493 M 199 464 L 209 464"
+          fill="none" stroke="var(--ink-primary)" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M 237 435 L 247 435 L 247 493 L 237 493 M 237 464 L 247 464"
+          fill="none" stroke="var(--ink-primary)" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+
+    <!-- Potential Point -> Momentum (Upper left fork) -->
+    <path d="M 270 311 L 280 311 Q 293 311 293 324 L 293 376 Q 293 389 306 389 L 315 389"
+          fill="none" stroke="var(--ink-primary)" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/>
+
+    <!-- SVM -> Momentum (Lower left fork) -->
+    <path d="M 247 464 L 279 464 Q 293 464 293 449 L 293 417 Q 293 403 306 403 L 315 403"
+          fill="none" stroke="var(--ink-primary)" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/>
+
+    <!-- Center Stem T-Branch -> Correlation Analysis -->
+    <line x1="400" y1="315" x2="537" y2="315"
+          stroke="var(--ink-primary)" stroke-width="3.2" stroke-linecap="round" marker-end="url(#arr)"/>
+
+    <!-- Momentum -> Sensitivity Analysis (Smooth S-Curve) -->
+    <path d="M 485 395 L 499 395 Q 512 395 512 380 L 512 370 Q 512 356 525 356 L 537 356"
+          fill="none" stroke="var(--ink-primary)" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arr)"/>
+
+    <!-- Momentum Bottom -> ARIMA -> Predict Trend of Momentum -->
+    <path d="M 400 434 L 400 465 Q 400 483 418 483 L 544 483"
+          fill="none" stroke="var(--ink-primary)" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arr)"/>
+
+    <!-- Predict Trend -> Advice -->
+    <line x1="660" y1="502" x2="660" y2="532"
+          stroke="var(--ink-primary)" stroke-width="3.2" stroke-linecap="round" marker-end="url(#arr)"/>
+  </svg>
+
+  <!-- Top-Left Input Pills & Output Card -->
+  <div class="pill pill-tl" style="top: 71px;" data-edit="1">主动发起得分率</div>
+  <div class="pill pill-tl" style="top: 120px;" data-edit="1">制胜分转化率</div>
+  <div class="pill pill-tl" style="top: 171px;" data-edit="1">非受迫失误率</div>
+  <div class="algo-label algo-rnn-tl" data-edit="1">RNN</div>
+  <div class="peach-card card-tl" data-edit="1">主动回合<br>获胜概率</div>
+
+  <!-- Top-Right Output Card & Input Pills -->
+  <div class="peach-card card-tr" data-edit="1">被动回合<br>获胜概率</div>
+  <div class="algo-label algo-rnn-tr" data-edit="1">RNN</div>
+  <div class="pill pill-tr" style="top: 33px;" data-edit="1">反制突破得分率</div>
+  <div class="pill pill-tr" style="top: 90px;" data-edit="1">制胜分转化率</div>
+  <div class="pill pill-tr" style="top: 144px;" data-edit="1">非受迫失误率</div>
+
+  <!-- Center Winning Probability & Momentum Hub -->
+  <div class="peach-card card-win" data-edit="1">综合动态<br>获胜概率</div>
+  <div class="hero-hub" data-edit="1">动量指数</div>
+
+  <!-- Bottom-Left 5 Input Pills -->
+  <div class="pill pill-bl" style="top: 267px;" data-edit="1">关键主动得分</div>
+  <div class="pill pill-bl" style="top: 315px;" data-edit="1">逆转突破事件</div>
+  <div class="pill pill-bl" style="top: 365px;" data-edit="1">连续得分脉冲</div>
+  <div class="pill pill-bl" style="top: 424px;" data-edit="1">非受迫失误</div>
+  <div class="pill pill-bl" style="top: 504px;" data-edit="1">体能机动负荷</div>
+
+  <!-- Potential Point Card -->
+  <div class="peach-card card-pot" data-edit="1">潜在关键<br>势能点</div>
+
+  <!-- PCA -> X1, X2, X3 -> SVM -->
+  <div class="algo-label algo-pca" data-edit="1">PCA</div>
+  <div class="x-label" style="top: 427px;" data-edit="1">X1</div>
+  <div class="x-label" style="top: 456px;" data-edit="1">X2</div>
+  <div class="x-label" style="top: 485px;" data-edit="1">X3</div>
+  <div class="algo-label algo-svm" data-edit="1">SVM</div>
+
+  <!-- Bottom-Right Analysis, Forecast & Advice Column -->
+  <div class="peach-card card-corr" data-edit="1">相关性分析</div>
+  <div class="peach-card card-sens" data-edit="1">灵敏度分析</div>
+  <div class="algo-label algo-arima" data-edit="1">ARIMA</div>
+  <div class="peach-card card-pred" data-edit="1">动量变化趋势预测</div>
+  <div class="peach-card card-adv" data-edit="1">策略建议</div>
+</div>
+</body>
+</html>

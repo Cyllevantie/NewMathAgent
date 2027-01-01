@@ -1,0 +1,424 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>半环光晕枢纽发散式多模块研究框架</title>
+<style>
+  :root {
+    --canvas-bg: #ffffff;
+    --ink-primary: #1375a6;
+    --ink-secondary: #1c729e;
+    --ink-muted: #52a09e;
+    --grid-line: #e5e7eb;
+
+    /* c1: 模型蓝 / 浅蓝彩带 / 标注深蓝 */
+    --c1: #4fb8ea;
+    --c1-tint: #b0def5;
+    --c1-soft: #8ed0f2;
+    --c1-ink: #1375a6;
+
+    /* c2: 数据测量橙 / 分布模型橙 / 括号琥珀 */
+    --c2: #f8ae41;
+    --c2-tint: #fbdaa7;
+    --c2-soft: #f7cb84;
+    --c2-ink: #ea9e2a;
+
+    /* c3: 一致性分析绿 / 成分指标绿 */
+    --c3: #48c249;
+    --c3-tint: #9add98;
+    --c3-soft: #9acc99;
+    --c3-ink: #5cae5c;
+
+    /* c4: 三联波浪紫 / 观测采集紫 */
+    --c4: #b63eff;
+    --c4-tint: #e0aaff;
+    --c4-soft: #d180fe;
+    --c4-ink: #9905eb;
+
+    /* c5: 参数估计青 / 灵敏度青绿 */
+    --c5: #00eae9;
+    --c5-tint: #55ffff;
+    --c5-soft: #80d4d4;
+    --c5-ink: #34bcba;
+
+    /* c6: 模型评价洋红 / 核心机理珊瑚红 */
+    --c6: #ff1a91;
+    --c6-tint: #ff84c5;
+    --c6-soft: #f28a7f;
+    --c6-ink: #ea4333;
+  }
+
+  * {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+  }
+
+  html, body {
+    width: 820px;
+    height: 356px;
+    background: var(--canvas-bg);
+    font-family: "Calibri", "Arial", "Noto Sans SC", "Microsoft YaHei", "PingFang SC", sans-serif;
+    color: var(--ink-primary);
+    -webkit-font-smoothing: antialiased;
+    overflow: hidden;
+  }
+
+  .fig {
+    position: relative;
+    width: 820px;
+    height: 356px;
+    background: var(--canvas-bg);
+    overflow: hidden;
+  }
+
+  .layer-svg {
+    position: absolute;
+    inset: 0;
+    width: 820px;
+    height: 356px;
+    display: block;
+  }
+
+  .lbl {
+    position: absolute;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    line-height: 1.18;
+    white-space: nowrap;
+  }
+
+  .hub-lbl {
+    color: #ffffff;
+    font-size: 14.5px;
+    font-weight: 700;
+    letter-spacing: 0.01em;
+    line-height: 1.18;
+  }
+
+  .hub-lbl-lg {
+    color: #ffffff;
+    font-size: 15.5px;
+    font-weight: 700;
+    letter-spacing: 0.01em;
+    line-height: 1.2;
+  }
+
+  .wave-lbl {
+    color: #ffffff;
+    font-size: 14px;
+    font-weight: 700;
+    line-height: 1.16;
+  }
+
+  .rib-lbl {
+    justify-content: flex-start;
+    text-align: left;
+    color: #ffffff;
+    font-size: 13.2px;
+    font-weight: 700;
+    padding-left: 8px;
+    line-height: 1.1;
+  }
+
+  .rib-num {
+    color: #ffffff;
+    font-family: "Times New Roman", "Noto Serif SC", Georgia, serif;
+    font-size: 17px;
+    font-weight: 400;
+    line-height: 1;
+  }
+
+  .chevron-lbl {
+    color: #ffffff;
+    font-size: 13.5px;
+    font-weight: 700;
+    line-height: 1.1;
+  }
+
+  .tag-lbl {
+    justify-content: flex-start;
+    text-align: left;
+    font-size: 13px;
+    font-weight: 700;
+    line-height: 1.2;
+  }
+
+  .tag-lbl.center {
+    justify-content: center;
+    text-align: center;
+  }
+
+  .txt-blue   { color: var(--c1-ink); }
+  .txt-purple { color: var(--c4-soft); }
+  .txt-coral  { color: var(--c6-ink); }
+
+  .bullet-list {
+    position: absolute;
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+    font-size: 13px;
+    font-weight: 700;
+    line-height: 1.24;
+  }
+
+  .bullet-list .item {
+    display: flex;
+    align-items: baseline;
+    gap: 4px;
+    white-space: nowrap;
+  }
+
+  .bullet-list .dot {
+    font-size: 13px;
+    font-weight: 700;
+    flex: 0 0 auto;
+  }
+
+  .bullet-list.centered {
+    align-items: center;
+  }
+
+  .bullet-list.align-left {
+    align-items: flex-start;
+  }
+</style>
+</head>
+<body>
+<div class="fig">
+  <svg class="layer-svg" viewBox="0 0 820 356" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="半环光晕枢纽发散式多模块研究框架">
+    <defs>
+      <!-- 1. 数据测量 -> 机理建模：珊瑚红渐变至暖杏黄 -->
+      <linearGradient id="gradMeasModel" x1="0%" y1="0%" x2="100%" y2="100%">
+        <stop offset="0%" style="stop-color: var(--c6-ink);"/>
+        <stop offset="55%" style="stop-color: var(--c6-soft);"/>
+        <stop offset="100%" style="stop-color: var(--c2-tint);"/>
+      </linearGradient>
+
+      <!-- 2. 机理建模 -> 一致性分析：右亮青渐变至左天蓝 -->
+      <linearGradient id="gradModelCons" x1="100%" y1="0%" x2="0%" y2="0%">
+        <stop offset="0%" style="stop-color: var(--c5);"/>
+        <stop offset="55%" style="stop-color: var(--c1-soft);"/>
+        <stop offset="100%" style="stop-color: var(--c1-tint);"/>
+      </linearGradient>
+
+      <!-- 3. 一致性分析 -> 三联波浪环：右浅冰青渐变至左草绿 -->
+      <linearGradient id="gradConsWave" x1="100%" y1="0%" x2="0%" y2="0%">
+        <stop offset="0%" style="stop-color: var(--c5-tint); stop-opacity: 0.55;"/>
+        <stop offset="45%" style="stop-color: var(--c3-tint);"/>
+        <stop offset="100%" style="stop-color: var(--c3);"/>
+      </linearGradient>
+
+      <!-- 4. 一致性分析 -> 参数估计：上浅薄荷绿渐变至下亮青 -->
+      <linearGradient id="gradConsParam" x1="70%" y1="0%" x2="25%" y2="100%">
+        <stop offset="0%" style="stop-color: var(--c3-tint); stop-opacity: 0.65;"/>
+        <stop offset="50%" style="stop-color: var(--c5-soft);"/>
+        <stop offset="100%" style="stop-color: var(--c5);"/>
+      </linearGradient>
+
+      <!-- 5. 机理建模 -> 模型评价：上浅冰蓝渐变至下丁香紫 -->
+      <linearGradient id="gradModelEval" x1="70%" y1="0%" x2="25%" y2="100%">
+        <stop offset="0%" style="stop-color: var(--c1-tint); stop-opacity: 0.72;"/>
+        <stop offset="55%" style="stop-color: var(--c4-tint);"/>
+        <stop offset="100%" style="stop-color: var(--c4-soft);"/>
+      </linearGradient>
+
+      <!-- 6. 观测数据融合 -> 特征增量量化：上淡冰蓝渐变至下深海蓝 -->
+      <linearGradient id="gradDownFlow" x1="0%" y1="0%" x2="0%" y2="100%">
+        <stop offset="0%" style="stop-color: var(--c1-tint); stop-opacity: 0.35;"/>
+        <stop offset="55%" style="stop-color: var(--c1);"/>
+        <stop offset="100%" style="stop-color: var(--c1-ink);"/>
+      </linearGradient>
+    </defs>
+
+    <!-- ============ 1. 左侧三联波浪环（时序检验 / 样本分布 / 数据溯源） ============ -->
+    <!-- 连续正弦半圆波浪带：上-下-上精确相切 -->
+    <path d="M 18.8 172 A 36.5 36.5 0 0 1 91.8 172 A 36.5 36.5 0 0 0 164.8 172 A 36.5 36.5 0 0 1 237.8 172"
+          fill="none" stroke="var(--c4-tint)" stroke-width="8.5" stroke-linecap="butt"/>
+    <!-- 三枚实心核心圆 -->
+    <circle cx="55.3"  cy="172" r="28" fill="var(--c4)"/>
+    <circle cx="128.3" cy="172" r="28" fill="var(--c4)"/>
+    <circle cx="201.3" cy="172" r="28" fill="var(--c4)"/>
+
+    <!-- 三联波浪节点细紫引线与圆点 -->
+    <g stroke="var(--c4-ink)" stroke-width="1.3" fill="none">
+      <line x1="55.3" y1="131.5" x2="55.3" y2="111"/>
+      <circle cx="55.3" cy="111" r="2.2" fill="var(--c4-ink)" stroke="none"/>
+
+      <line x1="201.3" y1="131.5" x2="201.3" y2="111"/>
+      <circle cx="201.3" cy="111" r="2.2" fill="var(--c4-ink)" stroke="none"/>
+
+      <line x1="128.3" y1="212.5" x2="128.3" y2="233"/>
+      <circle cx="128.3" cy="233" r="2.2" fill="var(--c4-ink)" stroke="none"/>
+    </g>
+
+    <!-- ============ 2. 五枚主圆形枢纽及其半圆弧光晕（无阴影，纯平） ============ -->
+    <!-- 数据测量 (cx=336, cy=63) -->
+    <path d="M 295.5 63 A 40.5 40.5 0 0 1 376.5 63"
+          fill="none" stroke="var(--c2-tint)" stroke-width="8.8" stroke-linecap="butt"/>
+    <circle cx="336" cy="63" r="31.8" fill="var(--c2)"/>
+
+    <!-- 一致性分析 (cx=336, cy=187，与数据测量严格垂直对齐，最大主枢纽) -->
+    <path d="M 285 187 A 51 51 0 0 1 387 187"
+          fill="none" stroke="var(--c3-tint)" stroke-width="11" stroke-linecap="butt"/>
+    <circle cx="336" cy="187" r="40" fill="var(--c3)"/>
+
+    <!-- 机理建模 (cx=487, cy=172，与三联波浪中心齐平) -->
+    <path d="M 446.5 172 A 40.5 40.5 0 0 1 527.5 172"
+          fill="none" stroke="var(--c1-tint)" stroke-width="9" stroke-linecap="butt"/>
+    <circle cx="487" cy="172" r="31.8" fill="var(--c1)"/>
+
+    <!-- 参数估计 (cx=269, cy=303) -->
+    <path d="M 223 303 A 46 46 0 0 1 315 303"
+          fill="none" stroke="var(--c5-tint)" stroke-width="10.5" stroke-linecap="butt"/>
+    <circle cx="269" cy="303" r="36.2" fill="var(--c5)"/>
+
+    <!-- 模型评价 (cx=413, cy=303) -->
+    <path d="M 367 303 A 46 46 0 0 1 459 303"
+          fill="none" stroke="var(--c6-tint)" stroke-width="10.5" stroke-linecap="butt"/>
+    <circle cx="413" cy="303" r="36.2" fill="var(--c6)"/>
+
+    <!-- ============ 3. 枢纽间五枚渐变箭头（三条羽尾单向斜箭头 + 两条平尾水平箭头） ============ -->
+    <!-- 数据测量 -> 机理建模 (单向羽尾斜向箭头) -->
+    <polygon fill="url(#gradMeasModel)"
+      points="378.9,98.5 376.6,89.0 382.5,93.1 385.2,98.9 432.7,127.0 432.4,120.5 439.0,134.0 424.0,134.7 429.8,131.8 382.3,103.8 376.0,104.2 369.4,101.0"/>
+
+    <!-- 机理建模 -> 一致性分析 (左向平尾实心箭头) -->
+    <polygon fill="url(#gradModelCons)"
+      points="441.5,178.2 411.0,178.2 411.0,183.2 400.5,174.0 411.0,164.8 411.0,169.8 441.5,169.8"/>
+
+    <!-- 一致性分析 -> 三联波浪环 (左向平尾实心箭头) -->
+    <polygon fill="url(#gradConsWave)"
+      points="280.5,178.2 250.0,178.2 250.0,183.2 239.5,174.0 250.0,164.8 250.0,169.8 280.5,169.8"/>
+
+    <!-- 一致性分析 -> 参数估计 (左下羽尾斜向箭头) -->
+    <polygon fill="url(#gradConsParam)"
+      points="313.7,231.3 322.4,229.4 318.6,234.5 313.6,236.9 303.8,252.5 309.7,252.4 297.0,258.0 296.5,244.1 298.9,249.4 308.7,233.8 308.6,228.3 311.6,222.6"/>
+
+    <!-- 机理建模 -> 模型评价 (左下羽尾斜向箭头) -->
+    <polygon fill="url(#gradModelEval)"
+      points="460.9,216.3 469.5,214.2 465.8,219.5 460.9,222.0 450.7,239.3 456.5,239.0 444.0,245.0 443.2,231.2 445.7,236.4 455.9,219.0 455.7,213.5 458.5,207.8"/>
+
+    <!-- ============ 4. 右上：数据测量发散三联分离式彩带（左纯色方块 + 3px白隙 + 右浅色燕尾） ============ -->
+    <!-- Row 1: 成分特征指标 (中绿 + 浅绿) -->
+    <rect x="397" y="14" width="27" height="27" fill="var(--c3-ink)"/>
+    <polygon points="427,14 536,14 547,27.5 536,41 427,41" fill="var(--c3-soft)"/>
+
+    <!-- Row 2: 多维观测采集 (紫 + 浅紫，阶梯较短) -->
+    <rect x="397" y="43.5" width="27" height="27" fill="var(--c4)"/>
+    <polygon points="427,43.5 496,43.5 507,57 496,70.5 427,70.5" fill="var(--c4-soft)"/>
+
+    <!-- Row 3: 图像深度反演 (青绿 + 浅青绿，最长) -->
+    <rect x="397" y="73" width="27" height="27" fill="var(--c5-ink)"/>
+    <polygon points="427,73 560,73 571,86.5 560,100 427,100" fill="var(--c5-soft)"/>
+
+    <!-- Row 1 右侧 T 形蓝色细引线 -->
+    <g stroke="var(--c1)" stroke-width="1.3" fill="none">
+      <line x1="549" y1="27.5" x2="574" y2="27.5"/>
+      <line x1="574" y1="19" x2="574" y2="36"/>
+    </g>
+
+    <!-- 右上青色平滑大括号（Row 2 + Row 3 -> 观测数据融合） -->
+    <path d="M 575 45 C 583 45 584 50 584 58 L 584 64 C 584 69 587 72 592 72 C 587 72 584 75 584 80 L 584 87 C 584 95 583 100 575 100"
+          fill="none" stroke="var(--c5-ink)" stroke-width="1.4" stroke-linecap="round"/>
+
+    <!-- 观测数据融合 -> 特征增量量化 向下渐变燕尾小箭头 -->
+    <polygon fill="url(#gradDownFlow)"
+      points="640.0,87.5 635.8,83.5 635.8,94.0 630.8,94.0 640.0,102.5 649.2,94.0 644.2,94.0 644.2,83.5"/>
+
+    <!-- 特征增量量化：左内凹右尖头天蓝色水平燕尾徽章 -->
+    <polygon points="595,104 686,104 694,117.5 686,131 595,131 603,117.5" fill="var(--c1-soft)"/>
+
+    <!-- ============ 5. 右中：机理建模双联分离式彩带（罗马数字 I / II） ============ -->
+    <!-- Ribbon I: 核心机理模型 (珊瑚红 + 浅珊瑚红) -->
+    <rect x="543" y="137" width="26.5" height="26.5" fill="var(--c6-ink)"/>
+    <polygon points="572.5,137 690,137 701,150.25 690,163.5 572.5,163.5" fill="var(--c6-soft)"/>
+
+    <!-- Ribbon II: 分布演化模型 (琥珀橙 + 浅杏橙) -->
+    <rect x="543" y="175.5" width="26.5" height="26.5" fill="var(--c2)"/>
+    <polygon points="572.5,175.5 690,175.5 701,188.75 690,202 572.5,202" fill="var(--c2-soft)"/>
+
+    <!-- 右中琥珀色大括号（特征增量量化 + Ribbon I -> 核心状态量） -->
+    <path d="M 704 104 C 712 104 714 109 714 117 L 714 125 C 714 130 717 133.5 723 133.5 C 717 133.5 714 137 714 142 L 714 150 C 714 158 712 163 704 163"
+          fill="none" stroke="var(--c2-ink)" stroke-width="1.4" stroke-linecap="round"/>
+
+    <!-- Ribbon II 右侧 T 形蓝色细引线 -->
+    <g stroke="var(--c1)" stroke-width="1.3" fill="none">
+      <line x1="703" y1="188.75" x2="721" y2="188.75"/>
+      <line x1="721" y1="180" x2="721" y2="197.5"/>
+    </g>
+
+    <!-- ============ 6. 左下：参数估计橙黄色 T 形支架（无虚线、无末端圆点） ============ -->
+    <g stroke="var(--c2-soft)" stroke-width="1.6" fill="none" stroke-linecap="butt">
+      <line x1="187" y1="278" x2="187" y2="331"/>
+      <line x1="187" y1="303" x2="218" y2="303"/>
+    </g>
+
+    <!-- ============ 7. 右下：模型评价双联分离式彩带（左纯色空白方块 + 白隙 + 右浅色燕尾） ============ -->
+    <!-- 灵敏度分析 (青绿 + 浅青绿) -->
+    <rect x="481" y="272" width="27" height="27" fill="var(--c5-ink)"/>
+    <polygon points="511,272 599,272 610,285.5 599,299 511,299" fill="var(--c5-soft)"/>
+
+    <!-- 优缺点与推广 (天蓝 + 浅天蓝) -->
+    <rect x="481" y="307" width="27" height="27" fill="var(--c1)"/>
+    <polygon points="511,307 621,307 632,320.5 621,334 511,334" fill="var(--c1-soft)"/>
+  </svg>
+
+  <!-- ============ 可编辑 HTML 文本层 ============ -->
+  <!-- 左侧三联波浪环内部标签 -->
+  <div class="lbl wave-lbl" style="left: 27px; top: 144px; width: 56px; height: 56px;" data-edit="1">时序<br>检验</div>
+  <div class="lbl wave-lbl" style="left: 100px; top: 144px; width: 56px; height: 56px;" data-edit="1">样本<br>分布</div>
+  <div class="lbl wave-lbl" style="left: 173px; top: 144px; width: 56px; height: 56px;" data-edit="1">数据<br>溯源</div>
+
+  <!-- 三联波浪环上下要点说明（海蓝色） -->
+  <div class="bullet-list align-left txt-blue" style="left: 12px; top: 72px; width: 112px;">
+    <div class="item"><span class="dot">•</span><span data-edit="1">时序趋势估计</span></div>
+    <div class="item"><span class="dot">•</span><span data-edit="1">Z-Score 检验</span></div>
+  </div>
+  <div class="bullet-list centered txt-blue" style="left: 138px; top: 68px; width: 134px;">
+    <div class="item"><span class="dot">•</span><span data-edit="1">关键参数核验</span></div>
+    <div class="item"><span class="dot">•</span><span data-edit="1">特征分布验证</span></div>
+  </div>
+  <div class="lbl tag-lbl center txt-blue" style="left: 62px; top: 238px; width: 132px; height: 20px;" data-edit="1">置信区间估计</div>
+
+  <!-- 五枚主圆形枢纽标签 -->
+  <div class="lbl hub-lbl" style="left: 304px; top: 31px; width: 64px; height: 64px;" data-edit="1">数据<br>测量</div>
+  <div class="lbl hub-lbl-lg" style="left: 296px; top: 147px; width: 80px; height: 80px;" data-edit="1">一致性<br>分析</div>
+  <div class="lbl hub-lbl" style="left: 455px; top: 140px; width: 64px; height: 64px;" data-edit="1">机理<br>建模</div>
+  <div class="lbl hub-lbl" style="left: 233px; top: 267px; width: 72px; height: 72px;" data-edit="1">参数<br>估计</div>
+  <div class="lbl hub-lbl" style="left: 377px; top: 267px; width: 72px; height: 72px;" data-edit="1">模型<br>评价</div>
+
+  <!-- 右上分离式燕尾彩带标签 -->
+  <div class="lbl rib-lbl" style="left: 427px; top: 14px; width: 112px; height: 27px;" data-edit="1">成分特征指标</div>
+  <div class="lbl rib-lbl" style="left: 427px; top: 43.5px; width: 76px; height: 27px;" data-edit="1">多维观测</div>
+  <div class="lbl rib-lbl" style="left: 427px; top: 73px; width: 136px; height: 27px;" data-edit="1">单目图像深度估计</div>
+
+  <!-- 右上引线与汇聚标签 -->
+  <div class="lbl tag-lbl txt-blue" style="left: 580px; top: 14px; width: 126px; height: 27px;" data-edit="1">综合特征指数</div>
+  <div class="lbl tag-lbl txt-purple" style="left: 598px; top: 61px; width: 108px; height: 22px;" data-edit="1">观测深度数据</div>
+  <div class="lbl chevron-lbl" style="left: 604px; top: 104px; width: 82px; height: 27px;" data-edit="1">特征增量</div>
+
+  <!-- 右中燕尾彩带与标签 -->
+  <div class="lbl rib-num" style="left: 543px; top: 137px; width: 26.5px; height: 26.5px;" data-edit="1">I</div>
+  <div class="lbl rib-lbl" style="left: 572.5px; top: 137px; width: 120px; height: 26.5px;" data-edit="1">核心机理演进模型</div>
+  <div class="lbl rib-num" style="left: 543px; top: 175.5px; width: 26.5px; height: 26.5px;" data-edit="1">II</div>
+  <div class="lbl rib-lbl" style="left: 572.5px; top: 175.5px; width: 120px; height: 26.5px;" data-edit="1">空间分布演化模型</div>
+  <div class="lbl tag-lbl txt-coral" style="left: 728px; top: 122px; width: 82px; height: 24px;" data-edit="1">核心状态量</div>
+  <div class="lbl tag-lbl txt-blue" style="left: 728px; top: 177px; width: 82px; height: 24px;" data-edit="1">多模式分布</div>
+
+  <!-- 左下参数估计方法列表（珊瑚红） -->
+  <div class="bullet-list align-left txt-coral" style="left: 26px; top: 275px; width: 154px; gap: 4px;">
+    <div class="item"><span class="dot">•</span><span data-edit="1">加权综合评价模型</span></div>
+    <div class="item"><span class="dot">•</span><span data-edit="1">对照标定分析法</span></div>
+    <div class="item"><span class="dot">•</span><span data-edit="1">贝叶斯反演方法</span></div>
+  </div>
+
+  <!-- 右下模型评价燕尾彩带标签 -->
+  <div class="lbl rib-lbl" style="left: 511px; top: 272px; width: 92px; height: 27px;" data-edit="1">灵敏度分析</div>
+  <div class="lbl rib-lbl" style="left: 511px; top: 307px; width: 112px; height: 27px;" data-edit="1">优缺点与推广</div>
+</div>
+</body>
+</html>

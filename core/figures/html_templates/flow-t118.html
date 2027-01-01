@@ -1,0 +1,810 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>多任务协同预测、迁移因果评估与泛化灵敏度验证技术路线图</title>
+<style>
+  :root {
+    --canvas-bg: #ffffff;
+    --ink-primary: #1a1a1a;
+    --ink-secondary: #3a3a3a;
+    --ink-muted: #666666;
+    --grid-line: #d4dbe4;
+
+    /* c1: Royal Cornflower Blue — Task 1.1/1.2/1.3 banners, ovals, factors, SBN/DBN/LSTM */
+    --c1: #5b82d6;
+    --c1-soft: #85a6e6;
+    --c1-tint: #e8effc;
+    --c1-ink: #24478f;
+
+    /* c2: Terracotta Coral & Apricot — Factor/Cox/Case/Country boxes + Peach prediction boxes */
+    --c2: #dc6e4c;
+    --c2-soft: #eebb92;
+    --c2-tint: #fcede3;
+    --c2-ink: #8a341a;
+
+    /* c3: Warm Tangerine Orange — Task 2 banners, causal/circulation cards, block arrows */
+    --c3: #e38b3c;
+    --c3-soft: #f2be89;
+    --c3-tint: #fdf2e6;
+    --c3-ink: #8c480b;
+
+    /* c4: Vivid Golden Amber — Inner case/feature pills, yellow arrow, sensitivity sub-lines */
+    --c4: #e5a912;
+    --c4-soft: #f3d270;
+    --c4-tint: #fef9e4;
+    --c4-ink: #8a6405;
+
+    /* c5: Emerald Green — HARMONIE/CHAMPS/GCIQ acronyms, stadium pitch, green heatmap */
+    --c5: #0d9448;
+    --c5-soft: #6ec492;
+    --c5-tint: #e6f6ed;
+    --c5-ink: #07592b;
+
+    /* c6: Deep Burgundy Maroon — Outer crisp frames, Task 1/2/3/Sensitivity headings */
+    --c6: #632222;
+    --c6-soft: #b86c6c;
+    --c6-tint: #f8ecec;
+    --c6-ink: #471313;
+  }
+
+  * {
+    margin: 0;
+    padding: 0;
+    box-sizing: border-box;
+  }
+
+  html, body {
+    margin: 0;
+    padding: 0;
+    width: 100%;
+    height: 100%;
+    overflow: hidden;
+    background: var(--canvas-bg);
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    font-family: "Times New Roman", "Noto Serif SC", "Source Han Serif SC", "STSong", "SimSun", Georgia, serif;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  .fig {
+    position: relative;
+    width: 800px;
+    height: 630px;
+    background: var(--canvas-bg);
+    overflow: hidden;
+    color: var(--ink-primary);
+  }
+
+  .sans {
+    font-family: "Calibri", "Arial", "Noto Sans SC", "Microsoft YaHei", "PingFang SC", sans-serif;
+  }
+
+  /* ==================== OUTER 4 MAROON-BORDERED ZONES ==================== */
+  .zone {
+    position: absolute;
+    background: var(--canvas-bg);
+    border: 1.1px solid var(--c6);
+    border-radius: 0;
+  }
+
+  .zone-t1 { left: 16px; top: 12px; width: 468px; height: 386px; }
+  .zone-t2 { left: 500px; top: 12px; width: 284px; height: 378px; }
+  .zone-t3 { left: 16px; top: 407px; width: 768px; height: 96px; }
+  .zone-t4 { left: 16px; top: 513px; width: 768px; height: 105px; }
+
+  /* Full-canvas overlay SVG for crisp arrows, connectors, dividers */
+  .overlay-svg {
+    position: absolute;
+    inset: 0;
+    width: 800px;
+    height: 630px;
+    pointer-events: none;
+    z-index: 6;
+  }
+
+  /* ==================== TYPOGRAPHY & HEADERS ==================== */
+  .brand-green {
+    position: absolute;
+    color: var(--c5);
+    font-weight: 700;
+    letter-spacing: 0.4px;
+    line-height: 1.1;
+    z-index: 4;
+  }
+
+  .zone-title {
+    position: absolute;
+    color: var(--c6);
+    font-weight: 700;
+    line-height: 1.2;
+    z-index: 4;
+  }
+
+  /* ==================== SHARED BOX STYLES (SHARP ACADEMIC PRINT) ==================== */
+  .box {
+    position: absolute;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    border-radius: 0;
+    line-height: 1.2;
+    z-index: 4;
+  }
+
+  .blue-banner {
+    background: linear-gradient(180deg, color-mix(in srgb, var(--c1) 92%, #ffffff) 0%, var(--c1) 100%);
+    color: #ffffff;
+    font-weight: 700;
+    font-size: 13px;
+    box-shadow: 0 2.5px 4px rgba(25, 45, 85, 0.25);
+    border: 0.6px solid color-mix(in srgb, var(--c1-ink) 28%, var(--c1));
+  }
+
+  .blue-stack {
+    background: color-mix(in srgb, var(--c1) 86%, #1e5a9e);
+    color: #ffffff;
+    font-size: 12.5px;
+    font-weight: 600;
+    border: 0.6px solid color-mix(in srgb, var(--c1-ink) 35%, var(--c1));
+  }
+
+  .peach-box {
+    background: var(--c2-soft);
+    color: #ffffff;
+    font-size: 12.5px;
+    font-weight: 600;
+    border: 0.8px solid color-mix(in srgb, var(--c2) 55%, var(--c2-soft));
+    box-shadow: 0 1px 2px rgba(120, 65, 25, 0.14);
+  }
+
+  .terra-box {
+    background: var(--c2);
+    color: #ffffff;
+    font-size: 12.5px;
+    font-weight: 600;
+    border: 0.6px solid color-mix(in srgb, var(--c2-ink) 25%, var(--c2));
+  }
+
+  .amber-pill {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    background: var(--c4);
+    color: #ffffff;
+    font-size: 12.5px;
+    font-weight: 600;
+    height: 18px;
+    line-height: 1;
+    border-radius: 0;
+  }
+
+  .terra-row {
+    flex-direction: row;
+    justify-content: space-evenly;
+    padding: 0 3px;
+  }
+
+  .orange-banner {
+    background: linear-gradient(180deg, color-mix(in srgb, var(--c3) 94%, #ffffff) 0%, var(--c3) 100%);
+    color: #ffffff;
+    font-size: 12.5px;
+    font-weight: 600;
+    box-shadow: 0 2.5px 4px rgba(110, 55, 10, 0.24);
+    border: 0.6px solid color-mix(in srgb, var(--c3-ink) 25%, var(--c3));
+  }
+
+  .oval-blue {
+    background: var(--c1);
+    color: #ffffff;
+    font-size: 12.5px;
+    font-weight: 600;
+    border-radius: 999px;
+    border: 0.7px solid color-mix(in srgb, var(--c1-ink) 30%, var(--c1));
+  }
+
+  .factor-bar {
+    background: var(--c1);
+    color: #ffffff;
+    font-size: 12.5px;
+    font-weight: 600;
+    border: 1.5px solid var(--c1-tint);
+    box-shadow: 0 1.5px 3px rgba(30, 55, 110, 0.22);
+  }
+
+  .inline-lbl {
+    position: absolute;
+    z-index: 5;
+    line-height: 1.18;
+    text-align: center;
+  }
+
+  /* Visual illustration containers */
+  .illus {
+    position: absolute;
+    z-index: 3;
+    pointer-events: none;
+  }
+</style>
+</head>
+<body>
+<div class="fig">
+
+  <!-- ==================== 4 MAROON OUTER FRAMES ==================== -->
+  <div class="zone zone-t1"></div>
+  <div class="zone zone-t2"></div>
+  <div class="zone zone-t3"></div>
+  <div class="zone zone-t4"></div>
+
+  <!-- ==================== ZONE 1: TASK 1 ==================== -->
+  <div class="brand-green sans" style="left: 25px; top: 18px; font-size: 13.5px;" data-edit="1">HARMONIE</div>
+  <div class="zone-title" style="left: 128px; top: 17px; font-size: 14px;" data-edit="1">任务1：构建多维度预测模型</div>
+  <div class="brand-green sans" style="left: 410px; top: 18px; font-size: 13.5px;" data-edit="1">CHAMPS</div>
+
+  <!-- Task 1.1 & Task 1.2 Blue Banners -->
+  <div class="box blue-banner" style="left: 26px; top: 40px; width: 196px; height: 38px;" data-edit="1">任务1.1：构建目标总量<br>多步预测模型</div>
+  <div class="box blue-banner" style="left: 238px; top: 40px; width: 234px; height: 38px;" data-edit="1">任务1.2：预测首次突破<br>零记录的潜在主体</div>
+
+  <!-- Task 1.1 Left Stack: SBN / DBN / LSTM -->
+  <div class="box blue-stack sans" style="left: 30px; top: 85px; width: 46px; height: 21px;" data-edit="1">SBN</div>
+  <div class="box blue-stack sans" style="left: 30px; top: 110px; width: 46px; height: 21px;" data-edit="1">DBN</div>
+  <div class="box blue-stack sans" style="left: 30px; top: 135px; width: 46px; height: 21px;" data-edit="1">LSTM</div>
+
+  <!-- Hybrid Structural Model (Peach) -->
+  <div class="box peach-box" style="left: 82px; top: 85px; width: 48px; height: 71px; line-height: 1.35;" data-edit="1">混合<br>结构<br>模型</div>
+
+  <!-- Consider label -->
+  <div class="inline-lbl" style="left: 132px; top: 102px; width: 34px; font-size: 12.5px; font-weight: 700; color: var(--ink-primary);" data-edit="1">考虑</div>
+
+  <!-- Factor 1 .. Factor N (Terracotta) -->
+  <div class="box terra-box" style="left: 168px; top: 85px; width: 48px; height: 71px; line-height: 1.12;" data-edit="1">因子1<br>·<br>·<br>因子N</div>
+
+  <!-- Prediction Results & Intervals -->
+  <div class="box peach-box" style="left: 56px; top: 178px; width: 98px; height: 24px;" data-edit="1">点预测结果</div>
+  <div class="inline-lbl" style="left: 112px; top: 207px; font-size: 12.5px; font-weight: 700; color: var(--ink-primary); text-align: left;" data-edit="1">95%置信区间</div>
+  <div class="box peach-box" style="left: 26px; top: 228px; width: 174px; height: 24px;" data-edit="1">预测结果（含置信区间）</div>
+
+  <!-- Forecast & Supplement Blue Bridge Labels -->
+  <div class="inline-lbl" style="left: 218px; top: 122px; width: 46px; font-size: 13.5px; font-weight: 700; color: var(--c1);" data-edit="1">预测</div>
+  <div class="inline-lbl" style="left: 218px; top: 175px; width: 46px; font-size: 13.5px; font-weight: 700; color: var(--c1);" data-edit="1">补充</div>
+
+  <!-- Task 1.1 Bottom Left: SBN 3-Layer Bayesian Network Vector Illustration -->
+  <svg class="illus" style="left: 25px; top: 258px; width: 96px; height: 96px;" viewBox="0 0 96 96" xmlns="http://www.w3.org/2000/svg">
+    <!-- Left tier bars (schematic layer tags) -->
+    <rect x="2" y="13" width="12" height="2.4" rx="1" fill="#666"/>
+    <rect x="2" y="18" width="9" height="2" rx="1" fill="#999"/>
+    <rect x="2" y="45" width="13" height="2.4" rx="1" fill="#666"/>
+    <rect x="2" y="50" width="10" height="2" rx="1" fill="#999"/>
+    <rect x="2" y="77" width="12" height="2.4" rx="1" fill="#666"/>
+    <rect x="2" y="82" width="10" height="2" rx="1" fill="#999"/>
+    <!-- 3 dashed layer containers -->
+    <rect x="18" y="4" width="74" height="26" rx="4" fill="#fafafa" stroke="#7a7a7a" stroke-width="0.9" stroke-dasharray="2.5 2"/>
+    <rect x="18" y="35" width="74" height="26" rx="4" fill="#fafafa" stroke="#7a7a7a" stroke-width="0.9" stroke-dasharray="2.5 2"/>
+    <rect x="18" y="66" width="74" height="26" rx="4" fill="#fafafa" stroke="#7a7a7a" stroke-width="0.9" stroke-dasharray="2.5 2"/>
+    <!-- Edges top -> middle -->
+    <g stroke="#333" stroke-width="0.8" fill="none">
+      <line x1="27" y1="23" x2="38" y2="41"/>
+      <line x1="42" y1="23" x2="39" y2="41"/>
+      <line x1="65" y1="23" x2="72" y2="41"/>
+      <line x1="82" y1="23" x2="74" y2="41"/>
+      <!-- Edges middle -> bottom -->
+      <line x1="40" y1="54" x2="52" y2="73"/>
+      <line x1="72" y1="54" x2="59" y2="73"/>
+    </g>
+    <!-- Layer 1 peach circles -->
+    <circle cx="27" cy="17" r="6" fill="var(--c2-soft)" stroke="#444" stroke-width="0.8"/>
+    <circle cx="42" cy="17" r="6" fill="var(--c2-soft)" stroke="#444" stroke-width="0.8"/>
+    <circle cx="51" cy="17" r="1" fill="#555"/>
+    <circle cx="54" cy="17" r="1" fill="#555"/>
+    <circle cx="57" cy="17" r="1" fill="#555"/>
+    <circle cx="65" cy="17" r="6" fill="var(--c2-soft)" stroke="#444" stroke-width="0.8"/>
+    <circle cx="73.5" cy="17" r="0.9" fill="#555"/>
+    <circle cx="82" cy="17" r="6" fill="var(--c2-soft)" stroke="#444" stroke-width="0.8"/>
+    <!-- Layer 2 soft blue circles -->
+    <circle cx="39" cy="48" r="6.5" fill="var(--c1-tint)" stroke="#3c5b8c" stroke-width="0.85"/>
+    <circle cx="73" cy="48" r="6.5" fill="var(--c1-tint)" stroke="#3c5b8c" stroke-width="0.85"/>
+    <!-- Layer 3 output circle -->
+    <circle cx="55.5" cy="79" r="7" fill="#dde2ef" stroke="#444" stroke-width="0.85"/>
+  </svg>
+
+  <!-- Task 1.1 Bottom Right: 3D Dynamic Bayesian Network Temporal Slices -->
+  <svg class="illus" style="left: 126px; top: 258px; width: 92px; height: 96px;" viewBox="0 0 92 96" xmlns="http://www.w3.org/2000/svg">
+    <!-- 3 skewed translucent temporal planes -->
+    <polygon points="4,22 28,4 28,74 4,92" fill="var(--c1-tint)" fill-opacity="0.72" stroke="var(--c1)" stroke-width="0.9"/>
+    <polygon points="33,22 57,4 57,74 33,92" fill="var(--c1-tint)" fill-opacity="0.72" stroke="var(--c1)" stroke-width="0.9"/>
+    <polygon points="62,22 86,4 86,74 62,92" fill="var(--c1-tint)" fill-opacity="0.72" stroke="var(--c1)" stroke-width="0.9"/>
+    <!-- Cross-slice temporal curved arcs -->
+    <g fill="none" stroke="var(--c2)" stroke-width="0.9">
+      <path d="M 15,28 Q 30,20 44,28"/>
+      <path d="M 44,28 Q 59,20 73,28"/>
+      <path d="M 21,46 Q 36,39 50,46"/>
+      <path d="M 50,46 Q 65,39 79,46"/>
+    </g>
+    <g fill="none" stroke="var(--c1-ink)" stroke-width="0.85" stroke-dasharray="2 1.5">
+      <path d="M 17,67 Q 32,60 46,67"/>
+      <path d="M 46,67 Q 61,60 75,67"/>
+    </g>
+    <!-- Nodes & intra-slice edges on Slice 1 -->
+    <line x1="12" y1="30" x2="18" y2="48" stroke="#444" stroke-width="0.7"/>
+    <line x1="22" y1="22" x2="18" y2="48" stroke="#444" stroke-width="0.7"/>
+    <line x1="18" y1="48" x2="16" y2="69" stroke="#444" stroke-width="0.7"/>
+    <circle cx="12" cy="30" r="3.6" fill="var(--c2-soft)" stroke="#555" stroke-width="0.6"/>
+    <circle cx="22" cy="22" r="3.6" fill="var(--c2-soft)" stroke="#555" stroke-width="0.6"/>
+    <circle cx="18" cy="48" r="4" fill="#c7dbf6" stroke="#3c5b8c" stroke-width="0.7"/>
+    <circle cx="16" cy="69" r="4.2" fill="#dde2ef" stroke="#444" stroke-width="0.7"/>
+    <!-- Nodes & intra-slice edges on Slice 2 -->
+    <line x1="41" y1="30" x2="47" y2="48" stroke="#444" stroke-width="0.7"/>
+    <line x1="51" y1="22" x2="47" y2="48" stroke="#444" stroke-width="0.7"/>
+    <line x1="47" y1="48" x2="45" y2="69" stroke="#444" stroke-width="0.7"/>
+    <circle cx="41" cy="30" r="3.6" fill="var(--c2-soft)" stroke="#555" stroke-width="0.6"/>
+    <circle cx="51" cy="22" r="3.6" fill="var(--c2-soft)" stroke="#555" stroke-width="0.6"/>
+    <circle cx="47" cy="48" r="4" fill="#c7dbf6" stroke="#3c5b8c" stroke-width="0.7"/>
+    <circle cx="45" cy="69" r="4.2" fill="#dde2ef" stroke="#444" stroke-width="0.7"/>
+    <!-- Nodes & intra-slice edges on Slice 3 -->
+    <line x1="70" y1="30" x2="76" y2="48" stroke="#444" stroke-width="0.7"/>
+    <line x1="80" y1="22" x2="76" y2="48" stroke="#444" stroke-width="0.7"/>
+    <line x1="76" y1="48" x2="74" y2="69" stroke="#444" stroke-width="0.7"/>
+    <circle cx="70" cy="30" r="3.6" fill="var(--c2-soft)" stroke="#555" stroke-width="0.6"/>
+    <circle cx="80" cy="22" r="3.6" fill="var(--c2-soft)" stroke="#555" stroke-width="0.6"/>
+    <circle cx="76" cy="48" r="4" fill="#c7dbf6" stroke="#3c5b8c" stroke-width="0.7"/>
+    <circle cx="74" cy="69" r="4.2" fill="#dde2ef" stroke="#444" stroke-width="0.7"/>
+  </svg>
+
+  <!-- Task 1.2 Right Column: Cox Model + Medal Icon -->
+  <div class="box terra-box" style="left: 270px; top: 84px; width: 144px; height: 24px;" data-edit="1">Cox 比例风险模型</div>
+
+  <!-- Gold Medal Ribbon SVG -->
+  <svg class="illus" style="left: 425px; top: 79px; width: 32px; height: 34px;" viewBox="0 0 32 34" xmlns="http://www.w3.org/2000/svg">
+    <ellipse cx="16" cy="31" rx="8" ry="2" fill="#cccccc" opacity="0.6"/>
+    <!-- V-ribbon -->
+    <polygon points="8,3 13.5,3 16.5,14 12.5,14" fill="#234b8e" stroke="#183260" stroke-width="0.6"/>
+    <polygon points="24,3 18.5,3 15.5,14 19.5,14" fill="#c83535" stroke="#851c1c" stroke-width="0.6"/>
+    <polygon points="13.5,3 18.5,3 16,13" fill="#f7f7f7" stroke="#bbb" stroke-width="0.5"/>
+    <!-- Gold medal badge -->
+    <polygon points="16,11.5 23,15.5 23,23.5 16,27.5 9,23.5 9,15.5" fill="var(--c4)" stroke="var(--c4-ink)" stroke-width="0.9"/>
+    <circle cx="16" cy="19.5" r="5.3" fill="var(--c4-soft)" stroke="var(--c4-ink)" stroke-width="0.7"/>
+    <polygon points="16,15.5 17.2,18.2 20,18.5 17.8,20.3 18.5,23 16,21.5 13.5,23 14.2,20.3 12,18.5 14.8,18.2" fill="#ffffff" opacity="0.88"/>
+  </svg>
+
+  <!-- Case 1 | Case 2 Terracotta + Amber Box -->
+  <div class="box terra-box terra-row" style="left: 278px; top: 126px; width: 128px; height: 24px;">
+    <span class="amber-pill" style="width: 55px;" data-edit="1">情形 1</span>
+    <span class="amber-pill" style="width: 55px;" data-edit="1">情形 2</span>
+  </div>
+
+  <!-- NOC | Athlete | Probability Terracotta + Amber Row -->
+  <div class="box terra-box terra-row" style="left: 268px; top: 164px; width: 158px; height: 24px;">
+    <span class="amber-pill" style="width: 46px;" data-edit="1">主体</span>
+    <span class="amber-pill" style="width: 46px;" data-edit="1">个体</span>
+    <span class="amber-pill" style="width: 46px;" data-edit="1">概率</span>
+  </div>
+
+  <!-- Algorithm Section -->
+  <div class="inline-lbl" style="left: 262px; top: 205px; width: 150px; font-size: 12.5px; font-weight: 700; color: var(--ink-primary);" data-edit="1">首次突破概率预测<br>核心算法流程</div>
+
+  <div class="box oval-blue" style="left: 262px; top: 241px; width: 42px; height: 24px;" data-edit="1">输入</div>
+  <div class="box oval-blue" style="left: 314px; top: 241px; width: 42px; height: 24px;" data-edit="1">算法</div>
+  <div class="box oval-blue" style="left: 366px; top: 241px; width: 42px; height: 24px;" data-edit="1">输出</div>
+
+  <div class="inline-lbl" style="left: 294px; top: 269px; width: 84px; font-size: 12.5px; font-weight: 700; color: var(--c1-ink);" data-edit="1">CHAMPS算法</div>
+
+  <!-- Mini Risk Curve SVG (Right of Exportation) -->
+  <svg class="illus" style="left: 427px; top: 235px; width: 48px; height: 34px;" viewBox="0 0 48 34" xmlns="http://www.w3.org/2000/svg">
+    <rect x="2" y="2" width="44" height="30" fill="#fcfcfc" stroke="#c8cdd4" stroke-width="0.7"/>
+    <line x1="7" y1="28" x2="43" y2="28" stroke="#444" stroke-width="0.9"/>
+    <line x1="7" y1="6" x2="7" y2="28" stroke="#444" stroke-width="0.9"/>
+    <line x1="7" y1="17" x2="43" y2="17" stroke="#ddd" stroke-width="0.6" stroke-dasharray="2 1.5"/>
+    <path d="M 8,26 Q 18,24 25,16 T 42,8 L 42,13 Q 30,20 24,22 T 8,27 Z" fill="var(--c2-soft)" opacity="0.45"/>
+    <path d="M 8,26 Q 18,24 25,16 T 42,9" fill="none" stroke="var(--c2)" stroke-width="1.3"/>
+    <path d="M 8,26 Q 20,25 30,20 T 42,15" fill="none" stroke="var(--c1)" stroke-width="1" stroke-dasharray="2 1.2"/>
+  </svg>
+  <div class="inline-lbl" style="left: 416px; top: 272px; width: 64px; font-size: 12.5px; font-weight: 700; color: var(--c6);" data-edit="1">风险因子<br>关联分析</div>
+
+  <!-- Factor Analysis Stacked Blue Bars -->
+  <div class="inline-lbl" style="left: 258px; top: 290px; width: 150px; font-size: 12.5px; font-weight: 700; color: var(--ink-primary);" data-edit="1">核心特征因子分析模型</div>
+  <div class="box factor-bar" style="left: 274px; top: 310px; width: 112px; height: 20px;" data-edit="1">Top 15 因子</div>
+  <div class="box factor-bar" style="left: 274px; top: 332px; width: 112px; height: 21px;" data-edit="1">因子贡献分析</div>
+
+  <!-- Task 1.3 Bottom Full-Width Blue Banner -->
+  <div class="box blue-banner" style="left: 25px; top: 363px; width: 450px; height: 26px; font-size: 13px;" data-edit="1">任务 1.3：分析细分项目结构与主体总产出之间的关联规律</div>
+
+  <!-- ==================== ZONE 2: TASK 2 ==================== -->
+  <div class="zone-title" style="left: 511px; top: 18px; width: 194px; font-size: 14px;" data-edit="1">任务 2：分析“核心指导<br>迁移效应”作用机制</div>
+  <div class="brand-green sans" style="left: 720px; top: 21px; font-size: 17.5px;" data-edit="1">GCIQ</div>
+
+  <!-- Top Orange Banner -->
+  <div class="box orange-banner" style="left: 514px; top: 64px; width: 256px; height: 26px; font-size: 13.5px;" data-edit="1">时空回归计量模型</div>
+
+  <!-- DID / World Mobility Map / GAN -->
+  <div class="inline-lbl sans" style="left: 512px; top: 124px; width: 38px; font-size: 13.5px; font-weight: 700; color: var(--ink-primary);" data-edit="1">DID</div>
+  <div class="inline-lbl sans" style="left: 734px; top: 124px; width: 38px; font-size: 13.5px; font-weight: 700; color: var(--ink-primary);" data-edit="1">GAN</div>
+
+  <!-- Miniature Global Mobility World Map SVG -->
+  <svg class="illus" style="left: 552px; top: 96px; width: 180px; height: 74px;" viewBox="0 0 180 74" xmlns="http://www.w3.org/2000/svg">
+    <rect x="2" y="2" width="176" height="58" fill="#edf3f8" stroke="#c6d2de" stroke-width="0.7"/>
+    <!-- Subtle latitude/longitude graticule -->
+    <g stroke="#d9e4ee" stroke-width="0.5">
+      <line x1="2" y1="21" x2="178" y2="21"/>
+      <line x1="2" y1="40" x2="178" y2="40"/>
+      <line x1="46" y1="2" x2="46" y2="60"/>
+      <line x1="90" y1="2" x2="90" y2="60"/>
+      <line x1="134" y1="2" x2="134" y2="60"/>
+    </g>
+    <!-- Simplified world continents -->
+    <g fill="#cad3dc" stroke="#8f9eaa" stroke-width="0.55" stroke-linejoin="round">
+      <!-- North America -->
+      <path d="M 14,12 L 32,8 L 48,14 L 44,24 L 35,28 L 28,33 L 22,29 L 17,22 Z"/>
+      <!-- Greenland -->
+      <path d="M 52,6 L 62,5 L 60,13 L 52,12 Z"/>
+      <!-- South America -->
+      <path d="M 36,34 L 48,37 L 53,46 L 45,56 L 39,52 L 35,41 Z"/>
+      <!-- Europe -->
+      <path d="M 76,12 L 94,9 L 98,19 L 87,23 L 76,21 Z"/>
+      <!-- Africa -->
+      <path d="M 74,24 L 93,24 L 100,34 L 93,49 L 85,51 L 78,39 L 72,32 Z"/>
+      <!-- Asia -->
+      <path d="M 96,10 L 136,8 L 154,15 L 148,28 L 136,34 L 122,33 L 114,37 L 106,30 L 97,23 Z"/>
+      <!-- SE Asia islands -->
+      <path d="M 134,39 L 144,38 L 146,42 L 135,42 Z"/>
+      <!-- Australia -->
+      <path d="M 142,45 L 158,44 L 161,53 L 148,55 L 141,51 Z"/>
+    </g>
+    <!-- Global coaching mobility flow arcs -->
+    <g fill="none" stroke-linecap="round">
+      <path d="M 34,21 Q 60,8 84,18" stroke="#c73c36" stroke-width="1.15" opacity="0.88"/>
+      <path d="M 84,18 Q 112,7 138,24" stroke="#c73c36" stroke-width="1.1" opacity="0.85"/>
+      <path d="M 34,21 Q 85,3 138,24" stroke="#2d5b8e" stroke-width="0.95" opacity="0.8"/>
+      <path d="M 85,18 Q 118,32 151,48" stroke="#c73c36" stroke-width="0.95" opacity="0.8"/>
+      <path d="M 34,21 Q 44,34 45,44" stroke="#2d5b8e" stroke-width="0.9" opacity="0.8"/>
+      <path d="M 86,20 Q 86,33 88,43" stroke="#2d5b8e" stroke-width="0.85" opacity="0.75"/>
+      <path d="M 138,24 Q 148,35 151,48" stroke="#c73c36" stroke-width="0.95" opacity="0.85"/>
+      <path d="M 45,44 Q 68,26 84,18" stroke="#7a94b8" stroke-width="0.75" opacity="0.75"/>
+    </g>
+    <!-- Hub nodes -->
+    <g>
+      <circle cx="34" cy="21" r="2.2" fill="#c73c36" stroke="#fff" stroke-width="0.5"/>
+      <circle cx="84" cy="18" r="2.3" fill="#c73c36" stroke="#fff" stroke-width="0.5"/>
+      <circle cx="138" cy="24" r="2.2" fill="#c73c36" stroke="#fff" stroke-width="0.5"/>
+      <circle cx="151" cy="48" r="1.9" fill="#2d5b8e" stroke="#fff" stroke-width="0.5"/>
+      <circle cx="45" cy="44" r="1.8" fill="#2d5b8e" stroke="#fff" stroke-width="0.5"/>
+      <circle cx="88" cy="43" r="1.6" fill="#2d5b8e" stroke="#fff" stroke-width="0.5"/>
+    </g>
+    <!-- Bottom horizontal colorbar legend -->
+    <defs>
+      <linearGradient id="mapBar" x1="0%" y1="0%" x2="100%" y2="0%">
+        <stop offset="0%" stop-color="#215e9c"/>
+        <stop offset="30%" stop-color="#7eb1d9"/>
+        <stop offset="50%" stop-color="#e8eef3"/>
+        <stop offset="72%" stop-color="#f09772"/>
+        <stop offset="100%" stop-color="#c42b23"/>
+      </linearGradient>
+    </defs>
+    <rect x="26" y="64" width="128" height="4.5" fill="url(#mapBar)" stroke="#9aa5b1" stroke-width="0.4"/>
+  </svg>
+
+  <!-- Two Side-by-Side Orange Cards -->
+  <div class="box orange-banner" style="left: 514px; top: 176px; width: 102px; height: 36px;" data-edit="1">人才流动的<br>因果效应</div>
+  <div class="box orange-banner" style="left: 682px; top: 176px; width: 88px; height: 36px;" data-edit="1">核心要素<br>跨区流动</div>
+
+  <!-- Wide Orange Assessment Banner -->
+  <div class="box orange-banner" style="left: 514px; top: 228px; width: 256px; height: 32px;" data-edit="1">完成“核心指导迁移效应”综合评估</div>
+
+  <!-- Select 3 Countries Terracotta Banner -->
+  <div class="box terra-box" style="left: 544px; top: 300px; width: 196px; height: 28px; font-size: 14px;" data-edit="1">遴选 3 个典型主体</div>
+
+  <!-- 3 Country / Sample Terracotta Boxes -->
+  <div class="box terra-box" style="left: 514px; top: 342px; width: 80px; height: 34px; font-size: 13.5px;" data-edit="1">样本 A</div>
+  <div class="box terra-box" style="left: 602px; top: 342px; width: 80px; height: 34px; font-size: 13.5px;" data-edit="1">样本 B</div>
+  <div class="box terra-box" style="left: 690px; top: 342px; width: 80px; height: 34px; font-size: 13.5px;" data-edit="1">样本 C</div>
+
+  <!-- ==================== ZONE 3: TASK 3 ==================== -->
+  <div class="zone-title" style="left: 28px; top: 412px; font-size: 14px; font-weight: 600;" data-edit="1">任务 3：评估模型的跨场景泛化能力</div>
+
+  <!-- Athletics Stadium Track & Pitch Illustration -->
+  <svg class="illus" style="left: 34px; top: 431px; width: 320px; height: 67px;" viewBox="0 0 320 67" xmlns="http://www.w3.org/2000/svg">
+    <!-- Outer red oval track -->
+    <rect x="20" y="2" width="280" height="50" rx="25" ry="25" fill="#d43d2f"/>
+    <!-- Concentric white running lane lines -->
+    <rect x="24" y="5" width="272" height="44" rx="22" ry="22" fill="none" stroke="#ffffff" stroke-width="0.65" opacity="0.9"/>
+    <rect x="28" y="8" width="264" height="38" rx="19" ry="19" fill="none" stroke="#ffffff" stroke-width="0.65" opacity="0.9"/>
+    <rect x="32" y="11" width="256" height="32" rx="16" ry="16" fill="none" stroke="#ffffff" stroke-width="0.65" opacity="0.9"/>
+    <!-- Emerald green inner field -->
+    <rect x="36" y="13.5" width="248" height="27" rx="13.5" ry="13.5" fill="var(--c5)" stroke="#ffffff" stroke-width="0.8"/>
+    <!-- White football/soccer pitch markings inside green field -->
+    <g fill="none" stroke="#ffffff" stroke-width="0.7" opacity="0.92">
+      <rect x="94" y="16" width="132" height="22"/>
+      <line x1="160" y1="16" x2="160" y2="38"/>
+      <circle cx="160" cy="27" r="4.8"/>
+      <circle cx="160" cy="27" r="0.8" fill="#ffffff"/>
+      <!-- Left penalty & goal boxes -->
+      <rect x="94" y="20" width="16" height="14"/>
+      <rect x="94" y="23.5" width="6" height="7"/>
+      <path d="M 110,23.5 A 4,4 0 0,1 110,30.5"/>
+      <!-- Right penalty & goal boxes -->
+      <rect x="210" y="20" width="16" height="14"/>
+      <rect x="220" y="23.5" width="6" height="7"/>
+      <path d="M 210,23.5 A 4,4 0 0,0 210,30.5"/>
+    </g>
+    <!-- Bottom horizontal straight sprint lanes (exact original detail) -->
+    <g fill="#d43d2f">
+      <rect x="6" y="54.5" width="308" height="2.2"/>
+      <rect x="6" y="57.6" width="308" height="2.2"/>
+      <rect x="6" y="60.7" width="308" height="2.2"/>
+      <rect x="6" y="63.8" width="308" height="2.2"/>
+    </g>
+  </svg>
+
+  <!-- 3 Multi-Palette Heatmaps (Red, Blue, Green) -->
+  <svg class="illus" style="left: 422px; top: 416px; width: 348px; height: 80px;" viewBox="0 0 348 80" xmlns="http://www.w3.org/2000/svg">
+    <defs>
+      <linearGradient id="hmRedBar" x1="0%" y1="100%" x2="0%" y2="0%">
+        <stop offset="0%" stop-color="#fdeee0"/>
+        <stop offset="40%" stop-color="#f29263"/>
+        <stop offset="75%" stop-color="#d43123"/>
+        <stop offset="100%" stop-color="#7c0a15"/>
+      </linearGradient>
+      <linearGradient id="hmBlueBar" x1="0%" y1="100%" x2="0%" y2="0%">
+        <stop offset="0%" stop-color="#d5e7f5"/>
+        <stop offset="45%" stop-color="#5d9ad1"/>
+        <stop offset="80%" stop-color="#1e5c9e"/>
+        <stop offset="100%" stop-color="#0b2d59"/>
+      </linearGradient>
+      <linearGradient id="hmGreenBar" x1="0%" y1="100%" x2="0%" y2="0%">
+        <stop offset="0%" stop-color="#edf8ee"/>
+        <stop offset="45%" stop-color="#87cf92"/>
+        <stop offset="80%" stop-color="#2c924f"/>
+        <stop offset="100%" stop-color="#0c5c2d"/>
+      </linearGradient>
+    </defs>
+
+    <!-- ===== Heatmap 1: Red-Orange Risk Matrix ===== -->
+    <g transform="translate(4, 4)">
+      <!-- Title bar indicator -->
+      <rect x="14" y="1" width="54" height="2.4" rx="1" fill="#555"/>
+      <!-- 4x4 colored cells -->
+      <g stroke="#ffffff" stroke-width="0.6">
+        <rect x="10" y="7" width="16" height="14" fill="#f7c099"/>
+        <rect x="26" y="7" width="16" height="14" fill="#eb5f42"/>
+        <rect x="42" y="7" width="16" height="14" fill="#a8141c"/>
+        <rect x="58" y="7" width="16" height="14" fill="#f18b62"/>
+
+        <rect x="10" y="21" width="16" height="14" fill="#f49d70"/>
+        <rect x="26" y="21" width="16" height="14" fill="#cb2620"/>
+        <rect x="42" y="21" width="16" height="14" fill="#7d0b16"/>
+        <rect x="58" y="21" width="16" height="14" fill="#e95c3f"/>
+
+        <rect x="10" y="35" width="16" height="14" fill="#fde3cb"/>
+        <rect x="26" y="35" width="16" height="14" fill="#d93828"/>
+        <rect x="42" y="35" width="16" height="14" fill="#9c1019"/>
+        <rect x="58" y="35" width="16" height="14" fill="#f3a074"/>
+
+        <rect x="10" y="49" width="16" height="14" fill="#f29164"/>
+        <rect x="26" y="49" width="16" height="14" fill="#f7c6a2"/>
+        <rect x="42" y="49" width="16" height="14" fill="#c7221d"/>
+        <rect x="58" y="49" width="16" height="14" fill="#890d17"/>
+      </g>
+      <rect x="10" y="7" width="64" height="56" fill="none" stroke="#888" stroke-width="0.6"/>
+      <!-- Tiny white value dots inside cells to echo numeric print texture -->
+      <g fill="#222" opacity="0.45">
+        <rect x="15" y="13" width="6" height="1.4"/><rect x="31" y="13" width="6" height="1.4"/>
+        <rect x="47" y="27" width="6" height="1.4" fill="#fff"/><rect x="31" y="27" width="6" height="1.4" fill="#fff"/>
+        <rect x="47" y="41" width="6" height="1.4" fill="#fff"/><rect x="63" y="55" width="6" height="1.4" fill="#fff"/>
+      </g>
+      <!-- Y ticks & X ticks -->
+      <g stroke="#777" stroke-width="0.7">
+        <line x1="7" y1="14" x2="10" y2="14"/><line x1="7" y1="28" x2="10" y2="28"/>
+        <line x1="7" y1="42" x2="10" y2="42"/><line x1="7" y1="56" x2="10" y2="56"/>
+        <line x1="18" y1="63" x2="18" y2="66"/><line x1="34" y1="63" x2="34" y2="66"/>
+        <line x1="50" y1="63" x2="50" y2="66"/><line x1="66" y1="63" x2="66" y2="66"/>
+      </g>
+      <!-- Vertical colorbar -->
+      <rect x="79" y="7" width="5.5" height="56" fill="url(#hmRedBar)" stroke="#777" stroke-width="0.5"/>
+    </g>
+
+    <!-- ===== Heatmap 2: Navy-Sky Policy Impact Matrix ===== -->
+    <g transform="translate(120, 4)">
+      <rect x="16" y="1" width="50" height="2.4" rx="1" fill="#555"/>
+      <g stroke="#ffffff" stroke-width="0.6">
+        <rect x="10" y="7" width="16" height="28" fill="#0d3161"/>
+        <rect x="26" y="7" width="16" height="28" fill="#215e9e"/>
+        <rect x="42" y="7" width="16" height="28" fill="#4f8cc7"/>
+        <rect x="58" y="7" width="16" height="28" fill="#d8e9f6"/>
+
+        <rect x="10" y="35" width="16" height="28" fill="#2a68a8"/>
+        <rect x="26" y="35" width="16" height="28" fill="#5491ca"/>
+        <rect x="42" y="35" width="16" height="28" fill="#89bce4"/>
+        <rect x="58" y="35" width="16" height="28" fill="#edf5fb"/>
+      </g>
+      <rect x="10" y="7" width="64" height="56" fill="none" stroke="#888" stroke-width="0.6"/>
+      <g fill="#fff" opacity="0.55">
+        <rect x="15" y="20" width="6" height="1.4"/><rect x="31" y="20" width="6" height="1.4"/>
+        <rect x="15" y="48" width="6" height="1.4"/><rect x="31" y="48" width="6" height="1.4"/>
+      </g>
+      <g stroke="#777" stroke-width="0.7">
+        <line x1="7" y1="21" x2="10" y2="21"/><line x1="7" y1="49" x2="10" y2="49"/>
+        <line x1="18" y1="63" x2="18" y2="66"/><line x1="34" y1="63" x2="34" y2="66"/>
+        <line x1="50" y1="63" x2="50" y2="66"/><line x1="66" y1="63" x2="66" y2="66"/>
+      </g>
+      <rect x="79" y="7" width="5.5" height="56" fill="url(#hmBlueBar)" stroke="#777" stroke-width="0.5"/>
+    </g>
+
+    <!-- ===== Heatmap 3: Emerald Mobility Gain Matrix ===== -->
+    <g transform="translate(236, 4)">
+      <rect x="14" y="1" width="54" height="2.4" rx="1" fill="#555"/>
+      <g stroke="#ffffff" stroke-width="0.6">
+        <rect x="10" y="7" width="16" height="14" fill="#edf7ee"/>
+        <rect x="26" y="7" width="16" height="14" fill="#18783e"/>
+        <rect x="42" y="7" width="16" height="14" fill="#77c586"/>
+        <rect x="58" y="7" width="16" height="14" fill="#c7e8cb"/>
+
+        <rect x="10" y="21" width="16" height="14" fill="#156f39"/>
+        <rect x="26" y="21" width="16" height="14" fill="#edf7ee"/>
+        <rect x="42" y="21" width="16" height="14" fill="#4aa968"/>
+        <rect x="58" y="21" width="16" height="14" fill="#9cd8a6"/>
+
+        <rect x="10" y="35" width="16" height="14" fill="#a2dba9"/>
+        <rect x="26" y="35" width="16" height="14" fill="#5bb374"/>
+        <rect x="42" y="35" width="16" height="14" fill="#edf7ee"/>
+        <rect x="58" y="35" width="16" height="14" fill="#d7f0da"/>
+
+        <rect x="10" y="49" width="16" height="14" fill="#caeaca"/>
+        <rect x="26" y="49" width="16" height="14" fill="#bde4c2"/>
+        <rect x="42" y="49" width="16" height="14" fill="#dff3e1"/>
+        <rect x="58" y="49" width="16" height="14" fill="#edf7ee"/>
+      </g>
+      <rect x="10" y="7" width="64" height="56" fill="none" stroke="#888" stroke-width="0.6"/>
+      <g stroke="#777" stroke-width="0.7">
+        <line x1="7" y1="14" x2="10" y2="14"/><line x1="7" y1="28" x2="10" y2="28"/>
+        <line x1="7" y1="42" x2="10" y2="42"/><line x1="7" y1="56" x2="10" y2="56"/>
+        <line x1="18" y1="63" x2="18" y2="66"/><line x1="34" y1="63" x2="34" y2="66"/>
+        <line x1="50" y1="63" x2="50" y2="66"/><line x1="66" y1="63" x2="66" y2="66"/>
+      </g>
+      <rect x="79" y="7" width="5.5" height="56" fill="url(#hmGreenBar)" stroke="#777" stroke-width="0.5"/>
+    </g>
+  </svg>
+
+  <!-- ==================== ZONE 4: SENSITIVITY ANALYSIS ==================== -->
+  <div class="inline-lbl sans" style="left: 34px; top: 521px; font-size: 19px; font-weight: 500; color: var(--c6); text-align: left;" data-edit="1">灵敏度分析</div>
+  <div class="inline-lbl sans" style="left: 34px; top: 552px; font-size: 16.5px; font-weight: 400; color: var(--c4); text-align: left;" data-edit="1">单变量与全局灵敏度分析</div>
+  <div class="inline-lbl sans" style="left: 34px; top: 581px; font-size: 16.5px; font-weight: 400; color: var(--c4); text-align: left;" data-edit="1">模型结构灵敏度分析</div>
+
+  <!-- Sensitivity Analysis Right-Side Dual Charts SVG -->
+  <svg class="illus" style="left: 422px; top: 521px; width: 348px; height: 90px;" viewBox="0 0 348 90" xmlns="http://www.w3.org/2000/svg">
+    <!-- ===== Chart 1: Dual Diverging Positive/Negative Bar Subplots ===== -->
+    <g transform="translate(2, 2)">
+      <!-- Legend swatches centered at top -->
+      <rect x="54" y="1" width="7" height="3.2" fill="#2d5b8e"/>
+      <rect x="63" y="1.8" width="12" height="1.6" fill="#666"/>
+      <rect x="82" y="1" width="7" height="3.2" fill="#cf3e43"/>
+      <rect x="91" y="1.8" width="12" height="1.6" fill="#666"/>
+
+      <!-- Left Subplot Frame -->
+      <rect x="8" y="9" width="74" height="71" fill="#ffffff" stroke="#b8c0c8" stroke-width="0.7"/>
+      <line x1="8" y1="45" x2="82" y2="45" stroke="#555" stroke-width="0.8"/>
+      <!-- 3 diverging pairs (Navy up, Crimson down) -->
+      <rect x="14" y="23" width="8" height="22" fill="#2d5b8e"/>
+      <rect x="23" y="45" width="8" height="21" fill="#cf3e43"/>
+
+      <rect x="37" y="17" width="8" height="28" fill="#2d5b8e"/>
+      <rect x="46" y="45" width="8" height="27" fill="#cf3e43"/>
+
+      <rect x="60" y="12" width="8" height="33" fill="#2d5b8e"/>
+      <rect x="69" y="45" width="8" height="31" fill="#cf3e43"/>
+
+      <!-- Right Subplot Frame -->
+      <rect x="90" y="9" width="74" height="71" fill="#ffffff" stroke="#b8c0c8" stroke-width="0.7"/>
+      <line x1="90" y1="45" x2="164" y2="45" stroke="#555" stroke-width="0.8"/>
+      <rect x="96" y="24" width="8" height="21" fill="#2d5b8e"/>
+      <rect x="105" y="45" width="8" height="22" fill="#cf3e43"/>
+
+      <rect x="119" y="18" width="8" height="27" fill="#2d5b8e"/>
+      <rect x="128" y="45" width="8" height="25" fill="#cf3e43"/>
+
+      <rect x="142" y="13" width="8" height="32" fill="#2d5b8e"/>
+      <rect x="151" y="45" width="8" height="30" fill="#cf3e43"/>
+    </g>
+
+    <!-- ===== Chart 2: Global Sensitivity Horizontal Ranked Sobol Bars ===== -->
+    <g transform="translate(184, 2)">
+      <!-- Title bar indicator -->
+      <rect x="44" y="2" width="78" height="2.4" rx="1" fill="#444"/>
+      <!-- Vertical gridlines -->
+      <g stroke="#e4e8ee" stroke-width="0.6">
+        <line x1="60" y1="10" x2="60" y2="78"/>
+        <line x1="86" y1="10" x2="86" y2="78"/>
+        <line x1="112" y1="10" x2="112" y2="78"/>
+        <line x1="138" y1="10" x2="138" y2="78"/>
+      </g>
+      <!-- Left category label bars -->
+      <g fill="#777">
+        <rect x="12" y="15" width="18" height="2.2" rx="0.8"/>
+        <rect x="10" y="28" width="20" height="2.2" rx="0.8"/>
+        <rect x="6" y="41" width="24" height="2.2" rx="0.8"/>
+        <rect x="11" y="54" width="19" height="2.2" rx="0.8"/>
+        <rect x="8" y="67" width="22" height="2.2" rx="0.8"/>
+      </g>
+      <!-- 5 Horizontal ascending navy-blue bars (0.15, 0.19, 0.28, 0.35, 0.42) -->
+      <rect x="34" y="11" width="38" height="9.5" fill="#175496"/>
+      <rect x="34" y="24" width="49" height="9.5" fill="#175496"/>
+      <rect x="34" y="37" width="72" height="9.5" fill="#175496"/>
+      <rect x="34" y="50" width="90" height="9.5" fill="#175496"/>
+      <rect x="34" y="63" width="108" height="9.5" fill="#175496"/>
+      <!-- Crisp L-axes -->
+      <polyline points="34,10 34,78 156,78" fill="none" stroke="#444" stroke-width="0.9"/>
+      <!-- X ticks -->
+      <g stroke="#555" stroke-width="0.7">
+        <line x1="34" y1="78" x2="34" y2="81"/>
+        <line x1="60" y1="78" x2="60" y2="81"/>
+        <line x1="86" y1="78" x2="86" y2="81"/>
+        <line x1="112" y1="78" x2="112" y2="81"/>
+        <line x1="138" y1="78" x2="138" y2="81"/>
+      </g>
+    </g>
+  </svg>
+
+  <!-- ==================== FULL-CANVAS CONNECTORS & BLOCK ARROWS SVG ==================== -->
+  <svg class="overlay-svg" viewBox="0 0 800 630" xmlns="http://www.w3.org/2000/svg">
+    <defs>
+      <marker id="arr-dark" viewBox="0 0 10 10" refX="8.2" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+        <path d="M 1 1.5 L 9 5 L 1 8.5" fill="none" stroke="#1f1f1f" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+      </marker>
+    </defs>
+
+    <!-- Task 1.1: Factor -> Hybrid Structural Model (thin black arrow) -->
+    <line x1="168" y1="120" x2="131" y2="120" stroke="#1f1f1f" stroke-width="1.15" marker-end="url(#arr-dark)"/>
+
+    <!-- Task 1.1: Hybrid -> Prediction Results -> Prediction Results w/ Intervals -->
+    <line x1="106" y1="157" x2="106" y2="177" stroke="#1f1f1f" stroke-width="1.15" marker-end="url(#arr-dark)"/>
+    <line x1="106" y1="202" x2="106" y2="227" stroke="#1f1f1f" stroke-width="1.15" marker-end="url(#arr-dark)"/>
+
+    <!-- Task 1.2: Cox -> Case1/Case2 -->
+    <line x1="342" y1="108" x2="342" y2="125" stroke="#1f1f1f" stroke-width="1.15" marker-end="url(#arr-dark)"/>
+
+    <!-- Task 1.2: Input -> Algorithm -> Exportation thin blue/dark arrows -->
+    <line x1="304" y1="253" x2="313" y2="253" stroke="var(--c1-ink)" stroke-width="1.2" marker-end="url(#arr-dark)"/>
+    <line x1="356" y1="253" x2="365" y2="253" stroke="var(--c1-ink)" stroke-width="1.2" marker-end="url(#arr-dark)"/>
+
+    <!-- Hollow Light-Blue-Outlined Left Block Arrow (under Forecast) -->
+    <polygon points="256,151 236,151 236,146 224,155 236,164 236,159 256,159"
+             fill="#ffffff" stroke="#b9cbe4" stroke-width="1.1" stroke-linejoin="round"/>
+
+    <!-- Hollow Light-Blue-Outlined Down Block Arrow (under Supplement) -->
+    <polygon points="237,198 245,198 245,213 249,213 241,224 233,213 237,213"
+             fill="#ffffff" stroke="#b9cbe4" stroke-width="1.1" stroke-linejoin="round"/>
+
+    <!-- Solid Golden-Yellow Down Block Arrow (under NOC/Athlete/Prob) -->
+    <polygon points="341,190 349,190 349,197 353,197 345,204 337,197 341,197"
+             fill="var(--c4)"/>
+
+    <!-- Solid Blue Right Block Arrow (Exportation -> Mini Risk Chart) -->
+    <polygon points="410,249 418,249 418,245 426,253 418,261 418,257 410,257"
+             fill="var(--c1)"/>
+
+    <!-- Two Solid Orange Downward Block Arrows feeding Task 1.3 -->
+    <polygon points="238,324 249,324 249,340 256,340 243.5,356 231,340 238,340"
+             fill="var(--c3)"/>
+    <polygon points="399,324 410,324 410,340 417,340 404.5,356 392,340 399,340"
+             fill="var(--c3)"/>
+
+    <!-- Inter-Zone Hollow Right Block Arrow (Zone 1 -> Zone 2) -->
+    <polygon points="480,148 494,148 494,143 503,152 494,161 494,156 480,156"
+             fill="#ffffff" stroke="#b9cbe4" stroke-width="1.1" stroke-linejoin="round"/>
+
+    <!-- Zone 2: Horizontal Dashed Divider Line -->
+    <line x1="510" y1="286" x2="774" y2="286" stroke="#333333" stroke-width="1.4" stroke-dasharray="10 8"/>
+
+    <!-- Zone 2: Wide Hollow Downward Block Arrow crossing dashed divider -->
+    <polygon points="635,263 649,263 649,281 657,281 642,296 627,281 635,281"
+             fill="#ffffff" stroke="#c0c7d1" stroke-width="1.2" stroke-linejoin="round"/>
+
+    <!-- Zone 3: Double Solid Blue Chevron Arrow (Stadium -> 3 Heatmaps) -->
+    <polygon points="366,445 388,459 366,473" fill="var(--c1)"/>
+    <polygon points="384,445 406,459 384,473" fill="var(--c1)"/>
+  </svg>
+
+</div>
+</body>
+</html>

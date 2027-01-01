@@ -1,0 +1,890 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>多任务研究全景概览图 · flow-t004</title>
+<style>
+:root {
+    --canvas-bg: #ffffff;
+    --ink-primary: #111111;
+    --ink-secondary: #222222;
+    --ink-muted: #595959;
+    --grid-line: #d9d9d9;
+
+    --c1: #8faadc;
+    --c1-tint: #b4c6e7;
+    --c1-soft: #ecf0f8;
+    --c1-ink: #162c51;
+
+    --c2: #68a542;
+    --c2-tint: #92d050;
+    --c2-soft: #d1e6c3;
+    --c2-ink: #385723;
+
+    --c3: #ed7d31;
+    --c3-tint: #f4b083;
+    --c3-soft: #fadcc8;
+    --c3-ink: #c55a11;
+
+    --c4: #8496af;
+    --c4-tint: #a9b6c8;
+    --c4-soft: #e5e9ee;
+    --c4-ink: #3b5969;
+
+    --c5: #ffd966;
+    --c5-tint: #ffe699;
+    --c5-soft: #fff4cc;
+    --c5-ink: #7f6000;
+
+    --c6: #ff0000;
+    --c6-tint: #be2327;
+    --c6-soft: #fce4e4;
+    --c6-ink: #9c0000;
+  }
+
+  * {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+  }
+
+  html, body {
+    width: 800px;
+    height: 492px;
+    margin: 0;
+    padding: 0;
+    background: var(--canvas-bg);
+    font-family: "Times New Roman", "Noto Serif SC", "Source Han Serif SC", "STSong", "SimSun", Georgia, serif;
+    color: var(--ink-primary);
+    -webkit-font-smoothing: antialiased;
+  }
+
+  .fig {
+    width: 800px;
+    height: 492px;
+    position: relative;
+    overflow: hidden;
+    background: var(--canvas-bg);
+  }
+
+  /* =========================================================
+     EXACT 1:1 GEOMETRY (800 x 492, matching 1511 x 894 -> 1.690)
+     Outer margins: x = 10..790 (w=780), y = 10..480 (h=470)
+     Row 1: y = 12..148 (h = 136px)
+     Row 2: y = 156..381 (h = 225px)  [Single unified frame with 2px divider at x=552]
+     Row 3: y = 385..479 (h = 94px)
+     ========================================================= */
+
+  .zone {
+    position: absolute;
+    border: 1px solid var(--ink-primary);
+    overflow: hidden;
+  }
+
+  .zone-title {
+    font-size: 13.5px;
+    font-weight: 700;
+    text-align: center;
+    line-height: 1.18;
+    color: var(--ink-primary);
+  }
+
+  /* ---------- Row 1, Col 1: 模型假设 ---------- */
+  .box-assume {
+    left: 12px; top: 12px; width: 277px; height: 136px;
+    background: linear-gradient(180deg, var(--c3-tint) 0%, color-mix(in srgb, var(--c3) 48%, #ffffff) 45%, var(--c2-soft) 100%);
+    padding: 5px 10px 10px;
+    display: flex;
+    flex-direction: column;
+    justify-content: flex-start;
+  }
+  .box-assume .zone-title {
+    margin-bottom: 10px;
+  }
+  .assume-circles {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 0 2px;
+    margin-top: 2px;
+  }
+  .circle-node {
+    width: 72px;
+    height: 72px;
+    border-radius: 50%;
+    background: var(--canvas-bg);
+    border: 1px solid var(--c1-ink);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    font-family: "Calibri", "Arial", "Noto Sans SC", "Microsoft YaHei", sans-serif;
+    font-size: 12px;
+    font-weight: 700;
+    line-height: 1.24;
+    color: var(--ink-primary);
+    padding: 3px;
+  }
+
+  /* ---------- Row 1, Col 2: 数据集概览 ---------- */
+  .box-dataset {
+    left: 303px; top: 12px; width: 248px; height: 136px;
+    background: linear-gradient(180deg, var(--c3-tint) 0%, color-mix(in srgb, var(--c3) 48%, #ffffff) 65%, var(--c3-soft) 100%);
+    padding: 4px 10px 4px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: space-between;
+  }
+  .chart-frame {
+    width: 214px;
+    height: 82px;
+    background: var(--canvas-bg);
+    overflow: hidden;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+  .dataset-notes {
+    text-align: center;
+    line-height: 1.18;
+    font-size: 12px;
+    font-weight: 700;
+    margin-top: 1px;
+  }
+  .dataset-notes .note-red { color: var(--c6); }
+  .dataset-notes .note-green { color: var(--c2-tint); }
+
+  /* ---------- Row 1, Col 3: 航空信封备忘录 ---------- */
+  .box-envelope {
+    left: 559px; top: 9px; width: 232px; height: 142px;
+    position: absolute;
+    background: var(--canvas-bg);
+    overflow: hidden;
+  }
+  .env-border-svg {
+    position: absolute;
+    left: 0; top: 0;
+    width: 232px; height: 142px;
+    pointer-events: none;
+  }
+  .env-inner {
+    position: absolute;
+    left: 10px; top: 9px; right: 8px; bottom: 8px;
+    display: flex;
+    flex-direction: column;
+    justify-content: flex-start;
+  }
+  .env-postmark {
+    margin: 2px 0 6px 4px;
+    height: 22px;
+  }
+  .env-body {
+    display: flex;
+    flex-direction: column;
+    gap: 1.5px;
+    font-size: 12px;
+    font-weight: 700;
+    line-height: 1.22;
+    color: var(--ink-primary);
+    padding-left: 1px;
+  }
+  .env-indent {
+    padding-left: 18px;
+  }
+
+  /* ---------- Row 2: Unified Task 1 + Task 2 Container ---------- */
+  .box-row2 {
+    left: 10px; top: 156px; width: 780px; height: 225px;
+    border: 1px solid var(--ink-primary);
+    /* Exact 1:1 horizontal peak-in-center orange gradient across the entire Row 2 */
+    background: linear-gradient(90deg, var(--c3) 0%, color-mix(in srgb, var(--c3) 56%, #ffffff) 20%, var(--c3-soft) 48%, color-mix(in srgb, var(--c3) 60%, #ffffff) 78%, var(--c3) 100%);
+  }
+  .row2-divider {
+    position: absolute;
+    left: 541px; top: 0; bottom: 0;
+    width: 2.4px;
+    background: var(--ink-primary);
+    z-index: 6;
+  }
+
+  .t1-header {
+    position: absolute;
+    left: 0; top: 3px; width: 541px; height: 19px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 13.5px;
+    font-weight: 700;
+    color: var(--ink-primary);
+  }
+  .t2-header {
+    position: absolute;
+    left: 543px; top: 3px; width: 237px; height: 19px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 13.5px;
+    font-weight: 700;
+    color: var(--ink-primary);
+  }
+
+  /* Task 1 Dashed Subzones */
+  .t1-upper {
+    position: absolute;
+    left: 3px; top: 23px; width: 527px; height: 127px;
+    background: var(--c1-tint);
+    border: 2.4px dashed var(--c3-ink);
+  }
+  .t1-lower {
+    position: absolute;
+    left: 3px; top: 154px; width: 527px; height: 67px;
+    background: var(--c3-tint);
+    border: 2.4px dashed var(--c2-tint);
+  }
+
+  /* Task 1 Cards (Sans-serif bold inside boxes, sharp corners, crisp 1px black border) */
+  .t1-card {
+    position: absolute;
+    background: var(--c3-tint);
+    border: 1px solid var(--ink-primary);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    font-family: "Calibri", "Arial", "Noto Sans SC", "Microsoft YaHei", sans-serif;
+    font-size: 12px;
+    font-weight: 700;
+    line-height: 1.22;
+    color: var(--ink-primary);
+    padding: 2px 4px;
+  }
+  .t1-card .math {
+    font-family: "Times New Roman", "Cambria Math", Georgia, serif;
+    font-style: italic;
+    font-size: 13px;
+    font-weight: 700;
+    color: var(--ink-primary);
+    margin-top: 1px;
+    white-space: nowrap;
+  }
+  .t1-card .sub-note {
+    font-family: "Calibri", "Arial", "Noto Sans SC", "Microsoft YaHei", sans-serif;
+    font-size: 12px;
+    font-weight: 700;
+    color: var(--ink-primary);
+    margin-top: 1px;
+    line-height: 1.1;
+    white-space: nowrap;
+  }
+
+  /* Coordinates relative to .box-row2 (left=10, top=156) */
+  .t1-vars   { left: 7px;   top: 36px;  width: 169px; height: 37px; }
+  .t1-bhdm   { left: 192px; top: 27px;  width: 152px; height: 55px; }
+  .t1-ice    { left: 7px;   top: 101px; width: 169px; height: 26px; }
+  .t1-post   { left: 192px; top: 101px; width: 152px; height: 26px; }
+  .t1-uncert { left: 375px; top: 91px;  width: 148px; height: 44px; }
+
+  /* Why NOT Other Models block */
+  .t1-whynot {
+    position: absolute;
+    left: 373px; top: 26px; width: 152px; height: 57px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: space-between;
+  }
+  .whynot-title {
+    font-family: "Calibri", "Arial", "Noto Sans SC", "Microsoft YaHei", sans-serif;
+    font-size: 12px;
+    font-weight: 700;
+    color: var(--ink-primary);
+    line-height: 1.12;
+  }
+  .whynot-grid {
+    width: 100%;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 3px 4px;
+  }
+  .pill-bad {
+    background: var(--c6);
+    color: var(--ink-primary);
+    border: 0.9px solid var(--ink-primary);
+    font-family: "Calibri", "Arial", "Noto Sans SC", "Microsoft YaHei", sans-serif;
+    font-size: 12px;
+    font-weight: 700;
+    text-align: center;
+    padding: 1.5px 1px;
+    line-height: 1.15;
+  }
+  .pill-alt {
+    background: var(--c2-tint);
+    color: var(--ink-primary);
+    border: 0.9px solid var(--ink-primary);
+    font-family: "Calibri", "Arial", "Noto Sans SC", "Microsoft YaHei", sans-serif;
+    font-size: 12px;
+    font-weight: 700;
+    text-align: center;
+    padding: 1.5px 1px;
+    line-height: 1.15;
+  }
+
+  /* Task 1 Lower blue outcome cards */
+  .t1-out {
+    position: absolute;
+    background: var(--c1);
+    color: var(--canvas-bg);
+    border: 1px solid var(--ink-primary);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    font-family: "Calibri", "Arial", "Noto Sans SC", "Microsoft YaHei", sans-serif;
+    font-size: 12px;
+    font-weight: 700;
+    line-height: 1.24;
+    padding: 2px 4px;
+  }
+  .t1-out1 { left: 7px;   top: 162px; width: 169px; height: 44px; }
+  .t1-out2 { left: 192px; top: 162px; width: 152px; height: 44px; }
+  .t1-out3 { left: 375px; top: 175px; width: 148px; height: 26px; }
+
+  /* Task 2 Dashed Subzones (relative to .box-row2) */
+  .t2-top {
+    position: absolute;
+    left: 548px; top: 24px; width: 226px; height: 74px;
+    background: var(--c1);
+    border: 2.2px dashed var(--c3-ink);
+  }
+  .t2-mid {
+    position: absolute;
+    left: 548px; top: 102px; width: 226px; height: 67px;
+    background: var(--c1);
+    border: 2.2px dashed var(--c2-tint);
+  }
+  .t2-bot {
+    position: absolute;
+    left: 548px; top: 173px; width: 226px; height: 48px;
+    background: var(--c3-tint);
+    border: 2.2px dashed #767070;
+  }
+
+  /* Task 2 Yellow Nodes */
+  .amber-node {
+    position: absolute;
+    background: var(--c5);
+    border: 1px solid var(--ink-primary);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    font-family: "Calibri", "Arial", "Noto Sans SC", "Microsoft YaHei", sans-serif;
+    font-size: 12px;
+    font-weight: 700;
+    line-height: 1.16;
+    color: var(--ink-primary);
+    padding: 1px 2px;
+  }
+  .amber-node .math-sm {
+    font-family: "Times New Roman", Georgia, serif;
+    font-style: italic;
+    font-size: 12.2px;
+    font-weight: 700;
+  }
+
+  .t2-x9   { left: 553px; top: 38px;  width: 53px; height: 52px; }
+  .t2-sel  { left: 616px; top: 45px;  width: 64px; height: 38px; }
+  .t2-ds   { left: 705px; top: 31px;  width: 54px; height: 21px; }
+  .t2-db   { left: 705px; top: 58px;  width: 64px; height: 34px; }
+
+  .t2-bhdm { left: 553px; top: 121px; width: 105px; height: 27px; }
+  .t2-sum  { left: 673px; top: 116px; width: 96px;  height: 36px; }
+
+  /* Task 2 Bottom Borderless Blue Cards (1:1 original has NO black border) */
+  .t2-case {
+    position: absolute;
+    top: 179px;
+    height: 36px;
+    background: var(--c1);
+    color: var(--canvas-bg);
+    border: none;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    font-family: "Calibri", "Arial", "Noto Sans SC", "Microsoft YaHei", sans-serif;
+    font-size: 12px;
+    font-weight: 700;
+  }
+  .t2-c1 { left: 553px; width: 58px; }
+  .t2-c2 { left: 620px; width: 58px; }
+  .t2-c3 { left: 687px; width: 82px; }
+
+  /* ---------- Row 3, Left: 灵敏度分析 ---------- */
+  .box-sens {
+    left: 10px; top: 385px; width: 535px; height: 94px;
+    background: linear-gradient(180deg, #f3f6fb 0%, color-mix(in srgb, var(--c1) 32%, #ffffff) 45%, color-mix(in srgb, var(--c1) 76%, #ffffff) 88%, color-mix(in srgb, var(--c1) 64%, #ffffff) 100%);
+  }
+  .box-sens .zone-title {
+    position: absolute;
+    left: 0; right: 0; top: 3px;
+  }
+  .sens-card {
+    position: absolute;
+    top: 20px;
+    height: 37px;
+    width: 170px;
+    background: var(--c4);
+    color: var(--canvas-bg);
+    border: 1px solid var(--ink-primary);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    font-family: "Calibri", "Arial", "Noto Sans SC", "Microsoft YaHei", sans-serif;
+    font-size: 12px;
+    font-weight: 700;
+    line-height: 1.2;
+    padding: 2px 4px;
+  }
+  .sens-eq   { left: 32px; }
+  .sens-beta { left: 305px; }
+
+  .sens-badge {
+    position: absolute;
+    left: 168px; top: 72px; width: 178px; height: 19px;
+    background: var(--c4);
+    color: var(--canvas-bg);
+    border: 1px solid var(--ink-primary);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-family: "Calibri", "Arial", "Noto Sans SC", "Microsoft YaHei", sans-serif;
+    font-size: 12px;
+    font-weight: 700;
+  }
+
+  /* ---------- Row 3, Right: 任务三 ---------- */
+  .box-task3 {
+    left: 551px; top: 385px; width: 239px; height: 94px;
+    background: linear-gradient(180deg, color-mix(in srgb, var(--c2) 68%, #ffffff) 0%, var(--c2) 55%, color-mix(in srgb, var(--c2) 72%, #0f172a) 100%);
+    padding: 3px 15px 4px;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+  }
+  .box-task3 .zone-title {
+    font-size: 12.5px;
+    line-height: 1.15;
+    white-space: nowrap;
+  }
+  .t3-bars {
+    display: flex;
+    flex-direction: column;
+    gap: 0px;
+  }
+  .t3-bar {
+    height: 24px;
+    background: var(--c4);
+    color: var(--canvas-bg);
+    border: 1px solid var(--ink-primary);
+    margin-top: -1px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-family: "Calibri", "Arial", "Noto Sans SC", "Microsoft YaHei", sans-serif;
+    font-size: 12px;
+    font-weight: 700;
+    line-height: 1;
+  }
+  .t3-bar:first-child { margin-top: 0; }
+
+  /* ---------- Global Overlay Arrows SVG ---------- */
+  .overlay-arrows {
+    position: absolute;
+    left: 0; top: 0;
+    width: 800px;
+    height: 492px;
+    pointer-events: none;
+    z-index: 20;
+  }
+</style>
+</head>
+<body>
+<div class="fig">
+
+  <!-- ================= ROW 1, COL 1: 模型假设 ================= -->
+  <div class="zone box-assume">
+    <div class="zone-title" data-edit="1">核心模型假设</div>
+    <div class="assume-circles">
+      <div class="circle-node" data-edit="1">个体异质<br>性假设</div>
+      <div class="circle-node" data-edit="1">均衡分布<br>假设</div>
+      <div class="circle-node" data-edit="1">目标离散<br>分布假设</div>
+    </div>
+  </div>
+
+  <!-- ================= ROW 1, COL 2: 数据集特征概览 ================= -->
+  <div class="zone box-dataset">
+    <div class="zone-title" data-edit="1">数据集分布特征</div>
+    <div class="chart-frame">
+      <svg width="214" height="82" viewBox="0 0 214 82" xmlns="http://www.w3.org/2000/svg">
+        <!-- Chart title -->
+        <text x="114" y="13" text-anchor="middle" font-size="14.2" font-weight="700" fill="var(--ink-primary)" font-family="Times New Roman, Noto Serif SC, SimSun, serif">总量与核心项分布</text>
+        <!-- ggplot-style light gray plot area -->
+        <rect x="21" y="17" width="187" height="45" fill="#ebebeb"/>
+        <!-- White ggplot gridlines -->
+        <g stroke="#ffffff" stroke-width="0.75">
+          <line x1="21" y1="25" x2="208" y2="25"/>
+          <line x1="21" y1="34" x2="208" y2="34"/>
+          <line x1="21" y1="43" x2="208" y2="43"/>
+          <line x1="21" y1="52" x2="208" y2="52"/>
+          <line x1="50" y1="17" x2="50" y2="62"/>
+          <line x1="82" y1="17" x2="82" y2="62"/>
+          <line x1="114" y1="17" x2="114" y2="62"/>
+          <line x1="146" y1="17" x2="146" y2="62"/>
+          <line x1="178" y1="17" x2="178" y2="62"/>
+        </g>
+        <!-- Y axis title -->
+        <text x="12" y="40" text-anchor="middle" font-size="14.2" fill="var(--ink-secondary)" transform="rotate(-90 12 40)">数量</text>
+        <!-- Subtle Y ticks -->
+        <g stroke="#888888" stroke-width="0.65">
+          <line x1="18" y1="25" x2="21" y2="25"/>
+          <line x1="18" y1="34" x2="21" y2="34"/>
+          <line x1="18" y1="43" x2="21" y2="43"/>
+          <line x1="18" y1="52" x2="21" y2="52"/>
+          <line x1="18" y1="62" x2="21" y2="62"/>
+        </g>
+        <!-- Extreme heavy-tailed decaying bars (light sky blue total + bright gold core) -->
+        <g>
+          <rect x="24"  y="19" width="2.5" height="43" fill="#a8d5e5"/>
+          <rect x="24"  y="41" width="2.5" height="21" fill="#f8d930"/>
+          <rect x="27"  y="37" width="2.5" height="25" fill="#a8d5e5"/>
+          <rect x="27"  y="52" width="2.5" height="10" fill="#f8d930"/>
+          <rect x="30"  y="42" width="2.5" height="20" fill="#a8d5e5"/>
+          <rect x="30"  y="54" width="2.5" height="8"  fill="#f8d930"/>
+          <rect x="33"  y="45" width="2.5" height="17" fill="#a8d5e5"/>
+          <rect x="33"  y="55.5" width="2.5" height="6.5" fill="#f8d930"/>
+          <rect x="36"  y="48" width="2.5" height="14" fill="#a8d5e5"/>
+          <rect x="36"  y="56.5" width="2.5" height="5.5" fill="#f8d930"/>
+          <rect x="39"  y="50" width="2.5" height="12" fill="#a8d5e5"/>
+          <rect x="39"  y="57.5" width="2.5" height="4.5" fill="#f8d930"/>
+          <rect x="42"  y="51.7" width="2.5" height="10.3" fill="#a8d5e5"/>
+          <rect x="42"  y="58.2" width="2.5" height="3.8" fill="#f8d930"/>
+          <rect x="45"  y="53.2" width="2.5" height="8.8" fill="#a8d5e5"/>
+          <rect x="45"  y="58.8" width="2.5" height="3.2" fill="#f8d930"/>
+          <rect x="48"  y="54.4" width="2.5" height="7.6" fill="#a8d5e5"/>
+          <rect x="48"  y="59.4" width="2.5" height="2.6" fill="#f8d930"/>
+          <rect x="51"  y="55.4" width="2.5" height="6.6" fill="#a8d5e5"/>
+          <rect x="51"  y="59.8" width="2.5" height="2.2" fill="#f8d930"/>
+          <rect x="54"  y="56.2" width="2.5" height="5.8" fill="#a8d5e5"/>
+          <rect x="54"  y="60.2" width="2.5" height="1.8" fill="#f8d930"/>
+          <rect x="57"  y="56.9" width="2.5" height="5.1" fill="#a8d5e5"/>
+          <rect x="57"  y="60.5" width="2.5" height="1.5" fill="#f8d930"/>
+          <rect x="60"  y="57.5" width="2.5" height="4.5" fill="#a8d5e5"/>
+          <rect x="60"  y="60.8" width="2.5" height="1.2" fill="#f8d930"/>
+          <rect x="63"  y="58.0" width="2.5" height="4.0" fill="#a8d5e5"/>
+          <rect x="63"  y="61.0" width="2.5" height="1.0" fill="#f8d930"/>
+          <rect x="66"  y="58.5" width="2.5" height="3.5" fill="#a8d5e5"/>
+          <rect x="69"  y="58.9" width="2.5" height="3.1" fill="#a8d5e5"/>
+          <rect x="72"  y="59.3" width="2.5" height="2.7" fill="#a8d5e5"/>
+          <rect x="75"  y="59.6" width="2.5" height="2.4" fill="#a8d5e5"/>
+          <rect x="78"  y="59.9" width="2.5" height="2.1" fill="#a8d5e5"/>
+          <rect x="81"  y="60.2" width="2.5" height="1.8" fill="#a8d5e5"/>
+          <rect x="84"  y="60.4" width="2.5" height="1.6" fill="#a8d5e5"/>
+          <rect x="87"  y="60.6" width="2.5" height="1.4" fill="#a8d5e5"/>
+          <rect x="90"  y="60.7" width="2.5" height="1.3" fill="#a8d5e5"/>
+          <rect x="93"  y="60.9" width="2.5" height="1.1" fill="#a8d5e5"/>
+          <rect x="96"  y="61.0" width="2.5" height="1.0" fill="#a8d5e5"/>
+          <rect x="99"  y="61.1" width="2.5" height="0.9" fill="#a8d5e5"/>
+          <rect x="102" y="61.2" width="2.5" height="0.8" fill="#a8d5e5"/>
+          <rect x="105" y="61.3" width="2.5" height="0.7" fill="#a8d5e5"/>
+          <rect x="108" y="61.3" width="2.5" height="0.7" fill="#a8d5e5"/>
+          <rect x="111" y="61.4" width="2.5" height="0.6" fill="#a8d5e5"/>
+          <rect x="114" y="61.4" width="2.5" height="0.6" fill="#a8d5e5"/>
+          <rect x="117" y="61.5" width="2.5" height="0.5" fill="#a8d5e5"/>
+          <rect x="120" y="61.5" width="2.5" height="0.5" fill="#a8d5e5"/>
+          <rect x="123" y="61.5" width="2.5" height="0.5" fill="#a8d5e5"/>
+          <rect x="126" y="61.6" width="2.5" height="0.4" fill="#a8d5e5"/>
+          <rect x="129" y="61.6" width="2.5" height="0.4" fill="#a8d5e5"/>
+          <rect x="132" y="61.6" width="2.5" height="0.4" fill="#a8d5e5"/>
+          <rect x="135" y="61.6" width="2.5" height="0.4" fill="#a8d5e5"/>
+          <rect x="138" y="61.6" width="2.5" height="0.4" fill="#a8d5e5"/>
+          <rect x="141" y="61.7" width="2.5" height="0.3" fill="#a8d5e5"/>
+          <rect x="144" y="61.7" width="2.5" height="0.3" fill="#a8d5e5"/>
+          <rect x="147" y="61.7" width="2.5" height="0.3" fill="#a8d5e5"/>
+          <rect x="150" y="61.7" width="2.5" height="0.3" fill="#a8d5e5"/>
+          <rect x="153" y="61.7" width="2.5" height="0.3" fill="#a8d5e5"/>
+          <rect x="156" y="61.7" width="2.5" height="0.3" fill="#a8d5e5"/>
+          <rect x="159" y="61.7" width="2.5" height="0.3" fill="#a8d5e5"/>
+          <rect x="162" y="61.7" width="2.5" height="0.3" fill="#a8d5e5"/>
+          <rect x="165" y="61.7" width="2.5" height="0.3" fill="#a8d5e5"/>
+          <rect x="168" y="61.7" width="2.5" height="0.3" fill="#a8d5e5"/>
+          <rect x="171" y="61.7" width="2.5" height="0.3" fill="#a8d5e5"/>
+          <rect x="174" y="61.7" width="2.5" height="0.3" fill="#a8d5e5"/>
+          <rect x="177" y="61.7" width="2.5" height="0.3" fill="#a8d5e5"/>
+          <rect x="180" y="61.7" width="2.5" height="0.3" fill="#a8d5e5"/>
+          <rect x="183" y="61.7" width="2.5" height="0.3" fill="#a8d5e5"/>
+          <rect x="186" y="61.7" width="2.5" height="0.3" fill="#a8d5e5"/>
+          <rect x="189" y="61.7" width="2.5" height="0.3" fill="#a8d5e5"/>
+          <rect x="192" y="61.7" width="2.5" height="0.3" fill="#a8d5e5"/>
+          <rect x="195" y="61.7" width="2.5" height="0.3" fill="#a8d5e5"/>
+          <rect x="198" y="61.7" width="2.5" height="0.3" fill="#a8d5e5"/>
+        </g>
+        <!-- Tiny X-axis dense ticks representing countries -->
+        <g stroke="#888888" stroke-width="0.45">
+          <line x1="25" y1="62" x2="25" y2="65"/><line x1="30" y1="62" x2="30" y2="65"/><line x1="35" y1="62" x2="35" y2="65"/>
+          <line x1="40" y1="62" x2="40" y2="65"/><line x1="45" y1="62" x2="45" y2="65"/><line x1="50" y1="62" x2="50" y2="65"/>
+          <line x1="55" y1="62" x2="55" y2="65"/><line x1="60" y1="62" x2="60" y2="65"/><line x1="65" y1="62" x2="65" y2="65"/>
+          <line x1="70" y1="62" x2="70" y2="65"/><line x1="75" y1="62" x2="75" y2="65"/><line x1="80" y1="62" x2="80" y2="65"/>
+          <line x1="85" y1="62" x2="85" y2="65"/><line x1="90" y1="62" x2="90" y2="65"/><line x1="95" y1="62" x2="95" y2="65"/>
+          <line x1="100" y1="62" x2="100" y2="65"/><line x1="105" y1="62" x2="105" y2="65"/><line x1="110" y1="62" x2="110" y2="65"/>
+          <line x1="115" y1="62" x2="115" y2="65"/><line x1="120" y1="62" x2="120" y2="65"/><line x1="125" y1="62" x2="125" y2="65"/>
+          <line x1="130" y1="62" x2="130" y2="65"/><line x1="135" y1="62" x2="135" y2="65"/><line x1="140" y1="62" x2="140" y2="65"/>
+          <line x1="145" y1="62" x2="145" y2="65"/><line x1="150" y1="62" x2="150" y2="65"/><line x1="155" y1="62" x2="155" y2="65"/>
+          <line x1="160" y1="62" x2="160" y2="65"/><line x1="165" y1="62" x2="165" y2="65"/><line x1="170" y1="62" x2="170" y2="65"/>
+          <line x1="175" y1="62" x2="175" y2="65"/><line x1="180" y1="62" x2="180" y2="65"/><line x1="185" y1="62" x2="185" y2="65"/>
+          <line x1="190" y1="62" x2="190" y2="65"/><line x1="195" y1="62" x2="195" y2="65"/><line x1="200" y1="62" x2="200" y2="65"/>
+          <line x1="205" y1="62" x2="205" y2="65"/>
+        </g>
+        <!-- Legend top-right inside plot -->
+        <rect x="160" y="21" width="9" height="5.5" fill="#a8d5e5"/>
+        <text x="172" y="28.5" font-size="14.2" fill="var(--ink-secondary)">总量</text>
+        <rect x="160" y="36" width="9" height="5.5" fill="#f8d930"/>
+        <text x="172" y="43.5" font-size="14.2" fill="var(--ink-secondary)">核心</text>
+        <!-- X label -->
+        <text x="114" y="79" text-anchor="middle" font-size="14.2" fill="var(--ink-secondary)">样本对象（排序）</text>
+      </svg>
+    </div>
+    <div class="dataset-notes">
+      <div class="note-red" data-edit="1">过离散与厚尾分布特征</div>
+      <div class="note-green" data-edit="1">总量固定且非负离散</div>
+    </div>
+  </div>
+
+  <!-- ================= ROW 1, COL 3: 航空信封备忘录 (NO outer solid box, NO right stamp) ================= -->
+  <div class="box-envelope">
+    <svg class="env-border-svg" viewBox="0 0 232 142" xmlns="http://www.w3.org/2000/svg">
+      <!-- Authentic alternating slate-blue & crimson airmail parallelogram dashes along all 4 sides -->
+      <!-- Top edge (y=2..5) -->
+      <g>
+        <polygon points="8,2 19,2 16,5 5,5" fill="var(--c4-ink)"/>
+        <polygon points="31,2 42,2 39,5 28,5" fill="var(--c6-tint)"/>
+        <polygon points="54,2 65,2 62,5 51,5" fill="var(--c4-ink)"/>
+        <polygon points="77,2 88,2 85,5 74,5" fill="var(--c6-tint)"/>
+        <polygon points="100,2 111,2 108,5 97,5" fill="var(--c4-ink)"/>
+        <polygon points="123,2 134,2 131,5 120,5" fill="var(--c6-tint)"/>
+        <polygon points="146,2 157,2 154,5 143,5" fill="var(--c4-ink)"/>
+        <polygon points="169,2 180,2 177,5 166,5" fill="var(--c6-tint)"/>
+        <polygon points="192,2 203,2 200,5 189,5" fill="var(--c4-ink)"/>
+        <polygon points="215,2 226,2 223,5 212,5" fill="var(--c6-tint)"/>
+      </g>
+      <!-- Bottom edge (y=137..140) -->
+      <g>
+        <polygon points="8,137 19,137 16,140 5,140" fill="var(--c6-tint)"/>
+        <polygon points="31,137 42,137 39,140 28,140" fill="var(--c4-ink)"/>
+        <polygon points="54,137 65,137 62,140 51,140" fill="var(--c6-tint)"/>
+        <polygon points="77,137 88,137 85,140 74,140" fill="var(--c4-ink)"/>
+        <polygon points="100,137 111,137 108,140 97,140" fill="var(--c6-tint)"/>
+        <polygon points="123,137 134,137 131,140 120,140" fill="var(--c4-ink)"/>
+        <polygon points="146,137 157,137 154,140 143,140" fill="var(--c6-tint)"/>
+        <polygon points="169,137 180,137 177,140 166,140" fill="var(--c4-ink)"/>
+        <polygon points="192,137 203,137 200,140 189,140" fill="var(--c6-tint)"/>
+        <polygon points="215,137 226,137 223,140 212,140" fill="var(--c4-ink)"/>
+      </g>
+      <!-- Left edge (x=2..5) -->
+      <g>
+        <polygon points="2,7 5,10 5,20 2,17" fill="var(--c6-tint)"/>
+        <polygon points="2,29 5,32 5,42 2,39" fill="var(--c4-ink)"/>
+        <polygon points="2,51 5,54 5,64 2,61" fill="var(--c6-tint)"/>
+        <polygon points="2,73 5,76 5,86 2,83" fill="var(--c4-ink)"/>
+        <polygon points="2,95 5,98 5,108 2,105" fill="var(--c6-tint)"/>
+        <polygon points="2,117 5,120 5,130 2,127" fill="var(--c4-ink)"/>
+      </g>
+      <!-- Right edge (x=227..230) -->
+      <g>
+        <polygon points="227,7 230,10 230,20 227,17" fill="var(--c4-ink)"/>
+        <polygon points="227,29 230,32 230,42 227,39" fill="var(--c6-tint)"/>
+        <polygon points="227,51 230,54 230,64 227,61" fill="var(--c4-ink)"/>
+        <polygon points="227,73 230,76 230,86 227,83" fill="var(--c6-tint)"/>
+        <polygon points="227,95 230,98 230,108 227,105" fill="var(--c4-ink)"/>
+        <polygon points="227,117 230,120 230,130 227,127" fill="var(--c6-tint)"/>
+      </g>
+    </svg>
+    <div class="env-inner">
+      <!-- Authentic 5 wavy postmark cancellation lines ONLY (no stamp badge) -->
+      <div class="env-postmark">
+        <svg width="76" height="22" viewBox="0 0 76 22" xmlns="http://www.w3.org/2000/svg">
+          <g fill="none" stroke="#666666" stroke-width="0.75" stroke-linecap="round">
+            <path d="M2,5  Q18,1 35,4.5 T70,2.5"/>
+            <path d="M2,8.5 Q18,4.5 35,8 T70,6"/>
+            <path d="M2,12 Q18,8 35,11.5 T70,9.5"/>
+            <path d="M2,15.5 Q18,11.5 35,15 T70,13"/>
+            <path d="M2,19 Q18,15 35,18.5 T70,16.5"/>
+          </g>
+        </svg>
+      </div>
+      <div class="env-body">
+        <div data-edit="1">关于多指标预测的核心洞察备忘</div>
+        <div data-edit="1">致：决策主管部门</div>
+        <div data-edit="1">发件：建模研究团队</div>
+        <div data-edit="1">日期：2025年1月27日</div>
+        <div data-edit="1">尊敬的决策主管部门负责人：</div>
+        <div class="env-indent" data-edit="1">……</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ================= ROW 2: UNIFIED TASK 1 + TASK 2 PANEL ================= -->
+  <div class="zone box-row2">
+    <div class="row2-divider"></div>
+
+    <!-- Task 1 Header & Dashed Subzones -->
+    <div class="t1-header" data-edit="1">任务一：面向目标情景的分层预测建模</div>
+    <div class="t1-upper"></div>
+    <div class="t1-lower"></div>
+
+    <!-- Task 1 Upper Cards -->
+    <div class="t1-card t1-vars" data-edit="1">
+      核心预测驱动变量集
+      <span class="math">X₁ – X₈</span>
+    </div>
+
+    <div class="t1-card t1-bhdm" data-edit="1">
+      BHDM 分层模型设定
+      <span class="math">θᵢ = φᵢ exp(xᵢᵀβᵢ)</span>
+      <span class="sub-note">βᵢ 服从弱信息先验</span>
+    </div>
+
+    <div class="t1-whynot">
+      <div class="whynot-title" data-edit="1">为何不选其他模型？</div>
+      <div class="whynot-grid">
+        <div class="pill-bad" data-edit="1">深度学习</div>
+        <div class="pill-bad" data-edit="1">两阶段 RF</div>
+        <div class="pill-alt" data-edit="1">负二项分布</div>
+        <div class="pill-alt" data-edit="1">泊松回归</div>
+      </div>
+    </div>
+
+    <div class="t1-card t1-ice" data-edit="1">零突破发生概率</div>
+    <div class="t1-card t1-post" data-edit="1">参数后验分布</div>
+    <div class="t1-card t1-uncert" data-edit="1">预测不确定性与<br>离散结果输出</div>
+
+    <!-- Task 1 Lower Outcome Cards -->
+    <div class="t1-out t1-out1" data-edit="1">有望实现从零突破的<br>潜在目标对象识别</div>
+    <div class="t1-out t1-out2" data-edit="1">核心维度贡献与<br>东道主效应影响</div>
+    <div class="t1-out t1-out3" data-edit="1">目标情景预测结果</div>
+
+    <!-- Task 2 Header & Dashed Subzones -->
+    <div class="t2-header" data-edit="1">任务二：深入剖析关键因子效应</div>
+    <div class="t2-top"></div>
+    <div class="t2-mid"></div>
+    <div class="t2-bot"></div>
+
+    <!-- Task 2 Top Row (Yellow Boxes) -->
+    <div class="amber-node t2-x9" data-edit="1">驱动<br>效应<br><span class="math-sm">X₉</span></div>
+    <div class="amber-node t2-sel" data-edit="1">典型强效<br>应样本</div>
+    <div class="amber-node t2-ds" data-edit="1">数据集</div>
+    <div class="amber-node t2-db" data-edit="1">专家案例<br>数据库</div>
+
+    <!-- Task 2 Middle Row (Yellow Boxes) -->
+    <div class="amber-node t2-bhdm" data-edit="1">BHDM 归因模型</div>
+    <div class="amber-node t2-sum" data-edit="1">效应后验摘要<br><span class="math-sm">X₉</span></div>
+
+    <!-- Task 2 Bottom Row (Borderless Blue Cards) -->
+    <div class="t2-case t2-c1" data-edit="1">案例 A</div>
+    <div class="t2-case t2-c2" data-edit="1">案例 B</div>
+    <div class="t2-case t2-c3" data-edit="1">案例 C</div>
+  </div>
+
+  <!-- ================= ROW 3, LEFT: 灵敏度分析 ================= -->
+  <div class="zone box-sens">
+    <div class="zone-title" data-edit="1">灵敏度分析</div>
+    <div class="sens-card sens-eq" data-edit="1">均衡分布假设的<br>灵敏度检验</div>
+    <div class="sens-card sens-beta" data-edit="1">β 弱信息先验的<br>灵敏度检验</div>
+    <div class="sens-badge" data-edit="1">验证具有高度稳健性！</div>
+  </div>
+
+  <!-- ================= ROW 3, RIGHT: 任务三 ================= -->
+  <div class="zone box-task3">
+    <div class="zone-title" data-edit="1">任务三：BHDM 拓展原始洞察</div>
+    <div class="t3-bars">
+      <div class="t3-bar" data-edit="1">基础禀赋水平决定核心产出</div>
+      <div class="t3-bar" data-edit="1">主场优势与协同体系占优</div>
+      <div class="t3-bar" data-edit="1">新兴方向助力后发者实现突破</div>
+    </div>
+  </div>
+
+  <!-- ================= GLOBAL ROUTED ARROWS & CURLY BRACE ================= -->
+  <svg class="overlay-arrows" viewBox="0 0 800 492" xmlns="http://www.w3.org/2000/svg">
+    <defs>
+      <marker id="arr" viewBox="0 0 10 10" refX="7.5" refY="5" markerWidth="5.2" markerHeight="5.2" orient="auto-start-reverse">
+        <path d="M0,1 L9,5 L0,9 z" fill="var(--ink-primary)"/>
+      </marker>
+    </defs>
+
+    <!-- 1. Assumption right circle (x=276, y=76) -> Dataset chart left (x=322, y=76) -->
+    <line x1="276" y1="76" x2="320" y2="76" stroke="var(--ink-primary)" stroke-width="2.1" marker-end="url(#arr)"/>
+
+    <!-- 2. Dataset bottom (x=426, y=148) -> Task 1 WhyNot top (x=426, y=181) -->
+    <line x1="426" y1="148" x2="426" y2="179" stroke="var(--ink-primary)" stroke-width="2.1" marker-end="url(#arr)"/>
+
+    <!-- 3. Task 1: Key Vars (x=186, y=210) -> BHDM (x=202, y=210) -->
+    <line x1="186" y1="210" x2="200" y2="210" stroke="var(--ink-primary)" stroke-width="2.1" marker-end="url(#arr)"/>
+
+    <!-- 4. Task 1: BHDM right (x=354, y=210) -> Diagonal to Predictive Uncertainty left (x=385, y=269) -->
+    <line x1="354" y1="210" x2="384" y2="266" stroke="var(--ink-primary)" stroke-width="2.1" marker-end="url(#arr)"/>
+
+    <!-- 5. Task 1: Vertical stem from diagonal line at (369, 238) straight down into Sensitivity β card top (369, 405) -->
+    <line x1="369" y1="238" x2="369" y2="403" stroke="var(--ink-primary)" stroke-width="2.1" marker-end="url(#arr)"/>
+
+    <!-- 6. Task 1: Predictive Uncertainty left (x=385, y=269) -> Posterior right (x=354, y=269) -->
+    <line x1="385" y1="269" x2="356" y2="269" stroke="var(--ink-primary)" stroke-width="2.1" marker-end="url(#arr)"/>
+
+    <!-- 7. Task 1: Posterior left (x=202, y=269) -> Breaking Ice right (x=186, y=269) -->
+    <line x1="202" y1="269" x2="188" y2="269" stroke="var(--ink-primary)" stroke-width="2.1" marker-end="url(#arr)"/>
+
+    <!-- 8. Task 1: Breaking Ice bottom (x=101, y=282) -> Outcome 1 top (x=101, y=318) -->
+    <line x1="101" y1="282" x2="101" y2="316" stroke="var(--ink-primary)" stroke-width="2.1" marker-end="url(#arr)"/>
+
+    <!-- 9. Task 1: Posterior bottom (x=276, y=282) -> Outcome 2 top (x=276, y=318) -->
+    <line x1="276" y1="282" x2="276" y2="316" stroke="var(--ink-primary)" stroke-width="2.1" marker-end="url(#arr)"/>
+
+    <!-- 10. Task 1: Uncertainty bottom (x=459, y=291) -> Outcome 3 top (x=459, y=331) -->
+    <line x1="459" y1="291" x2="459" y2="329" stroke="var(--ink-primary)" stroke-width="2.1" marker-end="url(#arr)"/>
+
+    <!-- 11. Cross-task: Task 1 Uncertainty right (x=533, y=290) -> Task 2 BHDM left (x=563, y=290) -->
+    <line x1="533" y1="290" x2="560" y2="290" stroke="var(--ink-primary)" stroke-width="2.1" marker-end="url(#arr)"/>
+
+    <!-- 12. Task 2: Bold curly brace '{' grouping Dataset & Coach DB pointing left into typical samples -->
+    <path d="M714,197 C704,197 703,200 703,209 C703,217 700,219 691,219 C700,219 703,221 703,229 C703,238 704,241 714,241"
+          fill="none" stroke="var(--ink-primary)" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+
+    <!-- 13. Task 2: Typical samples left (x=626, y=220) -> X9 right (x=616, y=220) -->
+    <line x1="626" y1="220" x2="619" y2="220" stroke="var(--ink-primary)" stroke-width="2" marker-end="url(#arr)"/>
+
+    <!-- 14. Task 2: X9 bottom (x=589.5, y=246) -> BHDM top (x=589.5, y=277) -->
+    <line x1="589.5" y1="246" x2="589.5" y2="274" stroke="var(--ink-primary)" stroke-width="2.1" marker-end="url(#arr)"/>
+
+    <!-- 15. Task 2: BHDM right (x=668, y=290) -> Posterior Summary left (x=683, y=290) -->
+    <line x1="668" y1="290" x2="680" y2="290" stroke="var(--ink-primary)" stroke-width="2.1" marker-end="url(#arr)"/>
+
+    <!-- 16. Task 2: Posterior Summary bottom (x=731, y=308) -> Case C top (x=731, y=335) -->
+    <line x1="731" y1="308" x2="731" y2="332" stroke="var(--ink-primary)" stroke-width="2.1" marker-end="url(#arr)"/>
+
+    <!-- 17. Sensitivity: β prior card left (x=315, y=423) -> Equal dist card right (x=212, y=423) -->
+    <line x1="315" y1="423" x2="215" y2="423" stroke="var(--ink-primary)" stroke-width="2.1" marker-end="url(#arr)"/>
+
+    <!-- 18. Sensitivity: Converging arrows into Robust badge -->
+    <line x1="127" y1="442" x2="262" y2="455.5" stroke="var(--ink-primary)" stroke-width="2.1" marker-end="url(#arr)"/>
+    <line x1="400" y1="442" x2="273" y2="455.5" stroke="var(--ink-primary)" stroke-width="2.1" marker-end="url(#arr)"/>
+  </svg>
+
+</div>
+</body>
+</html>

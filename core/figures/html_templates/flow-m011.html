@@ -1,0 +1,999 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>多阶段潜变量反演与双轨因果重构研究路线图</title>
+<style>
+  :root {
+    --canvas-bg: #ffffff;
+    --ink-primary: #142a4a;
+    --ink-secondary: #1f2733;
+    --ink-muted: #546173;
+    --grid-line: #cfd3d8;
+
+    --c1: #4572ba;
+    --c1-soft: #ededec;
+    --c1-tint: #bec0c8;
+    --c1-ink: #1b2d47;
+
+    --c2: #1c355a;
+    --c2-soft: #ececea;
+    --c2-tint: #dfe1e5;
+    --c2-ink: #0f223d;
+
+    --c3: #74a49c;
+    --c3-soft: #ebf3f1;
+    --c3-tint: #b8d2cd;
+    --c3-ink: #3c6963;
+
+    --c4: #95a5b8;
+    --c4-soft: #eef1f5;
+    --c4-tint: #c5ced9;
+    --c4-ink: #2c415c;
+
+    --c5: #df8e49;
+    --c5-soft: #f7efe7;
+    --c5-tint: #ecc9a6;
+    --c5-ink: #b0814c;
+
+    --c6: #b86c6a;
+    --c6-soft: #f7eceb;
+    --c6-tint: #e2c0bf;
+    --c6-ink: #824442;
+  }
+
+  * {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+  }
+
+  html, body {
+    margin: 0;
+    padding: 0;
+    background: var(--canvas-bg);
+    font-family: "Calibri", "Arial", "Noto Sans SC", "Microsoft YaHei", "PingFang SC", sans-serif;
+    -webkit-font-smoothing: antialiased;
+    text-rendering: geometricPrecision;
+  }
+
+  .fig {
+    position: relative;
+    width: 800px;
+    height: 524px;
+    background: var(--canvas-bg);
+    overflow: hidden;
+    color: var(--ink-secondary);
+  }
+
+  .svg-layer {
+    position: absolute;
+    inset: 0;
+    width: 800px;
+    height: 524px;
+    pointer-events: none;
+    z-index: 3;
+  }
+
+  /* ===== Top-Left: Data & Preprocessing ===== */
+  .data-card {
+    position: absolute;
+    left: 10px;
+    top: 16px;
+    width: 112px;
+    height: 198px;
+    background: var(--c2-soft);
+    border: 1.5px solid var(--ink-primary);
+    border-radius: 10px;
+    padding: 7px 6px 7px 6px;
+    box-shadow: 0 3px 8px rgba(15, 34, 61, 0.14);
+    display: flex;
+    flex-direction: column;
+    z-index: 4;
+  }
+
+  .data-head {
+    position: relative;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    height: 35px;
+    margin-bottom: 6px;
+    padding-right: 14px;
+  }
+
+  .data-title {
+    font-size: 14.2px;
+    font-weight: 700;
+    line-height: 1.15;
+    color: var(--ink-secondary);
+    text-align: center;
+  }
+
+  .data-db-icon {
+    position: absolute;
+    right: 0;
+    top: 1px;
+  }
+
+  .data-list {
+    display: flex;
+    flex-direction: column;
+    gap: 4.5px;
+    flex: 1;
+    justify-content: space-between;
+  }
+
+  .data-pill {
+    background: #f5f5f3;
+    border: 1px solid var(--grid-line);
+    border-radius: 6px;
+    height: 25px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 14.2px;
+    font-weight: 400;
+    color: var(--ink-secondary);
+    box-shadow: 0 1px 1.5px rgba(15, 34, 61, 0.06);
+    text-align: center;
+    white-space: nowrap;
+  }
+
+  /* ===== Dark Navy Outer Shells (Q1..Q4) ===== */
+  .shell {
+    position: absolute;
+    background: linear-gradient(180deg, var(--c2) 0%, var(--ink-primary) 100%);
+    border: 1px solid var(--c2-ink);
+    border-radius: 13px;
+    box-shadow: 0 4px 10px rgba(15, 34, 61, 0.22);
+    padding: 7px 8px 8px 8px;
+    display: flex;
+    flex-direction: column;
+    z-index: 4;
+  }
+
+  .shell-title {
+    color: #ffffff;
+    font-size: 14.6px;
+    font-weight: 700;
+    letter-spacing: 0.1px;
+    line-height: 1.22;
+    margin: 1px 2px 6px 5px;
+    display: flex;
+    align-items: baseline;
+    gap: 6px;
+    white-space: nowrap;
+  }
+
+  .shell-sub {
+    font-weight: 400;
+    font-size: 14.2px;
+    color: #e4eaf3;
+  }
+
+  /* Flat warm-ivory inner card (universal across Q1..Q4) */
+  .inner-card {
+    background: var(--c1-soft);
+    border-radius: 9px;
+  }
+
+  /* ===== Q1 Fan Vote Inversion ===== */
+  .q1-shell {
+    left: 148px;
+    top: 10px;
+    width: 292px;
+    height: 222px;
+  }
+
+  .q1-stage {
+    height: 86px;
+    display: flex;
+    align-items: stretch;
+    overflow: hidden;
+  }
+
+  .q1-stage + .q1-stage {
+    margin-top: 8px;
+  }
+
+  /* Signature cool silver-slate left vertical accent strip inside Q1 stages */
+  .q1-strip {
+    width: 21px;
+    flex-shrink: 0;
+    background: var(--c1-tint);
+  }
+
+  .q1-stage-body {
+    flex: 1;
+    padding: 5px 7px 5px 9px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 4px;
+    min-width: 0;
+  }
+
+  .stage-text {
+    display: flex;
+    flex-direction: column;
+    gap: 1px;
+    flex: 1;
+    min-width: 0;
+  }
+
+  .stage-title {
+    font-size: 14.2px;
+    font-weight: 700;
+    color: var(--ink-secondary);
+    line-height: 1.2;
+    margin-bottom: 1px;
+    white-space: nowrap;
+  }
+
+  .stage-line {
+    font-size: 14.2px;
+    font-weight: 400;
+    color: var(--ink-secondary);
+    line-height: 1.22;
+    padding-left: 11px;
+    white-space: nowrap;
+  }
+
+  .stage-icon {
+    flex-shrink: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  /* ===== Uniform Dark Navy Output Pills ===== */
+  .pill-stack {
+    position: absolute;
+    display: flex;
+    flex-direction: column;
+    z-index: 4;
+  }
+
+  .out-pill {
+    background: linear-gradient(180deg, var(--c2) 0%, var(--ink-primary) 100%);
+    border: 1px solid var(--c2-ink);
+    color: #f4f7fb;
+    border-radius: 9px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    font-size: 14.2px;
+    font-weight: 500;
+    line-height: 1.2;
+    padding: 2px 4px;
+    box-shadow: 0 3px 7px rgba(15, 34, 61, 0.20);
+  }
+
+  .q1-pills {
+    left: 468px;
+    top: 36px;
+    width: 92px;
+    gap: 8px;
+  }
+
+  .q1-pills .out-pill {
+    height: 43px;
+  }
+
+  /* ===== Q4 Scoring Redesign (PID-DMES) ===== */
+  .q4-shell {
+    left: 572px;
+    top: 28px;
+    width: 220px;
+    height: 216px;
+    padding: 7px 7px 8px 7px;
+  }
+
+  .q4-shell .shell-title {
+    margin: 1px 1px 6px 3px;
+    gap: 4px;
+  }
+
+  .q4-body {
+    display: flex;
+    gap: 6px;
+    flex: 1;
+    min-height: 0;
+  }
+
+  .q4-left {
+    width: 102px;
+    padding: 6px 4px 6px 6px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: space-between;
+  }
+
+  .q4-pid-list {
+    width: 100%;
+    display: flex;
+    flex-direction: column;
+    gap: 2.5px;
+  }
+
+  .pid-item {
+    font-size: 14.2px;
+    font-weight: 400;
+    line-height: 1.22;
+    color: var(--ink-secondary);
+    white-space: nowrap;
+  }
+
+  .q4-right {
+    width: 96px;
+    display: flex;
+    flex-direction: column;
+    gap: 7px;
+  }
+
+  .pareto-card {
+    flex: 1;
+    padding: 5px 4px 5px 4px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: space-between;
+  }
+
+  .pareto-plot-wrap {
+    position: relative;
+    width: 86px;
+    height: 62px;
+  }
+
+  .pareto-cap {
+    position: absolute;
+    right: 2px;
+    top: 2px;
+    font-size: 14.2px;
+    font-weight: 500;
+    color: var(--ink-secondary);
+    line-height: 1.12;
+    text-align: center;
+  }
+
+  .tradeoff-row {
+    width: 100%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 3px;
+  }
+
+  .tradeoff-txt {
+    font-size: 14.2px;
+    font-weight: 400;
+    color: var(--ink-secondary);
+    line-height: 1.14;
+    text-align: left;
+    white-space: nowrap;
+  }
+
+  /* Dark navy pill with warm golden-tan thin outline (exact original Q4 bottom-right) */
+  .q4-new-pill {
+    height: 45px;
+    border-radius: 9px;
+    background: var(--ink-primary);
+    border: 1.6px solid var(--c5-ink);
+    color: #eef3f9;
+    font-size: 14.2px;
+    font-weight: 500;
+    line-height: 1.2;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    padding: 2px 3px;
+  }
+
+  /* ===== Q2 Counterfactual Simulator ===== */
+  .q2-shell {
+    left: 10px;
+    top: 266px;
+    width: 204px;
+    height: 158px;
+  }
+
+  .q2-card {
+    flex: 1;
+    padding: 7px 8px 7px 10px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 4px;
+  }
+
+  .q2-text {
+    display: flex;
+    flex-direction: column;
+    gap: 2.5px;
+    flex: 1;
+  }
+
+  .q2-sub {
+    font-size: 14.2px;
+    font-weight: 700;
+    color: var(--ink-secondary);
+    line-height: 1.2;
+    margin-bottom: 1px;
+    white-space: nowrap;
+  }
+
+  .q2-item {
+    font-size: 14.2px;
+    font-weight: 400;
+    color: var(--ink-secondary);
+    line-height: 1.2;
+    white-space: nowrap;
+  }
+
+  .q2-icons {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: space-between;
+    height: 100px;
+    width: 48px;
+    flex-shrink: 0;
+  }
+
+  .q2-pills {
+    left: 238px;
+    top: 291px;
+    width: 104px;
+    gap: 7px;
+  }
+
+  .q2-pills .out-pill.sm {
+    height: 30px;
+  }
+
+  .q2-pills .out-pill.lg {
+    height: 44px;
+  }
+
+  /* ===== Q3 Dual-Track Causal Deconstruction ===== */
+  .q3-shell {
+    left: 358px;
+    top: 262px;
+    width: 242px;
+    height: 180px;
+    padding: 7px 7px 8px 7px;
+  }
+
+  .q3-tracks {
+    display: flex;
+    gap: 6px;
+    flex: 1;
+    min-height: 0;
+  }
+
+  .q3-track-card {
+    flex: 1;
+    background: var(--c1-soft);
+    border-radius: 9px;
+    padding: 6px 4px 6px 4px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: space-between;
+  }
+
+  .track-title {
+    font-size: 14.2px;
+    font-weight: 700;
+    color: var(--ink-secondary);
+    text-align: center;
+    line-height: 1.18;
+    white-space: nowrap;
+  }
+
+  .track-icons {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 4px;
+    width: 100%;
+    height: 46px;
+  }
+
+  .track-foot {
+    font-size: 14.2px;
+    font-weight: 400;
+    color: var(--ink-secondary);
+    text-align: center;
+    line-height: 1.18;
+    white-space: nowrap;
+  }
+
+  .q3-pills {
+    left: 626px;
+    top: 300px;
+    width: 88px;
+    gap: 12px;
+  }
+
+  .q3-pills .out-pill {
+    height: 46px;
+  }
+
+  /* ===== Bottom Validation Pill Bar ===== */
+  .val-bar {
+    position: absolute;
+    left: 48px;
+    top: 468px;
+    width: 706px;
+    height: 46px;
+    background: linear-gradient(180deg, var(--c2) 0%, var(--ink-primary) 100%);
+    border: 1px solid var(--c2-ink);
+    border-radius: 23px;
+    padding: 0 14px 0 22px;
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    box-shadow: 0 4px 10px rgba(15, 34, 61, 0.22);
+    z-index: 4;
+  }
+
+  .val-title {
+    color: #ffffff;
+    font-size: 14.8px;
+    font-weight: 700;
+    letter-spacing: 0.2px;
+    flex-shrink: 0;
+    white-space: nowrap;
+  }
+
+  .val-pills {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    flex: 1;
+  }
+
+  .val-chip {
+    flex: 1;
+    height: 30px;
+    background: var(--c1-soft);
+    border-radius: 7px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 14.2px;
+    font-weight: 500;
+    color: var(--ink-secondary);
+    white-space: nowrap;
+  }
+
+  /* Inline SVG hat for F-hat without shrinking font size */
+  .fhat-wrap {
+    display: inline-flex;
+    flex-direction: column;
+    align-items: center;
+    vertical-align: middle;
+    line-height: 1;
+    margin-left: 2px;
+    margin-top: -1px;
+  }
+  .fhat-wrap svg {
+    display: block;
+    margin-bottom: -2px;
+  }
+
+  i.math {
+    font-family: "Cambria Math", "Times New Roman", Georgia, serif;
+    font-style: italic;
+    font-weight: 600;
+  }
+  b.math-vec {
+    font-family: "Cambria Math", "Times New Roman", Georgia, serif;
+    font-style: normal;
+    font-weight: 700;
+  }
+</style>
+</head>
+<body>
+<div class="fig">
+
+  <!-- Routing Arrows SVG Layer (uniform cornflower blue + crisp open V-chevron arrowheads) -->
+  <svg class="svg-layer" viewBox="0 0 800 524" xmlns="http://www.w3.org/2000/svg">
+    <defs>
+      <marker id="arr-open" viewBox="0 0 10 10" refX="7.4" refY="5" markerWidth="6.4" markerHeight="6.4" orient="auto-start-reverse">
+        <path d="M 1.6 1.5 L 7.8 5 L 1.6 8.5" fill="none" stroke="var(--c1)" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+      </marker>
+    </defs>
+
+    <!-- 1. Data -> Q1 -->
+    <line x1="122" y1="115" x2="145" y2="115" stroke="var(--c1)" stroke-width="2" marker-end="url(#arr-open)"/>
+
+    <!-- 2. Q1 -> 3 Output Pills (3-way orthogonal fork) -->
+    <line x1="440" y1="108.5" x2="454" y2="108.5" stroke="var(--c1)" stroke-width="2"/>
+    <line x1="454" y1="57.5" x2="454" y2="159.5" stroke="var(--c1)" stroke-width="2"/>
+    <line x1="454" y1="57.5" x2="466" y2="57.5" stroke="var(--c1)" stroke-width="2" marker-end="url(#arr-open)"/>
+    <line x1="454" y1="108.5" x2="466" y2="108.5" stroke="var(--c1)" stroke-width="2" marker-end="url(#arr-open)"/>
+    <line x1="454" y1="159.5" x2="466" y2="159.5" stroke="var(--c1)" stroke-width="2" marker-end="url(#arr-open)"/>
+
+    <!-- 3. Q1 Stage 2 -> Q4 Direct Horizontal -->
+    <line x1="440" y1="201" x2="570" y2="201" stroke="var(--c1)" stroke-width="2" marker-end="url(#arr-open)"/>
+
+    <!-- 4. Q1 Bottom T-Bus -> Q2 & Q3 -->
+    <line x1="294" y1="232" x2="294" y2="248" stroke="var(--c1)" stroke-width="2"/>
+    <line x1="112" y1="248" x2="479" y2="248" stroke="var(--c1)" stroke-width="2"/>
+    <line x1="112" y1="248" x2="112" y2="264" stroke="var(--c1)" stroke-width="2" marker-end="url(#arr-open)"/>
+    <line x1="479" y1="248" x2="479" y2="260" stroke="var(--c1)" stroke-width="2" marker-end="url(#arr-open)"/>
+
+    <!-- 5. Q2 -> Middle Pill (single horizontal arrow, faithful 1:1) -->
+    <line x1="214" y1="343" x2="236" y2="343" stroke="var(--c1)" stroke-width="2" marker-end="url(#arr-open)"/>
+
+    <!-- 6. Q3 -> 2 Output Pills (2-way fork) -->
+    <line x1="600" y1="352" x2="613" y2="352" stroke="var(--c1)" stroke-width="2"/>
+    <line x1="613" y1="323" x2="613" y2="381" stroke="var(--c1)" stroke-width="2"/>
+    <line x1="613" y1="323" x2="624" y2="323" stroke="var(--c1)" stroke-width="2" marker-end="url(#arr-open)"/>
+    <line x1="613" y1="381" x2="624" y2="381" stroke="var(--c1)" stroke-width="2" marker-end="url(#arr-open)"/>
+
+    <!-- 7. Bidirectional Validation Arrows -->
+    <line x1="112" y1="427" x2="112" y2="465" stroke="var(--c1)" stroke-width="2" marker-start="url(#arr-open)" marker-end="url(#arr-open)"/>
+    <line x1="479" y1="445" x2="479" y2="465" stroke="var(--c1)" stroke-width="2" marker-start="url(#arr-open)" marker-end="url(#arr-open)"/>
+    <line x1="728" y1="247" x2="728" y2="465" stroke="var(--c1)" stroke-width="2" marker-start="url(#arr-open)" marker-end="url(#arr-open)"/>
+  </svg>
+
+  <!-- Data & Preprocessing -->
+  <div class="data-card">
+    <div class="data-head">
+      <div class="data-title" data-edit="1">数据采集与<br>预处理</div>
+      <svg class="data-db-icon" width="19" height="22" viewBox="0 0 20 23" xmlns="http://www.w3.org/2000/svg">
+        <path d="M2.5 5 v13 c0 1.7 3.4 3 7.5 3 s7.5-1.3 7.5-3 v-13 z" fill="#eceef1" stroke="var(--c4-ink)" stroke-width="1.5"/>
+        <ellipse cx="10" cy="5" rx="7.5" ry="2.8" fill="var(--c4-tint)" stroke="var(--c4-ink)" stroke-width="1.5"/>
+        <path d="M2.5 9.4 c0 1.6 3.4 2.8 7.5 2.8 s7.5-1.2 7.5-2.8" fill="none" stroke="var(--c4-ink)" stroke-width="1.35"/>
+        <path d="M2.5 13.8 c0 1.6 3.4 2.8 7.5 2.8 s7.5-1.2 7.5-2.8" fill="none" stroke="var(--c4-ink)" stroke-width="1.35"/>
+      </svg>
+    </div>
+    <div class="data-list">
+      <div class="data-pill" data-edit="1">多周期数据</div>
+      <div class="data-pill" data-edit="1">评分矩阵 <i class="math">J</i></div>
+      <div class="data-pill" data-edit="1">约束结果 <i class="math">E</i></div>
+      <div class="data-pill" data-edit="1">规则集合 <i class="math">R</i></div>
+      <div class="data-pill" data-edit="1">清洗与重构</div>
+    </div>
+  </div>
+
+  <!-- Q1 Main Shell -->
+  <div class="shell q1-shell">
+    <div class="shell-title">
+      <span data-edit="1">Q1</span>
+      <span data-edit="1">潜变量逆向反演</span>
+    </div>
+
+    <!-- Stage 1 -->
+    <div class="inner-card q1-stage">
+      <div class="q1-strip"></div>
+      <div class="q1-stage-body">
+        <div class="stage-text">
+          <div class="stage-title" data-edit="1">阶段一：约束蒙特卡洛</div>
+          <div class="stage-line" data-edit="1">单纯形拒绝采样</div>
+          <div class="stage-line" data-edit="1">狄利克雷先验 αₜ</div>
+          <div class="stage-line" data-edit="1">规则约束过滤</div>
+        </div>
+        <div class="stage-icon">
+          <svg width="64" height="64" viewBox="0 0 68 68" xmlns="http://www.w3.org/2000/svg">
+            <!-- Bursting simplex scatter: tiny dark dots + 5 outlined colored circles -->
+            <circle cx="30" cy="14" r="1.2" fill="var(--c1-ink)"/>
+            <circle cx="37" cy="10" r="1.3" fill="var(--c1-ink)"/>
+            <circle cx="44" cy="12" r="1.1" fill="var(--c1-ink)"/>
+            <circle cx="26" cy="21" r="1.2" fill="var(--c1-ink)"/>
+            <circle cx="34" cy="26" r="1.1" fill="var(--c1-ink)"/>
+            <circle cx="40" cy="23" r="1.2" fill="var(--c1-ink)"/>
+            <circle cx="46" cy="28" r="1.2" fill="var(--c1-ink)"/>
+            <circle cx="39" cy="34" r="1.1" fill="var(--c1-ink)"/>
+            <circle cx="44" cy="37" r="1.2" fill="var(--c1-ink)"/>
+            <circle cx="52" cy="36" r="1.1" fill="var(--c1-ink)"/>
+            <circle cx="59" cy="42" r="1.2" fill="var(--c1-ink)"/>
+            <circle cx="46" cy="48" r="1.3" fill="var(--c1-ink)"/>
+            <circle cx="56" cy="52" r="1.2" fill="var(--c1-ink)"/>
+            <circle cx="50" cy="56" r="1.2" fill="var(--c1-ink)"/>
+            <circle cx="62" cy="48" r="1.1" fill="var(--c1-ink)"/>
+            <!-- 5 distinct dark-outlined colored nodes matching original -->
+            <circle cx="34" cy="19" r="3.4" fill="var(--c3)" stroke="var(--c1-ink)" stroke-width="1.4"/>
+            <circle cx="49" cy="20" r="3.6" fill="var(--c5)" stroke="var(--c1-ink)" stroke-width="1.4"/>
+            <circle cx="60" cy="13" r="3.2" fill="var(--c4)" stroke="var(--c1-ink)" stroke-width="1.4"/>
+            <circle cx="59" cy="28" r="2.8" fill="var(--c6)" stroke="var(--c1-ink)" stroke-width="1.4"/>
+            <circle cx="54" cy="44" r="3.7" fill="var(--c3)" stroke="var(--c1-ink)" stroke-width="1.4"/>
+            <!-- Tilted 3D isometric die (slate top, cool-slate left, sage-teal right) -->
+            <!-- Top face -->
+            <polygon points="10,33 25,27 38,35 23,41" fill="#bcc4cf" stroke="var(--c1-ink)" stroke-width="1.6" stroke-linejoin="round"/>
+            <!-- Left face -->
+            <polygon points="10,33 23,41 19,59 6,51" fill="var(--c4)" stroke="var(--c1-ink)" stroke-width="1.6" stroke-linejoin="round"/>
+            <!-- Right face (sage-teal) -->
+            <polygon points="23,41 38,35 34,53 19,59" fill="var(--c3)" stroke="var(--c1-ink)" stroke-width="1.6" stroke-linejoin="round"/>
+            <!-- Die pips -->
+            <circle cx="24" cy="34" r="1.8" fill="var(--c1-ink)"/>
+            <circle cx="11.5" cy="40" r="1.7" fill="var(--c1-ink)"/>
+            <circle cx="14.5" cy="46.5" r="1.7" fill="var(--c1-ink)"/>
+            <circle cx="17.5" cy="52.5" r="1.7" fill="var(--c1-ink)"/>
+            <circle cx="32.5" cy="41.5" r="1.7" fill="var(--c1-ink)"/>
+            <circle cx="25.5" cy="52.5" r="1.7" fill="var(--c1-ink)"/>
+          </svg>
+        </div>
+      </div>
+    </div>
+
+    <!-- Stage 2 -->
+    <div class="inner-card q1-stage">
+      <div class="q1-strip"></div>
+      <div class="q1-stage-body">
+        <div class="stage-text">
+          <div class="stage-title" data-edit="1">阶段二：动态状态层</div>
+          <div class="stage-line" data-edit="1">状态空间随机游走</div>
+          <div class="stage-line" data-edit="1">softmax(<b class="math-vec">x</b>) → <i class="math">F</i></div>
+          <div class="stage-line" data-edit="1">时序平滑约束</div>
+        </div>
+        <div class="stage-icon">
+          <svg width="66" height="56" viewBox="0 0 70 58" xmlns="http://www.w3.org/2000/svg">
+            <defs>
+              <marker id="w-arr" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="5.2" markerHeight="5.2" orient="auto">
+                <path d="M 1.5 1.5 L 7.5 5 L 1.5 8.5" fill="none" stroke="var(--c1-ink)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+              </marker>
+            </defs>
+            <!-- Soft shaded lobe between waves -->
+            <path d="M22 30 C26 12, 31 12, 35 30 C39 48, 43 48, 47 30 C43 38, 39 38, 35 30 C31 20, 26 20, 22 30 Z" fill="var(--c4-tint)" opacity="0.7"/>
+            <!-- Smoother sage-teal inner wave -->
+            <path d="M7 30 L17 30 C22 22, 27 18, 32 28 C37 38, 42 42, 48 34 C52 29, 55 30, 61 30" fill="none" stroke="var(--c3)" stroke-width="2.1" stroke-linecap="round"/>
+            <!-- High-amplitude dark-navy oscillating wave ending in open arrow -->
+            <path d="M6 30 L11 30 C13 18, 16 18, 18 30 C20 41, 23 41, 25 27 C28 9, 32 9, 35 28 C38 49, 42 49, 46 34 C48 29, 51 30, 63 30" fill="none" stroke="var(--c1-ink)" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#w-arr)"/>
+            <!-- Two small curved dynamic arrows (top-right and bottom-left) -->
+            <path d="M40 12 A13 13 0 0 1 53 22" fill="none" stroke="var(--c1-ink)" stroke-width="1.6" stroke-linecap="round" marker-end="url(#w-arr)"/>
+            <path d="M12 44 A16 16 0 0 0 30 46" fill="none" stroke="var(--c1-ink)" stroke-width="1.6" stroke-linecap="round" marker-end="url(#w-arr)"/>
+          </svg>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Q1 Output Pills -->
+  <div class="pill-stack q1-pills">
+    <div class="out-pill" data-edit="1">反演份额<br><span>估计<span class="fhat-wrap"><svg width="11" height="5" viewBox="0 0 11 5" xmlns="http://www.w3.org/2000/svg"><path d="M1 4.2 L5.5 0.9 L10 4.2" fill="none" stroke="#f4f7fb" stroke-width="1.35" stroke-linecap="round" stroke-linejoin="round"/></svg><i class="math">F</i></span></span></div>
+    <div class="out-pill" data-edit="1">不确定性<br>(95% CI)</div>
+    <div class="out-pill" data-edit="1">约束一致性<br>100%</div>
+  </div>
+
+  <!-- Q4 Scoring Redesign Shell -->
+  <div class="shell q4-shell">
+    <div class="shell-title">
+      <span data-edit="1">Q4</span>
+      <span data-edit="1">机制重构</span>
+      <span class="shell-sub" data-edit="1">(PID-DMES)</span>
+    </div>
+    <div class="q4-body">
+      <!-- Left PID Card -->
+      <div class="inner-card q4-left">
+        <svg width="52" height="50" viewBox="0 0 56 54" xmlns="http://www.w3.org/2000/svg">
+          <defs>
+            <marker id="pid-open" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="4.8" markerHeight="4.8" orient="auto">
+              <path d="M 1.5 1.5 L 7.5 5 L 1.5 8.5" fill="none" stroke="var(--c1-ink)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+            </marker>
+          </defs>
+          <!-- 3 clockwise curved arrows forming circular ring around gear (exact 1:1) -->
+          <path d="M11 26 A17.5 17.5 0 0 1 29 9.5" fill="none" stroke="var(--c1-ink)" stroke-width="1.7" stroke-linecap="round" marker-end="url(#pid-open)"/>
+          <path d="M35 11 A17.5 17.5 0 0 1 44.5 29" fill="none" stroke="var(--c1-ink)" stroke-width="1.7" stroke-linecap="round" marker-end="url(#pid-open)"/>
+          <path d="M41.5 37 A17.5 17.5 0 0 1 13.5 36.5" fill="none" stroke="var(--c1-ink)" stroke-width="1.7" stroke-linecap="round" marker-end="url(#pid-open)"/>
+          <!-- Chunky 8-tooth sage-teal gear with crisp dark outline -->
+          <path d="M25.5 14.5 L30.5 14.5 L31.2 17.6 L33.8 18.7 L36.4 16.9 L39.9 20.4 L38.1 23.0 L39.2 25.6 L42.3 26.3 L42.3 31.3 L39.2 32.0 L38.1 34.6 L39.9 37.2 L36.4 40.7 L33.8 38.9 L31.2 40.0 L30.5 43.1 L25.5 43.1 L24.8 40.0 L22.2 38.9 L19.6 40.7 L16.1 37.2 L17.9 34.6 L16.8 32.0 L13.7 31.3 L13.7 26.3 L16.8 25.6 L17.9 23.0 L16.1 20.4 L19.6 16.9 L22.2 18.7 L24.8 17.6 Z"
+                fill="var(--c3)" stroke="var(--c1-ink)" stroke-width="1.6" stroke-linejoin="round"/>
+          <circle cx="28" cy="28.8" r="4.6" fill="var(--c1-soft)" stroke="var(--c1-ink)" stroke-width="1.6"/>
+        </svg>
+        <div class="q4-pid-list">
+          <div class="pid-item" data-edit="1">P: 当前状态</div>
+          <div class="pid-item" data-edit="1">I: 历史衰减</div>
+          <div class="pid-item" data-edit="1">D: 趋势动量</div>
+          <div class="pid-item" data-edit="1">Sigmoid 阻尼</div>
+          <div class="pid-item" data-edit="1">动态权重 λₜ</div>
+        </div>
+      </div>
+
+      <!-- Right Pareto + New Scoring System -->
+      <div class="q4-right">
+        <div class="inner-card pareto-card">
+          <div class="pareto-plot-wrap">
+            <svg width="86" height="62" viewBox="0 0 86 62" xmlns="http://www.w3.org/2000/svg">
+              <!-- Dark L-shaped axes -->
+              <line x1="8" y1="54" x2="80" y2="54" stroke="var(--c1-ink)" stroke-width="1.5" stroke-linecap="round"/>
+              <line x1="8" y1="54" x2="8" y2="6" stroke="var(--c1-ink)" stroke-width="1.5" stroke-linecap="round"/>
+              <!-- Crisp dark-navy concave Pareto frontier curve -->
+              <path d="M13 10 Q21 43, 72 48" fill="none" stroke="var(--c1-ink)" stroke-width="1.5" stroke-linecap="round"/>
+              <!-- 5 warm-orange frontier points -->
+              <circle cx="13.5" cy="11" r="2.6" fill="var(--c5)"/>
+              <circle cx="18.5" cy="25" r="2.6" fill="var(--c5)"/>
+              <circle cx="28" cy="36.5" r="2.6" fill="var(--c5)"/>
+              <circle cx="46" cy="44" r="2.6" fill="var(--c5)"/>
+              <circle cx="69" cy="47.5" r="2.6" fill="var(--c5)"/>
+            </svg>
+            <div class="pareto-cap" data-edit="1">帕累托<br>前沿</div>
+          </div>
+
+          <div class="tradeoff-row">
+            <svg width="24" height="24" viewBox="0 0 28 28" xmlns="http://www.w3.org/2000/svg" style="flex-shrink:0;">
+              <line x1="14" y1="5" x2="14" y2="23" stroke="var(--c1-ink)" stroke-width="1.6"/>
+              <path d="M8 24 Q14 21 20 24 Z" fill="var(--c4)" stroke="var(--c1-ink)" stroke-width="1.4" stroke-linejoin="round"/>
+              <line x1="5" y1="9" x2="23" y2="6.5" stroke="var(--c1-ink)" stroke-width="1.6" stroke-linecap="round"/>
+              <circle cx="14" cy="7.7" r="1.6" fill="var(--c1-ink)"/>
+              <!-- Left pan -->
+              <polyline points="2.2,17 5,9 7.8,17" fill="none" stroke="var(--c1-ink)" stroke-width="1.2"/>
+              <path d="M1.8 17 Q5 21.5 8.2 17 Z" fill="var(--c3)" stroke="var(--c1-ink)" stroke-width="1.2"/>
+              <!-- Right pan -->
+              <polyline points="20.2,14.5 23,6.5 25.8,14.5" fill="none" stroke="var(--c1-ink)" stroke-width="1.2"/>
+              <path d="M19.8 14.5 Q23 19 26.2 14.5 Z" fill="var(--c3)" stroke="var(--c1-ink)" stroke-width="1.2"/>
+            </svg>
+            <div class="tradeoff-txt" data-edit="1">公平激励<br>权衡优化</div>
+          </div>
+        </div>
+
+        <div class="q4-new-pill" data-edit="1">新一代评分<br>制度方案</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Q2 Counterfactual Simulator -->
+  <div class="shell q2-shell">
+    <div class="shell-title">
+      <span data-edit="1">Q2</span>
+      <span data-edit="1">反事实仿真推演</span>
+    </div>
+    <div class="inner-card q2-card">
+      <div class="q2-text">
+        <div class="q2-sub" data-edit="1">规则中性回放</div>
+        <div class="q2-item" data-edit="1">排名 vs 占比</div>
+        <div class="q2-item" data-edit="1">专家保留机制</div>
+        <div class="q2-item" data-edit="1">判定分歧率</div>
+        <div class="q2-item" data-edit="1">配对显著检验</div>
+      </div>
+      <div class="q2-icons">
+        <!-- Dark-outlined slate ladder + sage-teal downward arrow -->
+        <svg width="44" height="46" viewBox="0 0 46 48" xmlns="http://www.w3.org/2000/svg">
+          <rect x="6" y="4" width="3.4" height="39" rx="1" fill="var(--c4)" stroke="var(--c1-ink)" stroke-width="1.4"/>
+          <rect x="21" y="4" width="3.4" height="39" rx="1" fill="var(--c4)" stroke="var(--c1-ink)" stroke-width="1.4"/>
+          <line x1="9.4" y1="11" x2="21" y2="11" stroke="var(--c1-ink)" stroke-width="1.7"/>
+          <line x1="9.4" y1="19" x2="21" y2="19" stroke="var(--c1-ink)" stroke-width="1.7"/>
+          <line x1="9.4" y1="27" x2="21" y2="27" stroke="var(--c1-ink)" stroke-width="1.7"/>
+          <line x1="9.4" y1="35" x2="21" y2="35" stroke="var(--c1-ink)" stroke-width="1.7"/>
+          <!-- Sage-teal downward arrow -->
+          <line x1="35" y1="6" x2="35" y2="34" stroke="var(--c3)" stroke-width="2.2" stroke-linecap="round"/>
+          <polygon points="30.5,33 39.5,33 35,41.5" fill="var(--c3)"/>
+        </svg>
+        <!-- Tilted dark-navy balance scale with sage-teal curved bowl pans -->
+        <svg width="46" height="44" viewBox="0 0 48 44" xmlns="http://www.w3.org/2000/svg">
+          <line x1="24" y1="7" x2="24" y2="37" stroke="var(--c1-ink)" stroke-width="1.8"/>
+          <path d="M14 40 Q24 34 34 40 Z" fill="var(--c4)" stroke="var(--c1-ink)" stroke-width="1.5" stroke-linejoin="round"/>
+          <line x1="9" y1="13" x2="39" y2="8.5" stroke="var(--c1-ink)" stroke-width="1.9" stroke-linecap="round"/>
+          <circle cx="24" cy="10.7" r="2.2" fill="var(--c1-ink)"/>
+          <!-- Left hanging pan -->
+          <polyline points="3.5,27 9,13 14.5,27" fill="none" stroke="var(--c1-ink)" stroke-width="1.4"/>
+          <path d="M2.8 27 Q9 34 15.2 27 Z" fill="var(--c3)" stroke="var(--c1-ink)" stroke-width="1.4"/>
+          <!-- Right hanging pan -->
+          <polyline points="33.5,22.5 39,8.5 44.5,22.5" fill="none" stroke="var(--c1-ink)" stroke-width="1.4"/>
+          <path d="M32.8 22.5 Q39 29.5 45.2 22.5 Z" fill="var(--c3)" stroke="var(--c1-ink)" stroke-width="1.4"/>
+        </svg>
+      </div>
+    </div>
+  </div>
+
+  <!-- Q2 Output Pills -->
+  <div class="pill-stack q2-pills">
+    <div class="out-pill sm" data-edit="1">偏差成因诊断</div>
+    <div class="out-pill sm" data-edit="1">争议样本溯源</div>
+    <div class="out-pill lg" data-edit="1">混合机制<br>优化建议</div>
+  </div>
+
+  <!-- Q3 Dual-Track Causal Deconstruction (Two separate light cards inside navy shell) -->
+  <div class="shell q3-shell">
+    <div class="shell-title">
+      <span data-edit="1">Q3</span>
+      <span data-edit="1">双轨因果解构</span>
+    </div>
+    <div class="q3-tracks">
+      <!-- Track A Card -->
+      <div class="q3-track-card">
+        <div class="track-title" data-edit="1">轨道 A：<br>线性混合模型</div>
+        <div class="track-icons">
+          <!-- Star-wheel pentagon network (orange center + 5 sage-teal outer nodes) -->
+          <svg width="46" height="44" viewBox="0 0 48 46" xmlns="http://www.w3.org/2000/svg">
+            <!-- Outer pentagon edges -->
+            <polygon points="27,7 41,21 31,39 10,33 9,15" fill="none" stroke="var(--c1-ink)" stroke-width="1.4"/>
+            <!-- Spokes to central node -->
+            <line x1="23" y1="23" x2="27" y2="7" stroke="var(--c1-ink)" stroke-width="1.4"/>
+            <line x1="23" y1="23" x2="41" y2="21" stroke="var(--c1-ink)" stroke-width="1.4"/>
+            <line x1="23" y1="23" x2="31" y2="39" stroke="var(--c1-ink)" stroke-width="1.4"/>
+            <line x1="23" y1="23" x2="10" y2="33" stroke="var(--c1-ink)" stroke-width="1.4"/>
+            <line x1="23" y1="23" x2="9" y2="15" stroke="var(--c1-ink)" stroke-width="1.4"/>
+            <!-- 5 sage-teal outer nodes -->
+            <circle cx="27" cy="7" r="4.1" fill="var(--c3)" stroke="var(--c1-ink)" stroke-width="1.4"/>
+            <circle cx="41" cy="21" r="4.1" fill="var(--c3)" stroke="var(--c1-ink)" stroke-width="1.4"/>
+            <circle cx="31" cy="39" r="4.1" fill="var(--c3)" stroke="var(--c1-ink)" stroke-width="1.4"/>
+            <circle cx="10" cy="33" r="4.1" fill="var(--c3)" stroke="var(--c1-ink)" stroke-width="1.4"/>
+            <circle cx="9" cy="15" r="4.1" fill="var(--c3)" stroke="var(--c1-ink)" stroke-width="1.4"/>
+            <!-- Central warm-orange node -->
+            <circle cx="23" cy="23" r="6.2" fill="var(--c5)" stroke="var(--c1-ink)" stroke-width="1.5"/>
+          </svg>
+          <!-- 3-bar ascending chart with diagonal upward arrow -->
+          <svg width="44" height="44" viewBox="0 0 46 46" xmlns="http://www.w3.org/2000/svg">
+            <defs>
+              <marker id="bar-arr" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="5" markerHeight="5" orient="auto">
+                <path d="M 1.5 1.5 L 7.5 5 L 1.5 8.5" fill="none" stroke="var(--c1-ink)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+              </marker>
+            </defs>
+            <line x1="6" y1="39" x2="43" y2="39" stroke="var(--c1-ink)" stroke-width="1.5" stroke-linecap="round"/>
+            <line x1="6" y1="39" x2="6" y2="6" stroke="var(--c1-ink)" stroke-width="1.5" stroke-linecap="round"/>
+            <!-- Diagonal upward arrow above bars 1-2 -->
+            <line x1="11" y1="22" x2="24" y2="9" stroke="var(--c1-ink)" stroke-width="1.5" stroke-linecap="round" marker-end="url(#bar-arr)"/>
+            <!-- 3 dark-outlined bars (orange, teal, teal) -->
+            <rect x="10.5" y="27" width="7" height="12" fill="var(--c5)" stroke="var(--c1-ink)" stroke-width="1.35"/>
+            <rect x="20.5" y="19" width="7" height="20" fill="var(--c3)" stroke="var(--c1-ink)" stroke-width="1.35"/>
+            <rect x="30.5" y="10" width="7" height="29" fill="var(--c3)" stroke="var(--c1-ink)" stroke-width="1.35"/>
+          </svg>
+        </div>
+        <div class="track-foot" data-edit="1">方差分解<br>个体 vs 协同</div>
+      </div>
+
+      <!-- Track B Card -->
+      <div class="q3-track-card">
+        <div class="track-title" data-edit="1">轨道 B：<br>双重机器学习</div>
+        <div class="track-icons">
+          <!-- 4-node diamond causal DAG (sage-teal circles + open arrows) -->
+          <svg width="46" height="44" viewBox="0 0 48 46" xmlns="http://www.w3.org/2000/svg">
+            <defs>
+              <marker id="dag-open" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="4.8" markerHeight="4.8" orient="auto">
+                <path d="M 1.5 1.5 L 7.5 5 L 1.5 8.5" fill="none" stroke="var(--c1-ink)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+              </marker>
+            </defs>
+            <line x1="12.5" y1="19" x2="19.5" y2="12" stroke="var(--c1-ink)" stroke-width="1.4" marker-end="url(#dag-open)"/>
+            <line x1="12.5" y1="27" x2="19.5" y2="34" stroke="var(--c1-ink)" stroke-width="1.4" marker-end="url(#dag-open)"/>
+            <line x1="28.5" y1="12" x2="35.5" y2="19" stroke="var(--c1-ink)" stroke-width="1.4" marker-end="url(#dag-open)"/>
+            <line x1="28.5" y1="34" x2="35.5" y2="27" stroke="var(--c1-ink)" stroke-width="1.4" marker-end="url(#dag-open)"/>
+            <circle cx="9" cy="23" r="4.6" fill="var(--c3)" stroke="var(--c1-ink)" stroke-width="1.4"/>
+            <circle cx="24" cy="8.5" r="4.6" fill="var(--c3)" stroke="var(--c1-ink)" stroke-width="1.4"/>
+            <circle cx="24" cy="37.5" r="4.6" fill="var(--c3)" stroke="var(--c1-ink)" stroke-width="1.4"/>
+            <circle cx="39" cy="23" r="4.6" fill="var(--c3)" stroke="var(--c1-ink)" stroke-width="1.4"/>
+          </svg>
+          <!-- Nonlinear orange S-curve + dark linear trend line -->
+          <svg width="44" height="44" viewBox="0 0 46 46" xmlns="http://www.w3.org/2000/svg">
+            <line x1="6" y1="39" x2="43" y2="39" stroke="var(--c1-ink)" stroke-width="1.5" stroke-linecap="round"/>
+            <line x1="6" y1="39" x2="6" y2="6" stroke="var(--c1-ink)" stroke-width="1.5" stroke-linecap="round"/>
+            <!-- Oscillating warm-orange S-curve -->
+            <path d="M10 36 C15 16, 20 33, 27 26 C33 21, 36 14, 39 8" fill="none" stroke="var(--c5)" stroke-width="2" stroke-linecap="round"/>
+            <!-- Straight dark-navy linear trend line cutting across -->
+            <line x1="9" y1="32" x2="41" y2="15" stroke="var(--c1-ink)" stroke-width="1.65" stroke-linecap="round"/>
+          </svg>
+        </div>
+        <div class="track-foot" data-edit="1">去混杂估计<br>CATE θ(<i class="math">X</i>)</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Q3 Output Pills -->
+  <div class="pill-stack q3-pills">
+    <div class="out-pill" data-edit="1">短期与周期<br>效应对比</div>
+    <div class="out-pill" data-edit="1">协同主体<br>特征画像</div>
+  </div>
+
+  <!-- Bottom Validation Pill Bar -->
+  <div class="val-bar">
+    <div class="val-title" data-edit="1">敏感性与稳健验证</div>
+    <div class="val-pills">
+      <div class="val-chip" data-edit="1">稳健性扫描</div>
+      <div class="val-chip" data-edit="1">采样接受率</div>
+      <div class="val-chip" data-edit="1">区间宽度</div>
+      <div class="val-chip" data-edit="1">压力测试</div>
+    </div>
+  </div>
+
+</div>
+</body>
+</html>

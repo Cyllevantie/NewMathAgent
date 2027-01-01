@@ -1,0 +1,277 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>flow-m007 递进式模型构建与论文研究路线</title>
+<style>
+  :root {
+    --canvas-bg: #ffffff;
+    --ink-primary: #1a237e;
+    --ink-secondary: #283593;
+    --ink-muted: #5c6bc0;
+    --grid-line: #cfd8dc;
+
+    /* c1: §3 Core Model Stack (Material Blue 800 / 50) */
+    --c1: #1565c0;
+    --c1-soft: #e3f2fd;
+    --c1-tint: #bbdefb;
+    --c1-ink: #1a237e;
+
+    /* c2: §4 Parameters & Calibration (Material Amber 800 / 50) */
+    --c2: #ff8f00;
+    --c2-soft: #fff8e1;
+    --c2-tint: #ffecb3;
+    --c2-ink: #1a237e;
+
+    /* c3: §5 Simulation (Material Green 800 / 50) */
+    --c3: #2e7d32;
+    --c3-soft: #e8f5e9;
+    --c3-tint: #c8e6c9;
+    --c3-ink: #1a237e;
+
+    /* c4: §6 Sensitivity (Material Purple 700 / 50) */
+    --c4: #7b1fa2;
+    --c4-soft: #f3e5f5;
+    --c4-tint: #e1bee7;
+    --c4-ink: #1a237e;
+
+    /* c5: §7 Recommendations (Material Red 800 / 50) */
+    --c5: #c62828;
+    --c5-soft: #ffebee;
+    --c5-tint: #ffcdd2;
+    --c5-ink: #1a237e;
+
+    /* c6: Structural Connector Arrows (Material Blue Grey 800) */
+    --c6: #37474f;
+    --c6-soft: #eceff1;
+    --c6-tint: #cfd8dc;
+    --c6-ink: #263238;
+  }
+
+  * {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+  }
+
+  body {
+    margin: 0;
+    padding: 0;
+    background: var(--canvas-bg);
+    font-family: "Times New Roman", "Noto Serif SC", "Source Han Serif SC", "STSong", "SimSun", Georgia, serif;
+    color: var(--ink-primary);
+    -webkit-font-smoothing: antialiased;
+  }
+
+  .fig {
+    position: relative;
+    width: 800px;
+    height: 512px;
+    background: var(--canvas-bg);
+    overflow: hidden;
+  }
+
+  /* SVG Connector Layer */
+  .wires {
+    position: absolute;
+    inset: 0;
+    width: 800px;
+    height: 512px;
+    pointer-events: none;
+    z-index: 1;
+  }
+
+  /* Floating Section Headers (exact TikZ bold colored serif above stacks) */
+  .sec-title {
+    position: absolute;
+    top: 22px;
+    font-size: 18px;
+    font-weight: 700;
+    line-height: 1.25;
+    text-align: center;
+    letter-spacing: 0.2px;
+    z-index: 2;
+  }
+
+  .sec-title-model {
+    left: 66px;
+    width: 308px;
+    padding-left: 6px;
+    color: var(--c1);
+  }
+
+  .sec-title-param {
+    left: 528px;
+    width: 246px;
+    color: var(--c2);
+  }
+
+  /* Tight vertical stacks (M0..M6 and §4 Parameters) */
+  .stack {
+    position: absolute;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    z-index: 2;
+  }
+
+  .stack-model {
+    left: 66px;
+    top: 66px;
+    width: 308px;
+  }
+
+  .stack-param {
+    left: 528px;
+    top: 87px;
+    width: 246px;
+  }
+
+  /* Core TikZ rounded node box */
+  .node-box {
+    height: 38px;
+    border-radius: 6px;
+    border-width: 2px;
+    border-style: solid;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 15.5px;
+    font-weight: 700;
+    line-height: 1.2;
+    color: var(--ink-primary);
+    letter-spacing: 0.15px;
+    padding: 0 12px;
+    white-space: nowrap;
+  }
+
+  .node-model {
+    background: var(--c1-soft);
+    border-color: var(--c1);
+  }
+
+  .node-param {
+    background: var(--c2-soft);
+    border-color: var(--c2);
+  }
+
+  /* Bottom stage nodes (§5, §6, §7) */
+  .stage-node {
+    position: absolute;
+    height: 39px;
+    border-radius: 6px;
+    border-width: 2px;
+    border-style: solid;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 16px;
+    font-weight: 700;
+    line-height: 1.2;
+    color: var(--ink-primary);
+    letter-spacing: 0.15px;
+    padding: 0 10px 0 18px;
+    white-space: nowrap;
+    z-index: 2;
+  }
+
+  .stage-sim {
+    left: 166px;
+    top: 380px;
+    width: 308px;
+    background: var(--c3-soft);
+    border-color: var(--c3);
+  }
+
+  .stage-sens {
+    left: 26px;
+    top: 446px;
+    width: 247px;
+    background: var(--c4-soft);
+    border-color: var(--c4);
+  }
+
+  .stage-rec {
+    left: 347px;
+    top: 446px;
+    width: 287px;
+    background: var(--c5-soft);
+    border-color: var(--c5);
+  }
+
+  /* Unboxed floating calibration label beside the orange dashed arc */
+  .cal-label {
+    position: absolute;
+    left: 494px;
+    top: 286px;
+    font-size: 14.5px;
+    font-weight: 400;
+    line-height: 1.2;
+    color: var(--c2);
+    letter-spacing: 0.4px;
+    z-index: 3;
+    white-space: nowrap;
+  }
+</style>
+</head>
+<body>
+<div class="fig">
+  <!-- Connector Arrows SVG -->
+  <svg class="wires" viewBox="0 0 800 512" xmlns="http://www.w3.org/2000/svg">
+    <defs>
+      <marker id="arr-slate" viewBox="0 0 12 12" refX="8.8" refY="6" markerWidth="11.5" markerHeight="11.5" markerUnits="userSpaceOnUse" orient="auto">
+        <path d="M 1 1 L 11 6 L 1 11 Z" fill="var(--c6)"/>
+      </marker>
+      <marker id="arr-amber" viewBox="0 0 12 12" refX="8.8" refY="6" markerWidth="11.5" markerHeight="11.5" markerUnits="userSpaceOnUse" orient="auto">
+        <path d="M 1 1 L 11 6 L 1 11 Z" fill="var(--c2)"/>
+      </marker>
+    </defs>
+
+    <!-- §3 Model Stack (M6 bottom center) -> §5 Simulation -->
+    <line x1="220" y1="347" x2="220" y2="373" stroke="var(--c6)" stroke-width="2.6" stroke-linecap="butt" marker-end="url(#arr-slate)"/>
+
+    <!-- §4 Parameters (bottom-left corner) -> §5 Simulation (top-right edge), curved dashed amber -->
+    <path d="M 526 207 Q 473 272 470 373" fill="none" stroke="var(--c2)" stroke-width="2.4" stroke-dasharray="6.5 3" marker-end="url(#arr-amber)"/>
+
+    <!-- §5 Simulation -> §6 Sensitivity (gentle downward-left arc emerging flush from §5 bottom) -->
+    <path d="M 184 418.5 Q 160 421 153 439" fill="none" stroke="var(--c6)" stroke-width="2.6" marker-end="url(#arr-slate)"/>
+
+    <!-- §5 Simulation -> §7 Recommendations (symmetric downward-right arc emerging flush from §5 bottom) -->
+    <path d="M 456 418.5 Q 480 421 487 439" fill="none" stroke="var(--c6)" stroke-width="2.6" marker-end="url(#arr-slate)"/>
+
+    <!-- §6 Sensitivity -> §7 Recommendations (straight horizontal arrow) -->
+    <line x1="279" y1="465.5" x2="338.5" y2="465.5" stroke="var(--c6)" stroke-width="2.6" stroke-linecap="butt" marker-end="url(#arr-slate)"/>
+  </svg>
+
+  <!-- Floating Section Headers -->
+  <div class="sec-title sec-title-model" data-edit="1">§3 模型构建（任务一）</div>
+  <div class="sec-title sec-title-param" data-edit="1">§4 模型参数</div>
+
+  <!-- §3 Progressive Model Stack (M0..M6) -->
+  <div class="stack stack-model">
+    <div class="node-box node-model" data-edit="1">M0: 核心状态演化</div>
+    <div class="node-box node-model" data-edit="1">M1: 多源负载分解</div>
+    <div class="node-box node-model" data-edit="1">M2: 端口响应映射</div>
+    <div class="node-box node-model" data-edit="1">M3: 动态极化修正</div>
+    <div class="node-box node-model" data-edit="1">M4: 长尾效应损耗</div>
+    <div class="node-box node-model" data-edit="1">M5: 环境温度耦合</div>
+    <div class="node-box node-model" data-edit="1">M6: 系统衰减老化</div>
+  </div>
+
+  <!-- §4 Parameter Sources Stack -->
+  <div class="stack stack-param">
+    <div class="node-box node-param" data-edit="1">基准实验数据集</div>
+    <div class="node-box node-param" data-edit="1">典型工况功率谱</div>
+    <div class="node-box node-param" data-edit="1">状态转移先验参数</div>
+  </div>
+
+  <!-- Curved Calibration Arrow Label -->
+  <div class="cal-label" data-edit="1">参数标定</div>
+
+  <!-- Bottom Stage Nodes (§5, §6, §7) -->
+  <div class="stage-node stage-sim" data-edit="1">§5 数值仿真（任务二）</div>
+  <div class="stage-node stage-sens" data-edit="1">§6 敏感性分析（任务三）</div>
+  <div class="stage-node stage-rec" data-edit="1">§7 优化建议（任务四）</div>
+</div>
+</body>
+</html>

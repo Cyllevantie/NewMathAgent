@@ -1,0 +1,285 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>flow-m117 多场景指标量化与双模耦合决策框架</title>
+<style>
+  :root {
+    --canvas-bg: #ffffff;
+    --ink-primary: #191919;
+    --ink-secondary: #303030;
+    --ink-muted: #555555;
+    --grid-line: #d4d4d4;
+
+    /* Col 1: Warm Peach / Cream */
+    --c1: #d4964a;
+    --c1-soft: #fdf5ea;
+    --c1-tint: #fbebd1;
+    --c1-ink: #191919;
+
+    /* Col 2 Top: Sage Green */
+    --c2: #6f9e59;
+    --c2-soft: #f0f5e9;
+    --c2-tint: #dfebcf;
+    --c2-ink: #191919;
+
+    /* Col 2 Bottom: Lavender Periwinkle */
+    --c3: #7c6ec4;
+    --c3-soft: #eeeafb;
+    --c3-tint: #dbd2f7;
+    --c3-ink: #191919;
+
+    /* Col 3 Top (TPE) & Connectors: Academic Steel Blue */
+    --c4: #2d5ca3;
+    --c4-soft: #cfdbfb;
+    --c4-tint: #afbbe0;
+    --c4-ink: #191919;
+
+    /* Col 3 Middle (Management): Blush Rose Pink */
+    --c5: #d46a6a;
+    --c5-soft: #fbd0d0;
+    --c5-tint: #f9b3b3;
+    --c5-ink: #191919;
+
+    /* Col 3 Bottom (FME): Matches TPE Academic Blue in Native */
+    --c6: #2d5ca3;
+    --c6-soft: #cfdbfb;
+    --c6-tint: #afbbe0;
+    --c6-ink: #191919;
+  }
+
+  * {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+  }
+
+  html, body {
+    margin: 0;
+    padding: 0;
+    background: var(--canvas-bg);
+    font-family: "Times New Roman", "Noto Serif SC", "Source Han Serif SC", "STSong", "SimSun", Georgia, serif;
+    color: var(--ink-primary);
+    -webkit-font-smoothing: antialiased;
+  }
+
+  .fig {
+    position: relative;
+    width: 840px;
+    height: 384px;
+    background: var(--canvas-bg);
+    overflow: hidden;
+  }
+
+  /* Dashed zone SVG background layer */
+  .zones-svg {
+    position: absolute;
+    inset: 0;
+    width: 840px;
+    height: 384px;
+    pointer-events: none;
+    z-index: 1;
+  }
+
+  /* Zone titles: crisp bold black serif */
+  .zone-title {
+    position: absolute;
+    text-align: center;
+    font-size: 15.5px;
+    font-weight: 700;
+    color: var(--ink-primary);
+    line-height: 1.15;
+    letter-spacing: 0.1px;
+    white-space: nowrap;
+    z-index: 4;
+  }
+
+  .zone-title-lg {
+    font-size: 16.5px;
+  }
+
+  /* Borderless flat inner rounded-rectangle nodes */
+  .node {
+    position: absolute;
+    border-radius: 5.5px;
+    border: none;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    font-size: 15.2px;
+    font-weight: 400;
+    color: var(--ink-primary);
+    line-height: 1.2;
+    padding: 1px 4px;
+    z-index: 3;
+  }
+
+  .node-nowrap {
+    white-space: nowrap;
+  }
+
+  .node-bar {
+    border-radius: 5px;
+    padding: 0 6px;
+    line-height: 1;
+    white-space: nowrap;
+  }
+
+  .node-c1 { background: var(--c1-soft); }
+  .node-c2 { background: var(--c2-soft); }
+  .node-c3 { background: var(--c3-soft); }
+  .node-c4 { background: var(--c4-tint); }
+  .node-c5 { background: var(--c5-tint); }
+  .node-c6 { background: var(--c6-tint); }
+
+  /* Crisp thin blue orthogonal connectors & arrows */
+  .wires-svg {
+    position: absolute;
+    inset: 0;
+    width: 840px;
+    height: 384px;
+    pointer-events: none;
+    z-index: 5;
+  }
+</style>
+</head>
+<body>
+<div class="fig">
+
+  <!-- ==================== 6 DASHED ZONE CONTAINERS (SVG for exact long-dash Visio rhythm) ==================== -->
+  <svg class="zones-svg" viewBox="0 0 840 384" xmlns="http://www.w3.org/2000/svg">
+    <!-- Col 1: Left Peach Zone -->
+    <rect x="7" y="106" width="242" height="154" rx="9" ry="9"
+          fill="var(--c1-tint)" stroke="var(--ink-primary)" stroke-width="1.8" stroke-dasharray="17 8.5"/>
+
+    <!-- Col 2 Top: Middle-Top Sage Green Zone -->
+    <rect x="270" y="7" width="306" height="157" rx="9" ry="9"
+          fill="var(--c2-tint)" stroke="var(--ink-primary)" stroke-width="1.8" stroke-dasharray="17 8.5"/>
+
+    <!-- Col 2 Bottom: Middle-Bottom Lavender Zone (dash offset leaves clean gap at x=334 for incoming wire) -->
+    <rect x="270" y="194" width="306" height="178" rx="9" ry="9"
+          fill="var(--c3-tint)" stroke="var(--ink-primary)" stroke-width="1.8" stroke-dasharray="17 8.5" stroke-dashoffset="-7"/>
+
+    <!-- Col 3 Top: TPE Model Zone -->
+    <rect x="596" y="48" width="231" height="74" rx="8" ry="8"
+          fill="var(--c4-soft)" stroke="var(--ink-primary)" stroke-width="1.8" stroke-dasharray="17 8.5"/>
+
+    <!-- Col 3 Middle: Management Strategy Zone -->
+    <rect x="596" y="133" width="231" height="101" rx="8" ry="8"
+          fill="var(--c5-soft)" stroke="var(--ink-primary)" stroke-width="1.8" stroke-dasharray="17 8.5"/>
+
+    <!-- Col 3 Bottom: FME Model Zone -->
+    <rect x="596" y="245" width="231" height="76" rx="8" ry="8"
+          fill="var(--c6-soft)" stroke="var(--ink-primary)" stroke-width="1.8" stroke-dasharray="17 8.5"/>
+  </svg>
+
+  <!-- ==================== ZONE TITLES ==================== -->
+  <div class="zone-title" style="left:14px; top:112px; width:228px;" data-edit="1">典型对象与场景选取</div>
+  <div class="zone-title" style="left:280px; top:12px; width:286px;" data-edit="1">核心存量与指标量化</div>
+  <div class="zone-title" style="left:280px; top:199px; width:286px;" data-edit="1">多维价值均衡评价</div>
+  <div class="zone-title zone-title-lg" style="left:602px; top:52px; width:219px;" data-edit="1">TPE 预测评估模型</div>
+  <div class="zone-title" style="left:602px; top:137px; width:219px;" data-edit="1">调控策略与方案</div>
+  <div class="zone-title zone-title-lg" style="left:602px; top:249px; width:219px;" data-edit="1">FME 综合评价模型</div>
+
+  <!-- ==================== COL 1 NODES ==================== -->
+  <div class="node node-nowrap node-c1" style="left:17px; top:136px; width:102px; height:30px;" data-edit="1">温带型场景</div>
+  <div class="node node-nowrap node-c1" style="left:131px; top:136px; width:108px; height:30px;" data-edit="1">热带型场景</div>
+
+  <div class="node node-c1" style="left:17px; top:174px; width:102px; height:72px;" data-edit="1">
+    基准样本 A<br/>高存量稳态<br/>典型区域
+  </div>
+  <div class="node node-c1" style="left:131px; top:174px; width:108px; height:72px;" data-edit="1">
+    对比样本 B<br/>强约束波动<br/>典型区域
+  </div>
+
+  <!-- ==================== COL 2 TOP NODES ==================== -->
+  <div class="node node-nowrap node-c2" style="left:298px; top:37px; width:104px; height:47px;" data-edit="1">存量主体因子</div>
+  <div class="node node-bar node-c2" style="left:414px; top:37px; width:116px; height:22px;" data-edit="1">净增长率 NPP</div>
+  <div class="node node-bar node-c2" style="left:414px; top:62px; width:116px; height:22px;" data-edit="1">周期与龄级</div>
+
+  <div class="node node-nowrap node-c2" style="left:298px; top:96px; width:104px; height:47px;" data-edit="1">衍生转化因子</div>
+  <div class="node node-bar node-c2" style="left:414px; top:96px; width:116px; height:22px;" data-edit="1">有效生命周期</div>
+  <div class="node node-bar node-c2" style="left:414px; top:121px; width:136px; height:22px;" data-edit="1">产出转化比例</div>
+
+  <!-- ==================== COL 2 BOTTOM NODES ==================== -->
+  <!-- Stage 1 -->
+  <div class="node node-c3" style="left:288px; top:219px; width:92px; height:44px;" data-edit="1">核心存量<br/>效益量化</div>
+  <div class="node node-c3" style="left:288px; top:269px; width:92px; height:44px;" data-edit="1">运维管理<br/>成本核算</div>
+  <div class="node node-c3" style="left:288px; top:319px; width:92px; height:44px;" data-edit="1">社会体验<br/>公众满意</div>
+
+  <!-- Stage 2 -->
+  <div class="node node-nowrap node-c3" style="left:392px; top:226px; width:88px; height:30px;" data-edit="1">生态价值</div>
+  <div class="node node-nowrap node-c3" style="left:392px; top:276px; width:88px; height:30px;" data-edit="1">经济价值</div>
+  <div class="node node-nowrap node-c3" style="left:392px; top:326px; width:88px; height:30px;" data-edit="1">社会价值</div>
+
+  <!-- Stage 3 -->
+  <div class="node node-nowrap node-c3" style="left:494px; top:269px; width:64px; height:44px;" data-edit="1">AHP</div>
+
+  <!-- ==================== COL 3 TOP NODES (TPE) ==================== -->
+  <div class="node node-c4" style="left:612px; top:75px; width:92px; height:40px;" data-edit="1">当期存量<br/>量化测算</div>
+  <div class="node node-c4" style="left:716px; top:75px; width:94px; height:40px;" data-edit="1">动态存量<br/>趋势预测</div>
+
+  <!-- ==================== COL 3 MIDDLE NODES (Management) ==================== -->
+  <div class="node node-bar node-c5" style="left:626px; top:158px; width:171px; height:21px;" data-edit="1">定向干预调控</div>
+  <div class="node node-bar node-c5" style="left:626px; top:182px; width:171px; height:21px;" data-edit="1">动态演化时间轴</div>
+  <div class="node node-bar node-c5" style="left:626px; top:206px; width:171px; height:21px;" data-edit="1">系统修复与再生</div>
+
+  <!-- ==================== COL 3 BOTTOM NODES (FME) ==================== -->
+  <div class="node node-nowrap node-c6" style="left:612px; top:273px; width:92px; height:40px;" data-edit="1">TOPSIS</div>
+  <div class="node node-c6" style="left:716px; top:273px; width:94px; height:40px;" data-edit="1">综合方案<br/>价值评分</div>
+
+  <!-- ==================== CRISP THIN BLUE CONNECTORS & ARROWS ==================== -->
+  <svg class="wires-svg" viewBox="0 0 840 384" xmlns="http://www.w3.org/2000/svg">
+    <defs>
+      <marker id="arr-blue" viewBox="0 0 8 8" refX="6.5" refY="4" markerWidth="5.8" markerHeight="5.8" orient="auto">
+        <path d="M0.5,1 L7.2,4 L0.5,7 Z" fill="var(--c4)"/>
+      </marker>
+    </defs>
+
+    <!-- Inside Col 1: short vertical connectors between top and bottom scenario boxes -->
+    <line x1="68" y1="166" x2="68" y2="174" stroke="var(--c4)" stroke-width="1.15"/>
+    <line x1="185" y1="166" x2="185" y2="174" stroke="var(--c4)" stroke-width="1.15"/>
+
+    <!-- Col 1 -> Col 2 Top & Col 2 Bottom orthogonal split -->
+    <path d="M249,183 L256,183 M256,85 L256,283" fill="none" stroke="var(--c4)" stroke-width="1.15"/>
+    <line x1="256" y1="85" x2="268.5" y2="85" stroke="var(--c4)" stroke-width="1.15" marker-end="url(#arr-blue)"/>
+    <line x1="256" y1="283" x2="268.5" y2="283" stroke="var(--c4)" stroke-width="1.15" marker-end="url(#arr-blue)"/>
+
+    <!-- Col 2 Top -> Col 3 Top (TPE) -->
+    <line x1="576" y1="85" x2="594.5" y2="85" stroke="var(--c4)" stroke-width="1.15" marker-end="url(#arr-blue)"/>
+
+    <!-- Col 2 Top -> routed down-left-down into Col 2 Bottom first card -->
+    <polyline points="590,85 590,183 334,183 334,217.5"
+              fill="none" stroke="var(--c4)" stroke-width="1.15" stroke-linejoin="miter" marker-end="url(#arr-blue)"/>
+
+    <!-- Inside Col 2 Bottom: Stage 1 -> Stage 2 horizontal links -->
+    <line x1="380" y1="241" x2="392" y2="241" stroke="var(--c4)" stroke-width="1.15"/>
+    <line x1="380" y1="291" x2="392" y2="291" stroke="var(--c4)" stroke-width="1.15"/>
+    <line x1="380" y1="341" x2="392" y2="341" stroke="var(--c4)" stroke-width="1.15"/>
+
+    <!-- Inside Col 2 Bottom: Stage 2 -> Stage 3 (AHP) converging bracket + arrow -->
+    <polyline points="480,241 486.5,241 486.5,341 480,341" fill="none" stroke="var(--c4)" stroke-width="1.15"/>
+    <line x1="480" y1="291" x2="492.5" y2="291" stroke="var(--c4)" stroke-width="1.15" marker-end="url(#arr-blue)"/>
+
+    <!-- Col 2 Bottom -> Col 3 Bottom (FME) -->
+    <line x1="576" y1="283" x2="594.5" y2="283" stroke="var(--c4)" stroke-width="1.15" marker-end="url(#arr-blue)"/>
+
+    <!-- Inside Col 3 Top (TPE): left -> right -->
+    <line x1="704" y1="95" x2="714.5" y2="95" stroke="var(--c4)" stroke-width="1.15" marker-end="url(#arr-blue)"/>
+
+    <!-- Col 3 Top -> Col 3 Middle (down arrow) -->
+    <line x1="711.5" y1="122" x2="711.5" y2="131.5" stroke="var(--c4)" stroke-width="1.15" marker-end="url(#arr-blue)"/>
+
+    <!-- Col 3 Bottom -> Col 3 Middle (up arrow) -->
+    <line x1="711.5" y1="245" x2="711.5" y2="235.5" stroke="var(--c4)" stroke-width="1.15" marker-end="url(#arr-blue)"/>
+
+    <!-- Inside Col 3 Bottom (FME): TOPSIS -> 价值评分 -->
+    <line x1="704" y1="293" x2="714.5" y2="293" stroke="var(--c4)" stroke-width="1.15" marker-end="url(#arr-blue)"/>
+  </svg>
+
+</div>
+</body>
+</html>

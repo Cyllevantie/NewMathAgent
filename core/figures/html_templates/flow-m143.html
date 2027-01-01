@@ -1,0 +1,273 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>双侧辐射式多层建模与评价研究框架图</title>
+<style>
+  :root {
+    --canvas-bg: #FFFFFF;
+    --ink-primary: #2B2B2B;
+    --ink-secondary: #5B87A7;
+    --ink-muted: #84A5BD;
+    --grid-line: #84A5BD;
+
+    /* C1: Center Hub (Muted Lavender-Plum, eyedropped #7E6B96) */
+    --c1: #7E6B96;
+    --c1-soft: #F3F0F7;
+    --c1-tint: #DFD8E8;
+    --c1-ink: #4A3D5C;
+
+    /* C2: Primary Branch Trunks (Dusty Mauve-Taupe, eyedropped #A77F7F) */
+    --c2: #A77F7F;
+    --c2-soft: #F7F1F1;
+    --c2-tint: #E6D5D5;
+    --c2-ink: #634444;
+
+    /* C3: Secondary / Tertiary / Leaf & TAI Nodes (Academic Cerulean Blue, eyedropped #68A9D7) */
+    --c3: #68A9D7;
+    --c3-soft: #EEF6FC;
+    --c3-tint: #CFE6F5;
+    --c3-ink: #2A5D80;
+
+    /* C4: Radiating Hub Curves (Muted Slate-Blue, eyedropped #84A5BD) */
+    --c4: #84A5BD;
+    --c4-soft: #F1F6F9;
+    --c4-tint: #D4E2EC;
+    --c4-ink: #48677E;
+
+    /* C5: Orthogonal Bracket Spines (Steel-Blue, eyedropped #628CA9) */
+    --c5: #628CA9;
+    --c5-soft: #EEF4F8;
+    --c5-tint: #CEE0EC;
+    --c5-ink: #355870;
+
+    /* C6: Harmonious Accent (Deep Academic Steel) */
+    --c6: #5A87A6;
+    --c6-soft: #EDF4F8;
+    --c6-tint: #CBDCE8;
+    --c6-ink: #2F526B;
+  }
+
+  * {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+  }
+
+  body {
+    background: #FFFFFF;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    min-height: 100vh;
+    font-family: "Times New Roman", "Noto Serif SC", "Source Han Serif SC", "STSong", "SimSun", Georgia, serif;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  .fig {
+    position: relative;
+    width: 800px;
+    height: 504px;
+    background: var(--canvas-bg);
+    overflow: hidden;
+    color: var(--ink-primary);
+  }
+
+  .wires {
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 800px;
+    height: 504px;
+    pointer-events: none;
+    z-index: 1;
+  }
+
+  .node {
+    position: absolute;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    color: #FFFFFF;
+    font-weight: 400;
+    white-space: nowrap;
+    z-index: 2;
+  }
+
+  /* Central Hub ("Our Work") */
+  .node-hub {
+    background: var(--c1);
+    border-radius: 7px;
+    font-size: 14px;
+    line-height: 1.2;
+    letter-spacing: 0.02em;
+  }
+
+  /* 5 Primary Branch Trunks */
+  .node-primary {
+    background: var(--c2);
+    border-radius: 8px;
+    font-size: 13.5px;
+    line-height: 1.26;
+    letter-spacing: 0.01em;
+  }
+
+  /* Secondary / Tertiary / Leaf & TAI Pills (1-line) */
+  .node-sub {
+    background: var(--c3);
+    border-radius: 3.5px;
+    font-size: 12.8px;
+    line-height: 1.15;
+    padding: 0 6px;
+  }
+
+  /* Multi-line Sub / Leaf Rounded Boxes (2-line) */
+  .node-sub-2l {
+    background: var(--c3);
+    border-radius: 5.5px;
+    font-size: 12.8px;
+    line-height: 1.22;
+    padding: 0 6px;
+  }
+</style>
+</head>
+<body>
+<div class="fig">
+  <!-- Inline SVG Connector Layer -->
+  <svg class="wires" viewBox="0 0 800 504" xmlns="http://www.w3.org/2000/svg">
+    <!-- ============ CENTER HUB RADIATING BEZIER CURVES ============ -->
+    <!-- Hub top-center (485, 234) -> Top-Left Primary right-center (445, 130) -->
+    <path d="M 485 234 C 485 182, 467 130, 445 130" fill="none" stroke="var(--c4)" stroke-width="1.2"/>
+    <!-- Hub bottom-center (485, 270) -> Bottom-Left Primary right-center (445, 373) -->
+    <path d="M 485 270 C 485 322, 467 373, 445 373" fill="none" stroke="var(--c4)" stroke-width="1.2"/>
+    <!-- Hub top-center (485, 234) -> Top-Right Primary left-center (526, 101) -->
+    <path d="M 485 234 C 485 166, 503 101, 526 101" fill="none" stroke="var(--c4)" stroke-width="1.2"/>
+    <!-- Hub right-edge (520, 242) -> Mid-Right Primary left-center (526, 242) -->
+    <path d="M 520 242 L 526 242" fill="none" stroke="var(--c4)" stroke-width="1.2"/>
+    <!-- Hub bottom-center (485, 270) -> Bot-Right Primary left-center (526, 396) -->
+    <path d="M 485 270 C 485 335, 503 396, 526 396" fill="none" stroke="var(--c4)" stroke-width="1.2"/>
+
+    <!-- ============ TOP-LEFT: MULTI-LEVEL NETWORK SPINES ============ -->
+    <!-- Primary (left=333) -> Spine at x=329 -> 3 Levels (right=325) -->
+    <path d="M 333 130 L 329 130" fill="none" stroke="var(--c5)" stroke-width="1.15"/>
+    <path d="M 325 34.5 L 326 34.5 Q 329 34.5 329 37.5 L 329 223.5 Q 329 226.5 326 226.5 L 325 226.5" fill="none" stroke="var(--c5)" stroke-width="1.15"/>
+    <path d="M 329 109.5 L 325 109.5" fill="none" stroke="var(--c5)" stroke-width="1.15"/>
+
+    <!-- Macro Level (left=255) -> Macro Leaf (right=249) -->
+    <path d="M 255 34.5 L 249 34.5" fill="none" stroke="var(--c5)" stroke-width="1.15"/>
+
+    <!-- Micro Level (left=255) -> Micro Group (right=249) -->
+    <path d="M 255 109.5 L 249 109.5" fill="none" stroke="var(--c5)" stroke-width="1.15"/>
+    <!-- Micro Group (left=149) -> Spine at x=145 -> 4 Leaves (right=141) -->
+    <path d="M 149 109.5 L 145 109.5" fill="none" stroke="var(--c5)" stroke-width="1.1"/>
+    <path d="M 141 69.5 L 142 69.5 Q 145 69.5 145 72.5 L 145 147.5 Q 145 150.5 142 150.5 L 141 150.5" fill="none" stroke="var(--c5)" stroke-width="1.1"/>
+    <path d="M 145 96.5 L 141 96.5" fill="none" stroke="var(--c5)" stroke-width="1.1"/>
+    <path d="M 145 123.5 L 141 123.5" fill="none" stroke="var(--c5)" stroke-width="1.1"/>
+
+    <!-- Middle Level (left=255) -> Middle Group (right=249) -->
+    <path d="M 255 226.5 L 249 226.5" fill="none" stroke="var(--c5)" stroke-width="1.15"/>
+    <!-- Middle Group (left=178) -> Spine at x=174 -> 4 Leaves (right=170) -->
+    <path d="M 178 226.5 L 174 226.5" fill="none" stroke="var(--c5)" stroke-width="1.1"/>
+    <path d="M 170 185.5 L 171 185.5 Q 174 185.5 174 188.5 L 174 271.5 Q 174 274.5 171 274.5 L 170 274.5" fill="none" stroke="var(--c5)" stroke-width="1.1"/>
+    <path d="M 174 220.5 L 170 220.5" fill="none" stroke="var(--c5)" stroke-width="1.1"/>
+    <path d="M 174 247.5 L 170 247.5" fill="none" stroke="var(--c5)" stroke-width="1.1"/>
+
+    <!-- ============ BOTTOM-LEFT: EVALUATION MODEL SPINES ============ -->
+    <!-- Primary (left=292) -> Spine at x=288 -> 2 Direct Branches (right=284) -->
+    <path d="M 292 373 L 288 373" fill="none" stroke="var(--c5)" stroke-width="1.15"/>
+    <path d="M 284 319 L 285 319 Q 288 319 288 322 L 288 426 Q 288 429 285 429 L 284 429" fill="none" stroke="var(--c5)" stroke-width="1.15"/>
+
+    <!-- TAI Group (left=178) -> Spine at x=174 -> 5 Leaves (right=170) -->
+    <path d="M 178 429 L 174 429" fill="none" stroke="var(--c5)" stroke-width="1.1"/>
+    <path d="M 170 353.5 L 171 353.5 Q 174 353.5 174 356.5 L 174 472.5 Q 174 475.5 171 475.5 L 170 475.5" fill="none" stroke="var(--c5)" stroke-width="1.1"/>
+    <path d="M 174 380.5 L 170 380.5" fill="none" stroke="var(--c5)" stroke-width="1.1"/>
+    <path d="M 174 414.5 L 170 414.5" fill="none" stroke="var(--c5)" stroke-width="1.1"/>
+    <path d="M 174 448.5 L 170 448.5" fill="none" stroke="var(--c5)" stroke-width="1.1"/>
+
+    <!-- ============ TOP-RIGHT: SENSITIVITY ANALYSIS SPINES & DASHED ARCS ============ -->
+    <!-- Primary (right=637) -> Spine at x=641 -> 2 Leaves (left=645) -->
+    <path d="M 637 101 L 641 101" fill="none" stroke="var(--c5)" stroke-width="1.15"/>
+    <path d="M 645 86.5 L 644 86.5 Q 641 86.5 641 89.5 L 641 112.5 Q 641 115.5 644 115.5 L 645 115.5" fill="none" stroke="var(--c5)" stroke-width="1.15"/>
+
+    <!-- Curved dashed sky-blue arcs -> TAI (no arrowheads, matching original) -->
+    <path d="M 727 86.5 Q 741 86 750 94.5" fill="none" stroke="var(--c3)" stroke-width="1.45" stroke-dasharray="4 3"/>
+    <path d="M 721 115.5 Q 740 115 750 101.5" fill="none" stroke="var(--c3)" stroke-width="1.45" stroke-dasharray="4 3"/>
+
+    <!-- ============ MID-RIGHT: OPTIMIZATION SUGGESTIONS SPINE ============ -->
+    <!-- Primary (right=656) -> Spine at x=660 -> 3 Leaves (left=664) -->
+    <path d="M 656 242 L 664 242" fill="none" stroke="var(--c5)" stroke-width="1.15"/>
+    <path d="M 664 214.5 L 663 214.5 Q 660 214.5 660 217.5 L 660 266.5 Q 660 269.5 663 269.5 L 664 269.5" fill="none" stroke="var(--c5)" stroke-width="1.15"/>
+
+    <!-- ============ BOT-RIGHT: MODEL GENERALIZATION SPINE ============ -->
+    <!-- Primary (right=644) -> Spine at x=648 -> 3 Leaves (left=652) -->
+    <path d="M 644 396 L 652 396" fill="none" stroke="var(--c5)" stroke-width="1.15"/>
+    <path d="M 652 369 L 651 369 Q 648 369 648 372 L 648 420 Q 648 423 651 423 L 652 423" fill="none" stroke="var(--c5)" stroke-width="1.15"/>
+  </svg>
+
+  <!-- ============ CENTER HUB ============ -->
+  <div class="node node-hub" style="left: 450px; top: 234px; width: 70px; height: 36px;" data-edit="1">研究框架</div>
+
+  <!-- ============ TOP-LEFT: MULTI-LEVEL NETWORK ANALYSIS MODEL ============ -->
+  <div class="node node-primary" style="left: 333px; top: 107px; width: 112px; height: 46px;" data-edit="1">多层网络<br>分析模型</div>
+
+  <!-- 3 Levels (right-aligned to x=325) -->
+  <div class="node node-sub" style="left: 255px; top: 24px; width: 70px; height: 21px;" data-edit="1">宏观层面</div>
+  <div class="node node-sub" style="left: 255px; top: 99px; width: 70px; height: 21px;" data-edit="1">微观层面</div>
+  <div class="node node-sub" style="left: 255px; top: 216px; width: 70px; height: 21px;" data-edit="1">中观层面</div>
+
+  <!-- Macro Leaf (2-line, right-aligned to x=249) -->
+  <div class="node node-sub-2l" style="left: 147px; top: 17px; width: 102px; height: 35px;" data-edit="1">全局拓扑结构<br>构型识别</div>
+
+  <!-- Micro Group (1-line, right-aligned to x=249) -->
+  <div class="node node-sub" style="left: 149px; top: 99px; width: 100px; height: 21px;" data-edit="1">局部协同单元</div>
+  <!-- Micro 4 Leaves (compact, right-aligned to x=141) -->
+  <div class="node node-sub" style="left: 77px; top: 59px; width: 64px; height: 21px;" data-edit="1">核心节点</div>
+  <div class="node node-sub" style="left: 87px; top: 86px; width: 54px; height: 21px;" data-edit="1">模块度</div>
+  <div class="node node-sub" style="left: 77px; top: 113px; width: 64px; height: 21px;" data-edit="1">链路权重</div>
+  <div class="node node-sub" style="left: 87px; top: 140px; width: 54px; height: 21px;" data-edit="1">短路径</div>
+
+  <!-- Middle Group (2-line, right-aligned to x=249) -->
+  <div class="node node-sub-2l" style="left: 178px; top: 209px; width: 71px; height: 35px;" data-edit="1">核心策略<br>演化模式</div>
+  <!-- Middle 4 Leaves (right-aligned to x=170) -->
+  <div class="node node-sub-2l" style="left: 86px; top: 168px; width: 84px; height: 35px;" data-edit="1">稳健防御<br>反击策略</div>
+  <div class="node node-sub" style="left: 80px; top: 210px; width: 90px; height: 21px;" data-edit="1">高压推进策略</div>
+  <div class="node node-sub" style="left: 106px; top: 237px; width: 64px; height: 21px;" data-edit="1">高频协同</div>
+  <div class="node node-sub" style="left: 80px; top: 264px; width: 90px; height: 21px;" data-edit="1">动态反制策略</div>
+
+  <!-- ============ BOTTOM-LEFT: MULTI-ANGLE EVALUATION MODEL ============ -->
+  <div class="node node-primary" style="left: 292px; top: 350px; width: 153px; height: 46px;" data-edit="1">多维度系统效能<br>综合评价模型</div>
+
+  <!-- Direct Upper Branch (2-line, right-aligned to x=284) -->
+  <div class="node node-sub-2l" style="left: 136px; top: 301px; width: 148px; height: 36px;" data-edit="1">系统实际表现与目标<br>偏差综合度量</div>
+
+  <!-- Direct Lower Group: TAI (2-line, right-aligned to x=284, left edge aligns with Middle Group at x=178) -->
+  <div class="node node-sub-2l" style="left: 178px; top: 411px; width: 106px; height: 36px;" data-edit="1">综合归因评价<br>指标 (TAI)</div>
+
+  <!-- 5 Leaves under TAI (right-aligned to x=170, aligning cleanly with Middle 4 leaves) -->
+  <div class="node node-sub" style="left: 90px; top: 343px; width: 80px; height: 21px;" data-edit="1">效能得分 P</div>
+  <div class="node node-sub" style="left: 96px; top: 370px; width: 74px; height: 21px;" data-edit="1">均衡指标 H</div>
+  <div class="node node-sub-2l" style="left: 48px; top: 397px; width: 122px; height: 35px;" data-edit="1">局部小范围协同<br>交互频次统计</div>
+  <div class="node node-sub" style="left: 68px; top: 438px; width: 102px; height: 21px;" data-edit="1">核心个体能力</div>
+  <div class="node node-sub" style="left: 12px; top: 465px; width: 158px; height: 21px;" data-edit="1">系统策略动态环境适应度</div>
+
+  <!-- ============ TOP-RIGHT: SENSITIVITY ANALYSIS ============ -->
+  <div class="node node-primary" style="left: 526px; top: 85px; width: 111px; height: 32px;" data-edit="1">灵敏度分析</div>
+  <div class="node node-sub" style="left: 645px; top: 76px; width: 82px; height: 21px;" data-edit="1">效能得分 P</div>
+  <div class="node node-sub" style="left: 645px; top: 105px; width: 76px; height: 21px;" data-edit="1">均衡指标 H</div>
+  <div class="node node-sub" style="left: 750px; top: 87px; width: 38px; height: 21px;" data-edit="1">TAI</div>
+
+  <!-- ============ MID-RIGHT: OPTIMIZATION SUGGESTIONS ============ -->
+  <div class="node node-primary" style="left: 526px; top: 226px; width: 130px; height: 32px;" data-edit="1">优化决策与建议</div>
+  <div class="node node-sub" style="left: 664px; top: 204px; width: 116px; height: 21px;" data-edit="1">全局构型优化分析</div>
+  <div class="node node-sub" style="left: 664px; top: 231.5px; width: 92px; height: 21px;" data-edit="1">关键节点分析</div>
+  <div class="node node-sub" style="left: 664px; top: 259px; width: 104px; height: 21px;" data-edit="1">双最优组合方案</div>
+
+  <!-- ============ BOT-RIGHT: MODEL GENERALIZATION & EXTENSION ============ -->
+  <div class="node node-primary" style="left: 526px; top: 373px; width: 118px; height: 46px;" data-edit="1">模型泛化<br>与拓展应用</div>
+  <div class="node node-sub" style="left: 652px; top: 358.5px; width: 120px; height: 21px;" data-edit="1">复杂网络跨域迁移</div>
+  <div class="node node-sub" style="left: 652px; top: 385.5px; width: 120px; height: 21px;" data-edit="1">多因素相关性分析</div>
+  <div class="node node-sub" style="left: 652px; top: 412.5px; width: 136px; height: 21px;" data-edit="1">多源数据采集与处理</div>
+</div>
+</body>
+</html>

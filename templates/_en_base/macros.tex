@@ -1,0 +1,238 @@
+% English paper macros shared by APMCM and MCM/ICM templates.
+
+\newcommand{\papertitle}[1]{\gdef\ThePaperTitle{#1}}
+\newcommand{\ThePaperTitle}{}
+
+% Project-level package wrappers (defined only when the backing option is enabled).
+
+\ifNMAempheq
+% empheq expects a single-argument box command in box=...; \fbox needs length settings scoped per box.
+\newcommand{\nmacoreboxframe}[1]{%
+  {\setlength{\fboxrule}{0.6pt}\setlength{\fboxsep}{7pt}\fbox{#1}}%
+}
+\providecommand{\corebox}[1]{%
+  \begin{empheq}[box=\nmacoreboxframe]{align}
+  #1
+  \end{empheq}%
+}
+\fi
+
+% \notedtable{caption}{label}{colspec}{header}{body}{note}
+\ifNMAthreeparttable
+\providecommand{\notedtable}[6]{%
+  \begin{table}[htbp]
+    \centering
+    \begin{threeparttable}
+      \caption{#1}\label{#2}%
+      \small
+      \setlength{\tabcolsep}{4pt}%
+      \begin{tabular}{#3}
+        \toprule
+        #4 \\
+        \midrule
+        #5 \\
+        \bottomrule
+      \end{tabular}
+      \begin{tablenotes}[flushleft]
+        \footnotesize
+        \item[] #6
+      \end{tablenotes}
+    \end{threeparttable}
+  \end{table}%
+}
+\fi
+
+% \scorebar{value}{max}: clean single-color data bar with compact label.
+% Uses native gradbars.sty when installed; otherwise falls back to a zero-dependency xcolor/expl3 rule bar.
+\ifNMAgradbars
+\ifdefined\gradbar
+  \providecommand{\scorebar}[2]{%
+    \gradbar[color=mcmblue!75,fill=solid,left color=mcmblue!75,right color=mcmblue!75,
+      track color=gray!12,label align=cell,label width=2.8em,label gap=0.4em,
+      width=2.2cm,height=0.62em,precision=2,max=#2]{#1}%
+  }%
+\else
+  \ExplSyntaxOn
+  \dim_new:N \l_nma_gb_width_dim
+  \dim_new:N \l_nma_gb_height_dim
+  \fp_new:N \l_nma_gb_max_fp
+  \keys_define:nn { nma/gradbar }
+    {
+      max .fp_set:N = \l_nma_gb_max_fp,
+      max .initial:n = { 100 },
+      width .dim_set:N = \l_nma_gb_width_dim,
+      width .initial:n = { 2.2cm },
+      height .dim_set:N = \l_nma_gb_height_dim,
+      height .initial:n = { 0.62em },
+      unknown .code:n = {},
+    }
+  \NewDocumentCommand{\gradbar}{ O{} m }
+    {
+      \group_begin:
+      \keys_set:nn { nma/gradbar } { #1 }
+      \fp_set:Nn \l_tmpa_fp { max(0, min(1, (#2) / max(1e-12, \l_nma_gb_max_fp))) }
+      \dim_set:Nn \l_tmpa_dim { \fp_to_dim:n { \l_tmpa_fp * \dim_to_fp:n { \l_nma_gb_width_dim } } }
+      \dim_set:Nn \l_tmpb_dim { \l_nma_gb_width_dim - \l_tmpa_dim }
+      \mbox{
+        \raisebox{0.08em}{
+          \textcolor{mcmblue!75}{\rule{\l_tmpa_dim}{\l_nma_gb_height_dim}}%
+          \textcolor{gray!12}{\rule{\l_tmpb_dim}{\l_nma_gb_height_dim}}%
+        }\hspace{0.4em}\makebox[2.8em][r]{#2}
+      }
+      \group_end:
+    }
+  \ExplSyntaxOff
+  \providecommand{\scorebar}[2]{\gradbar[max=#2,width=2.2cm,height=0.62em]{#1}}%
+\fi
+\fi
+
+% Optional, restrained callout boxes (only when the tcolorbox package is selected).
+% Use at most 2-3 in a paper; never put a derivation or a full paragraph inside one.
+\ifNMAtcolorbox
+\tcbset{
+  mcmbox/.style={
+    enhanced, breakable, boxrule=0.6pt, arc=1.5pt,
+    left=6pt, right=6pt, top=4pt, bottom=4pt,
+    fonttitle=\bfseries\small, toptitle=2pt, bottomtitle=2pt,
+    colback=white, colframe=mcmblue!55,
+    colbacktitle=mcmblue!8, coltitle=mcmblue!80!black,
+  },
+  mcmriskbox/.style={
+    mcmbox, colframe=mcmamber!65,
+    colbacktitle=mcmamber!8, coltitle=mcmamber!80!black,
+  },
+  mcmreprobox/.style={
+    mcmbox, colframe=mcmteal!60,
+    colbacktitle=mcmteal!8, coltitle=mcmteal!80!black,
+  },
+}
+\newtcolorbox{keyfinding}[1][Key finding]{mcmbox, title={#1}}
+\newtcolorbox{limitation}[1][Model limitation]{mcmriskbox, title={#1}}
+\newtcolorbox{reproducibility}[1][Reproducibility]{mcmreprobox, title={#1}}
+\fi
+
+\newenvironment{tableblock}%
+  {\par\addvspace{0.6\baselineskip}\nointerlineskip\noindent\begin{minipage}[b]{\textwidth}\centering\setlength{\lineskiplimit}{0pt}\setlength{\lineskip}{2pt}}%
+  {\par\kern0pt\end{minipage}\par\addvspace{0.6\baselineskip}\nointerlineskip}
+
+% #1 optional width, #2 figure file without .pdf, #3 caption, #4 label
+\newcommand{\paperfigure}[4][\textwidth]{%
+  \begin{figure}[htbp]
+    \centering
+    \includegraphics[width=#1]{figures/#2.pdf}
+    \caption{#3}
+    \label{fig:#4}
+  \end{figure}
+}
+
+% Like \paperfigure, but placed exactly where it is written.  Used for the
+% appendix figures so each figure stays with its own subsection heading.
+\newcommand{\paperfigurehere}[4][\textwidth]{%
+  \begin{figure}[H]
+    \centering
+    \includegraphics[width=#1]{figures/#2.pdf}
+    \caption{#3}
+    \label{fig:#4}
+  \end{figure}
+}
+
+% #1 optional width, #2 figure file, #3 caption, #4 label (appendix figures numbered A1, A2...)
+\newcommand{\appfigure}[4][0.92\textwidth]{%
+  \begin{figure}[htbp]
+    \centering
+    \includegraphics[width=#1]{figures/#2.pdf}
+    \caption{#3}
+    \label{fig:#4}
+  \end{figure}
+}
+
+% #1 left file, #2 left caption, #3 left label
+% #4 right file, #5 right caption, #6 right label
+\newcommand{\paperfigurepair}[6]{%
+  \begin{figure}[htbp]
+    \centering
+    \begin{minipage}[t]{0.49\textwidth}
+      \centering
+      \includegraphics[width=\linewidth]{figures/#1.pdf}
+      \caption{#2}\label{fig:#3}
+    \end{minipage}\hfill
+    \begin{minipage}[t]{0.49\textwidth}
+      \centering
+      \includegraphics[width=\linewidth]{figures/#4.pdf}
+      \caption{#5}\label{fig:#6}
+    \end{minipage}
+  \end{figure}
+}
+
+% #1 table title, #2 column spec, #3 header row, #4 body rows, #5 bare label (optional leading tab: stripped)
+% Real table float with LaTeX caption/label so tables are numbered and cross-referenceable.
+% ``\threelinelinetable`` is kept as a compatibility alias for early English drafts.
+\makeatletter
+\def\nma@table@label#1{\nma@table@label@split#1:\nma@end}
+\def\nma@table@label@split#1:#2\nma@end{%
+  \def\nma@tmpa{#1}\def\nma@tmpb{tab}%
+  \ifx\nma@tmpa\nma@tmpb
+    \nma@table@label@rest#2\nma@end
+  \else
+    \if\relax\detokenize{#2}\relax
+      \label{tab:#1}%
+    \else
+      \nma@table@label@keep{#1}#2\nma@end
+    \fi
+  \fi
+}
+\def\nma@table@label@rest#1:\nma@end{\label{tab:#1}}
+\def\nma@table@label@keep#1#2:\nma@end{\label{tab:#1:#2}}
+\newcommand{\threelinetable}[5]{%
+  \begin{table}[htbp]
+    \centering
+    \caption{#1}\nma@table@label{#5}%
+    \begin{tabular}{#2}
+      \toprule
+      #3 \\
+      \midrule
+      #4 \\
+      \bottomrule
+    \end{tabular}
+  \end{table}
+}
+\let\threelinelinetable\threelinetable
+\makeatother
+
+% Half-width table for two isomorphic tables in one float; pair with \hfill.
+% #1 table title (include the "Table N" prefix).
+\newenvironment{papertablehalf}[1]{%
+  \begin{minipage}[t]{0.49\textwidth}%
+    \centering
+    {\normalsize\bfseries #1}\par\vspace{0.5em}%
+    \small\setlength{\tabcolsep}{2pt}%
+}{%
+  \end{minipage}%
+}
+
+\newcommand{\referencesen}{%
+  \input{references}%
+}
+
+\newif\ifCountedLastPageMarked
+\newcommand{\markcountedlastpage}{%
+  \ifCountedLastPageMarked\else
+    \global\CountedLastPageMarkedtrue
+    \label{CountedLastPage}%
+  \fi
+}
+\AtEndDocument{\markcountedlastpage}
+
+\newcommand{\aireport}{%
+  \markcountedlastpage
+  \clearpage
+  \pagestyle{empty}%
+  \phantomsection
+  \section*{Report on Use of AI}%
+  \pdfbookmark[1]{Report on Use of AI}{sec:aireport}%
+}
+
+% Named PDF destinations for deliverable documents (memo/letter/article/brief/flyer/guidance).
+% Consumed by publication checks via pymupdf resolve_names().
+\providecommand{\DocumentStart}[1]{\phantomsection\hypertarget{fma-doc-#1-start}{}}
+\providecommand{\DocumentEnd}[1]{\phantomsection\hypertarget{fma-doc-#1-end}{}}
