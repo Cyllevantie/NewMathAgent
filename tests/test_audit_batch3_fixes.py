@@ -641,7 +641,16 @@ def test_p1_25_updater_zip_sha_and_local_ahead_fallback(
 def test_p2_13_delete_model_card_migrates_workspace_keys(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    for var in ("ZCODE_U3_API_KEY", "NMA_ZCODE_U3_API_KEY_SCOPE", "VISION_API_KEY", "NMA_VISION_API_KEY_SCOPE"):
+    for var in (
+        "VISION_DISABLE",
+        "VISION_API_BASE",
+        "VISION_MODEL",
+        "VISION_API_TYPE",
+        "ZCODE_U3_API_KEY",
+        "NMA_ZCODE_U3_API_KEY_SCOPE",
+        "VISION_API_KEY",
+        "NMA_VISION_API_KEY_SCOPE",
+    ):
         monkeypatch.delenv(var, raising=False)
 
     paths = AppPaths(root=tmp_path / "app")

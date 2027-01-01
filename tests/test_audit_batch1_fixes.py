@@ -300,7 +300,10 @@ def test_p0_4_python_mechanism_exempt_from_hardcoded_array_and_data_load_checks(
 # ---------------------------------------------------------------------------
 
 
-def test_p0_5_vision_disabled_in_profile_avoids_u4_unverified_deadlock(tmp_path: Path) -> None:
+def test_p0_5_vision_disabled_in_profile_avoids_u4_unverified_deadlock(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.delenv("VISION_DISABLE", raising=False)
     app_paths = AppPaths(root=tmp_path / "app")
     app_paths.config_dir.mkdir(parents=True, exist_ok=True)
     ws = WorkspacePaths(tmp_path / "ws_p0_5")
