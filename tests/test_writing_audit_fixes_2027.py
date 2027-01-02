@@ -11,6 +11,7 @@ import pymupdf
 from api.services.team_number_service import _rebind_receipts, _sync_apmcm_ai_pdf_and_manifest
 from core.orchestrator.formula_review import key_visual_inspection_pages, uninspected_key_pages
 from core.orchestrator.lifecycle import _reset_u4_for_full_rerun
+import core.templates.template_ingest as template_ingest
 from core.templates.template_ingest import ingest_custom_template
 from core.workspace.paths import WorkspacePaths
 from lib.gate.checks.u4_checks import _is_planned_data_figure
@@ -427,7 +428,7 @@ def test_p1_1_role_heading_choices_and_outline_or_default(tmp_path: Path) -> Non
 # P1-4: Custom template ingestion & validators
 # =====================================================================
 
-def test_p1_4_custom_template_validators_pass(tmp_path: Path) -> None:
+def test_p1_4_custom_template_validators_pass(tmp_path: Path, monkeypatch) -> None:
     src = tmp_path / "tpl_src"
     (src / "sections").mkdir(parents=True, exist_ok=True)
     (src / "main.tex").write_text(
@@ -435,6 +436,19 @@ def test_p1_4_custom_template_validators_pass(tmp_path: Path) -> None:
         encoding="utf-8",
     )
     (src / "sections/intro.tex").write_text("\\section{Intro}\nHello world.\n", encoding="utf-8")
+
+    # CI runners do not install XeLaTeX; stub only the trial compile step while exercising full ingest & assembly.
+    monkeypatch.setattr(
+        template_ingest,
+        "_compile_trial",
+        lambda latex, trial: {
+            "engine": "xelatex",
+            "verified": True,
+            "pages": 1,
+            "page_width_mm": 160.0,
+            "paper_width_mm": 210.0,
+        },
+    )
 
     ws_tpl_root = tmp_path / "ws/work/templates/custom"
     ws_tpl_root.mkdir(parents=True, exist_ok=True)
