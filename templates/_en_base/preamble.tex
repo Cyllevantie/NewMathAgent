@@ -141,7 +141,8 @@
   \tcbuselibrary{skins,breakable}
 \fi
 \usepackage{lastpage}
-\usepackage{titlesec}
+\usepackage[nobottomtitles*]{titlesec}
+\renewcommand{\bottomtitlespace}{0.12\textheight}
 
 % Citation and navigation packages: optional natbib/xurl before hyperref.
 \ifNMAnatbib
@@ -151,6 +152,7 @@
   \usepackage{xurl}
 \fi
 \usepackage[hidelinks,bookmarksnumbered,bookmarksopen=true,bookmarksopenlevel=3]{hyperref}
+\hypersetup{pdftitle={},pdfauthor={},pdfsubject={},pdfcreator={}}
 % The installed cleveref 0.21.4 is incompatible with TeX Live 2024-2026
 % refstepcounter hooks; keep the \cref spelling backed by hyperref's autoref.
 \def\sectionautorefname{Section}
@@ -170,25 +172,32 @@
 \providecommand{\cref}[1]{\autoref{#1}}
 \providecommand{\Cref}[1]{\autoref{#1}}
 
-\setlength{\headheight}{14pt}
+\setlength{\headheight}{14.5pt}
 \pagestyle{fancy}
 \fancyhf{}
 \fancyhead[L]{\small Team \# \TeamNumber}
 \fancyhead[R]{\small Page \thepage\ of \PageTotal}
-\renewcommand{\headrulewidth}{0pt}
+\renewcommand{\headrulewidth}{0.4pt}
+\renewcommand{\headrule}{\hbox to\headwidth{\color{mcmgray!70}\leaders\hrule height \headrulewidth\hfill}}
 
 \fancypagestyle{frontmatterstyle}{%
   \fancyhf{}%
   \fancyhead[L]{\small Team \# \TeamNumber}%
   \fancyhead[R]{}%
+  \renewcommand{\headrulewidth}{0.4pt}%
 }
 \fancypagestyle{mainmatterstyle}{%
   \fancyhf{}%
   \fancyhead[L]{\small Team \# \TeamNumber}%
   \fancyhead[R]{\small Page \thepage\ of \PageTotal}%
+  \renewcommand{\headrulewidth}{0.4pt}%
 }
 
-\captionsetup{font=normalsize,labelfont=bf,labelsep=colon}
+\captionsetup{font=small,labelfont={bf,color=mcmblue},labelsep=colon}
+\renewcommand{\topfraction}{0.85}
+\renewcommand{\bottomfraction}{0.75}
+\renewcommand{\textfraction}{0.12}
+\renewcommand{\floatpagefraction}{0.75}
 \setlength{\parindent}{2em}
 \setlength{\parskip}{0pt}
 \ifNMAsetspace
@@ -202,19 +211,19 @@
 \raggedbottom
 
 \setcounter{secnumdepth}{3}
-\setcounter{tocdepth}{3}
+\setcounter{tocdepth}{2}
 \titleformat{\section}
-  {\centering\Large\bfseries}{\thesection.}{0.5em}{}
+  {\Large\bfseries\color{mcmblue}}{\thesection}{0.6em}{}
 \titleformat{\subsection}
-  {\large\bfseries}{\thesubsection}{0.5em}{}
+  {\large\bfseries\color{mcmblue!85!black}}{\thesubsection}{0.55em}{}
 \titleformat{\subsubsection}
   {\normalsize\bfseries\itshape}{\thesubsubsection}{0.5em}{}
 \renewcommand{\thesection}{\arabic{section}}
 \renewcommand{\thesubsection}{\thesection.\arabic{subsection}}
 \renewcommand{\thesubsubsection}{\thesubsection.\arabic{subsubsection}}
-\titlespacing*{\section}{0pt}{3.5ex plus 1ex minus .2ex}{2.3ex plus .2ex}
-\titlespacing*{\subsection}{0pt}{3.2ex plus 1ex minus .2ex}{1.5ex plus .2ex}
-\titlespacing*{\subsubsection}{0pt}{3.2ex plus 1ex minus .2ex}{1.5ex plus .2ex}
+\titlespacing*{\section}{0pt}{2.8ex plus 0.8ex minus .2ex}{1.6ex plus .2ex}
+\titlespacing*{\subsection}{0pt}{2.4ex plus 0.8ex minus .2ex}{1.2ex plus .2ex}
+\titlespacing*{\subsubsection}{0pt}{2.0ex plus 0.6ex minus .2ex}{0.9ex plus .2ex}
 
 \lstset{
   frame=tb,

@@ -137,6 +137,14 @@ def _read_context_for_planner(ws: WorkspacePaths) -> tuple[str, list[str]]:
         p = ws.reports_dir / name
         if p.is_file():
             chunks.append(f"=== {name} ===\n{p.read_text(encoding='utf-8', errors='replace')[:limit]}")
+    bg_idx = ws.figures_dir / "_bg_candidates" / "candidates.json"
+    if bg_idx.is_file():
+        chunks.append(
+            "=== MCM SECTION 1.1 OPEN-LICENSE BACKGROUND PHOTO CANDIDATES "
+            "(available ONLY for MCM/ICM; U4 may compose via compose_background_photo_pdf "
+            "or fall back to a 2.5D conceptual mechanism diagram if unsuitable) ===\n"
+            + bg_idx.read_text(encoding="utf-8", errors="replace")[:2000]
+        )
     result_files: list[str] = []
     if ws.results_dir.is_dir():
         for p in sorted(ws.results_dir.rglob("*"))[:30]:

@@ -49,4 +49,4 @@ python -m lib.validators.make_ai_tools_pdf --root <work目录> --language en
 1. **六节完整结构**：一、基本信息（竞赛与题目表 + 工具/访问/用途表 + 可选使用日期）→ 二、使用原则与范围 → 三、具体使用记录（3–5 条典型记录，固定 `提示词：` / `AI：` / `队员：` 三段）→ 四、采纳与人工核验（`longtable`）→ 五、代码与数据说明（`longtable`）→ 六、人工主导说明。
 2. **真实模型披露**：对照 `config/AI_USAGE_FACTS.json` 填写实际模型名称、版本号与底层厂商，**严禁把宿主客户端 `ZCode` 写成工具名或开发机构**。
 3. **禁用语拦截**：普通文本字段禁止出现“我”“本参赛队”“使用起止时间”“未保留完整聊天截图”“问题重述”；提示词须写“请……”形式的真实请求而非概述，`队员：` 写人工核对/修改/舍弃。
-4. **交付闭环**：生成后自动写入 `paper/ai_tools/AI工具使用详情.pdf` 并登记入 `reports/SUBMISSION_MANIFEST.json`，由 `lib.delivery` 打包至 `产物/AI使用说明/`。
+4. **交付闭环**：`make_ai_tools_pdf` 生成并写入 `paper/ai_tools/AI工具使用详情.pdf`（英文赛为 `paper/ai_tools/<problem><team>ai.pdf` 或 `AI_Usage_Statement.pdf`）；U5 须在收尾阶段将其登记入 `reports/SUBMISSION_MANIFEST.json`，随后由 `lib.delivery` 打包至 `产物/AI使用说明/`。

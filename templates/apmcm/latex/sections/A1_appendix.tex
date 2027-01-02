@@ -12,11 +12,10 @@
 \setcounter{figure}{0}
 \renewcommand{\thetable}{A\arabic{table}}
 \setcounter{table}{0}
-% The demo stage (16Web-demo) fills this block with the first-screen figure:
+% Optional interactive demo block: if a first-screen screenshot is generated, insert:
 %   \appfigure[0.92\textwidth]{fig_demo}{Interactive demo console}{app_demo}
-% It writes paper/figures/fig_demo.pdf, then replaces the whole block.  The
-% placeholder below keeps the template compilable before that screenshot exists.
-% >>> APMCM demo block (the demo stage may replace this whole block; reruns are idempotent)
+% into paper/figures/fig_demo.pdf and replace the placeholder below.
+% >>> APMCM demo block (reruns may replace this block idempotently)
 \phantomsection
 \subsection*{A.1 Interactive Demo}
 \addcontentsline{toc}{subsection}{A.1 Interactive Demo}
@@ -35,9 +34,9 @@ package; its first screen is inserted when the demo stage produces it.
 \addcontentsline{toc}{subsection}{A.3 Supplementary Tables}
 % One table per topic; the macro numbers and labels it automatically.
 % {\small
-% \threelinetable{Short table title}{@{}lrrrr@{}}
-% {Header A & Header B \\}
-% {Value 1 & Value 2 \\}
+% \threelinetable{Short table title}{@{}lr@{}}
+% {Header A & Header B}
+% {Value 1 & Value 2}
 % {app_tab_label}
 % }
 % \noindent{\footnotesize Table note.}

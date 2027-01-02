@@ -213,6 +213,11 @@ def _apply_workspace_submission_meta(work_root: Path, template: str, data: dict)
 
     norm_tpl = normalize_template_id(template)
     ws_root = _workspace_root_for(work_root)
+    meta_path = ws_root / ".workspace" / "project.json"
+    meta = _try_load_json(meta_path)
+    meta_has_team = meta_path.is_file() and ("team_number" in meta)
+    meta_team = str(meta.get("team_number") or "").strip() if meta_has_team else ""
+
     candidates = (
         ws_root / "runtime" / "effective_profile.json",
         ws_root / "work" / "runtime" / "effective_profile.json",
@@ -221,16 +226,17 @@ def _apply_workspace_submission_meta(work_root: Path, template: str, data: dict)
         if ep.is_file():
             ep_data = _try_load_json(ep)
             if normalize_template_id(ep_data.get("template")) == norm_tpl:
-                if ep_data.get("team_number"):
+                if ep_data.get("team_number") and not (meta_has_team and not meta_team):
                     data["team_number"] = str(ep_data["team_number"])
                 if ep_data.get("contest_year"):
                     data["contest_year"] = str(ep_data["contest_year"])
                 break
 
-    meta = _try_load_json(ws_root / ".workspace" / "project.json")
-    team = str(meta.get("team_number") or "").strip()
-    if team and norm_tpl in ("mcm", "apmcm"):
-        data["team_number"] = team
+    if norm_tpl in ("mcm", "apmcm"):
+        if meta_team:
+            data["team_number"] = meta_team
+        elif meta_has_team:
+            data["team_number"] = "0000000" if norm_tpl == "mcm" else "apmcm2600000"
 
     if norm_tpl in ("mcm", "apmcm"):
         year = extract_contract_contest_year(work_root)
@@ -468,7 +474,7 @@ def sync_meta(root: Path, out_dir: Path, plan: dict) -> None:
             atomic_write_text(target, text)
 
 
-def _validate_structure(roles: dict, structure: dict) -> None:
+def _validate_structure(roles: dict, structure: dict, *, appendix_mode: str | None = None) -> None:
     order = structure.get("order")
     disabled = structure.get("disabled") or []
     supplement = structure.get("supplement") or []
@@ -485,14 +491,20 @@ def _validate_structure(roles: dict, structure: dict) -> None:
     unknown = [r for r in supplement if r not in roles]
     if unknown:
         raise StructureError(f"structure.supplement 引用了未知角色：{unknown}", 3)
+    is_external_app = str(appendix_mode or "").strip().lower() == "external_supporting"
     for rid in disabled:
         role = roles[rid]
+        if rid == "ai_statement" and (role.get("official_compliance") or not role.get("disablable")):
+            raise StructureError("国赛官方合规角色 'ai_statement' 不可禁用（AI 工具使用声明为强制项）", 3)
+        if rid in {"appendix", "materials_list"} and role.get("official_compliance"):
+            if not is_external_app:
+                raise StructureError(
+                    f"国赛内置附录模式（appendix_mode=embedded）下角色 {rid!r} 不可禁用；"
+                    "若采用 2026 主 PDF 0 页附录规则，请将 appendix_mode 设为 'external_supporting'", 3
+                )
+            continue
         if not role.get("disablable"):
             raise StructureError(f"角色 {rid!r} 不可禁用（disablable=false）", 3)
-        if rid in {"ai_statement", "appendix", "materials_list"} and (
-            role.get("official_compliance") or role.get("template") == "cumcm"
-        ):
-            raise StructureError(f"国赛官方合规角色 {rid!r} 不可禁用（官方要求 AI 声明/附录源程序/支撑材料清单）", 3)
     for rid in order:
         if rid in disabled:
             continue
@@ -548,7 +560,17 @@ def _role_files(role: dict, problem_count: int, template_dir: Path) -> tuple[lis
 def build_plan(root: Path, template: str, roles_doc: dict, profile: dict, profile_source: str) -> dict:
     roles = roles_doc["roles"]
     structure = profile.get("structure") or {}
-    _validate_structure(roles, structure)
+    is_cumcm = (template == "cumcm" or str(roles_doc.get("template") or "") == "cumcm"
+                or str(roles_doc.get("template") or "").endswith("/cumcm-latex"))
+    paper_plan = None
+    if is_cumcm:
+        from .plan import load_paper_plan
+        paper_plan = load_paper_plan(root)
+    cumcm_appendix_mode = (
+        str((paper_plan or {}).get("appendix_mode") or profile.get("appendix_mode") or "external_supporting").strip().lower()
+        if is_cumcm else None
+    )
+    _validate_structure(roles, structure, appendix_mode=cumcm_appendix_mode)
     order = list(structure["order"])
     disabled = list(structure.get("disabled") or [])
     supplement = list(structure.get("supplement") or [])
@@ -559,16 +581,14 @@ def build_plan(root: Path, template: str, roles_doc: dict, profile: dict, profil
     warnings = list(resolved.get("warnings") or [])
 
     # CUMCM per-paper narrative contract: read paper/paper-plan.json (or work/paper/paper-plan.json)
-    is_cumcm = (template == "cumcm" or str(roles_doc.get("template") or "") == "cumcm"
-                or str(roles_doc.get("template") or "").endswith("/cumcm-latex"))
-    paper_plan = None
     problem_titles: dict[str, str] = {}
     problem_sections: dict[str, list[dict]] = {}
     shared_base: dict | None = None
     check_chapter_plan: dict | None = None
+    cumcm_modeling_layout = "unified_section"
+    cumcm_validation_layout = "standalone_compact"
     if is_cumcm:
-        from .plan import PAPER_PLAN_REL, load_paper_plan, validate_plan_data
-        paper_plan = load_paper_plan(root)
+        from .plan import PAPER_PLAN_REL, validate_plan_data
         if paper_plan is not None:
             plan_issues = validate_plan_data(paper_plan)
             if plan_issues:
@@ -590,8 +610,21 @@ def build_plan(root: Path, template: str, roles_doc: dict, profile: dict, profil
                 ]
             shared_base = paper_plan.get("shared_base")
             check_chapter_plan = paper_plan.get("global_validation")
+            cumcm_modeling_layout = str(paper_plan.get("modeling_layout") or profile.get("modeling_layout") or "unified_section").strip().lower()
+            cumcm_validation_layout = str(paper_plan.get("validation_layout") or profile.get("validation_layout") or "standalone_compact").strip().lower()
         else:
+            cumcm_modeling_layout = str(profile.get("modeling_layout") or "unified_section").strip().lower()
+            cumcm_validation_layout = str(profile.get("validation_layout") or "standalone_compact").strip().lower()
             warnings.append(f"未找到 {PAPER_PLAN_REL}；U5 写作前须先编写并通过 check_skeleton 校验")
+
+        if cumcm_appendix_mode == "external_supporting":
+            for rid in ("appendix", "materials_list"):
+                if rid in order and rid not in disabled:
+                    disabled.append(rid)
+                if rid in roles and rid not in supplement:
+                    supplement.append(rid)
+        if cumcm_validation_layout == "inline" and "check" in order and "check" not in disabled:
+            disabled.append("check")
 
     is_mcm = _is_mcm_template(template, roles_doc)
     mcm_outline = None
@@ -599,7 +632,7 @@ def build_plan(root: Path, template: str, roles_doc: dict, profile: dict, profil
     deliverable_docs: list[dict] = []
     deliverable_files: list[str] = []
     if is_mcm:
-        from .outline import load_outline, validate_outline_data
+        from .outline import get_model_chapters, load_outline, uses_thematic_chapters, validate_outline_data
         from lib.publication.task_documents import read_task_documents
         mcm_outline = load_outline(root)
         if mcm_outline is not None:
@@ -607,16 +640,30 @@ def build_plan(root: Path, template: str, roles_doc: dict, profile: dict, profil
                 contract_docs = read_task_documents(root)
             except Exception:
                 contract_docs = None
-            o_issues = validate_outline_data(mcm_outline, contract_docs=contract_docs)
             expected_tc = structure.get("problem_count")
-            if isinstance(expected_tc, int) and not isinstance(expected_tc, bool) and expected_tc > 0 and len(mcm_outline.get("tasks") or []) != expected_tc:
-                o_issues.append(f"outline.tasks 数量与 profile.structure.problem_count={expected_tc} 不一致")
+            exp_int = expected_tc if (isinstance(expected_tc, int) and not isinstance(expected_tc, bool) and expected_tc > 0) else None
+            o_issues = validate_outline_data(
+                mcm_outline,
+                expected_task_count=exp_int,
+                contract_docs=contract_docs,
+            )
             if o_issues:
                 raise StructureError("paper/outline.json 契约校验失败：\n  - " + "\n  - ".join(o_issues), 3)
-            tasks_list = mcm_outline["tasks"]
+            tasks_list = get_model_chapters(mcm_outline)
             problem_count = len(tasks_list)
             resolved["problem_count"] = problem_count
-            resolved["problem_count_source"] = "paper/outline.json:tasks"
+            resolved["problem_count_source"] = (
+                "paper/outline.json:model_chapters" if uses_thematic_chapters(mcm_outline) else "paper/outline.json:tasks"
+            )
+            an_layout = str(mcm_outline.get("assumptions_notations_layout") or "").strip().lower()
+            if an_layout == "merged_section":
+                if "notations" not in disabled:
+                    disabled.append("notations")
+            elif an_layout == "notations_in_appendix":
+                if "notations" not in disabled:
+                    disabled.append("notations")
+                if "appendix" in disabled:
+                    disabled.remove("appendix")
             sens_cfg = mcm_outline.get("sensitivity") or {}
             if sens_cfg.get("placement") == "separate_section":
                 if "sensitivity" in disabled:
@@ -673,6 +720,9 @@ def build_plan(root: Path, template: str, roles_doc: dict, profile: dict, profil
             files.extend(deliverable_files)
         elif placement != "external" and mode not in {"inline", "merged", "none"}:
             role_files, role_warn = _role_files(role, problem_count, template_dir)
+            if is_cumcm and rid == "model" and cumcm_modeling_layout == "per_problem_sections":
+                if not (shared_base or {}).get("enabled") and role.get("wrapper_block") in role_files:
+                    role_files = [f for f in role_files if f != role.get("wrapper_block")]
             files.extend(role_files)
             warnings.extend(role_warn)
         if placement != "external" and mode not in {"inline", "merged", "none"}:
@@ -681,6 +731,11 @@ def build_plan(root: Path, template: str, roles_doc: dict, profile: dict, profil
                 section_no += 1
                 section_numbers[rid] = (str(section_no) if number_style == "arabic"
                                         else cn_num(section_no))
+                if is_mcm and mcm_outline is not None and rid == "model" and len(task_files) > 1:
+                    section_no += len(task_files) - 1
+                elif is_cumcm and rid == "model" and cumcm_modeling_layout == "per_problem_sections":
+                    extra_secs = problem_count if (shared_base or {}).get("enabled") else max(0, problem_count - 1)
+                    section_no += extra_secs
         kind = role.get("page_kind")
         if kind is not None and placement != "external" and mode not in {"inline", "merged", "none"}:
             if rid == "references" and role.get("shares_page_with") == "ai_statement" \
@@ -721,10 +776,11 @@ def build_plan(root: Path, template: str, roles_doc: dict, profile: dict, profil
         if "appendix" in page_kinds:
             page_markers["appendix"] = ["附录"]
     if is_mcm:
+        from .outline import get_model_chapters
         bm = list(page_markers.get("body") or [])
         extra_bm = ["Introduction", "1. Introduction", "1 Introduction", "Introduction: Background and Motivation"]
         if mcm_outline is not None:
-            for t in mcm_outline.get("tasks") or []:
+            for t in get_model_chapters(mcm_outline):
                 if isinstance(t, dict) and t.get("section_title"):
                     extra_bm.append(str(t["section_title"]).strip())
         for x in extra_bm:
@@ -753,13 +809,17 @@ def build_plan(root: Path, template: str, roles_doc: dict, profile: dict, profil
         "profile": profile.get("profile") or "unknown",
         "profile_source": profile_source,
         "template": template,
-        "language": str(profile.get("language") or roles_doc.get("language") or ""),
+        "language": str(profile.get("language") or roles_doc.get("language") or ("zh" if is_cumcm else "")),
         "report_language": str(profile.get("report_language") or "zh"),
         "numbering": number_style,
         "figure_width_mm": profile.get("figure_width_mm"),
         "figure_half_width_mm": profile.get("figure_half_width_mm"),
         "publication": profile.get("publication"),
-        "content_checks": profile.get("content_checks") or roles_doc.get("content_checks"),
+        "content_checks": (
+            profile["content_checks"]
+            if profile.get("content_checks") is not None
+            else roles_doc.get("content_checks")
+        ),
         "submission": profile.get("submission"),
         "team_number": profile.get("team_number"),
         "problem_chosen": chosen["problem_chosen"],
@@ -796,6 +856,9 @@ def build_plan(root: Path, template: str, roles_doc: dict, profile: dict, profil
         plan["problem_sections"] = problem_sections
         plan["shared_base"] = shared_base or {"enabled": False, "title": "共用建模基础", "contents": []}
         plan["check_chapter_plan"] = check_chapter_plan
+        plan["appendix_mode"] = cumcm_appendix_mode
+        plan["modeling_layout"] = cumcm_modeling_layout
+        plan["validation_layout"] = cumcm_validation_layout
     contest_year = str(profile.get("contest_year") or "").strip()
     if contest_year:
         plan["contest_year"] = contest_year
@@ -830,7 +893,11 @@ def render_tex(plan: dict) -> str:
                 out.append(bs + f"input{{{d['file'][:-4]}}}")
             continue
         if role.get("file_pattern"):
-            if role.get("wrapper_block"):
+            use_wrapper = bool(role.get("wrapper_block"))
+            if (rid == "model" and plan.get("modeling_layout") == "per_problem_sections"
+                    and not (plan.get("shared_base") or {}).get("enabled")):
+                use_wrapper = False
+            if use_wrapper:
                 out.append(bs + f"input{{{role['wrapper_block'][:-4]}}}")
             for i in range(1, int(plan["problem_count"]) + 1):
                 rel = role["file_pattern"].replace("{N}", str(i))
@@ -851,6 +918,9 @@ def _semantic_digest(plan: dict) -> str:
         keys = keys + ("outline_sha", "task_files", "deliverable_documents")
     if plan.get("problem_titles") or plan.get("problem_sections") or plan.get("check_chapter_plan"):
         keys = keys + ("problem_titles", "problem_sections", "shared_base", "check_chapter_plan")
+    for extra_k in ("appendix_mode", "modeling_layout", "validation_layout"):
+        if plan.get(extra_k):
+            keys = keys + (extra_k,)
     payload = {k: plan.get(k) for k in keys}
     if plan.get("contest_year"):
         payload["contest_year"] = plan.get("contest_year")
@@ -859,37 +929,147 @@ def _semantic_digest(plan: dict) -> str:
 
 def build_deliverable_scaffold(d: dict) -> str:
     from .outline import DOC_TYPE_LABELS
-    dtype = d.get("type") or "memo"
+    dtype = str(d.get("type") or "memo").strip().lower()
     did = d["id"]
     aud = d.get("audience") or "Decision Maker"
     label = DOC_TYPE_LABELS.get(dtype, dtype.title())
-    heading = "Memorandum: <Action-oriented subject>" if dtype == "memo" else (f"Letter to the {aud}" if dtype == "letter" else f"{label}: <Subject>")
+    if dtype == "memo":
+        heading = "Memorandum: <Action-oriented subject>"
+    elif dtype == "letter":
+        heading = f"Letter to the {aud}"
+    else:
+        heading = f"{label}: <Subject>"
     b = chr(92)
-    return (
-        b + "clearpage\n" + b + f"DocumentStart{{{did}}}\n"
+    header = (
+        b + "clearpage\n"
+        + b + f"DocumentStart{{{did}}}\n"
         + b + f"section*{{{heading}}}\n"
         + b + f"addcontentsline{{toc}}{{section}}{{{heading}}}\n"
-        + b + "begin{flushleft}\n"
-        + f"To: {aud}" + b + b + "\n"
-        + "From: Team " + b + "#" + b + "TeamNumber" + b + b + "\n"
-        + "Date: <contest date>" + b + b + "\n"
-        + "Subject: <specific recommendation>\n"
-        + b + "end{flushleft}\n\n"
-        + f"<Write {dtype} body here (4-6 paragraphs, zero formulas, anonymous Team # signature).>\n"
-        + b + f"DocumentEnd{{{did}}}\n"
     )
+    placeholder = (
+        f"<Write {dtype} body here (4-6 paragraphs, zero formulas, rounded actionable targets, anonymous Team # signature).>\n"
+    )
+    if dtype in ("memo", "brief", "guidance"):
+        body = (
+            b + f"begin{{memoframe}}{{{aud}}}{{Team " + b + "#" + b + "TeamNumber}{<contest date>}{<specific recommendation>}\n"
+            + placeholder
+            + b + "end{memoframe}\n"
+        )
+    elif dtype == "letter":
+        body = (
+            b + f"begin{{letterframe}}{{{aud}}}{{Team " + b + "#" + b + "TeamNumber}{<contest date>}{<specific recommendation>}\n"
+            + placeholder
+            + b + "end{letterframe}\n"
+        )
+    else:
+        # article / flyer: clean unboxed prose without memoframe header
+        body = placeholder
+    return header + body + b + f"DocumentEnd{{{did}}}\n" + b + "clearpage\n"
 
 
-def _cleanup_mcm_disabled_files(out: Path, plan: dict) -> None:
+_STUB_STRUCT_CMD_RE = re.compile(
+    r"\\(?:sub)*section\*?\s*\{[^{}]*\}"
+    r"|\\(?:clearpage|cleardoublepage|newpage|appendix|phantomsection|FloatBarrier)\b"
+    r"|\\(?:addcontentsline|renewcommand|setcounter|input|appendixAcn)(?:\s*\[[^\]]*\])*(?:\s*\{[^{}]*\})*"
+)
+
+
+def _is_unedited_starter_tex(fp: Path, template_dir: Path, rel: str) -> bool:
+    """Return True if a disabled role's .tex file still has template placeholders or is an unedited stub."""
+    from lib.validators.placeholders import find_placeholders, strip_tex_comment
+
+    try:
+        raw = fp.read_text(encoding="utf-8-sig", errors="replace")
+    except OSError:
+        return False
+    body = "\n".join(strip_tex_comment(line) for line in raw.splitlines())
+    if find_placeholders(body):
+        return True
+    tpl_file = template_dir / rel
+    if tpl_file.is_file():
+        try:
+            tpl_raw = tpl_file.read_text(encoding="utf-8-sig", errors="replace")
+            if raw.replace("\r\n", "\n").strip() == tpl_raw.replace("\r\n", "\n").strip():
+                return True
+        except OSError:
+            pass
+    # Skeleton-only stub with headings/layout directives and no real prose (e.g. 6_check.tex, 5_sensitivity.tex).
+    stripped = _STUB_STRUCT_CMD_RE.sub("", body).strip()
+    return not stripped
+
+
+def _cleanup_disabled_starter_files(out: Path, plan: dict, roles_doc: dict, template_dir: Path) -> None:
+    """Remove unedited starter .tex files for disabled roles across all templates (CUMCM, MCM, APMCM)."""
+    active_files = {str(f).replace("\\", "/") for f in (plan.get("files") or []) if isinstance(f, str)}
+    roles = roles_doc.get("roles") if isinstance(roles_doc.get("roles"), dict) else {}
     enabled = set(plan.get("enabled") or [])
-    if "letter" not in enabled and plan.get("outline_sha"):
+
+    # Disabled MCM deliverable/letter starter files are always cleaned when superseded or disabled.
+    if ("letter" not in enabled or plan.get("deliverable_documents")) and plan.get("outline_sha"):
         for fname in ("6_deliverable.tex", "6_letter.tex"):
-            fp = Path(out) / "sections" / fname
-            if fp.is_file():
+            rel = f"sections/{fname}"
+            fp = Path(out) / rel
+            if fp.is_file() and rel not in active_files:
                 try:
                     fp.unlink()
                 except OSError:
                     pass
+
+    for rid in plan.get("disabled") or []:
+        role = roles.get(rid) if isinstance(roles.get(rid), dict) else {}
+        candidates: list[str] = []
+        for key in ("file", "block", "wrapper_block"):
+            rel = role.get(key)
+            if isinstance(rel, str) and rel:
+                candidates.append(rel.replace("\\", "/"))
+        if rid == "letter":
+            for extra in ("sections/6_deliverable.tex", "sections/6_letter.tex"):
+                if extra not in candidates:
+                    candidates.append(extra)
+        for rel in candidates:
+            if rel in active_files:
+                continue
+            fp = Path(out) / rel
+            if not fp.is_file():
+                continue
+            is_mcm_letter = rel in ("sections/6_deliverable.tex", "sections/6_letter.tex") and _is_mcm_template(
+                str(plan.get("template") or ""), roles_doc
+            )
+            if is_mcm_letter or _is_unedited_starter_tex(fp, template_dir, rel):
+                try:
+                    fp.unlink()
+                except OSError:
+                    pass
+
+
+def _sync_cumcm_model_section_block(out: Path, plan: dict, template_dir: Path) -> None:
+    """Manage blocks/model_section.tex for CUMCM per_problem_sections layout."""
+    if plan.get("modeling_layout") != "per_problem_sections":
+        return
+    active_files = {str(f).replace("\\", "/") for f in (plan.get("files") or []) if isinstance(f, str)}
+    model_block = Path(out) / "blocks" / "model_section.tex"
+    if "blocks/model_section.tex" not in active_files:
+        if model_block.is_file():
+            try:
+                model_block.unlink()
+            except OSError:
+                pass
+        return
+    # per_problem_sections + shared_base.enabled=True: use shared-base section title instead of generic wrapper
+    sb = plan.get("shared_base") or {}
+    if sb.get("enabled"):
+        sb_title = str(sb.get("title") or "模型准备与共用基础").strip() or "模型准备与共用基础"
+        if not model_block.is_file():
+            model_block.parent.mkdir(parents=True, exist_ok=True)
+            atomic_write_text(model_block, f"\\section{{{sb_title}}}\n")
+        else:
+            from lib.validators.placeholders import strip_tex_comment
+
+            raw = model_block.read_text(encoding="utf-8-sig", errors="replace")
+            body = "\n".join(strip_tex_comment(line) for line in raw.splitlines()).strip()
+            if body == r"\section{模型的建立与求解}":
+                updated = raw.replace(r"\section{模型的建立与求解}", f"\\section{{{sb_title}}}", 1)
+                atomic_write_text(model_block, updated)
 
 
 def assemble(root, profile_path=None, template=None, out_dir=None) -> dict:
@@ -910,6 +1090,7 @@ def assemble(root, profile_path=None, template=None, out_dir=None) -> dict:
 
     out = Path(out_dir) if out_dir else (root / "paper")
     out.mkdir(parents=True, exist_ok=True)
+    template_dir = _template_latex_dir(root, template)
     # Prune stale template starter problem files beyond problem_count (e.g. 5_problem3.tex on a 2-question problem),
     # which would otherwise be flagged as orphan files by check_skeleton.
     stale_secs = out / "sections"
@@ -924,24 +1105,26 @@ def assemble(root, profile_path=None, template=None, out_dir=None) -> dict:
     if plan.get("task_files"):
         template_model_src = _template_latex_dir(root, "mcm") / "sections" / "4_model.tex"
         starter = template_model_src.read_text(encoding="utf-8") if template_model_src.is_file() else ""
+        from .outline import get_model_chapters
         oo = load_paper_outline(root)
+        chapters = get_model_chapters(oo)
         for rel in plan["task_files"]:
             fp = out / rel
             if not fp.is_file():
                 scaffold = starter
-                if rel != "sections/4_model.tex" and oo:
+                if rel != "sections/4_model.tex" and chapters:
                     m_tn = re.search(r"_t(\d+)\.tex$", rel)
                     tn = int(m_tn.group(1)) if m_tn else 2
-                    o_t = (oo.get("tasks") or [])[tn - 1] if len(oo.get("tasks") or []) >= tn else {}
+                    o_t = chapters[tn - 1] if len(chapters) >= tn else {}
                     subs = o_t.get("subsections") or []
-                    st_title = o_t.get("section_title") or f"Task {tn}: <Model> for <Object>"
+                    st_title = o_t.get("section_title") or f"Model {tn}: <Framework> for <Domain>"
                     b = chr(92)
                     body = [b + f"section{{{st_title}}}" + "\n"]
                     for st_sub in subs:
                         body.append(b + f"subsection{{{st_sub}}}" + "\n% Write this subsection content.\n")
                     scaffold = "\n".join(body) + "\n"
                 fp.parent.mkdir(parents=True, exist_ok=True)
-                fp.write_text(scaffold, encoding="utf-8")
+                atomic_write_text(fp, scaffold)
         for f in (out / "sections").glob("4_model_t*.tex"):
             if f"sections/{f.name}" not in plan["task_files"]:
                 try:
@@ -951,18 +1134,23 @@ def assemble(root, profile_path=None, template=None, out_dir=None) -> dict:
         for d in plan.get("deliverable_documents") or []:
             fp = out / d["file"]
             if not fp.is_file():
-                fp.write_text(build_deliverable_scaffold(d), encoding="utf-8")
-        if plan.get("outline_sha"):
-            if plan.get("deliverable_documents"):
-                for fname in ("6_deliverable.tex", "6_letter.tex"):
-                    fp = out / "sections" / fname
-                    if fp.is_file() and f"sections/{fname}" not in (plan.get("files") or []):
-                        try:
-                            fp.unlink()
-                        except OSError:
-                            pass
-            else:
-                _cleanup_mcm_disabled_files(out, plan)
+                fp.parent.mkdir(parents=True, exist_ok=True)
+                atomic_write_text(fp, build_deliverable_scaffold(d))
+    if stale_secs.is_dir() and plan.get("outline_sha"):
+        valid_doc_files = {
+            str(d["file"]).replace("\\", "/")
+            for d in (plan.get("deliverable_documents") or [])
+            if isinstance(d, dict) and d.get("file")
+        }
+        for f in stale_secs.glob("6_doc_*.tex"):
+            if f"sections/{f.name}" not in valid_doc_files:
+                try:
+                    f.unlink()
+                except OSError:
+                    pass
+
+    _cleanup_disabled_starter_files(out, plan, roles_doc, template_dir)
+    _sync_cumcm_model_section_block(out, plan, template_dir)
 
     for name, text in (("paper-structure.tex", tex), ("structure.json", canonical_json(plan))):
         atomic_write_text(out / name, text)
@@ -975,9 +1163,6 @@ def assemble(root, profile_path=None, template=None, out_dir=None) -> dict:
     if normalize_template_id(template) == "apmcm":
         from .code_listings import render_code_listings
         render_code_listings(root, out)
-    contest_year = str(profile.get("contest_year") or "").strip()
-    if contest_year:
-        plan["contest_year"] = contest_year
     return plan
 
 
@@ -1061,9 +1246,11 @@ def check(root, out_dir=None) -> dict:
             issues.append(f"缺 {PAPER_PLAN_REL}（国赛第五节须按 paper-plan.json 声明的内容节点写作）")
         else:
             issues.extend(validate_plan_data(pp, expected_count=problem_count if isinstance(problem_count, int) else None))
-            roles_plan = {rid: (plan.get("roles") or {}).get(rid) for rid in ("ai_statement", "appendix", "materials_list")}
+            is_ext_app = str(plan.get("appendix_mode") or "").strip().lower() == "external_supporting"
+            req_roles = ("ai_statement",) if is_ext_app else ("ai_statement", "appendix", "materials_list")
+            roles_plan = {rid: (plan.get("roles") or {}).get(rid) for rid in req_roles}
             disabled_set = set(plan.get("disabled") or [])
-            for rid in ("ai_statement", "appendix", "materials_list"):
+            for rid in req_roles:
                 if rid in disabled_set or rid not in (plan.get("enabled") or []):
                     issues.append(f"国赛官方合规角色 {rid} 未启用（不可禁用）")
                 elif roles_plan.get(rid) is None:
@@ -1088,12 +1275,27 @@ def check(root, out_dir=None) -> dict:
             return next((i for i, v in enumerate(inps) if v == rel or v.endswith('/' + rel)), -1)
         p_intro = _find_input("sections/1_introduction")
         p_model = _find_input("sections/4_model")
+        model_indices = [
+            i for i, v in enumerate(inps)
+            if v == "sections/4_model" or v.endswith("/sections/4_model")
+            or re.search(r"(?:^|/)sections/4_model_t\d+$", v)
+        ]
+        p_model_last = max(model_indices) if model_indices else p_model
+        p_sens = _find_input("sections/5_sensitivity")
         p_eval = _find_input("sections/5_evaluation")
         p_refs = _find_input("blocks/references")
         if 0 <= p_model < p_intro:
             issues.append("paper-structure.tex 顺序错误：Introduction 必须在模型章节之前")
         if 0 <= p_eval < p_model:
             issues.append("paper-structure.tex 顺序错误：Evaluation 必须在模型章节之后")
+        if "sensitivity" in (plan.get("enabled") or []):
+            if p_sens < 0:
+                issues.append("paper-structure.tex 缺少已启用的 Sensitivity 章节输入（sections/5_sensitivity）")
+            else:
+                if p_model_last >= 0 and p_sens < p_model_last:
+                    issues.append("paper-structure.tex 顺序错误：Sensitivity 必须在全部模型章节之后")
+                if p_eval >= 0 and p_sens > p_eval:
+                    issues.append("paper-structure.tex 顺序错误：Sensitivity 必须在 Evaluation 之前")
         if 0 <= p_refs < p_eval and p_eval >= 0:
             issues.append("paper-structure.tex 顺序错误：References 必须在 Evaluation 之后")
         if p_eval >= 0 and p_refs >= 0 and p_eval > p_refs:

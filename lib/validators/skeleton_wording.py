@@ -20,7 +20,7 @@ _ALLOWED_PAREN_UNITS = {"无量纲", "—", "细胞级", "列级", "行级", "�
 _NUMERIC_UNIT_RE = re.compile(r"\d+\s*(?:维|个|块|次|组|折|类|种|档|%|％)")
 _BANNED_AUDIT_PARENS = {"主", "主方案", "主答案", "对照", "对照档", "主档", "交付档"}
 _EXPLANATORY_PREFIX_RE = re.compile(
-    r"^(?:平均|按|若|即|仅|含|不含|其中|而非|一律|只在|问题[一二三四1-4]|单位[：:])"
+    r"^(?:平均|按|若|即|仅|含|不含|其中|而非|一律|只在|问题[一二三四1-4])"
 )
 _CROSS_REF_PAREN_RE = re.compile(
     r"^(?:见|详见|参见|如)?(?:图|表|式|公式|第\s*\d+(?:\.\d+)*\s*节|附录|附表|附图)\s*[A-Za-z0-9.()\-]+$|^下同$"
@@ -90,13 +90,19 @@ META_WORDS = (
     "裁判",
     "本轮",
     "上次",
+    "刀刃快筛",
+    "保守探针",
+    "受控探针",
+    "探针检验",
+    "治理性陈述",
+    "生产口径",
+    "报送结果",
 )
 
 SCOPE_META_PATTERNS = (
     r"交付(?:窗口|范围|口径|件|要求|结果|物|包)",
-    r"提交(?:件|包|清单)|验收(?:报告|清单)?|门禁|回执|审计|复核记录|登记表|manifest|spec|结果文件|随附程序|结果追溯|逐项复核|项目(?:侧|层|流程)|工作流|管线|pipeline|脚本分工",
+    r"提交(?:件|包|清单)|验收(?:报告|清单)?|门禁|回执|审计|复核记录|登记表|manifest|spec|结果文件|随附程序|结果追溯|项目(?:侧|层|流程)|工作流|管线|pipeline|脚本分工",
     r"披露(?:性|项|对照|要求|说明)|接受并披露|豁免|waivers?",
-    r"(?:题面|附件)(?:提供|给出|只给|仅给|未给|没有给出|未给出)",
 )
 
 _META_DOMAIN_ALLOW = {
@@ -142,6 +148,8 @@ def _paren_is_explanatory(body: str) -> bool:
         return False
     if re.fullmatch(r"(?:附录|附表|附图)\s*[A-Za-z0-9.]+", body):
         return False
+    if re.match(r"^单位[：:]", body):
+        return False
     if body in _ALLOWED_PAREN_UNITS:
         return False
     if re.fullmatch(r"[A-Za-z]", body):
@@ -160,23 +168,15 @@ def _paren_is_explanatory(body: str) -> bool:
 
 
 def _topic_label_problems(root: Path | str) -> list[str]:
-    """Flag `\\paragraph` summary tags and period-terminated bold paragraph lead-ins."""
+    """Flag period-terminated bold paragraph summary labels (\\paragraph{} is allowed as run-in lead-in)."""
     d = Path(root) / PAPER_SECTIONS_REL
     if not d.is_dir():
         return []
     lead = re.compile(r"^\s*\\(?:textbf|emph)\{([^{}]{1,40})\}")
-    para_lead = re.compile(r"\\(?:paragraph|subparagraph)\s*\{")
     hits = []
     for p in sorted(d.glob("*.tex")):
         raw_lines = p.read_text(encoding="utf-8", errors="replace").splitlines()
         text = "\n".join(_strip_comment(line) for line in raw_lines)
-        for n, raw in enumerate(raw_lines, 1):
-            if para_lead.search(_strip_comment(raw)):
-                hits.append(
-                    f"{p.name}:{n}: 正文用了 `\\paragraph{{...}}`/`\\subparagraph{{...}}` "
-                    f"段首标签 —— 直接进入内容，不写总结标签；"
-                    f"要分段用空行，要层级用模板给定的 `\\subsubsection`"
-                )
         for para in text.split("\n\n"):
             m = lead.match(para)
             if m and m.group(1).rstrip().endswith("。"):

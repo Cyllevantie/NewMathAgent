@@ -1,6 +1,6 @@
 \section{符号说明}
 % 篇幅上限：一页。
-% 闭环要求（12Rubric-final 的成稿扫描会当硬错误抓）：正文用到的每个符号都在本表里；本表每条都在正文出现过。
+% 闭环要求（U5 成稿门禁扫描会当硬错误抓）：正文用到的每个符号都在本表里；本表每条都在正文出现过。
 %
 % 本表三列：符号 / 含义 / 单位，单位单独成列，不塞进「含义」的括号里。
 %    （参考件 `基于变物性耦合传热传质与动域模型的.pdf` 即此形制。）
@@ -24,10 +24,7 @@
 % 改用 longtable：表体可在行间断页，页面填满且始终留在本节之内。
 \setlength{\LTleft}{\fill}
 \setlength{\LTright}{\fill}
-% 必须显式补一段竖向空白：preamble 为统一行距设了 \lineskip=0pt、\lineskiplimit=-20pt，
-% 而 longtable 是直接进竖向列表的盒子，TeX 会在它与上一段最后一行之间插入行间胶，
-% 该胶在上述设置下被压成 0pt，表头会直接压在「…汇总于表 1。」那一行上。
-% 显式 \vspace 之后上一项变成胶，TeX 不再插行间胶，间距恢复正常。
+% 显式补一段竖向空白，保证符号表表题与前文之间维持稳定间距。
 \par\vspace{0.25\baselineskip}
 % 表标题放在 longtable 之外，作为一段居中小字（字号与 \caption 的 capstyle 一致）。
 % 放进表内当一行时，该行行高由 \@arstrutbox 决定、又受 \lineskip=0pt 影响，
@@ -37,13 +34,9 @@
 \nopagebreak
 \vspace{0.5em}
 {\small
-  % 行距补丁：preamble 全局设了 \lineskip=0pt、\lineskiplimit=-20pt（为统一正文行距）。
-  % 这套设置在普通 tabular 里没问题，但 longtable 会因此把每一行的行间胶压成 0，
-  % 表头行只剩 5.6pt 高、\toprule 横穿「符号 含义 单位」。表内改回正规矩即可；
-  % \lineskip 取 \baselineskip，即使回退到它也等于正常行距，不会压行。
+  % 局部设置表内弹性行距与紧凑 \arraystretch=1.0，防止多行数学符号在 longtable 中与横线粘连。
   \setlength{\lineskiplimit}{0pt}%
   \setlength{\lineskip}{\baselineskip}%
-  % 表头行由 5.6pt 恢复到正常高度后整表高了约 20pt，本表行距单独收到 1.0 以抵消。
   \renewcommand{\arraystretch}{1.0}%
   % 三列对齐：符号靠左、含义居中、单位靠右
   \begin{longtable}{@{}L{0.19\textwidth}C{0.57\textwidth}R{0.19\textwidth}@{}}

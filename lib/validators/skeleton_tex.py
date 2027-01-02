@@ -27,7 +27,12 @@ def collect_paper_tex_files(
     exclude_names: Iterable[str] = (),
     main_before_blocks: bool = False,
 ) -> list[Path]:
-    """Collect paper section, block, main, and optional appendix .tex files in deterministic order."""
+    """Collect paper section, block, and main .tex files in deterministic order.
+
+    ``include_appendix`` is retained for backward compatibility; appendix files
+    under ``paper/sections/`` are included unless filtered via ``exclude_names``.
+    """
+    del include_appendix
     base = Path(root)
     files: list[Path] = []
     sec_dir = base / PAPER_SECTIONS_REL

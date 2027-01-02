@@ -137,10 +137,62 @@ _CMD_REQUIREMENTS = (
 )
 
 
-def _usage_in_source(text: str) -> dict[str, str]:
+_TCB_FALLBACK_ENVS = frozenset({"keyfinding", "limitation", "reproducibility"})
+_TCB_FALLBACK_RE = re.compile(
+    r"\\ifNMAtcolorbox\b[\s\S]*?\\else[\s\S]*?\\newenvironment\s*\{\s*keyfinding\s*\}"
+)
+
+
+def _has_tcolorbox_callout_fallback(work_dir: Path) -> bool:
+    """Return True if the workspace template provides built-in fallbacks for keyfinding/limitation/reproducibility."""
+    import json
+    from lib.paper_profile import normalize_template_id
+
+    paper = work_dir / "paper" if (work_dir / "paper").is_dir() else work_dir
+    for sub in ("base", "_base"):
+        macros = paper / sub / "macros.tex"
+        if macros.is_file():
+            try:
+                text = macros.read_text(encoding="utf-8-sig", errors="replace")
+            except OSError:
+                continue
+            if _TCB_FALLBACK_RE.search(text):
+                return True
+            if sub == "_base":
+                return False
+
+    candidates = (
+        paper / "structure.json",
+        work_dir / "runtime" / "effective_profile.json",
+        work_dir.parent / ".workspace" / "project.json",
+        work_dir / ".workspace" / "project.json",
+    )
+    for path in candidates:
+        if not path.is_file():
+            continue
+        try:
+            data = json.loads(path.read_text(encoding="utf-8-sig"))
+        except (OSError, ValueError):
+            continue
+        if not isinstance(data, dict):
+            continue
+        raw = data.get("template") or data.get("contest") or data.get("contest_id")
+        norm = normalize_template_id(raw)
+        if norm in ("mcm", "apmcm"):
+            return True
+        if norm == "cumcm":
+            return False
+    return False
+
+
+def _usage_in_source(text: str, *, exempt_tcolorbox_fallbacks: bool = False) -> dict[str, str]:
     commands = {match[1] for match in _CMD_RE.finditer(text)}
     environments = {match[1].rstrip("*") for match in _ENV_RE.finditer(text)}
-    found = {package: label for name, package, label in _ENV_REQUIREMENTS if name in environments}
+    found = {
+        package: label
+        for name, package, label in _ENV_REQUIREMENTS
+        if name in environments and not (exempt_tcolorbox_fallbacks and name in _TCB_FALLBACK_ENVS)
+    }
     for name, package, label in _CMD_REQUIREMENTS:
         if name in commands:
             found.setdefault(package, label)
@@ -173,9 +225,10 @@ def package_usage_problems(root, *, selected: Iterable[str] | None = None) -> li
     if chosen is None:
         return []
     work_dir = root / "work" if (root / "work" / "paper").is_dir() else root
+    exempt_tcb = _has_tcolorbox_callout_fallback(work_dir)
     problems: list[str] = []
     for path, text in _package_sources(work_dir):
-        for package, label in _usage_in_source(text).items():
+        for package, label in _usage_in_source(text, exempt_tcolorbox_fallbacks=exempt_tcb).items():
             if package not in chosen:
                 problems.append(
                     f"{path}: 使用了 {label}，但本工作区未勾选 {package}。请开启该宏包，或改为模板基础写法。"

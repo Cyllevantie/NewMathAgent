@@ -1,28 +1,14 @@
-% Deliverable document template (used when a document is requested and created without custom outline id file).
-% Placed AFTER Model Evaluation and Further Discussion and BEFORE References, starting on its own page.
-% Anchors \DocumentStart{id} and \DocumentEnd{id} create PDF named destinations fma-doc-<id>-start / -end
-% consumed by publication checks (task_documents / outline requested_documents).
-% Types: memo | letter | article | brief | flyer | guidance. Zero formulas, anonymous Team # signature only.
-% Numbers in this document must match Summary and body (pull via \ResultValue{}).
+% Deliverable document template (Memo / Letter / Policy Brief / Article / Flyer / Guidance).
+% Placed AFTER Model Evaluation and BEFORE References, strictly on its own page(s).
+% Target strictly 1.0 page (or the prompt's explicit page cap).
+% ZERO mathematical formulas ($...$, equation, align); translate numbers into rounded, memorable targets
+% in the recipient's domain language with clear owner, timeline, trigger KPI, and rollback boundary.
 \clearpage
 \DocumentStart{memo1}
-% Heading examples by document type (pick the matching one and delete the rest):
-%   memo:    \section*{Memorandum: <Action-oriented subject>}
-%   letter:  \section*{Letter to the <Audience>}
-%   article: \section*{<Public-facing headline>}
-%   brief:   \section*{Policy Brief: <Topic>}
-%   flyer:   \section*{<Flyer title>}
-%   guidance:\section*{Guidance for <Audience>}
-\section*{<Document heading for the specified audience>}
-\addcontentsline{toc}{section}{<Document heading for the specified audience>}
-\begin{flushleft}
-To: <Named audience office / role>\\
-From: Team \#\TeamNumber\\
-Date: <competition date>\\
-Subject: <Action-oriented recommendation>
-\end{flushleft}
-
-<4-6 paragraphs (or type-appropriate structure): specific recommendation with actor, trigger threshold, timeline,
-expected cost/benefit, KPI, and rollback/failure boundary; evidence numbers consistent with Summary and body.
-End with an anonymous signature such as Sincerely, Team #\TeamNumber.>
+\section*{Memorandum: <Action-Oriented Subject>}
+\addcontentsline{toc}{section}{Memorandum: <Action-Oriented Subject>}
+\begin{memoframe}{<Named audience office / role>}{Team \#\TeamNumber}{<Competition date>}{<Action-oriented recommendation headline>}
+<4-6 crisp paragraphs tailored to the stakeholder: executive headline -> prioritized actions with
+owner, timeline, and budget/impact -> monitoring KPI and contingency trigger -> anonymous Team #\TeamNumber\ sign-off.>
+\end{memoframe}
 \DocumentEnd{memo1}

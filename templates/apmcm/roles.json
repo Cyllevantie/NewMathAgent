@@ -8,7 +8,6 @@
     "table_pairing",
     "nested_cell",
     "figure_pairing",
-    "figure_plan",
     "citation_closure",
     "math_exposition"
   ],
@@ -43,7 +42,7 @@
         "2026 APMCM summary sheet"
       ],
       "deliverables": [],
-      "marker": "\\papertitle"
+      "marker": "\\ThePaperTitle"
     },
     "contents": {
       "label": "Contents",
@@ -155,7 +154,7 @@
       "label": "Appendix",
       "placement": "file",
       "file": "sections/A1_appendix.tex",
-      "required": true,
+      "required": false,
       "disablable": true,
       "mode": "section",
       "numbering": "appendix",

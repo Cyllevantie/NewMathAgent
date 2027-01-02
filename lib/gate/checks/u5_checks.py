@@ -125,12 +125,22 @@ def check_citation_ledger(root: Path) -> int:
                 if k:
                     cited_keys.add(k)
 
+    bg_cite_keys: set[str] = set()
+    for cand_rel in ("figures/_bg_candidates/candidates.json", "work/figures/_bg_candidates/candidates.json"):
+        cand_data = _read_json(root / cand_rel)
+        if isinstance(cand_data, dict) and isinstance(cand_data.get("candidates"), list):
+            for cand in cand_data["candidates"]:
+                if not isinstance(cand, dict):
+                    continue
+                ck = str(cand.get("suggested_cite_key") or "").strip()
+                if ck:
+                    bg_cite_keys.add(ck)
+
     advisories: list[str] = []
     for key in sorted(cited_keys):
-        entry = by_key.get(key)
-        if entry is None:
-            issues.append(f"论文引用 `\\cite{{{key}}}` 未在 LITERATURE_LEDGER.json 登记")
+        if key in by_key or key in bg_cite_keys:
             continue
+        issues.append(f"论文引用 `\\cite{{{key}}}` 未在 LITERATURE_LEDGER.json 登记")
 
     def _is_ai_ledger_entry(k: str, e: dict[str, Any]) -> bool:
         return (
@@ -372,6 +382,17 @@ def _is_mcm_workspace(root: Path) -> bool:
     return is_mcm_root(root)
 
 
+def _is_cumcm_workspace(root: Path) -> bool:
+    from lib.paper_profile import resolve_contest_identity
+
+    tpl, lang = resolve_contest_identity(root, default_lang="")
+    if tpl == "cumcm":
+        return True
+    if tpl:
+        return False
+    return lang == "zh"
+
+
 def check_outline_contract(root: Path) -> int:
     """Write-phase: validate paper/outline.json schema, recipes, page budget and contract documents."""
     if not _is_mcm_workspace(root):
@@ -399,17 +420,34 @@ def _outline_contract_inputs(root: Path) -> tuple[int | None, set[str] | None]:
     expected = None
     contract = _read_json(root / "reports" / "TASK_CONTRACT.json")
     if isinstance(contract, dict):
-        problems = contract.get("problems") or contract.get("sub_questions") or contract.get("questions")
+        problems = (
+            contract.get("problems")
+            or contract.get("sub_problems")
+            or contract.get("sub_questions")
+            or contract.get("questions")
+        )
         if isinstance(problems, list) and problems:
             expected = len(problems)
     available: set[str] | None = None
     registry = _read_json(root / "results" / "registry.json")
     if isinstance(registry, dict):
-        metrics = registry.get("metrics")
-        if isinstance(metrics, dict):
-            available = {str(k) for k in metrics}
-        elif isinstance(metrics, list):
-            available = {str(m.get("id")) for m in metrics if isinstance(m, dict) and m.get("id")}
+        collected: set[str] = set()
+        found_container = False
+        for container_key in ("results", "metrics"):
+            box = registry.get(container_key)
+            if isinstance(box, dict):
+                found_container = True
+                collected.update(str(k) for k in box)
+            elif isinstance(box, list):
+                found_container = True
+                for m in box:
+                    if not isinstance(m, dict):
+                        continue
+                    key = m.get("id") or m.get("key") or m.get("result_key") or m.get("metric")
+                    if key:
+                        collected.add(str(key))
+        if found_container:
+            available = collected
     return expected, available
 
 
@@ -443,10 +481,10 @@ def _strip_summary_latex(raw: str) -> str:
 
 
 def check_summary_contract(root: Path) -> int:
-    """Write-phase: Summary covers every task's model/task label and result claim keys."""
+    """Write-phase: Summary covers every task/chapter's model/framework and distinct quantified result claims."""
     if not _is_mcm_workspace(root):
         return _emit("summary_contract_check", "NOT_APPLICABLE", [])
-    from lib.paper_structure.outline import load_outline
+    from lib.paper_structure.outline import get_model_chapters, load_outline
     sp = root / "paper" / "blocks" / "summary.tex"
     if not sp.is_file():
         return _emit("summary_contract_check", "NEEDS_INPUT", ["缺 paper/blocks/summary.tex"])
@@ -457,7 +495,7 @@ def check_summary_contract(root: Path) -> int:
             f"[MCM-S-11] Summary 仍含模板占位符 {token} —— 必须改写为本题真实方法与结果" for token in leftover[:6]
         ])
     oo = load_outline(root) or {}
-    tasks = oo.get("tasks") or []
+    tasks = get_model_chapters(oo)
     sp_plan = oo.get("summary_plan") or {}
     issues: list[str] = []
     advisories: list[str] = []
@@ -469,12 +507,15 @@ def check_summary_contract(root: Path) -> int:
 
     for idx, t in enumerate(tasks, 1):
         mname = str(t.get("model_name") or "").strip()
+        stitle = str(t.get("section_title") or "").strip()
         tid = str(t.get("id") or f"T{idx}")
-        has_task_ref = bool(re.search(rf"(?:task|problem)\s*{idx}\b", plain_low)) or (
-            mname and _mcm_model_mentioned(plain_low, mname.lower())
+        has_task_ref = (
+            bool(re.search(rf"(?:task|problem|model)\s*(?:{idx}|[ivx]+)\b", plain_low))
+            or (mname and _mcm_model_mentioned(plain_low, mname.lower()))
+            or (stitle and _mcm_model_mentioned(plain_low, stitle.lower()))
         )
         if not has_task_ref:
-            issues.append(f"[MCM-S-12] Summary 未明确提及任务 {idx}（{tid}）或其模型名「{mname}」——每问必须在摘要可识别")
+            issues.append(f"[MCM-S-12] Summary 未明确提及章节/任务 {idx}（{tid}）或其模型名「{mname}」——每部分核心发现必须在摘要可识别")
 
         want_keys = list((sp_plan.get("task_claims") or {}).get(tid) or t.get("result_keys") or [])
         for k in want_keys:
@@ -483,18 +524,128 @@ def check_summary_contract(root: Path) -> int:
             advisories.append(
                 f"[MCM-S-13] Summary 未通过 \\ResultValue{{{k}}} 宏引用 outline 声明的关键指标「{k}」（若直接写数值请与冻结值一致）"
             )
-    if not re.search(r"boundary|range|limit|holds for|applicab|valid when|validity|scope|within", plain_low):
-        advisories.append("[MCM-C-02] Summary 末段建议明确写出结论成立边界/适用范围（closing_boundary）与实践价值")
+
+    # Anti-clone & registry/CLAIMS binding guard on \ResultValue{...} in Summary
+    rv_calls = [m.strip() for m in re.findall(r"\\ResultValue\s*\{([^{}]+)\}", raw) if m.strip()]
+    if len(tasks) >= 2 and len(rv_calls) >= 3 and len(set(rv_calls)) == 1:
+        issues.append(
+            f"[MCM-S-13] Summary 连续 {len(rv_calls)} 次复用了同一个单一指标 \\ResultValue{{{rv_calls[0]}}}；"
+            "每个主题模型/任务必须报告各自独立的量化结果，禁止用同一校验计数指标克隆充数"
+        )
+    if rv_calls:
+        known_keys: set[str] = set()
+        for rel in ("results/registry.json", "reports/CLAIMS.json"):
+            cand = root / rel
+            if cand.is_file():
+                try:
+                    data = json.loads(cand.read_text(encoding="utf-8-sig"))
+                    if isinstance(data, dict):
+                        for container_key in ("results", "metrics", "values", "claims"):
+                            box = data.get(container_key)
+                            if isinstance(box, dict):
+                                known_keys.update(str(k) for k in box.keys())
+                            elif isinstance(box, list):
+                                for item in box:
+                                    if isinstance(item, dict):
+                                        for f in ("key", "result_key", "id", "metric"):
+                                            if item.get(f):
+                                                known_keys.add(str(item[f]))
+                        if rel.endswith("registry.json"):
+                            known_keys.update(str(k) for k in data.keys())
+                except (OSError, ValueError):
+                    pass
+        if known_keys:
+            missing_known = sorted({k for k in rv_calls if k not in known_keys})
+            if missing_known:
+                issues.append(
+                    f"[MCM-S-13] Summary 引用的 \\ResultValue 键未在 results/registry.json 或 CLAIMS.json 登记：{missing_known[:6]}"
+                )
+
+    if not re.search(r"boundary|range|limit|holds for|applicab|valid when|validity|scope|within|threshold|priorit", plain_low):
+        advisories.append("[MCM-C-02] Summary 末段建议明确写出结论成立边界/适用范围（closing_boundary）与决策优先级")
     return _emit("summary_contract_check", "FAIL" if issues else ("ADVISORY" if advisories else "PASS"), issues, advisories)
 
 
+_PAGE_BREAK_RE = re.compile(r"\\(?:clearpage|cleardoublepage|newpage)\b")
+_TRAILING_PAGE_BREAK_RE = re.compile(
+    r"\\(?:clearpage|cleardoublepage|newpage)\b(?:\s|\\FloatBarrier\b)*$"
+)
+_LEADING_PAGE_BREAK_RE = re.compile(
+    r"^(?:\s|\\FloatBarrier\b|\\phantomsection\b)*\\(?:clearpage|cleardoublepage|newpage)\b"
+)
+
+
+def _has_structure_break_adjacent(structure_tex: str, rel_no_ext: str, *, before: bool) -> bool:
+    """Return True if paper-structure.tex places \\clearpage/\\newpage immediately before/after \\input{rel}."""
+    if not structure_tex:
+        return False
+    pat = re.compile(rf"\\input\{{{re.escape(rel_no_ext)}(?:\.tex)?\}}")
+    match = pat.search(structure_tex)
+    if not match:
+        return False
+    if before:
+        prev_inp = structure_tex.rfind(r"\input{", 0, match.start())
+        gap = structure_tex[prev_inp:match.start()] if prev_inp >= 0 else structure_tex[:match.start()]
+        return bool(_PAGE_BREAK_RE.search(gap))
+    next_inp = structure_tex.find(r"\input{", match.end())
+    gap = structure_tex[match.end():next_inp] if next_inp >= 0 else structure_tex[match.end():]
+    return bool(_PAGE_BREAK_RE.search(gap))
+
+
+def _file_ends_with_page_break(path: Path) -> bool:
+    if not path.is_file():
+        return False
+    cleaned = strip_tex_comments(path.read_text(encoding="utf-8-sig", errors="replace")).rstrip()
+    return bool(_TRAILING_PAGE_BREAK_RE.search(cleaned))
+
+
+def _file_starts_with_page_break(path: Path) -> bool:
+    if not path.is_file():
+        return False
+    cleaned = strip_tex_comments(path.read_text(encoding="utf-8-sig", errors="replace")).lstrip()
+    return bool(_LEADING_PAGE_BREAK_RE.match(cleaned))
+
+
 def check_deliverable_documents(root: Path) -> int:
-    """Write-phase: deliverable documents (.tex) presence, order, anchors, zero formulas."""
-    if not _is_mcm_workspace(root):
-        return _emit("deliverable_document_check", "NOT_APPLICABLE", [])
+    """Write-phase: deliverable documents (.tex) presence, order, anchors, page isolation, and zero formulas."""
+    is_mcm = _is_mcm_workspace(root)
+    from lib.paper_profile import resolve_contest_identity
     from lib.paper_structure.outline import load_outline
+    from lib.publication.task_documents import read_task_documents
+
+    tpl, lang = resolve_contest_identity(root, default_lang="")
+    is_en_contest = is_mcm or tpl == "apmcm" or lang == "en"
+    if not is_en_contest:
+        return _emit("deliverable_document_check", "NOT_APPLICABLE", [])
+
     oo = load_outline(root) or {}
-    docs = oo.get("requested_documents") or []
+    outline_docs = [d for d in (oo.get("requested_documents") or []) if isinstance(d, dict)]
+    try:
+        contract_docs = read_task_documents(root)
+    except ValueError as exc:
+        return _emit("deliverable_document_check", "FAIL", [f"[MCM-S-09] TASK_CONTRACT paper_document 解析失败：{exc}"])
+
+    docs: list[dict[str, Any]] = []
+    seen_ids: set[str] = set()
+    for d in outline_docs:
+        did = str(d.get("id") or "").strip()
+        if did and did not in seen_ids:
+            seen_ids.add(did)
+        docs.append(d)
+    for cid, cspec in contract_docs.items():
+        if cid in seen_ids:
+            continue
+        seen_ids.add(cid)
+        docs.append({
+            "id": cid,
+            "type": cspec.get("role") or "memo",
+            "audience": cspec.get("audience") or "",
+            **{k: cspec[k] for k in ("min_pages", "max_pages") if k in cspec},
+        })
+
+    if not is_mcm and not docs and tpl != "apmcm":
+        return _emit("deliverable_document_check", "NOT_APPLICABLE", [])
+
     st_path = root / "paper/structure.json"
     st: dict[str, Any] = {}
     if st_path.is_file():
@@ -505,9 +656,10 @@ def check_deliverable_documents(root: Path) -> int:
         if isinstance(raw_st, dict):
             st = raw_st
     ps_tex = root / "paper/paper-structure.tex"
+    ps_cleaned = ""
     if ps_tex.is_file():
-        _pt = strip_tex_comments(ps_tex.read_text(encoding="utf-8-sig", errors="replace"))
-        inputs = re.findall('\\\\input\\{([^{}]*)\\}', _pt)
+        ps_cleaned = strip_tex_comments(ps_tex.read_text(encoding="utf-8-sig", errors="replace"))
+        inputs = re.findall('\\\\input\\{([^{}]*)\\}', ps_cleaned)
     else:
         inputs = list(st.get("inputs") or [])
     issues: list[str] = []
@@ -528,18 +680,56 @@ def check_deliverable_documents(root: Path) -> int:
         dtype = str(d.get("type") or d.get("role") or "memo")
         f_rel = f"sections/6_doc_{did}.tex"
         f_p = root / "paper" / f_rel
+        if not f_p.is_file() and not is_mcm:
+            letter_cand = root / "paper" / "sections/6_letter.tex"
+            if letter_cand.is_file():
+                letter_txt = strip_tex_comments(letter_cand.read_text(encoding="utf-8-sig", errors="replace"))
+                if len(docs) == 1 or f"DocumentStart{{{did}}}" in letter_txt:
+                    f_rel = "sections/6_letter.tex"
+                    f_p = letter_cand
         if not f_p.is_file():
             issues.append(f"[MCM-S-09] 缺交付文书文件 {f_rel}（type={dtype}）")
             continue
         txt = strip_tex_comments(f_p.read_text(encoding="utf-8-sig", errors="replace"))
-        rel_no_ext = f"sections/6_doc_{did}"
+        rel_no_ext = f_rel[:-4] if f_rel.endswith(".tex") else f_rel
         d_idx = next((i for i, v in enumerate(inps_clean) if v == rel_no_ext), -1)
         if d_idx < 0:
             issues.append(f"[MCM-S-10] 交付文书 {did} 未在 paper-structure.tex 中被 \\input")
         elif (ev_idx >= 0 and d_idx < ev_idx) or (ref_idx >= 0 and d_idx > ref_idx):
             issues.append(f"[MCM-S-10] 交付文书 {did} 顺序错误：必须在 Evaluation 之后、References 之前")
-        if f"DocumentStart{{{did}}}" not in txt or f"DocumentEnd{{{did}}}" not in txt:
+
+        start_m = re.search(rf"\\DocumentStart\{{{re.escape(did)}\}}", txt)
+        end_m = re.search(rf"\\DocumentEnd\{{{re.escape(did)}\}}", txt)
+        if not start_m or not end_m:
             issues.append(f"[MCM-S-09] 交付文书 {did} 首尾缺少 \\DocumentStart{{{did}}} / \\DocumentEnd{{{did}}} 锚点")
+        else:
+            # TeX-level page-isolation guard: deliverable must start on a fresh page and not share its tail page
+            # with Evaluation, References, or another adjacent section.
+            has_break_before = bool(_PAGE_BREAK_RE.search(txt[:start_m.start()]))
+            if not has_break_before:
+                has_break_before = _has_structure_break_adjacent(ps_cleaned, rel_no_ext, before=True)
+            if not has_break_before and d_idx > 0:
+                prev_path = root / "paper" / f"{inps_clean[d_idx - 1]}.tex"
+                has_break_before = _file_ends_with_page_break(prev_path)
+            if not has_break_before:
+                issues.append(
+                    f"[MCM-O-05] 交付文书 {did} 缺少前导分页（\\clearpage/\\newpage），可能与前文（如 Evaluation）混排在同一页——"
+                    f"请在 \\DocumentStart{{{did}}} 前添加 \\clearpage"
+                )
+
+            if d_idx >= 0 and d_idx + 1 < len(inps_clean):
+                has_break_after = bool(_PAGE_BREAK_RE.search(txt[end_m.end():]))
+                if not has_break_after:
+                    has_break_after = _has_structure_break_adjacent(ps_cleaned, rel_no_ext, before=False)
+                if not has_break_after:
+                    next_path = root / "paper" / f"{inps_clean[d_idx + 1]}.tex"
+                    has_break_after = _file_starts_with_page_break(next_path)
+                if not has_break_after:
+                    issues.append(
+                        f"[MCM-O-05] 交付文书 {did} 缺少后置分页（\\clearpage/\\newpage），可能与后续章节（{inps_clean[d_idx + 1]}）混排在同一页——"
+                        f"请在 \\DocumentEnd{{{did}}} 后或后续文件开头添加 \\clearpage"
+                    )
+
         if re.search(r"\\begin\{(?:equation|align|gather|multline)\*?\}", txt) or "$$" in txt:
             issues.append(f"[MCM-O-05] 交付文书 {did} 含展示公式环境——决策文档必须零公式")
         if dtype in ("memo", "letter", "flyer", "guidance", "brief"):
@@ -575,8 +765,12 @@ def check_pdf_text_forensics(root: Path) -> int:
 
 
 def check_mcm_preflight(root: Path) -> int:
-    """Verify-phase: early PDF preflight (Summary 1 page, References<=1 project policy, anchors, anonymity)."""
-    if not _is_mcm_workspace(root):
+    """Verify-phase: PDF preflight for MCM and CUMCM (phase budgets, 1-page summary/abstract, refs, anchors, anonymity)."""
+    is_mcm = _is_mcm_workspace(root)
+    is_cumcm = (not is_mcm) and _is_cumcm_workspace(root)
+    if not is_mcm and not is_cumcm:
+        return _emit("mcm_pdf_preflight", "NOT_APPLICABLE", [])
+    if is_cumcm and not (root / "paper" / "main.pdf").is_file():
         return _emit("mcm_pdf_preflight", "NOT_APPLICABLE", [])
     from lib.publication.preflight import run_preflight
     try:

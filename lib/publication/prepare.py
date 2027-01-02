@@ -65,6 +65,7 @@ def _policy(profile: dict, structure: dict) -> dict:
     max_kind_pages = {"abstract": 1, "summary": 1}
     max_group_pages: list[dict] = []
     if contest == "mcm":
+        max_kind_pages["contents"] = 1
         if profile.get("references_max_pages", 1) is not None:
             max_kind_pages["references"] = int(profile.get("references_max_pages", 1))
     elif contest == "apmcm":
@@ -72,8 +73,8 @@ def _policy(profile: dict, structure: dict) -> dict:
         if profile.get("references_max_pages") is not None:
             max_kind_pages["references"] = int(profile["references_max_pages"])
     elif contest == "cumcm":
-        # CUMCM template rule: "AI工具使用声明" + "参考文献" together fit on one page (roles.json shares_page_with).
-        group_limit = profile.get("ai_references_group_max_pages", 1)
+        # 2026 CUMCM empirical rule: AI statement (0.15-0.25p) + References (0.5-1.3p) fit within <=2 pages.
+        group_limit = profile.get("ai_references_group_max_pages", 2)
         if isinstance(group_limit, int) and group_limit >= 1:
             max_group_pages.append({
                 "kinds": ["ai_statement", "references"], "limit": group_limit,

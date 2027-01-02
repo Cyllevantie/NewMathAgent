@@ -14,6 +14,7 @@ from pathlib import Path
 
 from lib.paper_structure.outline import (
     RECIPES,
+    get_model_chapters,
     is_generic_model_section,
     is_generic_subsection,
     is_generic_title,
@@ -22,6 +23,7 @@ from lib.paper_structure.outline import (
     load_structure_for_root,
     normalize_heading,
     recipe_matches,
+    uses_thematic_chapters,
 )
 from lib.utils.tex import (
     extract_balanced_braces as _balanced,
@@ -60,8 +62,16 @@ def _eval_stem(word: str) -> str:
     return word
 
 
+_EVAL_SYNONYMS: dict[str, set[str]] = {
+    "limitation": {"limitation", "weakness", "drawback", "shortcoming"},
+    "weakness": {"limitation", "weakness", "drawback", "shortcoming"},
+    "discussion": {"discussion", "conclusion", "extension", "future"},
+    "conclusion": {"discussion", "conclusion", "extension", "future"},
+}
+
+
 def _eval_subsection_matches(cand_norm: str, want_norm: str) -> bool:
-    """Match evaluation subsections by substantive heading stems (e.g. 'Further Discussion' -> 'discussion')."""
+    """Match evaluation subsections by substantive heading stems & synonyms (Weaknesses <-> Limitations)."""
     if not want_norm:
         return True
     if cand_norm == want_norm or want_norm in cand_norm:
@@ -72,7 +82,13 @@ def _eval_subsection_matches(cand_norm: str, want_norm: str) -> bool:
     cand_stems = {_eval_stem(w) for w in re.findall(r"[a-z]+", cand_norm)}
     if not want_stems:
         return False
-    return want_stems <= cand_stems or any(st in cand_norm for st in want_stems)
+    if want_stems <= cand_stems or any(st in cand_norm for st in want_stems):
+        return True
+    for st in want_stems:
+        alts = _EVAL_SYNONYMS.get(st)
+        if alts and (alts & cand_stems or any(alt in cand_norm for alt in alts)):
+            return True
+    return False
 
 
 def _read_clean(path: Path) -> str:
@@ -177,7 +193,44 @@ def mcm_role_heading_problems(root: Path | str, data: dict | None = None, includ
     from lib.validators.placeholders import scan_files
 
     paper_dir = root / "paper"
-    scan_targets = [p for sub in ("sections", "blocks") for p in sorted((paper_dir / sub).glob("*.tex"))] if paper_dir.is_dir() else []
+    disabled_set = set(data.get("disabled") or st.get("disabled") or [])
+    raw_active = data.get("files") if isinstance(data.get("files"), list) else st.get("files")
+    active_files = (
+        {str(f).replace("\\", "/") for f in raw_active if isinstance(f, str) and f}
+        if isinstance(raw_active, list) and raw_active
+        else set()
+    )
+    disabled_rels: set[str] = set()
+    for rid in disabled_set:
+        spec = roles.get(rid) if isinstance(roles.get(rid), dict) else {}
+        for key in ("file", "block", "wrapper_block"):
+            rel = spec.get(key)
+            if isinstance(rel, str) and rel:
+                disabled_rels.add(rel.replace("\\", "/"))
+        if rid == "letter":
+            disabled_rels.update({"sections/6_letter.tex", "sections/6_deliverable.tex"})
+        elif rid == "notations":
+            disabled_rels.add("sections/3_notations.tex")
+        elif rid == "sensitivity":
+            disabled_rels.add("sections/5_sensitivity.tex")
+        elif rid == "appendix":
+            disabled_rels.add("sections/A1_appendix.tex")
+    if data.get("deliverable_documents") or st.get("deliverable_documents"):
+        disabled_rels.update({"sections/6_letter.tex", "sections/6_deliverable.tex"})
+
+    scan_targets: list[Path] = []
+    if paper_dir.is_dir():
+        for sub in ("sections", "blocks"):
+            sub_dir = paper_dir / sub
+            if not sub_dir.is_dir():
+                continue
+            for p in sorted(sub_dir.glob("*.tex")):
+                rel_paper = f"{sub}/{p.name}"
+                if rel_paper in disabled_rels and rel_paper not in active_files:
+                    continue
+                if sub == "sections" and active_files and rel_paper not in active_files:
+                    continue
+                scan_targets.append(p)
     for extra in ("main.tex", "references.tex"):
         if (paper_dir / extra).is_file():
             scan_targets.append(paper_dir / extra)
@@ -246,14 +299,17 @@ def mcm_role_heading_problems(root: Path | str, data: dict | None = None, includ
                     # Text before first \section in a model file (unsectioned content) -> check if generic headings exist
                     parsed_blocks.append({"file": rel, "title": None, "body": ch["body"], "line": 1, "subs": []})
 
-        # Any un-sectioned model blocks when outline has tasks -> flag (each task must be \section)
-        if outline and outline.get("tasks") and any(
+        outline_chapters = get_model_chapters(outline)
+        is_thematic = uses_thematic_chapters(outline)
+
+        # Any un-sectioned model blocks when outline has chapters/tasks -> flag
+        if outline_chapters and any(
             b["title"] is None and _strip_layout_directives(b["body"]) and not b["subs"]
             for b in parsed_blocks
         ):
             issues.append(
-                "paper/sections/4_model*.tex: [MCM-S-02] 模型章存在未归入任何 \\section{Task N: ...} 的正文；"
-                "每个顶层任务必须是一个独立的 \\section"
+                "paper/sections/4_model*.tex: [MCM-S-02] 模型章存在未归入任何 \\section{...} 的正文；"
+                "每个主题模型章/任务必须是一个独立的 \\section"
             )
 
         # Check banned generic subsubsection/heading names anywhere in model files (report line numbers)
@@ -262,23 +318,22 @@ def mcm_role_heading_problems(root: Path | str, data: dict | None = None, includ
                 if is_generic_subsection(h["title"]):
                     issues.append(
                         f"{rel}:{h['line']} [MCM-S-04] generic heading：模板通用工序占位小节名「{h['title']}」禁止作为固定模板标题；"
-                        "请按 outline 的 recipe 子节标题改写"
+                        "请按 outline 的领域子节标题改写"
                     )
                 if h["level"] == 1 and is_generic_model_section(h["title"]):
                     issues.append(
                         f"{rel}:{h['line']} [MCM-S-04] generic heading：模型顶层标题「{h['title']}」不含具体模型/对象信息"
                     )
 
-        if outline and outline.get("tasks"):
-            tasks = outline["tasks"]
+        if outline_chapters:
+            tasks = outline_chapters
             named_blocks = [b for b in parsed_blocks if b["title"] is not None]
-            # Compare sequence of named sections against outline tasks
             expected_titles = [str(t.get("section_title") or "").strip() for t in tasks]
             actual_titles = [b["title"] for b in named_blocks]
-            # If section titles in tex lack \section (e.g. used \subsection{Task 1...}) report mismatch
+            label_kind = "model_chapters" if is_thematic else "tasks"
             if len(actual_titles) != len(expected_titles):
                 issues.append(
-                    f"model task \\section 数量为 {len(actual_titles)}，与 outline.tasks 的 {len(expected_titles)} 个任务不一致"
+                    f"model \\section 数量为 {len(actual_titles)}，与 outline.{label_kind} 的 {len(expected_titles)} 个章节不一致"
                     f"（实际：{actual_titles}）"
                 )
             for idx, t in enumerate(tasks):
@@ -286,35 +341,47 @@ def mcm_role_heading_problems(root: Path | str, data: dict | None = None, includ
                 if idx >= len(named_blocks):
                     break
                 blk = named_blocks[idx]
+                unit_tag = str(t.get("id") or f"Chapter {idx+1}") if is_thematic else f"Task {idx+1}"
                 if normalize_heading(blk["title"]) != normalize_heading(want):
                     issues.append(
-                        f"{blk['file']}:{blk['line']} [MCM-S-02] Task {idx+1} 标题「{blk['title']}」与 "
+                        f"{blk['file']}:{blk['line']} [MCM-S-02] {unit_tag} 标题「{blk['title']}」与 "
                         f"outline.section_title「{want}」不一致"
                     )
-                # Check subsections order and titles against outline.subsections
                 want_subs = [str(s).strip() for s in (t.get("subsections") or []) if str(s).strip()]
                 got_subs = [s[0] for s in blk["subs"]]
                 if want_subs:
-                    # Allow extra non-generic subsubsection* only if outline declares? Strict per §5.4.3 rule 5: sequence match
                     if [normalize_heading(s) for s in got_subs] != [normalize_heading(s) for s in want_subs]:
-                        # Skip reporting secondary mismatch if section already reported missing content placeholders
                         if not _has_placeholder(blk["body"]):
                             issues.append(
-                                f"{blk['file']} [MCM-S-04] Task {idx+1} 的子节序列与 outline.subsections 不一致：\n"
+                                f"{blk['file']} [MCM-S-04] {unit_tag} 的子节序列与 outline.subsections 不一致：\n"
                                 f"    实际：{got_subs}\n    期望：{want_subs}"
                             )
-                # Body non-empty check per task (skip template starter placeholder check separately)
+                # Substantive prose + math/evidence anchor floor (prevents hollow 1-sentence stubs)
                 prose_chars = re.sub(_BS + _BS + r"[a-zA-Z]+\*?(\[[^\]]*\])?(\{[^{}]*\})?", " ", blk["body"])
                 prose_chars = re.sub(r"\$[^$]*\$", " ", prose_chars)
-                if len(prose_chars.strip()) < 25 and not _has_placeholder(blk["body"]):
-                    issues.append(f"{blk['file']}:{blk['line']} [MCM-S-05] Task {idx+1}「{blk['title']}」正文为空或过于单薄")
+                if not _has_placeholder(blk["body"]):
+                    if len(prose_chars.strip()) < 120:
+                        issues.append(
+                            f"{blk['file']}:{blk['line']} [MCM-S-05] {unit_tag}「{blk['title']}」正文过于单薄（仅 {len(prose_chars.strip())} 字符，需至少包含模型机制、数学表达与量化解读）"
+                        )
+                    else:
+                        has_anchor = bool(
+                            _MATH_ENV_RE.search(blk["body"])
+                            or re.search(r"\$[^$]+\$", blk["body"])
+                            or re.search(r"\\(?:paperfigure|paperfigurepair|threelinetable|notedtable|ResultValue|begin\{table\}|includegraphics|cite|ref|cref|eqref)\b", blk["body"])
+                            or re.search(r"\d+(?:\.\d+)?\s*(?:\\%|%|kg|km|m|s|h|days?|years?|USD|CNY|\$)", blk["body"], re.I)
+                        )
+                        if not has_anchor:
+                            issues.append(
+                                f"{blk['file']}:{blk['line']} [MCM-S-05] {unit_tag}「{blk['title']}」缺少数学公式、图表、文献或带单位量化结果锚点"
+                            )
                 # data_owner consistency
                 if not t.get("data_owner"):
                     for st_t, s_ln, _, _ in blk["subs"]:
                         sn = normalize_heading(st_t)
                         if "data collection and preprocessing" in sn or sn.startswith("data preprocessing"):
                             issues.append(
-                                f"{blk['file']}:{s_ln} [MCM-S-06] 任务 {idx+1} 的 data_owner=false，却包含数据预处理小节「{st_t}」"
+                                f"{blk['file']}:{s_ln} [MCM-S-06] {unit_tag} 的 data_owner=false，却包含数据预处理小节「{st_t}」"
                             )
         else:
             # Without outline: still reject template generic headings and unsectioned Task 1 missing (already reported generic above)
@@ -353,7 +420,10 @@ def mcm_role_heading_problems(root: Path | str, data: dict | None = None, includ
                 if has_custom_ev_title
                 else [
                     normalize_heading("Model Evaluation and Further Discussion"),
+                    normalize_heading("Model Evaluation and Conclusions"),
                     normalize_heading("Strengths and Limitations"),
+                    normalize_heading("Strengths and Weaknesses"),
+                    normalize_heading("Evaluation of the Model"),
                 ]
             )
             if want_ev_title and not any(allowed in st for allowed in allowed_ev_titles for st in sec_titles):

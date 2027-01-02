@@ -94,6 +94,13 @@ LAYOUT_PROFILES = {
     },
 }
 DEFAULT_PROFILE = LAYOUT_PROFILES["zh/cumcm-latex"]
+CUSTOM_PROFILE = {
+    "baseline": None,
+    "margins": {"left": 8.0, "right": 8.0, "top": 8.0, "bottom": 8.0},
+    "margin_mode": "advisory_floor",
+    "min_share": 0.0,
+    "custom_template": True,
+}
 
 
 def margin_issues(measured, targets, mode="exact", tol=MARGIN_TOL_MM):
@@ -102,8 +109,11 @@ def margin_issues(measured, targets, mode="exact", tol=MARGIN_TOL_MM):
     ``exact`` is the Chinese template rule: both sides must match.  ``floor``
     is for English templates whose ``\\raggedbottom`` leaves extra space at the
     bottom: the measured value may be larger, never smaller (content must not
-    enter the margin).
+    enter the margin).  ``advisory_floor`` is for custom user templates and
+    never emits hard failures (only extreme margin advisories).
     """
+    if mode == "advisory_floor":
+        return []
     issues = []
     for key, want in targets.items():
         have = measured.get(key)
@@ -178,6 +188,20 @@ def measure(pdf_path, expect_margins=True, baseline=NOMINAL_BASELINE,
             body_lines += len(lines)
 
     if not diffs:
+        if baseline is None and margin_mode == "advisory_floor":
+            return {
+                "status": "PASS",
+                "pages": page_count,
+                "baseline_target_pt": None,
+                "baseline_min_share": min_share,
+                "margin_mode": margin_mode,
+                "body_lines": body_lines,
+                "intra_paragraph_pairs": 0,
+                "issues": [],
+                "advisories": [],
+                "skipped": ["自定义模板跳过国赛/美赛固定行距与页边距硬检"],
+                "note": "自定义模板跳过国赛/美赛固定行距与页边距硬检",
+            }
         reason = "未采到段内相邻行（可能全是标题/公式/表格）"
         return {"status": "FAIL", "reason": reason, "issues": [reason],
                 "pages": page_count}
@@ -206,7 +230,7 @@ def measure(pdf_path, expect_margins=True, baseline=NOMINAL_BASELINE,
         "bottom": round((page.height - maxy) * PT2MM, 1),
     }
 
-    issues, skipped = [], []
+    issues, skipped, advisories = [], [], []
     # 样本太少时**不做判定**，而且不能把它塞进 issues —— 塞进去会让 status=FAIL，
     # 也就是把「没测」报成「不合格」：一份只有 4 对段内相邻行的文档会被判 FAIL，
     # 而它的行距完全正常。这与脚本自己「宁可不测，也不误判」的原则相反。
@@ -215,13 +239,22 @@ def measure(pdf_path, expect_margins=True, baseline=NOMINAL_BASELINE,
     if not enough:
         skipped.append(f"行距判据样本不足（段内相邻行 {total} 对 < {MIN_PAIRS}），本次**不判定**")
     if baseline is None:
-        skipped.append("未提供模板行距基线；本次不判行距")
+        skipped.append("未提供模板行距基线（自定义模板）；本次不判固定行距")
     elif enough and nominal_share < min_share:
         issues.append(f"规范行距 {baseline}pt 只占正文行距的 {nominal_share:.1%}"
                       f"（下限 {min_share:.0%}；实见 {diffs.most_common(3)}）—— "
                       f"\\linespread / 刚性化设置可能被覆盖，或正文被大量超高行挤走")
     if expect_margins:
-        issues.extend(margin_issues(margins, margin_targets, margin_mode))
+        if margin_mode == "advisory_floor":
+            skipped.append("自定义模板跳过国赛/美赛固定页边距硬检")
+            for key, floor_mm in margin_targets.items():
+                have = margins.get(key)
+                if have is not None and have < floor_mm:
+                    advisories.append(
+                        f"自定义模板 {key} 页边距实测仅 {have}mm（< {floor_mm}mm 极窄提示，请确认可读性）"
+                    )
+        else:
+            issues.extend(margin_issues(margins, margin_targets, margin_mode))
 
     return {
         "status": "FAIL" if issues else "PASS",
@@ -238,6 +271,7 @@ def measure(pdf_path, expect_margins=True, baseline=NOMINAL_BASELINE,
         "below_main": squeezed,   # 仅信息：低于主行距的档位（判据分辨不出真假，不判 FAIL）
         "margins_mm": margins,
         "issues": issues,
+        "advisories": advisories,
         "skipped": skipped,       # 因样本不足而**没测**的判据（不是通过，也不是失败）
         "note": "；".join(skipped),
     }
@@ -258,8 +292,8 @@ def _paper_profile(pdf_path, root=None) -> tuple[Path, dict]:
 def profile_for(template=None, language=None) -> dict:
     """Pick the layout constants for a template family.
 
-    Unknown English families fall back to the shared base (1in margins);
-    everything else falls back to the CUMCM profile.
+    Built-in CUMCM/MCM/APMCM templates use their calibrated profiles; custom or
+    non-built-in user templates skip rigid CUMCM/MCM baseline/margin hard-fails.
     """
     raw = str(template or "").strip().lower()
     if raw:
@@ -281,7 +315,8 @@ def profile_for(template=None, language=None) -> dict:
         }.get(stripped, raw)
         if canonical in LAYOUT_PROFILES:
             return LAYOUT_PROFILES[canonical]
-    if language == "en" or raw.startswith("en/"):
+        return dict(CUSTOM_PROFILE)
+    if language == "en":
         return LAYOUT_PROFILES["en/mcm-latex"]
     return DEFAULT_PROFILE
 

@@ -30,31 +30,6 @@ from pathlib import Path
 
 from lib.utils.tex import is_in_tex_comment, iter_figure_macro_calls
 
-# macro -> [(题注下标, 图文件下标), ...]，都是“必需参数”的 0-based 下标。
-# 参数签名见 templates/cumcm/latex/_base/macros.tex 与 templates/mcm/latex/base/macros.tex：
-#   \paperfigure[宽]{图}{题}{标签}                 -> (1,0)
-#   \paperfigurehere[宽]{图}{题}{标签}             -> (1,0)
-#   \appfigure[宽]{图}{题}（CUMCM 2 必选参）或 \appfigure[宽]{图}{题}{标签}（EN 3 必选参）-> (1,0)
-#   \paperfigurepair{图A}{题A}{标A}{图B}{题B}{标B} -> (1,0), (4,3)
-#   \paperfigurepairw{宽A}{图A}{题A}{标A}{宽B}{图B}{题B}{标B} -> (2,1), (6,5)
-#   \paperfigurestack{图A}{题A}{标A}{图B}{题B}{标B} -> (1,0), (4,3)
-MACROS = {
-    "paperfigure": ((1, 0),),
-    "paperfigurehere": ((1, 0),),
-    "appfigure": ((1, 0),),
-    "paperfigurepair": ((1, 0), (4, 3)),
-    "paperfigurepairw": ((2, 1), (6, 5)),
-    "paperfigurestack": ((1, 0), (4, 3)),
-}
-MACRO_LABELS = {
-    "paperfigure": (2,),
-    "paperfigurehere": (2,),
-    "appfigure": (2,),
-    "paperfigurepair": (2, 5),
-    "paperfigurepairw": (3, 7),
-    "paperfigurestack": (2, 5),
-}
-# 同一位置可能先有一个可选参数 [宽]；只有 paperfigure/paperfigurehere/appfigure 有。
 _LABEL_RE = re.compile(r"\\label\{([^}]+)\}")
 _ZH_FIGNO_RE = re.compile(r"^\s*(?:图|附图)\s*([A-Za-z]?\d+(?:\.\d+)?)\b")
 _EN_FIGNO_RE = re.compile(r"^\s*(?:Figure|Fig\.?)\s*([A-Za-z]?\d+(?:\.\d+)?)\b", re.I)

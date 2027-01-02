@@ -22,6 +22,7 @@ UNIT_TOOL_ALLOWLIST: dict[str, tuple[str, ...]] = {
         "mcp_web_read",
         "mcp_profile_data",
         "mcp_search_knowledge",
+        "mcp_fetch_background_image",
     ),
     "U2": (
         "mcp_verify_derivation",

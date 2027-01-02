@@ -52,7 +52,7 @@ def _prompt(root: Path, hints: list[dict], pages: int) -> str:
         f"只读复核最终版 paper/main.pdf 的公式排版，共 {pages} 个物理页。工作目录为 work/（绝对路径：{work_root_posix}）。"
         "逐项用 Read 查看所列源文件行及上下文，调用 mcp_check_pdf_page 查看实际页面图像，"
         "每次最多 6 页。matched_pages 是当前 PDF 定位结果，必须逐页查看，previous_page 仅供参考。检查公式是否清晰、完整，"
-        "有无越界、挤压或误读。查看页面图像时只能读取工具返回的 rendered_images 路径"
+        "有无越界、挤压或误读，同时顺带留意同页 \\multirow/\\cmidrule 双行表头与并排图件是否遮挡或重叠。查看页面图像时只能读取工具返回的 rendered_images 路径"
         "（如 ../.workspace/_tmp/pdf_pages/main_p07.png）或 Artifact 行给出的完整路径，"
         "不要自行拼接或截断 artifact 文件名。不可修改文件、重新编译或打包。发现需调整的排版缺陷时，"
         '返回 {"status":"FAIL","summary":"具体位置与排版缺陷"}，无法核实时用 UNVERIFIED。'
@@ -92,6 +92,62 @@ def _decisions(ws, run_id: str, answer: str, hints: list[dict], pdf_hash: str, p
         if rendered != {"review_id": run_id, "pdf_sha256": pdf_hash}:
             raise ValueError(f"公式复核缺少本轮当前 PDF 第 {page} 页的有效抽页记录")
     return review
+
+
+def key_visual_inspection_pages(root: Path, total_pages: int) -> list[int]:
+    """Return key physical pages (Page 1, TOC if present, last body page) recommended for visual PDF checks."""
+    if total_pages <= 0:
+        return []
+    pages: set[int] = {1}
+    last_body: int | None = None
+    page_map = root / "paper" / "page-map.json"
+    if page_map.is_file():
+        try:
+            data = json.loads(page_map.read_text(encoding="utf-8-sig"))
+            spans = data.get("spans") if isinstance(data, dict) else None
+            if isinstance(spans, list):
+                for span in spans:
+                    if not isinstance(span, dict):
+                        continue
+                    kind = str(span.get("kind") or "").strip().lower()
+                    first = span.get("first")
+                    last = span.get("last")
+                    if kind == "contents" and type(first) is int and 1 <= first <= total_pages:
+                        pages.add(first)
+                    elif kind == "body" and type(last) is int and 1 <= last <= total_pages:
+                        last_body = last if last_body is None else max(last_body, last)
+        except (OSError, ValueError):
+            pass
+    pages.add(last_body if last_body is not None else total_pages)
+    return sorted(p for p in pages if 1 <= p <= total_pages)
+
+
+def uninspected_key_pages(ws: Any) -> list[int]:
+    """Return key PDF pages that lack a rendered visual-check PNG newer than paper/main.pdf."""
+    root = Path(ws.work_dir)
+    pdf = root / "paper" / "main.pdf"
+    if not pdf.is_file():
+        return []
+    try:
+        pdf_mtime = pdf.stat().st_mtime
+        with pymupdf.open(pdf) as document:
+            total_pages = len(document)
+    except (OSError, RuntimeError, ValueError):
+        return []
+    key_pages = key_visual_inspection_pages(root, total_pages)
+    pages_dir = Path(ws.tmp_dir) / "pdf_pages"
+    missing: list[int] = []
+    for pno in key_pages:
+        png = pages_dir / f"main_p{pno:02d}.png"
+        if not png.is_file():
+            missing.append(pno)
+            continue
+        try:
+            if png.stat().st_mtime + 1e-6 < pdf_mtime:
+                missing.append(pno)
+        except OSError:
+            missing.append(pno)
+    return missing
 
 
 def review_final_formulas(engine: Any, *, skip_ai: bool) -> int:

@@ -181,12 +181,27 @@ def _write_json(path: Path, data: dict[str, Any]) -> None:
 
 def _write_structure(package: Path, profile: ContestProfile) -> None:
     header = {"schema_version": 1, "template": profile.contest_id}
-    _write_json(package / "roles.json", {
-        **header, "label": profile.name, "language": profile.lang,
-        "roles": {"body": {"label": "正文" if profile.lang == "zh" else "Body",
-                           "placement": "file", "file": "contest-body.tex", "required": True,
-                           "disablable": False, "numbering": "unnumbered", "page_kind": "body"}},
-    })
+    roles_payload: dict[str, Any] = {
+        **header,
+        "label": profile.name,
+        "language": profile.lang,
+        "content_checks": [],
+        "allow_extra_tex_files": True,
+        "roles": {
+            "body": {
+                "label": "正文" if profile.lang == "zh" else "Body",
+                "placement": "file",
+                "file": "contest-body.tex",
+                "required": True,
+                "disablable": False,
+                "numbering": "unnumbered",
+                "page_kind": "body",
+            }
+        },
+    }
+    if profile.ai_statement_mode in ("in_paper", "both"):
+        roles_payload["ai_statement_embedded_in_body"] = True
+    _write_json(package / "roles.json", roles_payload)
     _write_json(package / "structure.default.json", {
         **header, "profile": f"template_default_{profile.contest_id}", "language": profile.lang,
         "numbering": "chinese" if profile.lang == "zh" else "arabic",

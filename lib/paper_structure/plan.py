@@ -30,6 +30,9 @@ NODE_LABELS = {
 PROBLEM_TYPES = {
     "optimization", "prediction", "evaluation", "mechanism", "simulation", "data", "hybrid",
 }
+MODELING_LAYOUTS = ("unified_section", "per_problem_sections")
+VALIDATION_LAYOUTS = ("standalone_compact", "inline", "hybrid")
+APPENDIX_MODES = ("external_supporting", "embedded")
 
 # Required node sets per problem type (solution required where solving is substantive).
 REQUIRED_NODES_BY_TYPE: dict[str, tuple[str, ...]] = {
@@ -183,6 +186,16 @@ def validate_plan_data(plan: dict, expected_count: int | None = None) -> list[st
         issues.append("paper-plan.json 的 schema_version 必须为 1")
     if str(plan.get("template") or "cumcm") != "cumcm":
         issues.append(f"paper-plan.json.template 须为 'cumcm'（当前 {plan.get('template')!r}）")
+
+    m_layout = plan.get("modeling_layout")
+    if m_layout is not None and m_layout not in MODELING_LAYOUTS:
+        issues.append(f"paper-plan.json.modeling_layout={m_layout!r} 非法（可选：{', '.join(MODELING_LAYOUTS)}）")
+    v_layout = plan.get("validation_layout")
+    if v_layout is not None and v_layout not in VALIDATION_LAYOUTS:
+        issues.append(f"paper-plan.json.validation_layout={v_layout!r} 非法（可选：{', '.join(VALIDATION_LAYOUTS)}）")
+    a_mode = plan.get("appendix_mode")
+    if a_mode is not None and a_mode not in APPENDIX_MODES:
+        issues.append(f"paper-plan.json.appendix_mode={a_mode!r} 非法（可选：{', '.join(APPENDIX_MODES)}）")
 
     problems = plan.get("problems")
     if not isinstance(problems, list) or not problems:
@@ -343,7 +356,20 @@ def validate_plan_data(plan: dict, expected_count: int | None = None) -> list[st
                         )
 
     gv = plan.get("global_validation")
-    issues.extend(validate_global_validation(gv, nos, problems))
+    if v_layout == "inline":
+        # Full inline validation: every problem must own its own validation node.
+        non_local = [
+            p.get("no") for p in problems
+            if isinstance(p, dict) and p.get("validation_owner") != "problem"
+        ]
+        if non_local:
+            issues.append(
+                f"validation_layout='inline'（全内嵌检验，不设独立第六章）时，所有问题须设 validation_owner='problem' 并在 sections 包含 validation 节点（未设置：{non_local}）"
+            )
+        if isinstance(gv, dict) and gv.get("checks"):
+            issues.extend(validate_global_validation(gv, nos, problems))
+    else:
+        issues.extend(validate_global_validation(gv, nos, problems))
 
     return issues
 

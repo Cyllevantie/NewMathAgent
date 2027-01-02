@@ -1,47 +1,26 @@
-## 6. 模型的建立与求解（按内容节点自适应，取代固定小节与字数配额）
+## 6. 核心建模与求解（占正文 ≥ 58%，归纳推导工科流，自适应布局）
 
-### 6.1 核心原则：内容节点是硬契约，标题名由内容决定
-- 不再使用“具体分析 / 模型准备 / 模型建立 / 模型求解 / 结果分析”五个固定流程格子，也不使用另一套“四小节”固定切分。每问需要哪几个论证块，由该题的题型与建模内容决定。
-- 论证链完整性是硬契约：每问必须让读者看到**模型怎么建（`formulation`）**、**怎么算/解（`solution` 或明确的计算流程）**、**算出了什么且答案是什么（`results`）**。这三类内容不能压在一个毫无层次的长段里，也不能为了凑编号把一个公式或一句过渡单独开成小节。
-- 每问写 2–5 个 `\subsubsection`；简单题 2 个小节（如「模型建立」逻辑块 + 「求解与结果答案」逻辑块的内容化标题）即可；复杂题拆到 3–5 个。同一 `node` 可以拆成两个小标题（例如复杂的 `formulation` 拆成“状态转移模型”和“多目标约束体系”），但节点顺序不得颠倒。
+### 6.1 两种合规布局（由 `paper/paper-plan.json` 的 `modeling_layout` 声明）
+- **`unified_section`（默认，适合 ≤ 3 问或轻量关联题）**：顶层 `五、模型的建立与求解`（`blocks/model_section.tex`），每问一个 `\subsection{问题N：<方法/对象模型名>}` + 2–5 个 `\subsubsection` 内容节点。
+- **`per_problem_sections`（推荐用于 3–5 问重型工程/OR/机理题，6/10 真实国奖采用）**：各问直接升格为独立一级大章 `\section{问题一：<方法/对象模型名>}`、`\section{问题二：…}`（由 `5_problemN.tex` 承载，无需空壳包裹章；若启用 `shared_base` 则先设独立底座准备章），每问内部用 2–5 个 `\subsection` 内容节点展开。
 
-### 6.2 五类内容节点定义与顺序
+### 6.2 五类内容节点与单调顺序
+固定顺序：`preprocessing → formulation → solution → results → validation`（每问 2–5 节，标题按具体模型/算法/结果命名，**严禁**旧固定五格子“具体分析/模型准备/模型建立/模型求解/结果分析”与泛词标题“问题一的模型的建立和求解”）：
 
-| 节点 `node` | 必须包含的内容 | 常见标题示例（按本题写，不照抄） | 何时可省略/合并 |
-|---|---|---|---|
-| `preprocessing` | 数据清洗、缺失/异常处理依据、特征或变量构造、样本划分、坐标/距离口径 | 订单缺失填补与需求聚合；多源数据对齐与特征构造 | 题给数据干净且下游直接可用时可省 |
-| `formulation` | 决策变量/状态变量定义、目标函数或控制方程、约束/边界条件、指标体系、公式推导与“其中”符号解释 | 拆单弧流混合整数模型；圆柱径向热湿耦合控制方程 | **不可省略** |
-| `solution` | 算法名称与步骤/伪代码、求解器与关键参数、停止条件、复杂度或收敛判据；或解析解推导/参数估计/直接计算流程 | 构造—局部搜索算法；有限差分格式与时间步推进 | 纯评价/直接计算题可并入 formulation 或 results，并写明计算方法（hybrid 题并入时须在 plan 标 `solution_merged: true`） |
-| `results` | 核心数值 + 单位 + 口径、方案表或结果图、观察→机理/原因解释、**对题目交付物的直接回答** | 配送方案、成本构成与问题一答案；多情景预测结果对比 | **不可省略**（每问必须有答案收口） |
-| `validation` | 本问特有的可行性/守恒/误差/参数扰动/基线对照（第六章未覆盖的部分） | 约束满足校核与参数敏感性 | 可选；若 `validation_owner` 设为 `chapter6`，须写清局部边界说明，不要与第六章重复同一张表 |
+| 节点 `node` | 必备论证内容 | 省略条件 |
+|---|---|---|
+| `preprocessing` | 数据清洗、异常/缺失处理依据、特征构造、坐标与物理口径统一 | 数据干净直接可用时可省 |
+| `formulation` | 决策/状态变量、目标函数或控制方程、约束与初边值条件、编号方程 + 紧接“其中”符号解释 | **不可省略** |
+| `solution` | 算法设计、离散格式、`步骤 1 / 步骤 2 / 步骤 3` 流程、求解器参数与停止条件（或解析推导） | 纯评价/直接计算可并入 `formulation`（hybrid 标 `solution_merged: true`） |
+| `results` | 精确数值（带单位/有效位数 + `\ResultValue{}`）、规范三线表/曲线图、物理/工程特征阐释、**明确答案收口直接答复 `deliverables`** | **不可省略** |
+| `validation` | 本问专属的局部可行性、步长/网格收敛、残差或关键参数扰动检验 | `validation_owner="chapter6"` 时可省；`validation_layout="inline"` 时每问必含 |
 
-固定顺序：`preprocessing → formulation → solution → results → validation`（仅按出现的节点单调递增）。**严禁把结果数值塞进“求解算法”小节而不设结果节点**；结果必须在 `results` 中呈现并回答题意。
+### 6.3 `paper/paper-plan.json` 关键字段
+- `schema_version: 1`, `template: "cumcm"`, `modeling_layout` (`unified_section` | `per_problem_sections`), `validation_layout` (`standalone_compact` | `inline` | `hybrid`), `appendix_mode` (`external_supporting` [2026 默认] | `embedded`)。
+- `problems[]`: `no`, `title` (`问题N：<核心方法与对象>`), `type` (`optimization|prediction|evaluation|mechanism|simulation|data|hybrid`), `depends_on`, `uses_shared_base`, `deliverables`（非空）, `sections`（2–5 个 `{node, title}`）, `validation_owner`（`chapter6` | `problem`）。
+- `shared_base`: 仅当 ≥ 2 问共用同一底座（数据预处理/几何坐标/通用物理方程）时启用。
 
-### 6.3 `paper-plan.json` 契约（写作前第一步生成）
-文件位置：`work/paper/paper-plan.json`。字段如下：
-- `schema_version: 1`，`template: "cumcm"`。
-- `problems`：长度必须等于 `problem_count`，`no` 从 1 连续递增；每项含：
-  - `type`：`optimization` / `prediction` / `evaluation` / `mechanism` / `simulation` / `data` / `hybrid`。
-  - `title`：问题级 `\subsection` 标题，必须匹配 `^问题[一二三四五六七八九十\d]+：.+`，冒号后写核心方法/模型与对象；**禁止**“问题一的模型的建立和求解”“问题一：模型建立与求解”这类只有编号和通用工序名的标题（脚本直接判 FAIL）。
-  - `depends_on`：前问编号数组（无依赖写 `[]`；引用共用基础可写 `"shared_base"`）。
-  - `uses_shared_base`：布尔值，启用共用基础时引用的问写 `true`。
-  - `deliverables`：非空字符串数组，逐条写出题面要求交付的数值、指标、方案表或输出文件名。
-  - `sections`：2–5 个 `{"node": "...", "title": "..."}`；`title` 为内容化小节名，**禁止使用**“具体分析/模型准备/模型建立/模型求解/结果分析”等通用格子名；`sections` 内标题不得重复。
-  - `validation_owner`：`"chapter6"`（由第六章统一检验）或 `"problem"`（由本问 `sections` 中的 `validation` 小节承担，二者须一致）。
-  - `figures`：可选，本问计划引用的图 id 列表（与 `figure_narrative.md` 对应）。
-- `shared_base`：`{"enabled": bool, "title": "共用建模基础", "contents": [...]}`。仅当 ≥2 问真正共用同一套数据清洗/积分/成本口径时启用，且至少 2 个 `problem` 标记 `"uses_shared_base": true`（或 `depends_on` 含 `"shared_base"`）；启用后在 `blocks/model_section.tex` 的 `\section{模型的建立与求解}` 下写 `\subsection{共用建模基础}`（与 `shared_base.title` 一致）和 1–3 个 `\subsubsection` 内容块，后续问题文件自动从 5.2 起编号，正文交叉引用一律用 `\ref{}`，绝不手写“第 5.1 节”。各问模型独立时不启用。
-- `global_validation`：`{"chapter_title": "模型检验与稳健性分析", "sections": ["检验设计与方法选择", "分问题检验结果", "综合稳健性结论与适用边界"]（可选）, "checks": [{"type": "...", "covers": [1, 2], "method": "...", "range": "...", "range_basis": "..."}]}`。
-
-### 6.4 题型默认蓝图（指导如何选节点，不是硬字数或固定标题）
-- **优化/规划/调度**（`optimization`）：必含 `formulation, solution, results`；默认 3 节（模型与约束体系 / 求解算法设计 / 方案结果与问题N答案）。证据重点：目标方向（min/max）、约束现实含义、求解器与参数、方案表、可行性校核与基线对比。**不要写 R²/RMSE/MAPE 或残差正态检验。**
-- **预测/统计/分类**（`prediction`）：必含 `preprocessing, formulation, results`（数据预处理确已在前置共用基础完成且此处直接建模时可在 plan 中说明并选择合适节点，但默认可直接列出 `preprocessing`）；结果小节给预测值与误差指标，检验必须包含样本外误差/残差（见验证矩阵规范）。
-- **评价/决策**（`evaluation`）：必含 `formulation, results`；2–3 节（指标体系与权重确定 / 评价聚合模型与排序结果 / 权重扰动与排序稳健性，稳健性可由第六章承担）。
-- **机理/仿真**（`mechanism` / `simulation`）：必含 `formulation, solution, results`；重点写控制方程与初边值、数值离散格式、步长/网格收敛、守恒或量纲校核、物理机理阐释。
-- **数据分析**（`data`）：必含 `preprocessing, formulation, results`；重点写缺失/异常处理依据、可视化探索发现、变量构造与进入模型的接口，不硬套优化或预测框架。
-
-### 6.5 公式、结果与答案收口的硬性要求
-- 公式：先写完整引出句（以冒号或“定义为/满足”收尾）紧跟编号公式（`equation`/`align`，末尾不加标点），紧跟“其中，……”解释新符号；与实际求解器同构，不写空壳公式；`formulation` 至少含一个公式/约束方程（脚本机械核）。
-- 求解参数：算法类写清求解器、关键超参数（种群/迭代上限/容差/步长等实际用到的参数）、停止条件；闭式解/解析推导或纯评价模型写清计算步骤与参数来源即可，不强求“随机种子”。
-- 结果三要素：核心数值（用 `\ResultValue{}` 或加粗数字 + 单位）+ 方案表/结果图 + “观察 → 解释（机理/原因）→ 对题意或下一问的影响”解读。
-- 每问答案闭环（硬要求）：每个 `results` 小节结尾必须有明确收口句（含“因此/由此/问题N的答案/可得”等表述，脚本会核查），逐项对照 `deliverables` 给出数值、单位、方案表编号或输出文件名称；缺数值/表图证据或缺收口句会被判 FAIL。
-- 重点强调：在 `results` 小节用 `\textbf{}` 强调 1–2 处关键结果数字（`_emphasis_problems` 按 plan 的 `results` 节点定位检查，不再找固定小节名）。
+### 6.4 归纳推导写作要点
+- **公式三段式**：完整引出句（冒号或定义动词收尾）→ 编号公式（`equation`/`align`，末尾无标点）→ 紧接“其中，……”逐项交代新符号与单位；重数学完备性与推导可复现性。
+- **纯净白底风格**：不堆彩色花哨文本框；重型多章模型若需章首提炼，可用模板内置纯黑白细线 `\chaptertakeaway{...}`（每章最多 1 个、≤ 3 行）。
+- **答案闭环**：每个 `results` 节点末尾必须用明确收口句（“因此/由此可得/问题N的答案为…”）逐项答复 `deliverables`，并用 `\textbf{}` 强调核心精确数值。

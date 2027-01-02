@@ -173,6 +173,7 @@ def _discover_registered_tools(unit: str) -> list[ToolSpec]:
         "bg_task_tools": ("U2", "U3"),
         "math_verify_tools": ("U2", "U3"),
         "literature_tools": ("U1", "U5"),
+        "background_image_tools": ("U1",),
         "data_fact_tools": tuple(UNIT_TOOL_ALLOWLIST),
         "latex_build_tools": ("U5",),
         "figure_studio_tools": ("U4", "U5"),

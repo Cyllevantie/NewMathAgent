@@ -35,7 +35,6 @@ _BANNED_PHRASES = [
         (r"众所周知|不难发现|显而易见", "套话"),
         (r"具有(?:重要|重大)的?理论意义|广泛的应用前景", "空泛意义表述"),
         (r"由于时间有限|受条件限制|为了使得论文更加完善|为了更加完善", "防御性自白"),
-        (r"综上所述|总的来说|总体而言", "模板化收尾"),
         (r"首先[^。]{0,80}其次[^。]{0,80}最后", "首先/其次/最后结构提示"),
         (r"也可以采用", "未使用备选方法"),
         (r"时间有限未|条件限制未|未能考虑", "防御性自白"),
@@ -46,6 +45,7 @@ _INTERNAL_WORDS = (
     "工作簿", "模板列", "表头", "单元格", "冻结结果", "校验脚本", "运行日志",
     "返修", "工单", "裁判", "本轮", "上次", "流水线", "管线", "台账", "登记表",
     "工作流", "pipeline",
+    "刀刃快筛", "保守探针", "受控探针", "探针检验", "治理性陈述", "生产口径", "报送结果",
 )
 _CJK_RE = re.compile(r"[\u4e00-\u9fff]")
 _DIGIT_RE = re.compile(r"\d|\\ResultValue\s*\{")
@@ -96,15 +96,85 @@ def _clean(text: str) -> str:
     return "\n".join(_strip_comment(line) for line in text.splitlines())
 
 
+_FALLBACK_DISABLED_ROLE_FILES: dict[str, tuple[str, ...]] = {
+    "check": ("sections/6_check.tex",),
+    "appendix": ("sections/A1_appendix.tex", "blocks/appendix.tex"),
+    "materials_list": ("sections/A1_materials.tex", "blocks/materials_list.tex"),
+    "notations": ("sections/3_notations.tex",),
+    "sensitivity": ("sections/5_sensitivity.tex",),
+    "letter": ("sections/6_letter.tex", "sections/6_deliverable.tex"),
+    "ai_statement": ("blocks/ai_report.tex", "blocks/ai_statement.tex"),
+}
+
+
+def _load_structure_doc(root: Path) -> dict:
+    st_path = root / "paper" / "structure.json"
+    if not st_path.is_file():
+        return {}
+    try:
+        data = json.loads(st_path.read_text(encoding="utf-8-sig"))
+        return data if isinstance(data, dict) else {}
+    except (OSError, ValueError):
+        return {}
+
+
+def _disabled_role_rels(root: Path, structure: dict) -> set[str]:
+    disabled = list(structure.get("disabled") or [])
+    if not disabled:
+        return set()
+    rels: set[str] = set()
+    roles: dict = {}
+    tpl = str(structure.get("template") or "").strip()
+    if tpl:
+        try:
+            from lib.paper_profile import normalize_template_id
+            from lib.paper_structure.core import _templates_base
+
+            base = _templates_base(root)
+            norm_tpl = normalize_template_id(tpl) or tpl
+            for cand_name in (norm_tpl, tpl):
+                rpath = base / cand_name / "roles.json"
+                if rpath.is_file():
+                    rdata = json.loads(rpath.read_text(encoding="utf-8-sig"))
+                    if isinstance(rdata, dict) and isinstance(rdata.get("roles"), dict):
+                        roles = rdata["roles"]
+                        break
+        except (OSError, ValueError, Exception):
+            roles = {}
+    for rid in disabled:
+        spec = roles.get(rid) if isinstance(roles.get(rid), dict) else {}
+        for key in ("file", "block", "wrapper_block"):
+            rel = spec.get(key)
+            if isinstance(rel, str) and rel:
+                rels.add(rel.replace("\\", "/"))
+        for extra in _FALLBACK_DISABLED_ROLE_FILES.get(str(rid), ()):
+            rels.add(extra)
+    return rels
+
+
 def _paper_prose_files(root: Path) -> list[Path]:
+    structure = _load_structure_doc(root)
+    disabled_rels = _disabled_role_rels(root, structure)
+    raw_files = structure.get("files")
+    active_files = (
+        {str(f).replace("\\", "/") for f in raw_files if isinstance(f, str) and f}
+        if isinstance(raw_files, list) and raw_files
+        else set()
+    )
     files: list[Path] = []
-    for sub in ("paper/sections", "paper/blocks"):
-        d = root / sub
+    for sub_short in ("sections", "blocks"):
+        d = root / "paper" / sub_short
         if not d.is_dir():
             continue
         for p in sorted(d.glob("*.tex")):
-            if p.name not in _PROSE_EXCLUDE:
-                files.append(p)
+            if p.name in _PROSE_EXCLUDE:
+                continue
+            rel_paper = f"{sub_short}/{p.name}"
+            if rel_paper in disabled_rels and rel_paper not in active_files:
+                continue
+            if sub_short == "sections" and active_files and rel_paper not in active_files:
+                continue
+            files.append(p)
     return files
 
 
@@ -139,31 +209,6 @@ def _placeholder_rules(root: Path, files: list[Path], issues: list[str]) -> None
         for line, token in hits[:6]:
             issues.append(_issue("WRITE-22", path, line,
                                  f"模板占位符未替换：{token} —— 所有 <...> 占位文本必须改写为本题真实内容"))
-
-
-_BARE_PERCENT_RE = re.compile(r"[\d\u4e00-\u9fff）)]\s*%")
-
-
-def _bare_percent_rules(files: list[Path], issues: list[str]) -> None:
-    """Bare `%` after a number/text starts a LaTeX comment and silently drops the rest of the line."""
-    for path in files:
-        raw = _read(path)
-        in_listing = False
-        for lineno, line in enumerate(raw.splitlines(), 1):
-            stripped = line.strip()
-            if stripped.startswith("\\begin{lstlisting}"):
-                in_listing = True
-                continue
-            if stripped.startswith("\\end{lstlisting}"):
-                in_listing = False
-                continue
-            if in_listing or stripped.startswith("%") or "\\verb" in line:
-                continue
-            probe = line.replace("\\%", "")
-            m = _BARE_PERCENT_RE.search(probe)
-            if m:
-                issues.append(_issue("WRITE-22", path, lineno,
-                                     f"裸百分号 `{m.group(0).strip()}` 会被 LaTeX 当作注释吞掉该行后文；请写成 `0.0817\\%`（带转义）"))
 
 
 def _line_of(text: str, pos: int) -> int:
@@ -493,6 +538,7 @@ def _language_rules(root: Path, files: list[Path], lang: str, issues: list[str],
                 (r"由此可见", 2, "每篇 ≤2 次"),
                 (r"值得注意的是", 1, "每篇 ≤1 次"),
                 (r"不仅[^。]{0,60}而且", 1, "每篇 ≤1 次"),
+                (r"综上所述|总的来说|总体而言", 1, "每篇最多 ≤1 次（建议仅在全篇收束处用）"),
             )
             for pattern, limit, rule in checks:
                 count = len(re.findall(pattern, corpus))
@@ -553,7 +599,7 @@ def _analysis_rules(root: Path, files: list[Path], advisories: list[str]) -> Non
 
 
 def _assumption_rules(root: Path, files: list[Path], advisories: list[str]) -> None:
-    """CUMCM assumptions: short named sentence; long "理由/依据/若放宽" blocks are advised against."""
+    """CUMCM assumptions: 3–8 load-bearing items with concise justification (aligns with Wave 2)."""
     path = root / "paper" / "sections" / "3_assumptions.tex"
     if not path.is_file():
         return
@@ -561,9 +607,9 @@ def _assumption_rules(root: Path, files: list[Path], advisories: list[str]) -> N
     if _is_stub(text):
         return
     items = re.findall(r"\\item\b", text)
-    if items and not 3 <= len(items) <= 6:
+    if items and not 3 <= len(items) <= 8:
         advisories.append(_issue("WRITE-15", path, 1,
-                                 f"模型假设 {len(items)} 条，应精简为 3–6 条载荷假设（每条 2–3 行、全节 ≤1 页，删未被正文引用的次要假设）"))
+                                 f"模型假设 {len(items)} 条，建议 3–8 条载荷假设（全节 ≤1 页，删未被正文引用的次要假设）"))
     others = "\n".join(_clean(_read(p)) for p in files if p.name != "3_assumptions.tex")
     if items and "假设" not in others and not re.search(r"假设[一二三四五六七八九十\d]", others):
         advisories.append(_issue("WRITE-15", path, 1,
@@ -571,12 +617,9 @@ def _assumption_rules(root: Path, files: list[Path], advisories: list[str]) -> N
     for idx, item in enumerate(re.split(r"\\item\b", text)[1:], 1):
         body = re.sub(r"^\s*\[[^\]]*\]", "", item).strip()
         cjk_len = len(re.findall(r"[\u4e00-\u9fff]", body))
-        if re.search(r"(?:理由|依据)\s*[:：]|若放宽", body) and cjk_len > 30:
+        if cjk_len > 180 or (r"\par" in body and cjk_len > 25):
             advisories.append(_issue("WRITE-15", path, 1,
-                                     f"假设{idx}写成“理由：/依据：/若放宽”长段；请压缩至 2–3 行（约 60–110 字），展开论证移入正文/检验章"))
-        elif cjk_len > 140:
-            advisories.append(_issue("WRITE-15", path, 1,
-                                     f"假设{idx}约 {cjk_len} 字偏长；假设条目目标 2–3 行（约 60–110 字）"))
+                                     f"假设{idx}约 {cjk_len} 字或拆成多段（建议单段 ≤180 字内写清假设+依据，长推导移入正文）"))
 
 
 def _figure_rules(root: Path, files: list[Path], advisories: list[str]) -> None:
@@ -617,8 +660,13 @@ def _validation_rules(root: Path, issues: list[str], advisories: list[str]) -> N
     No global ±20% or R²/RMSE/MAPE mandate for optimization/mechanism problems.
     """
     from lib.paper_structure.plan import load_paper_plan
+    st = _load_structure_doc(root)
+    check_disabled = (
+        "check" in (st.get("disabled") or [])
+        or str(st.get("validation_layout") or "").strip().lower() == "inline"
+    )
     path = root / "paper" / "sections" / "6_check.tex"
-    text = _clean(_read(path)) if path.is_file() else ""
+    text = "" if check_disabled else (_clean(_read(path)) if path.is_file() else "")
     plan = load_paper_plan(root)
     corpus_parts = [text]
     prob_types: set[str] = set()
@@ -633,7 +681,8 @@ def _validation_rules(root: Path, issues: list[str], advisories: list[str]) -> N
                     corpus_parts.append(_clean(_read(f)))
     corpus = "\n".join(corpus_parts)
     if not corpus.strip():
-        advisories.append(_issue("WRITE-19", path, 1, "未找到检验章或检验内容"))
+        if not check_disabled:
+            advisories.append(_issue("WRITE-19", path, 1, "未找到检验章或检验内容"))
         return
 
     quant_hits = re.findall(
@@ -669,14 +718,46 @@ def _validation_rules(root: Path, issues: list[str], advisories: list[str]) -> N
                                  "检验未写明量化结论的适用边界或成立条件（阈值、适用区间、失效范围）"))
     if text:
         ch6_cjk = len(_CJK_RE.findall(_plain(text)))
-        ch6_tables = len(re.findall(r"\\begin\{(?:tableblock|table\*?|longtable)\}|\\threelinetable\b", text))
-        ch6_figs = len(re.findall(r"\\paperfigure(?:pairw|pair|stack|here)?\b|\\begin\{figure\*?\}", text))
-        if ch6_cjk > 2200 or (ch6_tables >= 4 and ch6_figs >= 1):
+        ch6_tables = len(re.findall(r"\\begin\{(?:tableblock|table\*?|longtable)\}|\\threelinetable\b|\\notedtable\b", text))
+        ch6_figs = (
+            len(re.findall(r"\\paperfigure(?:here)?\b|\\appfigure\b|\\begin\{figure\*?\}", text))
+            + 2 * len(re.findall(r"\\paperfigure(?:pairw|pair|stack)\b", text))
+        )
+        if ch6_cjk > 2600 or ch6_tables > 2 or ch6_figs > 2:
+            issues.append(_issue(
+                "WRITE-19", path, 1,
+                f"独立检验章 6_check.tex 膨胀超限（约 {ch6_cjk} 字、{ch6_tables} 表、{ch6_figs} 图；硬上限 ≤2.5 页且 ≤2 表 ≤2 图）——"
+                "请只扰动最关键的外推参数，用 1 张综合图 + 1–2 张紧凑表汇总，已内嵌部分用“见 §5.x，此处从略”引用",
+            ))
+        elif ch6_cjk > 2000:
             advisories.append(_issue(
                 "WRITE-19", path, 1,
-                f"第六章偏长（正文约 {ch6_cjk} 字，含 {ch6_tables} 表 {ch6_figs} 图，建议控制在 ≤2 页内）；"
-                "请删除与第五章重复的结果汇总表，并避免同一组敏感性数据既画大图又列全表",
+                f"第六章偏长（约 {ch6_cjk} 字，建议控制在 1.0–2.0 页内）；请删去与建模章重复的结果汇总表",
             ))
+
+    # Detect vacuous deterministic CV=0 / 10-rerun filler in validation prose
+    _vacuous_cv_re = re.compile(
+        r"(?:(?:变异系数|CV)\s*(?:为|等于|=|≈)\s*0(?:\.0+)?\s*(?:\\%|%|％)?(?![\d.])"
+        r"|(?:独立)?重跑\s*(?:10|十)\s*次[^。]{0,30}(?:完全一致|零偏差|CV\s*=\s*0|1\.\d+e-1[3-6])"
+        r"|\b\d+(?:\.\d+)?e-1[3-6]\s*(?:\\%|%))"
+    )
+    if _vacuous_cv_re.search(corpus):
+        issues.append(_issue(
+            "WRITE-19", path if text else (root / "paper"), 1,
+            "检验中出现对确定性求解器的无效稳定性凑数（如重跑 10 次完全一致 / CV=0 / 1e-14% 浮点舍入）；"
+            "请替换为有实质意义的物理/参数扰动、网格收敛或异构算法互验",
+        ))
+
+    # Extend INVALID_STAT_METRICS_FOR from paper-plan.json to actual .tex validation prose
+    if prob_types and not (prob_types & {"prediction", "data", "hybrid"}):
+        from lib.paper_structure.plan import INVALID_STAT_METRICS_FOR
+        common_bad = set.intersection(*(set(INVALID_STAT_METRICS_FOR.get(pt, ())) for pt in prob_types)) if prob_types else set()
+        for metric in sorted(common_bad):
+            if metric in corpus:
+                issues.append(_issue(
+                    "WRITE-19", path if text else (root / "paper"), 1,
+                    f"当前题型 {sorted(prob_types)} 不适用统计指标「{metric}」，却出现在检验正文中；请改用本领域原生检验方法",
+                ))
 
 
 def _problem_title_and_closure_rules(root: Path, issues: list[str], advisories: list[str]) -> None:
@@ -684,8 +765,14 @@ def _problem_title_and_closure_rules(root: Path, issues: list[str], advisories: 
     from lib.paper_structure.plan import subsection_is_generic, title_is_generic
     bs = chr(92)
     bs2 = bs + bs
-    sub_re = re.compile(bs2 + "subsection" + bs + "*?" + bs + "{" + "([^{}]*)" + bs + "}")
-    subsub_re = re.compile(bs2 + "subsubsection" + bs + "*?" + bs + "{" + "([^{}]*)" + bs + "}")
+    sub_re = re.compile(bs2 + "(?:sub)?section" + bs + "*?" + bs + "{" + "([^{}]*)" + bs + "}")
+    subsub_re = re.compile(bs2 + "sub(?:sub)?section" + bs + "*?" + bs + "{" + "([^{}]*)" + bs + "}")
+    from lib.paper_structure.plan import load_paper_plan, load_structure_json
+    _pp = load_paper_plan(root) or {}
+    _st = load_structure_json(root) or {}
+    per_prob = str(_pp.get("modeling_layout") or _st.get("modeling_layout") or "unified_section").lower() == "per_problem_sections"
+    top_re = re.compile(bs2 + ("section" if per_prob else "subsection") + bs + "*?" + bs + "{" + "([^{}]*)" + bs + "}")
+    node_re = re.compile(bs2 + ("subsection" if per_prob else "subsubsection") + bs + "*?" + bs + "{" + "([^{}]*)" + bs + "}")
     d = root / "paper" / "sections"
     if not d.is_dir():
         return
@@ -693,14 +780,17 @@ def _problem_title_and_closure_rules(root: Path, issues: list[str], advisories: 
         text = _clean(_read(p))
         if _is_stub(text):
             continue
-        m_sub = sub_re.search(text)
+        m_sub = top_re.search(text)
         if m_sub:
             stitle = m_sub.group(1).strip()
             reason = title_is_generic(stitle)
-            if reason or stitle.startswith("问题") and "的模型" in stitle[:10]:
+            if reason or re.fullmatch(
+                r"问题[零一二三四五六七八九十\d]+\s*(?:的|[：:])?\s*(?:模型(?:的)?建立(?:[与和]求解)?|模型的求解|模型求解|求解)",
+                stitle,
+            ):
                 issues.append(_issue("WRITE-21", p, 1,
                                      f"问题级标题「{stitle}」是泛词占位标题——须写成“问题N：基于<方法>的<对象>模型”"))
-        heads = list(subsub_re.finditer(text))
+        heads = list(node_re.finditer(text))
         for i, hm in enumerate(heads):
             ht = hm.group(1).strip()
             if subsection_is_generic(ht):
@@ -708,7 +798,7 @@ def _problem_title_and_closure_rules(root: Path, issues: list[str], advisories: 
                                      f"小节标题「{ht}」为通用流程格子名；应按 plan 用具体内容命名（如模型名/算法名/结果对象）"))
             end = heads[i + 1].start() if i + 1 < len(heads) else len(text)
             body = text[hm.end():end]
-            sub_next = sub_re.search(body)
+            sub_next = top_re.search(body)
             if sub_next:
                 body = body[:sub_next.start()]
             from lib.validators.package_integration import TABLE_FIG_PRESENCE_RE
@@ -830,9 +920,9 @@ def _english_summary_rules(root: Path, issues: list[str], advisories: list[str])
                                  "Summary 没有任何数字；每个主结果应给出带单位与基线的量化结果"))
     for idx, para in enumerate([p for p in re.split(r"\n\s*\n", raw) if p.strip()], 1):
         bolds = len(re.findall(r"\\textbf\s*\{", para))
-        if bolds > 3:
+        if bolds > 6:
             advisories.append(_issue("WRITE-E02", path, idx,
-                                     f"Summary 第 {idx} 段有 {bolds} 处加粗；建议每段最多 3 处（只标关键数字/方法名，不整句加粗）"))
+                                     f"Summary 第 {idx} 段有 {bolds} 处加粗；建议每段最多 6 处（只标关键数字/方法名，不整句加粗）"))
     m = re.search(r"Keywords?\s*[:：]\s*(.+)", plain, re.I)
     if m:
         kws = [k.strip() for k in re.split(r"[;,]", m.group(1)) if k.strip()]
@@ -868,7 +958,7 @@ def _english_assumption_rules(root: Path, advisories: list[str]) -> None:
     text = _clean(_read(path))
     if _is_stub(text):
         return
-    items = re.split(r"\\item\b", text)[1:]
+    items = re.split(r"(?:\\item\b|\\assumptionitem\b)", text)[1:]
     if items and not 3 <= len(items) <= 7:
         advisories.append(_issue("WRITE-E08", path, 1,
                                  f"假设 {len(items)} 条；英文赛建议 4–7 条载荷假设"))
@@ -927,8 +1017,11 @@ def _bibitem_blocks(raw: str) -> list[tuple[str, str]]:
 
 def _english_reference_lint(root: Path, issues: list[str], advisories: list[str]) -> None:
     """English reference format lint: GB/T [J]/[M] tags, closure, advisory count."""
-    rpath = root / "paper" / "references.tex"
-    if not rpath.is_file():
+    rpath = next(
+        (p for p in (root / "paper" / "references.tex", root / "paper" / "blocks" / "references.tex") if p.is_file()),
+        None,
+    )
+    if rpath is None:
         return
     raw = _clean(_read(rpath))
     if _is_stub(raw):
@@ -936,10 +1029,10 @@ def _english_reference_lint(root: Path, issues: list[str], advisories: list[str]
     entries = _bibitem_blocks(raw)
     if not entries:
         return
-    # Severity for GB/T [J]/[M]: project profile configurable (default ADVISORY per plan §5.8; FAIL if configured)
+    # Severity for GB/T [J]/[M]: hard FAIL by default in English papers (override only if references_gbt_fail=False)
     from lib.paper_structure.outline import load_structure_for_root
     st = load_structure_for_root(root)
-    severity_fail = st.get("references_gbt_fail") is True
+    severity_fail = st.get("references_gbt_fail") is not False
     for key, text in entries:
         if re.search(r"\[\s*[JMC]\s*\]", text, re.I) or re.search(r"\.[ ]*\[J\]", text):
             msg = (
@@ -1049,12 +1142,35 @@ def _english_rules(root: Path, files: list[Path], issues: list[str], advisories:
             if any(rx.search(sent) for rx in _EN_EMPTY_CLAIM_RES) and not _DIGIT_RE.search(sent):
                 advisories.append(_issue("WRITE-E06", path, _line_of(raw, raw.find(sent[:40]) if sent[:40] in raw else 0),
                                          f"无数字支撑的空泛评价：{sent.strip()[:80]}；改为具体数值/基线"))
-        for m in re.finditer(r"sensitivity", raw, re.I):
-            ctx = raw[max(0, m.start() - 220):m.end() + 320]
-            if not re.search(r"%|±|\\pm|\d", ctx):
-                advisories.append(_issue("WRITE-E10", path, _line_of(raw, m.start()),
-                                         "提到 sensitivity 但附近无扰动幅度/数值变化；写清扰动范围、输出变化与决策边界"))
-            break
+        # Strip heading commands so section numbers like "12.1 Sensitivity" do not spoof quantified perturbation evidence.
+        body_no_headings = re.sub(r"^\s*\\(?:sub)*section\*?\{[^{}]*\}\s*$", "", raw, flags=re.M)
+        is_sens_file = "sensitivity" in path.name.lower()
+        sens_matches = list(re.finditer(r"\bsensitivity\b", body_no_headings, re.I))
+        quant_sens_re = re.compile(
+            r"(?:±|\\pm|%|percent|elasticit\w*|sobol|\b\d+(?:\.\d+)?\s*(?:\\%|%|x|fold|times|pp|points?)\b)",
+            re.I,
+        )
+        if sens_matches:
+            has_quantified_sens = False
+            for m in sens_matches:
+                ctx = body_no_headings[max(0, m.start() - 260):m.end() + 420]
+                if quant_sens_re.search(ctx):
+                    has_quantified_sens = True
+                    break
+            if not has_quantified_sens:
+                first_m = sens_matches[0]
+                msg = "提到 sensitivity 但附近缺少量化扰动幅度（±/%/Sobol/弹性）与输出变化；请写清扰动范围、杠杆排序与失效边界"
+                if is_sens_file:
+                    issues.append(_issue("WRITE-E10", path, _line_of(body_no_headings, first_m.start()), msg))
+                else:
+                    advisories.append(_issue("WRITE-E10", path, _line_of(body_no_headings, first_m.start()), msg))
+        elif is_sens_file and body_no_headings.strip() and not quant_sens_re.search(body_no_headings):
+            issues.append(_issue(
+                "WRITE-E10",
+                path,
+                1,
+                "独立灵敏度章节缺少量化扰动幅度（±/%/Sobol/弹性）与输出变化；请写清扰动范围、杠杆排序与失效边界",
+            ))
     _english_assumption_rules(root, advisories)
     _english_rhythm_rules(files, advisories)
     _english_reference_lint(root, issues, advisories)

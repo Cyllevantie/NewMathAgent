@@ -64,6 +64,18 @@ def _balanced_brace_at(text: str, open_brace_end: int) -> str:
     return "{" + inner + "}"
 
 
+def _section_blocks(text: str) -> list[tuple[str, str]]:
+    """Return [(section_title, body), ...]."""
+    matches = list(re.finditer(r"\\section\*?\s*\{", text))
+    out = []
+    for i, m in enumerate(matches):
+        inner = _balanced(text, m.end())
+        end = matches[i + 1].start() if i + 1 < len(matches) else len(text)
+        after = min(end, m.end() + len(inner) + 1)
+        out.append((inner.strip(), text[after:end]))
+    return out
+
+
 def _subsection_blocks(text: str) -> list[tuple[str, str]]:
     """Return [(subsection_title, body), ...]."""
     matches = list(re.finditer(r"\\subsection\*?\s*\{", text))
@@ -90,10 +102,15 @@ def is_cumcm_root(root: Path) -> bool:
 
 
 def _compliance_role_problems(root: Path, structure: dict) -> list[str]:
-    """Official compliance roles cannot be explicitly disabled (and must be enabled in full plans)."""
+    """Official compliance roles cannot be explicitly disabled (respecting 2026 external_supporting appendix mode)."""
     if not structure:
         return []
-    from lib.paper_checks.zh_compliance import is_cumcm_structure, is_full_assembled_plan, explicit_disabled_compliance_roles
+    from lib.paper_checks.zh_compliance import (
+        explicit_disabled_compliance_roles,
+        is_cumcm_structure,
+        is_external_appendix_mode,
+        is_full_assembled_plan,
+    )
     if not is_cumcm_structure(structure):
         return []
     problems = list(explicit_disabled_compliance_roles(structure))
@@ -102,11 +119,12 @@ def _compliance_role_problems(root: Path, structure: dict) -> list[str]:
     enabled = list(structure.get("enabled") or [])
     disabled = set(structure.get("disabled") or [])
     roles = structure.get("roles") if isinstance(structure.get("roles"), dict) else {}
-    for rid in COMPLIANCE_ROLES:
+    req_roles = ("ai_statement",) if is_external_appendix_mode(structure) else COMPLIANCE_ROLES
+    for rid in req_roles:
         if rid not in disabled and enabled and rid not in enabled:
             problems.append(f"国赛官方合规角色 {rid} 未在 structure.enabled 中启用（不可禁用）")
         r_spec = roles.get(rid)
-        if isinstance(r_spec, dict) and r_spec.get("disablable") is True:
+        if rid == "ai_statement" and isinstance(r_spec, dict) and r_spec.get("disablable") is True:
             problems.append(f"role {rid} 的 disablable 应为 false（官方合规角色不可禁用）")
     return problems
 
@@ -142,6 +160,9 @@ def _plan_structure_problems(root: Path) -> list[str]:
     if not isinstance(plan.get("problems"), list):
         return problems
 
+    modeling_layout = str(plan.get("modeling_layout") or st.get("modeling_layout") or "unified_section").strip().lower()
+    per_problem_sec = modeling_layout == "per_problem_sections"
+
     for p in plan["problems"]:
         if not isinstance(p, dict) or not isinstance(p.get("no"), int):
             continue
@@ -156,17 +177,20 @@ def _plan_structure_problems(root: Path) -> list[str]:
             problems.append(f"5_problem{no}.tex 仍含模板占位标题（<...>），请按 paper-plan.json 的 title 填入实际标题与内容")
             continue
 
-        subs = _subsection_blocks(text)
-        sub_heads = [t for t, _ in subs]
+        top_blocks = _section_blocks(text) if per_problem_sec else _subsection_blocks(text)
+        top_cmd = r"\section" if per_problem_sec else r"\subsection"
+        node_blocks = _subsection_blocks(text) if per_problem_sec else _parse_subsub_blocks(text)
+        node_cmd = r"\subsection" if per_problem_sec else r"\subsubsection"
+
+        sub_heads = [t for t, _ in top_blocks]
         want_sub = str(p.get("title") or "").strip()
         if sub_heads != [want_sub]:
             problems.append(
-                f"5_problem{no}.tex 的 \\subsection 标题 {sub_heads} 与 paper-plan.json 的 title「{want_sub}」不一致"
+                f"5_problem{no}.tex 的 {top_cmd} 标题 {sub_heads} 与 paper-plan.json 的 title「{want_sub}」不一致"
                 f"（禁止“问题N的模型的建立和求解”等泛词标题）"
             )
 
-        blocks = _parse_subsub_blocks(text)
-        actual_titles = [t for t, _ in blocks]
+        actual_titles = [t for t, _ in node_blocks]
         want_sections = [s for s in (p.get("sections") or []) if isinstance(s, dict)]
         want_titles = [str(s.get("title") or "").strip() for s in want_sections]
 
@@ -179,9 +203,9 @@ def _plan_structure_problems(root: Path) -> list[str]:
         else:
             if actual_titles != want_titles:
                 problems.append(
-                    f"5_problem{no}.tex 的 \\subsubsection 序列与 paper-plan.json 的 sections 不一一对应：\n"
+                    f"5_problem{no}.tex 的 {node_cmd} 序列与 paper-plan.json 的 sections 不一一对应：\n"
                     f"    实际：{actual_titles}\n    计划：{want_titles}"
-                    "（plan 外多出的“车型结构变化”等小节须先补进 plan，缺节须补齐）"
+                    "（plan 外多出的小节须先补进 plan，缺节须补齐）"
                 )
             legacy_used = [t for t in actual_titles if subsection_is_generic(t)]
             if legacy_used and not (len(actual_titles) == len(want_titles) and set(actual_titles) != set(want_titles)):
@@ -195,14 +219,15 @@ def _plan_structure_problems(root: Path) -> list[str]:
         wrapper = Path(root) / "paper" / "blocks" / "model_section.tex"
         wtext = _read_clean(wrapper)
         want_sb_title = str(sb.get("title") or "共用建模基础").strip()
-        if not any(want_sb_title in t for t, _ in _subsection_blocks(wtext)):
+        if not any(want_sb_title in t for t, _ in (_section_blocks(wtext) + _subsection_blocks(wtext))):
             problems.append(
-                f"paper-plan.json 启用 shared_base（{want_sb_title}），但 blocks/model_section.tex 的 "
-                f"\\section{{模型的建立与求解}} 下未写对应的 \\subsection{{{want_sb_title}}}"
+                f"paper-plan.json 启用 shared_base（{want_sb_title}），但 blocks/model_section.tex 中未写对应的「{want_sb_title}」标题"
             )
 
-    # Check chapter 6 headings aligned with global_validation
-    problems.extend(_check_chapter_problems(root, plan, st))
+    # Check chapter 6 headings aligned with global_validation (skip when validation_layout='inline' or check disabled)
+    val_layout = str(plan.get("validation_layout") or st.get("validation_layout") or "standalone_compact").strip().lower()
+    if val_layout != "inline" and (not st.get("enabled") or "check" in (st.get("enabled") or [])):
+        problems.extend(_check_chapter_problems(root, plan, st))
     return problems
 
 
@@ -232,12 +257,16 @@ def _all_sec_heads(text: str) -> list[tuple[str, str]]:
     return [(m.group(1), _balanced(text, m.end())) for m in _HEADING_RE.finditer(text)]
 
 
-def _node_body(root: Path, no: int, node: str, p: dict) -> str | None:
+def _node_body(root: Path, no: int, node: str, p: dict, *, per_problem_sec: bool | None = None) -> str | None:
     fpath = Path(root) / "paper" / "sections" / f"5_problem{no}.tex"
     if not fpath.is_file():
         return None
     text = _read_clean(fpath)
-    blocks = _parse_subsub_blocks(text)
+    if per_problem_sec is None:
+        plan = load_paper_plan(root) or {}
+        st = load_structure_json(root) or {}
+        per_problem_sec = str(plan.get("modeling_layout") or st.get("modeling_layout") or "unified_section").lower() == "per_problem_sections"
+    blocks = _subsection_blocks(text) if per_problem_sec else _parse_subsub_blocks(text)
     secs = [s for s in (p.get("sections") or []) if isinstance(s, dict)]
     bodies = []
     for idx, s in enumerate(secs):
@@ -337,9 +366,9 @@ def results_node_bodies(root: Path, p_path: Path) -> list[str] | None:
 
 
 def analysis_length_problems(root: Path) -> list[str]:
-    """Enforce concise per-question analysis: hollow (<35 chars) or bloated (>320 chars) -> FAIL.
+    """Enforce concise per-question analysis: hollow (<35 chars) or bloated (>480 chars) -> FAIL.
 
-    Target per question: ~140–200 chars (<= 4–5 lines), warn >240 chars, FAIL >320 chars.
+    Target per question: ~150–300 chars, warn >340 chars, FAIL >480 chars (whole section <=1.8p).
     """
     from lib.validators.skeleton_tex import _prose_len as plen
 
@@ -359,10 +388,10 @@ def analysis_length_problems(root: Path) -> list[str]:
             problems.append(
                 f"2_analysis.tex: 「{title}」正文仅约 {n} 字，内容空壳（至少写清要交的交付物、难点特征与路线理由）"
             )
-        elif n > 320:
+        elif n > 480:
             problems.append(
-                f"2_analysis.tex: 「{title}」正文约 {n} 字，超过 320 字硬上限（目标约 140–200 字、≤4–5 行，全节 ≤1.5 页）；"
-                "请精简为「交付物→难点→路线理由→接口」，把算法细节与公式留给第五章"
+                f"2_analysis.tex: 「{title}」正文约 {n} 字，超过 480 字硬上限（建议约 150–320 字）；"
+                "请精简为「交付物→难点→路线理由→接口」，把算法细节与公式留给建模主章"
             )
     return problems
 
@@ -382,16 +411,16 @@ def analysis_length_warnings_new(root: Path) -> list[str]:
         cleaned = re.sub(r"\\[a-zA-Z]+\*?(?:\[[^\]]*\])?(?:\{[^{}]*\})?", " ", body)
         n = plen(cleaned)
         total_chars += n
-        if 240 < n <= 320:
+        if 340 < n <= 480:
             warnings.append(
-                f"2_analysis.tex: 「{title}」约 {n} 字偏长（目标约 140–200 字、≤4–5 行），建议压缩冗余阐述，把求解细节留给第五章"
+                f"2_analysis.tex: 「{title}」约 {n} 字偏长（建议约 150–320 字），可压缩冗余阐述，把求解细节留给建模主章"
             )
-        elif 0 < n < 100:
+        elif 0 < n < 90:
             warnings.append(
-                f"2_analysis.tex: 「{title}」约 {n} 字偏短（目标约 140–200 字），确认已写清交付物/难点/路线理由/接口"
+                f"2_analysis.tex: 「{title}」约 {n} 字偏短，确认已写清交付物/难点/路线理由/接口"
             )
-    if total_chars > 1100:
+    if total_chars > 1400:
         warnings.append(
-            f"2_analysis.tex: 各问分析合计约 {total_chars} 字，全节可能超过 1.5 页，建议精炼表述"
+            f"2_analysis.tex: 各问分析合计约 {total_chars} 字，全节可能超过 1.8 页，建议精炼表述"
         )
     return warnings

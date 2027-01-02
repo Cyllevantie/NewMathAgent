@@ -86,7 +86,7 @@
 \fi
 \fi
 
-% Optional, restrained callout boxes (only when the tcolorbox package is selected).
+% Optional, restrained callout boxes (uses tcolorbox when enabled; clean xcolor fallback otherwise).
 % Use at most 2-3 in a paper; never put a derivation or a full paragraph inside one.
 \ifNMAtcolorbox
 \tcbset{
@@ -106,10 +106,63 @@
     colbacktitle=mcmteal!8, coltitle=mcmteal!80!black,
   },
 }
-\newtcolorbox{keyfinding}[1][Key finding]{mcmbox, title={#1}}
-\newtcolorbox{limitation}[1][Model limitation]{mcmriskbox, title={#1}}
+\newtcolorbox{keyfinding}[1][Key Finding]{mcmbox, title={#1}}
+\newtcolorbox{limitation}[1][Model Limitation]{mcmriskbox, title={#1}}
 \newtcolorbox{reproducibility}[1][Reproducibility]{mcmreprobox, title={#1}}
+\else
+\newenvironment{keyfinding}[1][Key Finding]{%
+  \par\addvspace{0.6\baselineskip}\noindent%
+  \color{mcmblue}\rule{\textwidth}{0.7pt}\par\nopagebreak\vspace{0.35ex}%
+  \noindent\textcolor{mcmblue}{\textbf{#1:}}\ \normalcolor%
+}{%
+  \par\nopagebreak\vspace{0.35ex}\noindent%
+  \color{mcmblue!45}\rule{\textwidth}{0.5pt}\normalcolor\par\addvspace{0.6\baselineskip}%
+}
+\newenvironment{limitation}[1][Model Limitation]{%
+  \par\addvspace{0.5\baselineskip}\noindent%
+  \color{mcmamber}\rule{\textwidth}{0.6pt}\par\nopagebreak\vspace{0.3ex}%
+  \noindent\textcolor{mcmamber!85!black}{\textbf{#1:}}\ \normalcolor%
+}{%
+  \par\nopagebreak\vspace{0.3ex}\noindent%
+  \color{mcmamber!45}\rule{\textwidth}{0.5pt}\normalcolor\par\addvspace{0.5\baselineskip}%
+}
+\newenvironment{reproducibility}[1][Reproducibility]{%
+  \par\addvspace{0.5\baselineskip}\noindent%
+  \color{mcmteal}\rule{\textwidth}{0.6pt}\par\nopagebreak\vspace{0.3ex}%
+  \noindent\textcolor{mcmteal!85!black}{\textbf{#1:}}\ \normalcolor%
+}{%
+  \par\nopagebreak\vspace{0.3ex}\noindent%
+  \color{mcmteal!45}\rule{\textwidth}{0.5pt}\normalcolor\par\addvspace{0.5\baselineskip}%
+}
 \fi
+
+% Structured assumption entry: bold statement + indented Justification.
+% Use inside \begin{enumerate}[label=\textbf{Assumption \arabic*.},leftmargin=*]
+\providecommand{\assumptionitem}[2]{%
+  \item \textbf{#1}\par\nopagebreak\vspace{0.2ex}%
+  \noindent\textit{Justification:} #2%
+}
+
+% Visual header frame for deliverable Memoranda / Policy Briefs / Letters.
+% Args: #1 To, #2 From, #3 Date, #4 Subject.
+\newenvironment{memoframe}[4]{%
+  \par\noindent\colorbox{mcmblue!6}{%
+    \begin{minipage}{\dimexpr\textwidth-2\fboxsep\relax}%
+      \setlength{\tabcolsep}{4pt}%
+      \renewcommand{\arraystretch}{1.15}%
+      \begin{tabularx}{\linewidth}{@{}lY@{}}
+        \textcolor{mcmblue}{\textbf{To:}} & #1 \\
+        \textcolor{mcmblue}{\textbf{From:}} & #2 \\
+        \textcolor{mcmblue}{\textbf{Date:}} & #3 \\
+        \textcolor{mcmblue}{\textbf{Subject:}} & \textbf{#4} \\
+      \end{tabularx}%
+    \end{minipage}%
+  }\par\vspace{0.5ex}%
+  \noindent\textcolor{mcmblue}{\rule{\textwidth}{0.9pt}}\par\vspace{0.7\baselineskip}%
+}{%
+  \par\vspace{0.5\baselineskip}%
+}
+\newenvironment{letterframe}[4]{\begin{memoframe}{#1}{#2}{#3}{#4}}{\end{memoframe}}
 
 \newenvironment{tableblock}%
   {\par\addvspace{0.6\baselineskip}\nointerlineskip\noindent\begin{minipage}[b]{\textwidth}\centering\setlength{\lineskiplimit}{0pt}\setlength{\lineskip}{2pt}}%
@@ -160,6 +213,39 @@
       \centering
       \includegraphics[width=\linewidth]{figures/#4.pdf}
       \caption{#5}\label{fig:#6}
+    \end{minipage}
+  \end{figure}
+}
+
+% Two stacked figures sharing one float with independent captions and labels.
+% #1 top file, #2 top caption, #3 top label
+% #4 bottom file, #5 bottom caption, #6 bottom label
+\newcommand{\paperfigurestack}[6]{%
+  \begin{figure}[htbp]
+    \centering
+    {\includegraphics[width=0.85\textwidth]{figures/#1.pdf}%
+     \caption{#2}\label{fig:#3}}
+    \par\vspace{0.9em}
+    {\includegraphics[width=0.85\textwidth]{figures/#4.pdf}%
+     \caption{#5}\label{fig:#6}}
+  \end{figure}
+}
+
+% Two side-by-side figures with custom widths to align rendered heights.
+% #1 left width, #2 left file, #3 left caption, #4 left label
+% #5 right width, #6 right file, #7 right caption, #8 right label
+\newcommand{\paperfigurepairw}[8]{%
+  \begin{figure}[htbp]
+    \centering
+    \begin{minipage}[t]{#1}
+      \centering
+      \includegraphics[width=\linewidth]{figures/#2.pdf}
+      \caption{#3}\label{fig:#4}
+    \end{minipage}\hfill
+    \begin{minipage}[t]{#5}
+      \centering
+      \includegraphics[width=\linewidth]{figures/#6.pdf}
+      \caption{#7}\label{fig:#8}
     \end{minipage}
   \end{figure}
 }

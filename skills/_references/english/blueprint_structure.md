@@ -1,48 +1,42 @@
-## U5-EN-00 Writing Blueprint & Task Contract (`paper/outline.json`)
+## U5-EN-00 Writing Blueprint & Thematic Contract (`paper/outline.json`)
 
-Before writing any body `.tex` for MCM, answer and freeze these eight questions in `work/paper/outline.json`:
+Before writing any body `.tex` for MCM, synthesize the problem and freeze your architectural contract in `work/paper/outline.json`:
 
-1. How many top-level tasks does the prompt contain (`TASK_CONTRACT.problems`)? What is each prompt's action verb?
-2. Which recipe fits each task (`recipe` code)? How are genuinely hybrid tasks combined (`mixed(a,b)` with explicit merged `subsections`)?
-3. What is each task's core model/framework name (`model_name`, expressible in 3–6 words)?
-4. What are each task's key result keys (`result_keys`, pointing to `result-values.tex` registry keys — never duplicate numeric values in outline)?
-5. Which single task first substantively uses the dataset (`data_owner: true`, at most one)? Other tasks must reference back rather than re-describe preprocessing. If no dataset exists, use a `Parameters and Evidence` subsection with parameter source/value/unit/method.
-6. Does the prompt explicitly require a deliverable document (`memo` / `letter` / `article` / `brief` / `flyer` / `guidance`)? Only `TASK_CONTRACT.paper_document` or an explicit prompt instruction counts — a passing mention of policy in background prose does NOT justify an unrequested Memo. Declare audience and page bounds.
-7. How do the 25 counted pages divide? Summary = 1, Contents = 0 or 1 (project policy default keeps 1), References = 1 (project policy), deliverable documents per requested bounds, remaining budget for body/sensitivity/evaluation/appendix (`total_counted_max <= 25`).
-8. Which two title candidates are strong, and which `chosen_title` wins?
+1. **Unifying thesis (`central_thesis`)**: What overarching insight and named framework connects every prompt task into a coherent story (e.g., *T–S–V Framework*, *Macro/Microschedule Architecture*, *Coupled Thermal-Drain Battery Model*)?
+2. **Thematic model chapters (`model_chapters`)**: Group all prompt tasks (`TASK_CONTRACT.problems`) into **2–4 cohesive thematic chapters** (hard cap ≤ 5; O-award mode is 3 chapters). Never split 6–8 fine-grained prompt sub-bullets into 8 tiny 0.8-page `Task 1..8` sections that overflow the Table of Contents! Declare `covers_tasks: ["Q1", "Q2", ...]` on each chapter so the union covers **100%** of prompt tasks.
+3. **Front-matter compression (`assumptions_notations_layout`)**: Choose `"merged_section"` (recommended — merges compact global Notations into Section 2 so Intro + Assumptions/Notations stays 2.8–4.2p and leaves 14–16p for modeling) or `"separate_sections"`.
+4. **Single data owner (`data_owner: true`)**: At most ONE chapter owns dataset cleaning/EDA/preprocessing; later chapters refer back rather than repeating data descriptions.
+5. **Distinct quantified result keys (`result_keys`)**: Every chapter declares its own domain metrics pointing to `result-values.tex` / `results/registry.json` — NEVER clone one validation counter (e.g. `unsupported_numeric_outputs = 0`) across chapters or Summary.
+6. **Deliverable documents (`requested_documents`)**: Enabled ONLY when `TASK_CONTRACT.paper_document` or explicit prompt text mandates a `memo` / `letter` / `article` / `brief` / `flyer` / `guidance`. Passing mention of policy in background prose does NOT justify an unrequested Memo.
+7. **25-page phase budget (`page_budget`)**:
+   - Summary = **1.0p** (hard), Contents = **1.0p** (hard, `tocdepth=2`, project policy),
+   - Front Matter (Intro + Assumptions/Notations) = target **2.8–4.2p** (hard cap **≤ 5.0p**),
+   - Core Modeling (2–4 thematic chapters) = target **13.5–16.5p (55%–66% of body)**,
+   - Standalone Sensitivity & Policy Leverage = target **1.0–1.8p** (hard cap **≤ 2.2p**; **≤ 3.0p** only when `sensitivity.explicit_prompt_task: true` because the prompt designates sensitivity as a major standalone task; slot budget = top 2–4 keystone parameters),
+   - Evaluation & Conclusions = target **1.2–1.8p** (hard cap **≤ 2.2p**),
+   - Deliverable Memo/Letter (if requested) = **1.0p** (or prompt cap),
+   - References = **≤ 1.0p** (project policy), Appendix = optional (default 0p; counted inside 25p),
+   - Report on Use of AI = uncounted (starts page 26+).
+8. **Title (`title_candidates`, `chosen_title`)**: ≥ 2 candidates; `chosen_title` must come from `title_candidates`.
 
-Schema contract (validated by `outline_check` and `assemble`):
-- `schema_version: 1`, `template: "mcm"`, `language: "en"`, `contest_year` matching profile; `chosen_title` must come from `title_candidates` and pass title rules.
-- Each task: `id` (`T1`…), `prompt_verb` (`design_optimize`, `predict_classify`, `mechanism_dynamics`, `estimate`/`estimate_infer`, `compare`/`rule_comparison`, `explain`/`factor_explanation`, `evaluate`/`recommend`), `recipe` (from the 8 recipes below), `section_title` (`Task n: …`), `model_name`, `data_owner` (bool), `subsections` (ordered list of specific titles matching recipe), `result_keys`, `figures`, `tables`, `equation_budget`. Only `recipe: "generic"` requires a `generic_reason`.
-- `summary_plan`: `opening_tension` (concrete policy/decision tension, not background boilerplate), `task_claims` (mapping EVERY `task.id` to a non-empty list of its `result_keys`), `closing_boundary` (validity condition + practical value), `keywords` (3–6).
-- After editing `outline.json` you MUST re-run `python -m lib.paper_structure assemble` so `structure.json` and `paper-structure.tex` reflect the new `outline_sha`; editing outline behind `structure.json`'s back fails the `paper_structure` gate.
+Schema summary (validated by `outline_check` & `assemble`):
+- `schema_version: 1`, `template: "mcm"`, `language: "en"`, `contest_year` matching profile;
+- `central_thesis`, `assumptions_notations_layout` (`"merged_section"` | `"separate_sections"` | `"notations_in_appendix"`);
+- `model_chapters`: each has `id` (`M1`..`Mk`), `section_title` (thematic model title), `model_name` (3–6 words), `covers_tasks` (non-empty list of prompt task IDs), `data_owner` (bool), `subsections` (2–5 domain-specific headings, never generic boilerplate), `result_keys`, `figures`, `tables`, `equation_budget`. (Legacy `tasks` array remains backward-compatible for 1–4 coarse-grained problems, but thematic `model_chapters` is strongly preferred.)
+- `sensitivity`: `placement` (`"separate_section"` default, or `"per_task"`/`"integrated"`), `explicit_prompt_task` (bool), `section_title`, `perturbations` (top 2–4 keystone levers), `result_keys`.
+- `evaluation`: `section_title`, `required_subsections` covering `Strengths`, `Weaknesses`/`Limitations`, and `Further Discussion`/`Conclusions`.
+- `summary_plan`: `opening_tension`, `task_claims` (covering every chapter/task ID with distinct keys), `closing_boundary`, `keywords` (3–6).
+- After ANY edit to `outline.json`, re-run `python -m lib.paper_structure assemble` to synchronize `structure.json`, `paper-structure.tex`, and `outline_sha`.
 
-## U5-EN-01 Paper Title, Section Naming & Recipes
+## U5-EN-01 Paper Title, Thematic Headings & Visual Hierarchy
 
 ### Paper title rules
-- Length target 6–14 words (median ~9 in award papers; advisory range, avoid ultra-long subtitles or double colons).
-- Pattern: `[Object / conflict]: A [model/approach] for [outcome]` or `Where [policy] Works: A [method] for [context]`.
-- Banned patterns (hard FAIL when placeholder/generic): `<Paper Title>`, `A Comprehensive Study of …`, `Research on …`, pure acronym stacks like `A GA-LSTM-NSGA-III Optimization Model`, copying the problem prompt verbatim.
-- Title must be consistent with Summary opening tension and the conclusion (must equal `outline.chosen_title` in `blocks/title.tex`).
+- Target 6–14 words (single colon max): `[Sharp Phenomenon / Tension]: [Named Framework] for [Decision Domain]` (e.g., *The Tail, The Cliff, and The Cold: A Coupled Electro-Thermal Battery Framework*).
+- Hard rejects: `<Paper Title>`, `A Comprehensive Study of …`, `Research on …`, `A Study of …`, or acronym soup (`≥ 3` stacked ML acronyms like `GA-LSTM-NSGA-II`).
 
-### Task section heading formula
-- `Task {n}: {Model/Framework} for {Outcome/Object}` or `Model for Task {n}: {Model/Framework}` (must begin with `Task n:` or `Model for Task n:` so judges and page-boundary markers locate tasks reliably).
-- Each top-level task is its own `\section` in its own file (`sections/4_model.tex` for Task 1, `sections/4_model_t2.tex` for Task 2, etc.).
-- **Forbidden generic section/subsection titles** (hard FAIL by structure check): `Model Development`, `Model Formulation and Solution`, `Task 1: Model Building`, `Problem Decomposition and Data Provenance` (as fixed boilerplate cell), `Model Selection and Formulation` (as fixed boilerplate cell), `Solution, Verification, and Results`.
-
-### The 8 recipes (subsection sequence declared in outline and checked in order)
-| Recipe code | Core subsection sequence | Optional extensions | Watch-outs |
-|---|---|---|---|
-| `mechanism_dynamics` | System Boundary → Governing Equations → Calibration and Checks | Regime/Threshold, Model Extension | Define state variables/units; give conservation/limit checks |
-| `estimation_inverse` | Problem Analysis → Model Framework → Results and Validation | Identifiability, Coverage vs Fit | Never present fit alone as independent validation; give uncertainty interval |
-| `prediction` | Prediction Target → Model and Baseline → Out-of-Sample Evaluation | Error Analysis, Failed Subgroups | No train/test leakage; no cherry-picked groups; include baseline |
-| `rule_comparison` | Rules and Comparison Design → Comparative Results → Case Study → Conclusion and Recommendation | Sensitivity | Hold inputs fixed; locate where differences concentrate |
-| `factor_explanation` | Problem Analysis → Model Framework → Empirical Results → Summary of Key Findings | Robustness | Distinguish association from causation; scale responses comparably |
-| `design_optimization` | Problem Statement → Evaluation Criteria → Proposed Method → Feasibility and Trade-offs → Results | Constraint/Scenario analysis | State objective/constraints explicitly; give feasibility and trade-offs, not just "optimal" |
-| `evaluation_policy` | Criteria and Stakeholders → Scenario Comparison → Recommendation | Implementation, Threshold | Make indicator direction/value judgments clear; state who benefits and who bears cost |
-| `generic` (fallback only, requires `generic_reason`) | Task Definition → Method and Evidence → Results and Validation | As needed | Only when prompt verb cannot be classified into a specific recipe |
-
-Combination & hierarchy rules:
-- Genuinely mixed task: `recipe: "mixed(design_optimization,prediction)"` (ASCII recipe codes) with `subsections` explicitly listing the combined sequence covering both recipes' core steps.
-- You MAY expand a recipe step into a concrete title (e.g. `Prediction Target` → `Prediction Target and Time-Split Protocol`) as long as the core meaning and recipe order remain intact (checker matches semantic word overlap, not rigid exact strings).
-- Level discipline: `\section` for task → `\subsection` for subsections → numbered `\subsubsection{...}` (appears in Contents & PDF bookmarks as e.g. `4.2.1` when a subsection has genuinely distinct sub-parts) or run-in `\textbf{Label.}` inside a paragraph. Never four-level numbered hierarchy. If a task has only one subsection's worth of content, merge it into flowing text rather than an empty shell heading.
+### Thematic modeling chapter & subsection naming
+- **Recommended top-level pattern (67% of O-award papers)**: `Model I: <Named Framework> for <Core Mechanism>`, `Macroschedule Optimization for Seasonal Regulation`, `Coupled Thermal-Drain Dynamics`, etc. (Avoid monotonous `Task 1: ...`, `Task 2: ...`, ..., `Task 8: ...`.)
+- Chapter 1 lives in `sections/4_model.tex`, Chapter 2 in `sections/4_model_t2.tex`, etc.
+- **Subsection naming**: 2–5 domain-specific subsections per chapter following natural deductive flow (e.g., *Motivation and System Intuition → Mathematical Formulation → Calibration and Empirical Ground-Truth → Policy Findings*).
+- **Hard-banned boilerplate headings** (`check_skeleton` FAIL): `Model Development`, `Model Formulation and Solution`, `Task 1: Model Building`, `Problem Decomposition and Data Provenance`, `Model Selection and Formulation`, `Solution, Verification, and Results`.
+- **Depth discipline**: strictly ≤ 3 levels (`\section → \subsection → \subsubsection`). Never use `\paragraph{}` or 4-level numbering. With `tocdepth=2`, only `\section` and `\subsection` enter the Contents page, keeping TOC crisply within 1 page.

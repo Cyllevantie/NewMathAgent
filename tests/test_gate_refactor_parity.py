@@ -81,8 +81,8 @@ def test_check_skeleton_rules_produce_exact_expected_diagnostics(tmp_path: Path)
     assert len(sym_probs) == 1 and "2 列" in sym_probs[0]
 
     topic_probs = sk._topic_label_problems(root)
-    assert len(topic_probs) == 2
-    assert any("\\paragraph" in item for item in topic_probs)
+    assert len(topic_probs) == 1
+    assert not any("\\paragraph" in item for item in topic_probs)
     assert any("段首标签以句号收尾" in item for item in topic_probs)
 
     nested_probs = sk._nested_cell_problems(root)

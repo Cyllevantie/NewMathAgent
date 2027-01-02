@@ -1,62 +1,50 @@
-## U5-EN-11 Sentence, Paragraph & De-AI Craft (evidence over banned-word lists)
+## U5-EN-11 Sentence, Paragraph & De-AI Craft (Evidence Over Banned-Word Lists)
 
-Empirical anti-AI discipline (based on O-paper comparisons — words like `delve`, `leverage`, `robust`, `comprehensive` are NOT blanket-banned because real O papers use scope words such as `only`, `merely`, `limited` freely):
-What separates strong English mathematical prose is **what follows a claim**, not the absence of particular verbs:
-- **Verb calibration**: `suggest < indicate < show < demonstrate < prove`; never write `prove` for numerical evidence and never write `cause` for correlation (`correlation vs causation` check is advisory).
-- **Precision of quantities**: strictly distinguish `percent` (relative change, %) from `percentage points` (difference between rates, e.g. accuracy rising from 90% to 93% = +3 percentage points; lint flags rate changes written only as % without clarification); distinguish `observed/measured` from `estimated/predicted/fitted`; give denominators for percentages.
-- **Subject choice**: use `we` for modeling choices and `the model` / `the results` for findings; passive voice and `Firstly` are acceptable — do not rewrite natural sentences just to avoid them. Keep 2–4 significant digits consistent across Summary, text, tables and captions.
-- **Rhythm (advisory)**: explanatory paragraphs typically 35–60 words (review around 80 words / ≤7 lines); list items 15–35 words; sentences of varied length rather than stacked 3–6 word flat assertions; avoid starting every paragraph with "Furthermore".
+What distinguishes an O-award English paper is **claim-evidence adjacency and crisp deductive flow**, not crude word blacklists (`robust`, `comprehensive`, `only`, `Firstly` are allowed when grounded in numbers):
+- **Verb calibration**: `suggest < indicate < show < demonstrate < prove`; never write `prove` for numerical simulations and never claim `cause` from correlation alone (`WRITE-E14` advisory).
+- **Quantitative precision**: strictly separate `percent` (relative change, `%`) from `percentage points` (rate difference, `pp`, checked by `WRITE-E13`); separate `observed/measured` from `estimated/predicted`; always attach denominators and units; maintain 2–4 consistent significant digits across Summary, body, figures, tables, and Memo.
+- **Voice & rhythm**: Use confident active voice (`We formulate...`, `Our framework reveals...`) for modeling choices and concrete subjects (`The coupled model`, `Sensitivity rankings`) for findings. Keep explanatory paragraphs crisp (~35–75 words, one clear claim per paragraph) and vary sentence length.
+- **Hard language failures**:
+  - `WRITE-E04`: Direct Chinglish/translationese (`based on this basis`, `can be able to`, `more better`, `reflects the rationality`).
+  - `WRITE-E05`: Defensive apologies (`due to time constraints`, `unfortunately`, `limited time`).
+  - `WRITE-E07`: Leaked internal pipeline/audit jargon (`workbook`, `ledger`, `repair ticket`, `gate check`, `freeze script`).
+  - `WRITE-E09`: Bare figure/table pointer sentence with zero trend or numerical claim.
+  - `WRITE-E10` (in `5_sensitivity.tex`): Sensitivity prose lacking concrete perturbation magnitudes (`±`, `%`, Sobol, elasticity).
+  - `WRITE-E12`: Chinese GB/T `[J]/[M]/[C]` tags in English `references.tex`.
+- **Advisory craft signals**: unquantified praise (`strong robustness` without numbers, `WRITE-E06`), repetitive paragraph-ending clichés (`These results demonstrate...` ≥ 5×, `WRITE-E15`), excessive inline bolding (> 6 `\textbf` in a single prose paragraph).
 
-De-AI rubric (all advisory / Wave 2 craft, never a crude banned-word FAIL):
-1. Does every qualitative evaluation (`strong robustness`, `satisfactory performance`, `high precision`, `good generalization`) have a number, baseline or range in the same sentence? (Missing evidence → `WRITE-E06` advisory, NOT FAIL.)
-2. Overuse of contrast-emphasis constructions (`rather than`, `not merely`, `beyond`) in every paragraph?
-3. Consecutive runs of ultra-short flat assertion sentences?
-4. Repetitive paragraph-ending summary phrases (`These results demonstrate …` ≥5 times) or inline `\textbf` bold density >6 per paragraph (`WRITE-E15` advisory)?
-5. Direct-English integrity and Chinglish remain hard FAIL (`WRITE-E04`: `based on this basis`, `can be able to`, `more better`, `reflects the rationality`, etc.), and defensive apologies (`due to time constraints`, `unfortunately`) or internal workflow vocabulary (`workbook`, `ledger`, `repair ticket`) remain hard FAIL (`WRITE-E05`/`WRITE-E07`).
+Use `english_phrase_bank.md` for structural frames to rewrite around your own variables — never copy prose verbatim from past O papers.
 
-Use `english_phrase_bank.md` for syntactic frames to **rewrite and adapt** — never copy full sentences from past O papers.
+## U5-EN-12 Modern O-Award Layout & Typography
 
-## U5-EN-12 Layout & Template Use (annual profile aware)
-
-- **Body font & geometry**: 12pt Times-class body; never shrink fonts, alter `geometry` margins or compress line spacing to fit pages (preflight and `layout_drift_diff` guard changes).
-- **Page headers & TOC by annual profile** (project `structure.default.json` settings vs official 2027 template):
-  - Official COMAP 2027 template facts: Summary Sheet uses `\thispagestyle{empty}` (no page header/footer on page 1) and TOC is commented out as **optional**.
-  - Project policy defaults (explicitly recorded in `structure.default.json` `toc_mode: "project_policy"`, `summary_header_mode: "empty"`): keep Contents on page 2 (project policy, NOT official requirement), Summary page has empty running header (matching template `\thispagestyle{empty}` while still displaying the Summary header table with Problem/Team/Year), body pages carry `Team #` and continuous `Page X of Y` (where Y = `CountedLastPage` excluding the uncounted AI Report). Document wording follows this exact configuration — never claim TOC is "officially required".
-- **Floats & tables**: `[htbp]` placement (avoid `[H]`); table captions above, figure captions below; three-line tables; compact half-width paired tables (`papertablehalf`) use `\small` only inside the half-width table block (body prose never shrinks). Optional packages only if selected in the wizard (no manual `cleveref` loading — `\cref` is already provided by the base template).
-- **Optional LaTeX packages (organic rules)**: Follow the workspace guide injected in the prompt (also saved at `work/config/latex_packages.md`):
-  - Use package-specific commands/environments ONLY for packages enabled in that list. Prefer project wrappers `\corebox` (`empheq`), `\notedtable` (6 args, `threeparttable`), and `\scorebar` (`gradbars`) when enabled.
-  - English `\threelinetable` takes 5 arguments (`{caption}{colspec}{header}{body}{label}`, emitting `\label{tab:label}`); for `tblr`/`rowcolor`/`threeparttable` use a standard `table` float with `\caption`/`\label{tab:...}` and keep `tblr` free of vertical bars.
-  - Use the vector command shown for the active package set, pair `\citet` with an author-bearing bibliography entry when `natbib` is active, keep units and data provenance with each results table, and leave line spacing, font size, and margins to the template.
-- **Build**: XeLaTeX twice via `mcp_compile_tex(precompile_fix=True)`; clean Overfull/Underfull/Missing character warnings; verify PDF metadata carries no author/institution/email; judge page counts and headers on the compiled PDF, never estimate from `.tex` alone.
+- **Body typography**: 12pt Times-class (`Times New Roman` / `TeX Gyre Termes`), `1in` margins, `1.25` line spread, `0.4pt` header rules (`Team # \TeamNumber` left, `Page \thepage\ of \PageTotal` right from page 2 onward; Summary p.1 and AI Report use `empty`). Never shrink body font size or margins to fit pages.
+- **Section styling**: Left-aligned dotless deep-blue headings (`1 Introduction`, matching Contents identically), `nobottomtitles*` orphan-heading guard, `\hypersetup{pdftitle={},pdfauthor={},pdfsubject={},pdfcreator={}}` metadata stripping.
+- **Summary Sheet & TOC**: Full-width double-rule COMAP Summary header (`blocks/title.tex` using `\ContestYear`); Contents strictly **1 page** with `\setcounter{tocdepth}{2}` (project policy default — official 2027 template treats TOC as optional, never claim it is an official mandate).
+- **Built-in macros & restrained O-award visual accents** (always available in `base/macros.tex`):
+  - 5-arg `\threelinetable{caption}{colspec}{header}{body}{label}` (pass bare `{label}` without `tab:` prefix) for standard three-line tables;
+  - `\assumptionitem{statement}{justification}` for scannable Section 2 assumptions;
+  - `\begin{keyfinding}[Headline]...\end{keyfinding}` (≤ 2–3 boxes in the whole paper, 2–3 lines max);
+  - `\begin{memoframe}{To}{From}{Date}{Subject}...\end{memoframe}` for visual deliverable headers;
+  - Optional packages (`\corebox`, `\notedtable`, `\scorebar`) ONLY when enabled in `config/latex_packages.md`.
+- **Build & verification**: Compile twice via `mcp_compile_tex(precompile_fix=True)`; judge page counts, TOC fit, phase page budgets, and blank gaps strictly on the compiled PDF.
 
 ## U5-EN-13 Rule Levels, Gates & Repair Loop
 
-Every English writing rule belongs to one of four levels (recorded in outline checkers, `prose_lint`, preflight and Wave 2):
-
 | Prefix | Level | Where checked | Failure severity |
 |---|---|---|---|
-| `MCM-O-*` | Official / annual compliance (25 pages, Summary 1 page, English-only, anonymity, AI report exclusion & consistency, zero-formula memo rule) | PDF preflight, `en_coverage_ai_report`, `publication` | **FAIL** (hard) |
-| `MCM-S-*` | Structure & argument contract (`outline.json` schema/recipes, canonical order, task `\section` & subsection match, Evaluation subsections, Title consistency, `fma-doc` anchors, deliverable order, Summary task coverage) | `outline_check`, `paper_structure` (`check`), `check_skeleton`, `summary_contract_check`, `deliverable_document_check` | **FAIL** (or clearly specified WARN for metric key reference style) |
-| `MCM-P-*` | Project policy (`project policy: References ≤1 页`, project TOC retention, Summary word target) | Pre-compile `page_budget` + post-compile `preflight` + `publication` | **FAIL** when explicit policy limit violated, reported EARLY with project-policy label |
-| `MCM-C-*` | Craft / empirical style (word count band, paragraph length, formula trailing punctuation, cliche opening, percent-vs-pp hints, de-AI signals, reference count 8–12) | `prose_lint` advisories + Wave 2 rubric (`minor`/`advisory`) | **ADVISORY** — never turns gate FAIL by itself |
+| `MCM-O-*` | Official compliance (≤25p, 1p Summary, English-only, anonymity, zero-formula Memo, AI Report uncounted) | `preflight.py`, `en_coverage_ai_report`, `publication` | **FAIL** |
+| `MCM-S-*` | Structure & substance (`outline.json` thematic chapters & 100% `covers_tasks`, no generic headings, chapter substance + math/evidence anchor, distinct Summary `\ResultValue` keys, Evaluation subsections, `fma-doc` anchors) | `outline_check`, `paper_structure`, `check_skeleton`, `summary_contract_check`, `deliverable_document_check` | **FAIL** |
+| `MCM-P-*` & `MCM-BUDGET-*` | Project typesetting & phase page budgets (1p TOC `[MCM-P-02]`, ≤1p Refs `[MCM-P-01]`, Front ≤5.0p, Modeling ≥55% [hard ≥45%], Sensitivity ≤2.2p [≤3.0p explicit task], Evaluation ≤2.2p) | `preflight.py`, `publication` | **FAIL** (reported immediately post-compile) |
+| `MCM-C-*` | Empirical style craft (paragraph length, equation punctuation, verb/pp hints, sparse trailing page warning) | `prose_lint` advisories, `preflight.py` warnings, Wave 2 minor | **ADVISORY** |
 
-Repair discipline:
-- Every FAIL must carry a file/section/line locator and an actionable fix hint.
-- Fix at source and sync dependent artifacts (`outline.json` → re-run `assemble` → `.tex` headings); never edit rules to pass, delete verified limitations/failure findings to look clean, or fabricate rebuttals.
+Repair discipline: fix at source and keep `outline.json` → `assemble` → `.tex` → compiled PDF synchronized; never delete valid failure disclosures or bypass gates.
 
-## U5-EN-14 Pre-submission Checklist (60-second check + full check)
+## U5-EN-14 Pre-Submission Checklist (60-Second PDF Audit)
 
-**60-second hard check (verified on compiled PDF):**
-- [ ] Counted pages ≤25 (Summary + Contents if kept + body + References + Appendices all inside 25; Report on Use of AI excluded).
-- [ ] Summary sits on physical page 1 and fits on that single page.
-- [ ] Project policy References ≤1 page holds (verified by `preflight` / `mcm_pdf_preflight`, not discovered for the first time at final publication).
-- [ ] Headers, `Team #`, and `Page X of Y` match the active annual profile (Summary page empty style as configured; AI report unnumbered/uncounted after `CountedLastPage`).
-- [ ] No CJK text, no `<Paper Title>` or `<...>` placeholders, no `??` unresolved references; PDF author metadata blank.
-- [ ] Every task in `outline.tasks` appears as a `\section` with its exact model-bearing `section_title` and recipe subsections; no generic boilerplate titles, no four-level hierarchy.
-- [ ] If deliverable documents requested: present AFTER Evaluation and BEFORE References, each on its own page(s) with `\DocumentStart`/`\DocumentEnd` anchors, type-specific title + audience, zero formulas, anonymous `Team #` signature, numbers matching body. If NOT requested: zero Memo/Letter residue.
-- [ ] Title equals `outline.chosen_title` and is specific; References in one consistent English style (no `[J]` tags) and closed with `\cite`; AI Report enabled and consistent with `AI_TOOL_USAGE.json`.
-
-**Full consistency check:**
-- [ ] `outline.json` matches `structure.json` (`outline_sha` up to date — re-run `assemble` after any outline edit).
-- [ ] Every `result_keys` in `summary_plan.task_claims` appears in Summary (`\ResultValue`) and matches body/Memo values.
-- [ ] Every figure/table is cited and read out with numbers; every assumption justified and referenced; every symbol defined; every limitation has mechanism → consequence → mitigation.
+- [ ] Counted pages ≤ 25; Summary strictly on page 1 (1p); **Contents strictly 1p (`tocdepth=2`)**; `References ≤ 1p` (project policy); AI Report uncounted after page 25.
+- [ ] Phase budgets met: Front Matter ≤ 5.0p (2.8–4.2p ideal), Core Modeling ≥ 55% across **2–4 thematic chapters** covering 100% of prompt tasks, Sensitivity ≤ 2.2p (or ≤ 3.0p if explicit task), Evaluation ≤ 2.2p.
+- [ ] Headers show `0.4pt` horizontal rule, `Team #`, and `Page X of Y` (page 1 empty; AI Report empty); section headings left-aligned dotless (`1 Introduction`).
+- [ ] Section 1.1 includes an authentic open-licensed background visual (cited in `references.tex`) or conceptual diagram; zero orphaned or unreferenced figures/tables.
+- [ ] Deductive BLUF tone throughout: real-world Summary hook + named unifying framework + distinct `\ResultValue` metrics (zero cloning); intuition before equations; ground-truth checks; sensitivity ranks policy levers + discloses failure regimes; weaknesses follow `Limitation → When → Mitigation`.
+- [ ] Deliverable Memo/Letter (if requested): after Evaluation & before References, strictly 1p (or prompt cap), `memoframe` header, **zero formulas**, `fma-doc` anchors intact, anonymous `Team #` signature. If unrequested: zero Memo residue.
+- [ ] Zero CJK text, zero `<...>` placeholders, zero `??`, zero GB/T `[J]/[M]` refs, blank PDF author metadata.

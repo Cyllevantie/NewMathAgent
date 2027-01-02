@@ -52,6 +52,7 @@ VALID_FIGURE_TRACKS: tuple[str, ...] = (
     "spec_ai",
     "tikz",
     "mechanism",
+    "web_photo",
 )
 VALID_FIGURE_PLACEMENTS: tuple[str, ...] = ("main", "appendix")
 

@@ -1,11 +1,11 @@
-% MCM/ICM summary sheet header. The paper title is set for \ThePaperTitle.
+% MCM/ICM Summary Sheet header (COMAP full-width double-rule style).
 \thispagestyle{empty}
-\begin{center}
-\begin{tabular}{@{}ccc@{}}
-\parbox[t]{0.30\textwidth}{\centering\textbf{Problem Chosen}\\[0.8ex]{\Large\textcolor{red}{\ProblemChosen}}} &
-\parbox[t]{0.30\textwidth}{\centering\textbf{\ContestYear\\\ContestName\\Summary Sheet}} &
-\parbox[t]{0.30\textwidth}{\centering\textbf{Team Control Number}\\[0.8ex]{\Large\textcolor{red}{\TeamNumber}}}\\[0.8ex]
-\hline
-\end{tabular}
-\end{center}
+\noindent
+\begin{tabularx}{\textwidth}{@{} >{\centering\arraybackslash}p{0.27\textwidth} >{\centering\arraybackslash}X >{\centering\arraybackslash}p{0.31\textwidth} @{}}
+\toprule[1.2pt]
+\textbf{Problem Chosen} & \textbf{\ContestYear\ \ContestName} & \textbf{Team Control Number} \\
+{\Large\bfseries\textcolor{mcmblue}{\ProblemChosen}} & \textbf{Summary Sheet} & {\Large\bfseries\textcolor{mcmblue}{\TeamNumber}} \\
+\bottomrule[1.2pt]
+\end{tabularx}
+\vspace{0.6\baselineskip}
 \papertitle{<Paper Title>}

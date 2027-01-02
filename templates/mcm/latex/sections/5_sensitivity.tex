@@ -1,17 +1,15 @@
-% Standalone Sensitivity, Robustness, and Error Analysis section.
-% Included in the body right after model sections and BEFORE Evaluation when outline.sensitivity.placement
-% equals "separate_section" (the default). Keep it per-task integrated ONLY when outline.sensitivity.placement
-% explicitly says "per_task" or "integrated" (in which case assemble omits this file).
-% Required four-step chain for each perturbation:
-%   (1) parameter/assumption and perturbation range WITH justification -> (2) quantified change in output/decision
-%   -> (3) mechanism / threshold / non-monotonicity explanation -> (4) decision consequence and validity boundary.
-% Distinguish numerical error, estimation error, parameter sensitivity and structural sensitivity (ablation).
-% Include at least one informative figure with a readout; report failure regimes honestly.
+% Standalone Sensitivity, Robustness, and Policy Leverage Analysis.
+% Page budget: target 1.0-1.8 pages, hard cap <= 2.2 pages (or <= 3.0 pages only when the prompt
+% explicitly designates sensitivity analysis as a major standalone task).
+% Do NOT duplicate tables/figures already shown in modeling chapters; synthesize top 2-4 keystone
+% parameters into 1 unified sensitivity/tornado figure and 1 compact summary table.
+% Frame sensitivity both as robustness verification AND policy-leverage prioritization + failure boundary disclosure.
 
-\section{Sensitivity, Robustness, and Error Analysis}
+\section{Sensitivity, Robustness, and Policy Leverage Analysis}
 
-\subsection{Parameter Sensitivity and Robustness}
-% Perturbations and ranges from outline.sensitivity.perturbations, with quantitative results and boundary consequences.
+\subsection{Keystone Parameter Perturbation and Leverage Ranking}
+% Perturb the 2-4 highest-uncertainty or policy-controllable parameters with justified ranges,
+% quantify output/decision shifts, rank policy levers by elasticity/Sobol impact, and disclose failure regimes.
 
-\subsection{Numerical and Estimation Error Analysis}
-% Solver tolerance / discretization convergence / estimation error, showing small numerical error is distinct from decision robustness.
+\subsection{Structural Stability and Error Bounds}
+% Distinguish numerical/solver tolerance from empirical estimation error and model-assumption ablation.

@@ -28,8 +28,10 @@ _FLOW_KINDS = frozenset({
     "framework",
 })
 _MECHANISM_KINDS = frozenset({"mechanism", "schematic", "physical_mechanism", "geometry_schematic", "tikz_mechanism"})
+_BG_PHOTO_KINDS = frozenset({"background_visual", "background_photo", "web_photo", "scene_photo"})
 _FLOW_TRACKS = frozenset({"html_katex", "html", "diagram", "flowchart", "architecture", "conceptual_flow"})
 _MECHANISM_TRACKS = frozenset({"mechanism", "tikz", "physical_mechanism"})
+_BG_PHOTO_TRACKS = frozenset({"web_photo", "background_photo"})
 _DATA_TRACKS = frozenset({"matplotlib", "python", "data_chart", "data", "chart", "seaborn", "plotly"})
 _FLOW_FAMILIES = frozenset({
     "conceptual_flow",
@@ -133,8 +135,10 @@ def enrich_figure_specs(
         if isinstance(it, dict)
         and str(it.get("kind") or "").strip().lower() not in _FLOW_KINDS
         and str(it.get("kind") or "").strip().lower() not in _MECHANISM_KINDS
+        and str(it.get("kind") or "").strip().lower() not in _BG_PHOTO_KINDS
         and str(it.get("track") or "").strip().lower() not in _FLOW_TRACKS
         and str(it.get("track") or "").strip().lower() not in _MECHANISM_TRACKS
+        and str(it.get("track") or "").strip().lower() not in _BG_PHOTO_TRACKS
         and str(it.get("family") or "").strip().lower() not in _FLOW_FAMILIES
         and str(it.get("family") or "").strip().lower() not in _MECHANISM_FAMILIES
     )
@@ -151,13 +155,18 @@ def enrich_figure_specs(
         req_family_raw = str(item.get("family") or "").strip()
         req_family_low = req_family_raw.lower()
 
-        is_mechanism = (
+        is_bg_photo = (
+            kind in _BG_PHOTO_KINDS
+            or track in _BG_PHOTO_TRACKS
+            or (not kind and not track and "background" in fid_low)
+        )
+        is_mechanism = (not is_bg_photo) and (
             kind in _MECHANISM_KINDS
             or track in _MECHANISM_TRACKS
             or (req_family_low in _MECHANISM_FAMILIES and kind not in ("first_figure",))
             or (not kind and not track and not req_family_low and "mechanism" in fid_low)
         )
-        is_data_explicit = (not is_mechanism) and (
+        is_data_explicit = (not is_bg_photo) and (not is_mechanism) and (
             track in _DATA_TRACKS
             or (
                 kind == "appendix"
@@ -171,13 +180,16 @@ def enrich_figure_specs(
                 )
             )
         )
-        is_flow = (not is_mechanism) and (not is_data_explicit) and (
+        is_flow = (not is_bg_photo) and (not is_mechanism) and (not is_data_explicit) and (
             kind in _FLOW_KINDS
             or track in _FLOW_TRACKS
             or req_family_low in _FLOW_FAMILIES
             or (not kind and not track and not req_family_low and "roadmap" in fid_low)
         )
-        if is_mechanism:
+        if is_bg_photo:
+            kind = "background_visual"
+            track = "web_photo"
+        elif is_mechanism:
             kind = "mechanism"
             track = "tikz" if track == "tikz" else "mechanism"
         elif is_flow:
@@ -200,7 +212,7 @@ def enrich_figure_specs(
         caption_draft = str(item.get("caption_draft") or item.get("caption") or title).strip()
         width_mm = float(item.get("width_mm") or full_w)
         raw_priority = str(item.get("priority") or "").strip().upper()
-        is_p1_locked = is_mechanism or kind == "first_figure" or raw_priority == "P1"
+        is_p1_locked = is_bg_photo or is_mechanism or kind == "first_figure" or raw_priority == "P1"
         if is_p1_locked:
             placement = "main"
             priority = "P1"
@@ -220,7 +232,7 @@ def enrich_figure_specs(
                 priority = "P3"
             else:
                 priority = "P1" if "result" in section.lower() else "P2"
-        panel_spec = str(item.get("panel_spec") or ("single" if (is_flow or is_mechanism) else "auto")).strip()
+        panel_spec = str(item.get("panel_spec") or ("single" if (is_flow or is_mechanism or is_bg_photo) else "auto")).strip()
 
         entry: dict[str, Any] = {
             **item,
@@ -238,11 +250,14 @@ def enrich_figure_specs(
         }
         if raw_placement == "appendix" and placement == "main":
             entry["placement_adjusted_reason"] = (
-                "P1 core figure (roadmap/mechanism) hard-locked to main body"
+                "P1 core figure (roadmap/mechanism/background_visual) hard-locked to main body"
                 if is_p1_locked
                 else f"Appendix figure hard cap ({max_appendix_figs}) reached; promoted to main body"
             )
-        if is_mechanism:
+        if is_bg_photo:
+            entry["execution_policy"] = "background_photo_or_25d_fallback"
+            entry["fallback_track"] = "mechanism"
+        elif is_mechanism:
             entry["execution_policy"] = "mechanism_dual_vector_scored"
             entry["eligible_engines"] = ["python", "tikz", "svg25d"]
             kw_mech = f"{item.get('keywords', '')} {title} {claim} 物理机理 剖面 几何 示意图"

@@ -1,36 +1,27 @@
-# English Phrase Bank (Synthetic — Rewrite Before Use)
+# English Phrase Bank (Synthetic — Rewrite Around Your Own Models)
 
-All patterns below are synthetic scaffolding templates, not quotations from O papers. Replace bracketed slots with your verified model, object, units and frozen results, and vary syntax so consecutive paragraphs do not share identical openings.
+All frames below are synthetic scaffolding for **Deductive BLUF** MCM/ICM prose, never verbatim quotations from past papers. Replace bracketed slots with your verified framework, domain units, and frozen results, and vary openings across paragraphs.
 
-## Problem tension & model motivation
-- A policy aiming to [reduce X] can simultaneously [shift/increase Y], making the operative question [where/when trade-off condition].
-- Conventional [baseline approach] treats [assumption] as fixed; this breaks down when [observed regime change in the data].
-- We adopt [model] because its [structural property] matches [data/physical feature], whereas [simpler alternative] neglects [term].
+## Summary hooks & named unifying framework
+- [Real-world system] faces a sharpening trade-off between [goal A] and [constraint B]; standard heuristics miss [hidden driver], costing [scale/risk]. To resolve this, we introduce the **[Named Framework]**, coupling [Module I] with [Module II] to turn raw [data/physics] into actionable [decisions].
+- Contrary to [conventional intuition], our analysis reveals that [dominant driver] accounts for **[X]%** of [outcome], whereas [secondary factor] shifts results by less than **[Y]%**.
 
-## Model selection & adaptation (literature-derived)
-- Starting from [Author Year]'s [framework], we relax [assumption] and replace [term] with [new mechanism], preserving [invariant].
-- Compared with a purely [statistical/empirical] fit, the mechanistic model exposes [parameter] directly, allowing [interpretable perturbation].
+## Chapter BLUF openings & intuition before math
+- While [Model I] captures [macro/steady-state behavior], it cannot resolve [local/dynamic bottleneck]; we therefore formulate [Model II] to bridge [gap].
+- Intuitively, [physical/economic mechanism] behaves like [plain-language analogy]: whenever [driver] exceeds [threshold], [feedback] accelerates [outcome]. Formalizing this balance yields:
+- Following \cref{eq:label}, the first term governs [real-world mechanism], while constraints (4)–(5) enforce [stakeholder/physical safeguard].
 
-## Equation lead-in and interpretation
-- Let [symbol] denote [quantity with unit]. Under [assumption], the [relationship] is given by:
-- Following [equation label], the first term accounts for [mechanism], while the [coefficient] scales [constraint effect].
+## Ground-truth cross-check & decision translation
+- Our baseline equilibrium predicts **[value] [unit]**—closely matching the historical benchmark of **[real-world value]** (within **[x]%**), equivalent to roughly **[intuitive scale analog]**.
+- Comparing scenarios on identical constraints, [Strategy A] lowers [cost/risk] by **[x] percentage points** (**[y]%** relative gain) over [Baseline]; for [stakeholder], adopting [action] is optimal whenever [condition] holds.
 
-## Solution & verification
-- The [model] is solved via [solver/algorithm] with tolerance [tol] and stopping criterion [criterion]; all converged runs reach maximum residual [value].
-- Across [N] scenarios on identical train/test splits, the model satisfies every capacity bound with slack no smaller than [value].
+## Sensitivity as policy leverage & boundary disclosure
+- Varying [keystone parameter] across its empirical interquartile band (**±[r]%**) shifts [metric] by **[Δ] [unit]**, making [lever 1] **[k]× more potent** than [lever 2].
+- Crucially, the optimal ranking flips once [parameter] crosses **[critical threshold]**, defining an explicit monitoring trigger for operators.
 
-## Results, trade-offs and takeaway
-- Under [scenario], [method] achieves [value] [unit] against the baseline [value] [unit], a reduction of [value] percentage points ([x]% relative change).
-- This gain comes primarily from [mechanism], at the cost of [trade-off]; for [decision maker], [action] is justified whenever [condition].
+## Practitioner limitation protocol (Limitation → When → Mitigation)
+- **Limitation:** [Model] assumes [simplification] and omits [effect]. **When it matters:** During [extreme regime], predicted [metric] diverges by up to **[bound]**. **Mitigation:** Conditioning [parameter] on [observable signal] or triggering a [safety buffer] bounds exposure without sacrificing tractability.
 
-## Sensitivity, robustness & error analysis
-- We perturb [parameter] by [±range] because [empirical/literature basis]; output [metric] moves from [a] to [b] ([±y] units).
-- Below [threshold] the optimal ranking reverses, indicating that the recommendation holds only within [operating interval].
-
-## Limitations & extensions
-- Neglecting [mechanism] introduces bias when [regime], which can shift [metric] by up to [bound/qualitative bound]; adding [term] bounds this error.
-- Extending the model to [stochastic/multi-period setting] would require [data or mathematical modification] and an out-of-sample check on [split].
-
-## Deliverable documents (decision register)
-- We recommend [action] beginning [date/phase], assigned to [actor] and tracked by [KPI]; scale up only if [threshold] holds for [duration].
-- Should [failure signal] exceed [limit], revert to [fallback] while [mitigation] is reviewed; this incurs at most [cost bound].
+## Executive Memo / Policy Brief (Zero-Formula Register)
+- **Bottom Line:** Reallocating **[rounded target]** from [low-leverage lever] to [high-leverage lever] delivers **[headline impact]** within **[timeline]** at zero net budget increase.
+- Assign [office/role] to track **[monthly KPI]**; scale to Phase 2 once compliance exceeds **[threshold]** for **[duration]**, and pause expansion if **[guardrail metric]** crosses **[limit]**.

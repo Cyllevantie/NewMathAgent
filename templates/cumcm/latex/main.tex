@@ -39,13 +39,6 @@
 \clubpenalty=10000
 \widowpenalty=10000
 \pretocmd{\section}{\Needspace{8\baselineskip}}{}{}
-% 附录里定义的图号（图 A1、A2…）若正文要提前引用，把 \newlabel 桩放在 labels_appendix.tex，
-% 由本行引入。没有该文件时静默跳过（多数题目不需要）。
-% 两种命名都支持：下划线写法 `labels_appendix.tex` 与连字符写法 `labels-appendix.tex`。
-% 桩文件名写错会被 IfFileExists 静默跳过，
-% 后果是正文里提前引用的附录图号全变成 ??，而且只留一条 LaTeX 警告。
-\IfFileExists{labels_appendix.tex}{\input{labels_appendix.tex}}{%
-  \IfFileExists{labels-appendix.tex}{\input{labels-appendix.tex}}{}}
 
 \begin{document}
 \hypersetup{pdftitle={},pdfauthor={}}

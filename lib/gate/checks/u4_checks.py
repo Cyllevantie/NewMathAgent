@@ -49,6 +49,10 @@ _NON_DATA_PLAN_KINDS = frozenset({
     "physical3d",
     "physical_3d",
     "3d_physical",
+    "web_photo",
+    "background_photo",
+    "background_visual",
+    "scene_photo",
 })
 _NON_DATA_PLAN_TRACKS = frozenset({
     "html_katex",
@@ -63,6 +67,10 @@ _NON_DATA_PLAN_TRACKS = frozenset({
     "physical3d",
     "physical_3d",
     "3d_physical",
+    "web_photo",
+    "background_photo",
+    "background_visual",
+    "scene_photo",
 })
 _NON_DATA_PLAN_FAMILIES = frozenset({
     "conceptual_flow",
@@ -83,6 +91,10 @@ _NON_DATA_PLAN_FAMILIES = frozenset({
     "physical3d",
     "physical_3d",
     "3d_physical",
+    "web_photo",
+    "background_photo",
+    "background_visual",
+    "scene_photo",
 })
 
 

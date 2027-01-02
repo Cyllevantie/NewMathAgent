@@ -9,8 +9,7 @@ cannot see:
   English;
 * every three-line table has a title, a header, and non-empty body cells; all
   visible table text is English;
-* figures declared in ``PAPER_CONTENT_PLAN.json`` are actually inserted, and
-  data figures inserted in the paper are declared in the plan.
+* figures declared in ``paper/outline.json`` are actually inserted in the paper.
 
 Rendered PDFs are read, not the generator source: a matplotlib script can be
 English while an old/stale PDF still contains Chinese.
@@ -24,6 +23,9 @@ from pathlib import Path
 _CJK_RE = re.compile(r"[\u3000-\u303f\u3400-\u4dbf\u4e00-\u9fff\uf900-\ufaff\uff00-\uffef]")
 _PLACEHOLDER_RE = re.compile(r"<[^<>\n]{3,}>|\b(?:TODO|TBD)\b")
 _TABLE_RE = re.compile(r"\\(threelinetable|threelinelinetable)\b")
+_NOTED_TABLE_RE = re.compile(r"\\notedtable\b")
+_RAW_INCLUDEGRAPHICS_RE = re.compile(r"\\includegraphics(?:\s*\[[^\]]*\])?\s*\{([^{}]+)\}")
+_RAW_TABLE_ENV_RE = re.compile(r"\\begin\{table\*?\}([\s\S]*?)\\end\{table\*?\}")
 _FIG_ARGS = {
     "paperfigure": 3,
     "paperfigurehere": 3,
@@ -152,14 +154,71 @@ def _text_issues(label: str, text: str) -> list[str]:
     return issues
 
 
-def _paper_files(root: Path) -> list[Path]:
+_FALLBACK_DISABLED_ROLE_FILES: dict[str, tuple[str, ...]] = {
+    "notations": ("sections/3_notations.tex",),
+    "sensitivity": ("sections/5_sensitivity.tex",),
+    "letter": ("sections/6_letter.tex", "sections/6_deliverable.tex"),
+    "appendix": ("sections/A1_appendix.tex", "blocks/appendix.tex"),
+    "ai_statement": ("blocks/ai_report.tex", "blocks/ai_statement.tex"),
+}
+
+
+def _disabled_role_rels(root: Path, structure: dict) -> set[str]:
+    disabled = list(structure.get("disabled") or [])
+    if not disabled:
+        return set()
+    rels: set[str] = set()
+    roles: dict = {}
+    tpl = str(structure.get("template") or "").strip()
+    if tpl:
+        try:
+            from lib.paper_profile import normalize_template_id
+            from lib.paper_structure.core import _templates_base
+
+            base = _templates_base(root)
+            norm_tpl = normalize_template_id(tpl) or tpl
+            for cand in (norm_tpl, tpl):
+                rpath = base / cand / "roles.json"
+                if rpath.is_file():
+                    rdata = _read_json(rpath)
+                    if isinstance(rdata, dict) and isinstance(rdata.get("roles"), dict):
+                        roles = rdata["roles"]
+                        break
+        except Exception:
+            roles = {}
+    for rid in disabled:
+        spec = roles.get(rid) if isinstance(roles.get(rid), dict) else {}
+        for key in ("file", "block", "wrapper_block"):
+            rel = spec.get(key)
+            if isinstance(rel, str) and rel:
+                rels.add(rel.replace("\\", "/"))
+        for extra in _FALLBACK_DISABLED_ROLE_FILES.get(str(rid), ()):
+            rels.add(extra)
+    return rels
+
+
+def _paper_files(root: Path, structure: dict | None = None) -> list[Path]:
+    st = structure if isinstance(structure, dict) else {}
+    disabled_rels = _disabled_role_rels(root, st)
+    raw_files = st.get("files")
+    active_files = (
+        {str(f).replace("\\", "/") for f in raw_files if isinstance(f, str) and f}
+        if isinstance(raw_files, list) and raw_files
+        else set()
+    )
     files = []
     for project in ("paper",):
         base = root / project
         for sub in ("sections", "blocks"):
             d = base / sub
             if d.is_dir():
-                files.extend(sorted(d.glob("*.tex")))
+                for p in sorted(d.glob("*.tex")):
+                    rel_paper = f"{sub}/{p.name}"
+                    if rel_paper in disabled_rels and rel_paper not in active_files:
+                        continue
+                    if sub == "sections" and active_files and rel_paper not in active_files:
+                        continue
+                    files.append(p)
     return files
 
 
@@ -188,29 +247,20 @@ def _pdf_cjk(path: Path) -> list[str]:
 
 
 def _plan_issues(root: Path, paper_figures: set[str]) -> list[str]:
-    plan = _read_json(root / "reports/PAPER_CONTENT_PLAN.json")
-    if not isinstance(plan, dict) or str(plan.get("status") or "") != "final":
-        return []
-    sections = plan.get("sections")
-    if not isinstance(sections, list):
-        return []
-    planned = set()
-    for section in sections:
-        if isinstance(section, dict):
-            for fid in section.get("figures") or []:
-                planned.add(str(fid))
-    issues = []
-    missing = sorted(planned - paper_figures)
-    if missing:
-        issues.append("PAPER_CONTENT_PLAN 中这些图未插入论文：" + "、".join(missing))
-    manifest = _read_json(root / "figures/DATA_MANIFEST.json")
-    data_ids = set()
-    if isinstance(manifest, dict) and isinstance(manifest.get("figures"), dict):
-        data_ids = {str(k) for k in manifest["figures"]}
-    undeclared = sorted((paper_figures & data_ids) - planned)
-    if undeclared:
-        issues.append("正文使用了未登记到 PAPER_CONTENT_PLAN 的数据图："
-                      + "、".join(undeclared))
+    issues: list[str] = []
+    # Cross-check MCM outline.json declared figures (model_chapters / tasks)
+    outline = _read_json(root / "paper/outline.json")
+    if isinstance(outline, dict):
+        from lib.paper_structure.outline import get_model_chapters
+        outline_figs: set[str] = set()
+        for unit in get_model_chapters(outline):
+            for fid in unit.get("figures") or []:
+                s = Path(str(fid).strip()).stem
+                if s:
+                    outline_figs.add(s)
+        missing_o = sorted(outline_figs - paper_figures)
+        if missing_o:
+            issues.append("outline.json 规划的图未插入论文：" + "、".join(missing_o))
     return issues
 
 
@@ -230,7 +280,7 @@ def coverage_issues(root, structure: dict | None = None) -> list[str]:
             return ["paper/structure.json.language 仍是 zh，与当前选中的英文模板不一致；"
                     "先跑 ⑨ 按英文模板重新组装 paper/"]
         return []
-    files = _paper_files(root)
+    files = _paper_files(root, structure=structure)
     if not files:
         return []
     issues = []
@@ -257,12 +307,33 @@ def coverage_issues(root, structure: dict | None = None) -> list[str]:
                               f"(paper/figures/{stem}.pdf 或 figures/{stem}.pdf)")
             else:
                 issues.extend(f"{rel}: {x}" for x in _pdf_cjk(pdf))
+        # Also scan raw \includegraphics{...} (not already checked via macros)
+        for m_inc in _RAW_INCLUDEGRAPHICS_RE.finditer(text):
+            raw_path = m_inc.group(1).strip()
+            stem = Path(raw_path).stem
+            if not stem or stem in paper_figures:
+                continue
+            paper_figures.add(stem)
+            pdf = _figure_pdf(root, stem)
+            if pdf is None:
+                # Also accept direct png/jpg/jpeg/pdf under paper/ or figures/
+                found_raw = any(
+                    (base / cand).is_file()
+                    for base in (root / "paper", root / "paper" / "figures", root / "figures")
+                    for cand in (raw_path, f"{stem}.pdf", f"{stem}.png", f"{stem}.jpg", f"{stem}.jpeg")
+                )
+                if not found_raw:
+                    issues.append(f"{rel}: \\includegraphics 引用 {raw_path!r} 找不到对应图片文件")
+            else:
+                issues.extend(f"{rel}: {x}" for x in _pdf_cjk(pdf))
         for match in _TABLE_RE.finditer(text):
-            values, _ = _args(text, match.end(), 4)
+            values, _ = _args(text, match.end(), 5)
+            if not values:
+                values, _ = _args(text, match.end(), 4)
             if not values:
                 issues.append(f"{rel}: {match.group(1)} 参数不完整")
                 continue
-            title, _spec, header, body = values
+            title, _spec, header, body = values[0], values[1], values[2], values[3]
             issues.extend(f"{rel}: 表题: {x}" for x in _text_issues("表题", title))
             issues.extend(f"{rel}: 表头: {x}" for x in _text_issues("表头", header))
             rows = [r for r in re.split(r"\\\\", body) if r.strip()]
@@ -276,5 +347,26 @@ def coverage_issues(root, structure: dict | None = None) -> list[str]:
                     issues.extend(
                         f"{rel}: 表 {title.strip()[:24]!r} 第 {r_index} 行第 {c_index} 列: {x}"
                         for x in _text_issues("单元格", cell))
+        for match in _NOTED_TABLE_RE.finditer(text):
+            values, _ = _args(text, match.end(), 6)
+            if not values:
+                issues.append(f"{rel}: notedtable 参数不完整（需要 6 组花括号参数）")
+                continue
+            title, _lbl, _spec, header, body, note = values
+            issues.extend(f"{rel}: notedtable 表题: {x}" for x in _text_issues("表题", title))
+            issues.extend(f"{rel}: notedtable 表头: {x}" for x in _text_issues("表头", header))
+            if note.strip():
+                issues.extend(f"{rel}: notedtable 表注: {x}" for x in _text_issues("表注", note))
+            rows = [r for r in re.split(r"\\\\", body) if r.strip()]
+            if not rows:
+                issues.append(f"{rel}: notedtable 表 {title.strip()[:32]!r} 没有表体")
+        for m_tbl in _RAW_TABLE_ENV_RE.finditer(text):
+            tblock = m_tbl.group(1)
+            cap_m = re.search(r"\\caption\s*\{", tblock)
+            if cap_m:
+                cap_txt = _balanced(tblock, cap_m.end() - 1)
+                issues.extend(f"{rel}: table 表题: {x}" for x in _text_issues("表题", cap_txt))
+            if _CJK_RE.search(tblock):
+                issues.append(f"{rel}: table 环境内仍含中文字符")
     issues.extend(_plan_issues(root, paper_figures))
     return issues

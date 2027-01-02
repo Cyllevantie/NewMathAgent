@@ -40,6 +40,24 @@ def _flatten_numeric_leaves(obj: Any, prefix: str = "") -> dict[str, float]:
                 continue
             nxt = f"{prefix}.{k}" if prefix else str(k)
             out.update(_flatten_numeric_leaves(v, nxt))
+    elif isinstance(obj, list):
+        for idx, item in enumerate(obj):
+            if isinstance(item, dict):
+                item_id = item.get("id") or item.get("key") or item.get("metric_id") or item.get("name")
+                if isinstance(item_id, str) and item_id.strip():
+                    nxt = f"{prefix}.{item_id.strip()}" if prefix else item_id.strip()
+                    if "value" in item:
+                        value = item["value"]
+                        try:
+                            out[nxt] = float(value) if not isinstance(value, bool) else math.nan
+                        except (TypeError, ValueError, OverflowError):
+                            out[nxt] = math.nan
+                    else:
+                        rest = {k: v for k, v in item.items() if k not in ("id", "key", "metric_id", "name")}
+                        out.update(_flatten_numeric_leaves(rest, nxt))
+                    continue
+            nxt = f"{prefix}[{idx}]" if prefix else f"[{idx}]"
+            out.update(_flatten_numeric_leaves(item, nxt))
     elif isinstance(obj, (int, float)) and not isinstance(obj, bool):
         if prefix:
             out[prefix] = float(obj)
@@ -82,7 +100,7 @@ def audit_facts(work_root: Path, *, rel_tol: float = 0.015) -> dict[str, Any]:
 
     reg_map: dict[str, float] = {}
     if isinstance(reg_raw, dict):
-        bucket = reg_raw.get("results") if isinstance(reg_raw.get("results"), dict) else reg_raw.get("metrics")
+        bucket = reg_raw.get("results") if isinstance(reg_raw.get("results"), (dict, list)) else reg_raw.get("metrics")
         reg_map = _flatten_numeric_leaves(bucket)
 
     freeze_map: dict[str, float] = {}

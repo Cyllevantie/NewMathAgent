@@ -1,19 +1,22 @@
-% Organize the body by the top-level tasks. Each task section is a closed chain:
-% problem decomposition -> data/parameter provenance -> model selection reason ->
-% equations + intuition (lead-in sentence ending in a colon, no trailing punctuation,
-% immediate "where ..." paragraph defining every symbol) -> solution and verification
-% -> results (value + unit + baseline) -> task takeaway. Duplicate the Task subsection
-% for each task; cite equations by number; never hand-type a second precision.
-\section{Model Development}
-\subsection{Task 1: <Model or Task Name>}
-\subsubsection{Problem Decomposition and Data Provenance}
-<Inputs, assumptions used, data source/window/sample size/preprocessing, and parameters.>
+% Organize modeling by top-level tasks with content-driven, domain-specific subsections
+% tailored to each task type (aligned with templates/apmcm/writing_guide.md — avoid
+% copy-paste generic subheadings):
+%   data/parameter provenance -> model choice vs. baselines -> equations with intuition
+%   (lead-in sentence ending in a colon, immediate "where ..." paragraph defining every
+%   new symbol) -> solver/convergence/residual checks -> quantified results (value + unit
+%   + baseline + scope) -> crisp task takeaway.
+% Duplicate the task subsection pattern per top-level task; cite equations by number;
+% anchor frozen metrics via \ResultValue{}.
+\section{<Core Modeling Framework Name>}
+\subsection{Task 1: <Domain-Specific Model Name>}
+\subsubsection{<Data Provenance and Structural Setup>}
+<Inputs, assumptions invoked, data source/window/sample size/preprocessing, and calibrated parameters.>
 
-\subsubsection{Model Selection and Formulation}
-<Why this model fits; equations and physical/economic intuition.>
+\subsubsection{<Governing Formulation and Intuition>}
+<Why this formulation fits vs. baselines; numbered equations with physical/economic intuition and "where ..." definitions.>
 
-\subsubsection{Solution, Verification, and Results}
-<Solver, scale, convergence/optimality gap, residual/feasibility checks, and quantified results.>
+\subsubsection{<Solver Verification and Quantified Outcomes>}
+<Solver, scale, convergence/optimality gap, residual/feasibility checks, quantified results with units/baselines, and takeaway.>
 
-\subsection{Sensitivity and Robustness}
-<Perturbation range with reason -> quantified output change -> mechanism/threshold -> decision boundary.>
+\subsection{Sensitivity, Error Analysis, and Robustness}
+<Perturbation range with empirical basis -> quantified output/decision change -> mechanism/threshold -> validity boundary.>

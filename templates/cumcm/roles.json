@@ -2,7 +2,7 @@
   "schema_version": 1,
   "template": "cumcm",
   "label": "国赛（CUMCM 电子版）",
-  "description": "CUMCM 电子版：中文编号、无目录页、正文 ≤30 页（含参考文献与 AI 声明，附录不限；页数是上限不是 KPI）、官方 AI 声明不可禁用、附录含源程序与支撑材料清单；第五节每问按 paper-plan.json 生成 2–5 个内容节点小节。",
+  "description": "CUMCM 电子版（2026 标杆）：中文编号、无目录页、正文 ≤30 页（含 AI 声明与参考文献，默认 0 页内置附录、代码与详表归入支撑材料，亦支持 appendix_mode=embedded）；支持单一大章或分问一级大章、检验全内嵌或紧凑独立章（≤2.5 页）。",
   "roles": {
     "title": {
       "label": "论文标题",
@@ -64,9 +64,7 @@
       "source_headings": [
         "问题分析"
       ],
-      "source_headings_after": [
-        "模型特点与关键处理"
-      ],
+      "source_headings_after": [],
       "source_headings_after_choices": [
         "本文主要创新点",
         "模型特点与关键处理",
@@ -154,8 +152,8 @@
       "label": "模型检验与稳健性分析",
       "placement": "file",
       "file": "sections/6_check.tex",
-      "required": true,
-      "disablable": false,
+      "required": false,
+      "disablable": true,
       "mode": "section",
       "numbering": "section",
       "page_kind": "body",
@@ -184,12 +182,14 @@
       "numbering": "section",
       "page_kind": "body",
       "source_headings": [
-        "模型的评价与推广",
-        "模型的优点",
-        "模型的缺点",
-        "模型的改进与推广"
+        "模型的评价与推广"
       ],
       "emitted_headings": [],
+      "source_headings_choices": [
+        "模型的评价与推广",
+        "模型的评价与改进",
+        "模型的评价、改进与推广"
+      ],
       "source_headings_choices_map": {
         "模型的缺点": [
           "模型的缺点",
@@ -237,23 +237,24 @@
       "placement": "block",
       "block": "blocks/materials_list.tex",
       "file": "sections/A1_materials.tex",
-      "required": true,
-      "disablable": false,
+      "required": false,
+      "disablable": true,
       "numbering": "unnumbered",
       "pinned": "last",
       "page_kind": "appendix",
       "source_headings": [],
       "emitted_headings": [],
       "marker": "\\input{sections/A1_materials}",
-      "official_compliance": true
+      "official_compliance": true,
+      "external_in_2026": true
     },
     "appendix": {
       "label": "附录",
       "placement": "block",
       "block": "blocks/appendix.tex",
       "file": "sections/A1_appendix.tex",
-      "required": true,
-      "disablable": false,
+      "required": false,
+      "disablable": true,
       "numbering": "appendix",
       "page_kind": "appendix",
       "source_headings": [],
@@ -261,7 +262,8 @@
         "附录"
       ],
       "marker": "\\appendixAcn[附录]{A1_appendix}",
-      "official_compliance": true
+      "official_compliance": true,
+      "external_in_2026": true
     }
   }
 }

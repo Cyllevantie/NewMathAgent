@@ -13,7 +13,13 @@ import re
 import sys
 from pathlib import Path
 
-from lib.paper_structure.outline import is_mcm_root, load_outline, load_structure_for_root
+from lib.paper_structure.outline import (
+    get_model_chapters,
+    is_mcm_root,
+    load_outline,
+    load_structure_for_root,
+    normalize_heading,
+)
 
 _CJK_RE = re.compile(r"[\u3000-\u303f\u4e00-\u9fff\uf900-\ufaff]")
 _PLACEHOLDER_RE = re.compile(r"<(?:Paper Title|Name|keyword[^>]*|Summary[^>]*|Model[^>]*|Outcome[^>]*|Audience[^>]*|Action-oriented[^>]*)[^>]*>")
@@ -174,6 +180,298 @@ def inspect_appendix_figure_placement(
     }
 
 
+_EN_TOP_SEC_RE = re.compile(r"^\s*(?:\d+\.?|[IVXLCDM]+\.)\s+([A-Za-z][^\n]{1,90})$")
+_EN_UNNUM_SEC_RE = re.compile(
+    r"^\s*(References|Appendix(?:\s+[A-Z0-9]+(?:\s*[:—–.-].*)?)?|Report\s+on\s+Use\s+of\s+AI|"
+    r"Memorandum\s*:.*|Letter\s+to\s+.*|Policy\s+Brief\s*:.*|"
+    r"Guidance(?:\s+for|\s*:).*|Article\s*:.*|Flyer\s*:.*)$",
+    re.I,
+)
+_ZH_TOP_SEC_RE = re.compile(r"^\s*([一二三四五六七八九十]+)、\s*([^\n]{2,60})$")
+_ZH_UNNUM_SEC_RE = re.compile(r"^\s*(参考文献|附录(?:\s*[A-Z0-9].*)?)$")
+_TOC_DOTS_RE = re.compile(r"\.{3,}|\s+\d{1,2}\s*$")
+_EN_MODEL_PREFIX_RE = re.compile(
+    r"^(?:task\s*(?:\d+|[ivx]+)\b|part\s*(?:\d+|[ivx]+)\b|sub[-\s]?model\b|"
+    r"problem\s*(?:\d+|[ivx]+)\b|model\s*(?:\d+|[ivx]+)\b|"
+    r"model\s+(?:development|formulation|construction|establishment|building|framework|design)\b)",
+    re.I,
+)
+
+
+def _classify_en_section_bucket(
+    title: str,
+    seen_modeling: bool,
+    model_titles: set[str] | None = None,
+) -> str:
+    low = title.strip().lower()
+    if low.startswith("report on use of ai"):
+        return "ai_report"
+    if low.startswith("references"):
+        return "references"
+    if low.startswith("appendix"):
+        return "appendix"
+    if re.match(r"^(?:memorandum\b|letter\s+to\b|policy\s+brief\b|guidance(?:\s+for\b|\s*:)|article\s*:|flyer\s*:)", low):
+        return "deliverable"
+    if model_titles:
+        norm_t = normalize_heading(title)
+        if norm_t in model_titles or any(
+            mt and len(mt) >= 6 and (mt in norm_t or norm_t in mt) for mt in model_titles
+        ):
+            return "modeling"
+    if _EN_MODEL_PREFIX_RE.match(low):
+        return "modeling"
+    if not seen_modeling and any(k in low for k in ("introduction", "assumption", "notation", "nomenclature", "symbol", "problem background", "problem restatement")):
+        return "front_matter"
+    if any(k in low for k in ("sensitivity", "robustness", "error analysis", "stability analysis")):
+        return "sensitivity"
+    if any(k in low for k in ("evaluation", "strength", "weakness", "limitation", "conclusion", "further discussion")):
+        return "evaluation"
+    return "modeling"
+
+
+def _classify_zh_section_bucket(title: str, seen_modeling: bool) -> str:
+    t = title.strip()
+    if re.match(r"^(?:问题\s*[一二三四五六七八九十\d]+|模型(?:的)?(?:建立|求解|构建))", t):
+        return "modeling"
+    if "附录" in t and (t == "附录" or t.startswith("附录")):
+        return "appendix"
+    if "参考文献" in t:
+        return "references"
+    if "AI" in t.upper() and ("声明" in t or "工具" in t):
+        return "ai_statement"
+    if not seen_modeling and any(k in t for k in ("问题重述", "问题分析", "模型假设", "符号说明", "基本假设")):
+        return "front_matter"
+    if seen_modeling and any(k in t for k in ("模型检验", "灵敏度", "稳健性", "敏感性", "误差分析")):
+        return "check"
+    if seen_modeling and any(k in t for k in ("评价", "推广", "优缺点", "结论与展望")):
+        return "evaluation"
+    return "modeling"
+
+
+def measure_section_page_budgets(
+    doc,
+    *,
+    is_mcm: bool,
+    is_cumcm: bool,
+    kinds: dict[int, str],
+    header_band_pt: float = 55.0,
+    model_titles: set[str] | None = None,
+) -> dict:
+    """Measure fractional PDF page spans for every top-level section phase (precision ~0.05p)."""
+    events: list[dict] = []
+    seen_modeling = False
+    for pno, page in enumerate(doc, 1):
+        pkind = kinds.get(pno, "")
+        if pkind in ("summary", "abstract", "contents", "cover"):
+            continue
+        if pno == 1:
+            continue
+        page_h = float(page.rect.height or 841.89)
+        usable_h = max(1.0, page_h - header_band_pt)
+        blocks = sorted(
+            (b for b in page.get_text("blocks") if b[6] == 0 and str(b[4]).strip() and b[1] >= header_band_pt),
+            key=lambda b: (b[1], b[0]),
+        )
+        for blk in blocks:
+            first_line = str(blk[4]).strip().splitlines()[0].strip()
+            if not first_line or len(first_line) > 105:
+                continue
+            if _TOC_DOTS_RE.search(first_line) and pno <= 3:
+                continue
+            if is_mcm:
+                if re.match(r"^(?:Figure|Fig\.|Table|Algorithm|Listing)\s+\d", first_line, re.I):
+                    continue
+                m_num = _EN_TOP_SEC_RE.match(first_line)
+                m_un = _EN_UNNUM_SEC_RE.match(first_line) if not m_num else None
+                if m_num:
+                    title = m_num.group(1).strip()
+                    if title.endswith(".") or len(title.split()) > 16:
+                        continue
+                    bucket = _classify_en_section_bucket(title, seen_modeling, model_titles=model_titles)
+                elif m_un:
+                    title = m_un.group(1).strip()
+                    bucket = _classify_en_section_bucket(title, seen_modeling, model_titles=model_titles)
+                else:
+                    continue
+            elif is_cumcm:
+                m_zh = _ZH_TOP_SEC_RE.match(first_line)
+                m_un = _ZH_UNNUM_SEC_RE.match(first_line) if not m_zh else None
+                if m_zh:
+                    title = m_zh.group(2).strip()
+                    bucket = _classify_zh_section_bucket(title, seen_modeling)
+                elif m_un:
+                    title = m_un.group(1).strip()
+                    bucket = _classify_zh_section_bucket(title, seen_modeling)
+                else:
+                    continue
+            else:
+                continue
+            if bucket == "modeling":
+                seen_modeling = True
+            frac = max(0.0, min(1.0, (float(blk[1]) - header_band_pt) / usable_h))
+            pos = (pno - 1) + frac
+            events.append({"pos": pos, "page": pno, "bucket": bucket, "title": title})
+
+    phase_pages: dict[str, float] = {}
+    end_pos = float(len(doc))
+    for idx, ev in enumerate(events):
+        nxt = events[idx + 1]["pos"] if idx + 1 < len(events) else end_pos
+        span = max(0.0, nxt - ev["pos"])
+        ev["span"] = round(span, 2)
+        b = ev["bucket"]
+        phase_pages[b] = round(phase_pages.get(b, 0.0) + span, 2)
+
+    # Check trailing sparse page immediately before References (if References starts top-of-page)
+    sparse_before_refs: float | None = None
+    ref_ev = next((e for e in events if e["bucket"] == "references"), None)
+    if ref_ev and ref_ev["page"] >= 4 and (ref_ev["pos"] - (ref_ev["page"] - 1)) < 0.12:
+        prev_page = doc[ref_ev["page"] - 2]
+        prev_h = float(prev_page.rect.height or 841.89)
+        prev_blocks = [b for b in prev_page.get_text("blocks") if b[6] == 0 and str(b[4]).strip() and b[1] >= header_band_pt]
+        prev_imgs = prev_page.get_image_info() or []
+        if prev_blocks and not prev_imgs:
+            max_y = max(float(b[3]) for b in prev_blocks)
+            fill = max(0.0, min(1.0, (max_y - header_band_pt) / max(1.0, prev_h - header_band_pt - 50.0)))
+            sparse_before_refs = round(fill, 2)
+
+    return {
+        "phase_pages": phase_pages,
+        "sections": events,
+        "sparse_before_refs_fill": sparse_before_refs,
+    }
+
+
+def _check_section_page_budgets(
+    base: Path,
+    doc,
+    *,
+    is_mcm: bool,
+    is_cumcm: bool,
+    outline: dict | None,
+    kinds: dict[int, str],
+    counted_pages: int,
+    header_band_pt: float,
+    hard: list[str],
+    warn: list[str],
+) -> dict:
+    """Enforce per-phase fractional PDF page budgets for MCM and CUMCM."""
+    model_titles: set[str] = set()
+    if isinstance(outline, dict):
+        for ch in get_model_chapters(outline):
+            st_title = str(ch.get("section_title") or "").strip()
+            if st_title:
+                model_titles.add(normalize_heading(st_title))
+    info = measure_section_page_budgets(
+        doc,
+        is_mcm=is_mcm,
+        is_cumcm=is_cumcm,
+        kinds=kinds,
+        header_band_pt=header_band_pt,
+        model_titles=model_titles or None,
+    )
+    pp = info["phase_pages"]
+    body_pages = sum(1 for k in kinds.values() if k == "body")
+    modeling_p = pp.get("modeling", 0.0)
+
+    if is_mcm and counted_pages >= 8 and body_pages >= 5 and modeling_p > 0:
+        front_p = pp.get("front_matter", 0.0)
+        sens_p = pp.get("sensitivity", 0.0)
+        eval_p = pp.get("evaluation", 0.0)
+        if front_p > 5.0:
+            hard.append(
+                f"[MCM-BUDGET-01] 前置部分（Introduction + Assumptions + Notations）占 {front_p:.2f} 页，超过 5.0 页硬上限——"
+                "建议将 Assumptions 与 Notations 合并为 1 章（outline.assumptions_notations_layout='merged_section'）并精简至 2.8–4.2 页"
+            )
+        elif front_p > 4.2:
+            warn.append(f"[MCM-BUDGET-01] 前置部分占 {front_p:.2f} 页（建议 2.8–4.2 页，给核心建模留足 55%+ 空间）")
+
+        body_eff = max(1.0, float(body_pages))
+        ratio = modeling_p / body_eff
+        if body_pages >= 10 and ratio < 0.45:
+            hard.append(
+                f"[MCM-BUDGET-02] 核心建模章节仅占正文 {ratio*100:.1f}%（{modeling_p:.2f}/{body_pages} 页，低于 45% 硬底线）——"
+                "请压缩前置与辅助章节、充实核心数学模型与真实数据验证"
+            )
+        elif ratio < 0.55:
+            warn.append(f"[MCM-BUDGET-02] 核心建模占正文 {ratio*100:.1f}%（O 奖标杆为 55%–66%）")
+
+        sens_explicit = bool(((outline or {}).get("sensitivity") or {}).get("explicit_prompt_task"))
+        sens_cap = 3.0 if sens_explicit else 2.2
+        if sens_p > sens_cap:
+            hard.append(
+                f"[MCM-BUDGET-03] 独立 Sensitivity 章节占 {sens_p:.2f} 页，超过上限 {sens_cap:.1f} 页——"
+                "请浓缩为 1 张综合龙卷风/敏感性图 + 1 张紧凑杠杆排序表（严禁把建模章表格搬到灵敏度章复读）"
+            )
+        if eval_p > 2.2:
+            hard.append(
+                f"[MCM-BUDGET-04] Evaluation/Conclusions 章节占 {eval_p:.2f} 页，超过上限 2.2 页——"
+                "请用精炼的 Limitation/When/Mitigation 三元组收束至 1.2–1.8 页"
+            )
+        if info["sparse_before_refs_fill"] is not None and info["sparse_before_refs_fill"] < 0.22:
+            warn.append(
+                f"[MCM-LAYOUT-01] References 前一页正文填充率仅 {info['sparse_before_refs_fill']*100:.0f}%（大块留白）——"
+                "请微调 Evaluation/图位置以均衡收尾版面"
+            )
+
+    if is_cumcm and counted_pages >= 8 and body_pages >= 5 and modeling_p > 0:
+        front_p = pp.get("front_matter", 0.0)
+        check_p = pp.get("check", 0.0)
+        eval_p = pp.get("evaluation", 0.0)
+        ai_refs_p = pp.get("ai_statement", 0.0) + pp.get("references", 0.0)
+        if front_p > 5.0:
+            hard.append(
+                f"[CUMCM-BUDGET-01] 前置部分（问题重述/分析/假设/符号）占 {front_p:.2f} 页，超过 5.0 页硬上限——"
+                "请压缩前置说明至 2.5–4.2 页，把篇幅留给核心建模与求解"
+            )
+        elif front_p > 4.3:
+            warn.append(f"[CUMCM-BUDGET-01] 前置部分占 {front_p:.2f} 页（国奖标杆为 2.5–4.3 页）")
+
+        body_eff = max(1.0, float(body_pages))
+        ratio = modeling_p / body_eff
+        if body_pages >= 10 and ratio < 0.45:
+            hard.append(
+                f"[CUMCM-BUDGET-02] 核心建模与求解仅占正文 {ratio*100:.1f}%（{modeling_p:.2f}/{body_pages} 页，低于 45% 硬底线）——"
+                "请把核心推导与数值求解充实为主体"
+            )
+        elif ratio < 0.58:
+            warn.append(f"[CUMCM-BUDGET-02] 核心建模与求解占正文 {ratio*100:.1f}%（2026 国奖标杆为 62%–78%）")
+
+        if check_p > 2.5:
+            hard.append(
+                f"[CUMCM-BUDGET-03] 独立检验/稳健性章节占 {check_p:.2f} 页，超过 2.5 页硬上限（严防稳健性写炸 5–6 页！）——"
+                "请只扰动最关键的外推参数，用 1 张综合图 + 1–2 张紧凑表汇总，已内嵌在建模章的检验用“见 §5.x，此处从略”交叉引用"
+            )
+        if eval_p > 1.3:
+            hard.append(
+                f"[CUMCM-BUDGET-04] 模型的评价与推广占 {eval_p:.2f} 页，超过 1.3 页硬上限——"
+                "真实国奖评价节严格精炼在 0.4–0.9 页，请删除空泛自夸与重复表述"
+            )
+        if ai_refs_p > 2.0:
+            hard.append(
+                f"[CUMCM-BUDGET-05] AI工具使用声明 + 参考文献合计占 {ai_refs_p:.2f} 页，超过 2.0 页上限"
+            )
+
+    # CUMCM standalone 6_check.tex table/figure cap (<=2 tables and <=2 figures)
+    if is_cumcm:
+        st_check = load_structure_for_root(base)
+        check_disabled = (
+            "check" in (st_check.get("disabled") or [])
+            or str(st_check.get("validation_layout") or "").strip().lower() == "inline"
+        )
+        chk_tex = base / "paper" / "sections" / "6_check.tex"
+        if not check_disabled and chk_tex.is_file():
+            raw_chk = _strip_tex_comments(chk_tex.read_text(encoding="utf-8-sig", errors="replace"))
+            n_tables = len(re.findall(r"\\begin\{(?:tableblock|table\*?|longtable)\}|\\threelinetable\b|\\notedtable\b", raw_chk))
+            n_figs = len(_extract_fig_stems(raw_chk))
+            if n_tables > 2 or n_figs > 2:
+                hard.append(
+                    f"[CUMCM-BUDGET-03] 独立检验章 6_check.tex 含 {n_tables} 张表、{n_figs} 张图，超过紧凑上限（≤2 表且 ≤2 图）——"
+                    "请合并为 1 张综合扰动汇总表 + 1 张龙卷风/敏感性复合图，禁止复贴建模章表格"
+                )
+
+    return info
+
+
 def run_preflight(root: Path | str, pdf_path: Path | str | None = None) -> dict:
     """Inspect compiled paper/main.pdf and return structured preflight report."""
     import pymupdf
@@ -182,6 +480,11 @@ def run_preflight(root: Path | str, pdf_path: Path | str | None = None) -> dict:
     st = load_structure_for_root(base)
     outline = load_outline(base)
     is_mcm = is_mcm_root(base, st)
+    from lib.paper_profile import normalize_template_id
+    is_cumcm = (not is_mcm) and (
+        normalize_template_id(st.get("template")) == "cumcm"
+        or str(st.get("language") or "").lower() == "zh"
+    )
     # APMCM/CUMCM references policy differs: project policy References<=1 only for MCM (unless profile overrides)
     refs_max = None
     if is_mcm:
@@ -387,6 +690,8 @@ def run_preflight(root: Path | str, pdf_path: Path | str | None = None) -> dict:
 
         has_classified_kinds = bool(kinds)
         summary_pages: int | None = sum(1 for k in kinds.values() if k == "summary") if has_classified_kinds else None
+        abstract_pages: int | None = sum(1 for k in kinds.values() if k == "abstract") if has_classified_kinds else None
+        contents_pages: int | None = sum(1 for k in kinds.values() if k == "contents") if has_classified_kinds else None
         refs_pages: int | None = sum(1 for k in kinds.values() if k == "references") if has_classified_kinds else None
 
         fig_place = inspect_appendix_figure_placement(
@@ -396,16 +701,32 @@ def run_preflight(root: Path | str, pdf_path: Path | str | None = None) -> dict:
         )
         warn.extend(fig_place["warnings"])
 
+        budget_info = _check_section_page_budgets(
+            base,
+            doc,
+            is_mcm=is_mcm,
+            is_cumcm=is_cumcm,
+            outline=outline,
+            kinds=kinds,
+            counted_pages=counted_pages,
+            header_band_pt=float((pol or {}).get("header_band_pt", 55.0)),
+            hard=hard,
+            warn=warn,
+        )
+
         report["metrics"] = {
             "total_pages": total_pages,
             "counted_pages": counted_pages,
             "summary_pages": summary_pages,
+            "abstract_pages": abstract_pages,
+            "contents_pages": contents_pages,
             "references_pages": refs_pages,
             "page_limit": policy_limit,
             "headroom_pages": fig_place["headroom_pages"],
             "main_figure_count": fig_place["main_figure_count"],
             "appendix_figure_count": fig_place["appendix_figure_count"],
             "appendix_figures": fig_place["appendix_figures"],
+            "phase_pages": budget_info["phase_pages"],
             **({"classification_error": classification_error} if classification_error else {}),
         }
 
@@ -433,7 +754,7 @@ def run_preflight(root: Path | str, pdf_path: Path | str | None = None) -> dict:
                         glabel = grp.get("title") or "+".join(sorted(gkinds))
                         hard.append(f"[PREFLIGHT] {glabel} 合计 {gsum} 页，超过上限 {glimit} 页")
 
-        # Page 1 must be Summary / Abstract
+        # Page 1 must be Summary (MCM) or Abstract (CUMCM); MCM Contents <= 1 page
         if has_classified_kinds:
             if is_mcm and summary_pages == 1 and kinds.get(1) != "summary":
                 hard.append(
@@ -445,6 +766,16 @@ def run_preflight(root: Path | str, pdf_path: Path | str | None = None) -> dict:
                     f"[MCM-O-03] Summary Sheet 实际页数为 {summary_pages} 页（要求恰好 1 页且位于物理第 1 页）——"
                     "请精简 Summary 至约 380–480 词并确保正文从第 2 页开始（\\clearpage）"
                 )
+            if is_mcm and contents_pages is not None and contents_pages > 1:
+                hard.append(
+                    f"[MCM-P-02] Contents 目录占 {contents_pages} 页（要求 ≤1 页）——"
+                    "请保持 \\setcounter{tocdepth}{2}、合并过细子节并将核心建模整合为 2–4 个主题大章"
+                )
+            if is_cumcm and abstract_pages is not None and (abstract_pages != 1 or kinds.get(1) != "abstract"):
+                hard.append(
+                    f"[CUMCM-O-03] 国赛摘要页实占 {abstract_pages} 页（第 1 页判定为 {kinds.get(1)!r}），"
+                    "要求严格占第 1 页（1 页），正文从第 2 页开始"
+                )
 
             # References project policy (MCM <=1 page) reported EARLY here, not as a late publication ValueError
             if refs_max is not None and refs_pages is not None and refs_pages > refs_max:
@@ -455,10 +786,16 @@ def run_preflight(root: Path | str, pdf_path: Path | str | None = None) -> dict:
                 )
 
         if counted_pages > policy_limit:
-            hard.append(
-                f"[MCM-O-01] 计页内容共 {counted_pages} 页，超过官方 {policy_limit} 页上限（非 AI 报告部分）——"
-                "请压缩正文冗余或移除非必要图表（附录同样计入美赛 25 页）"
-            )
+            if is_cumcm:
+                hard.append(
+                    f"[CUMCM-O-01] 正文计页共 {counted_pages} 页，超过国赛 {policy_limit} 页硬上限（含参考文献与 AI 声明）——"
+                    "请优先压缩独立检验章（≤2.5 页）、前置章节（≤5 页）或用 \\paperfigurepair 并排窄图"
+                )
+            else:
+                hard.append(
+                    f"[MCM-O-01] 计页内容共 {counted_pages} 页，超过官方 {policy_limit} 页上限（非 AI 报告部分）——"
+                    "请压缩正文冗余或移除非必要图表（附录同样计入美赛 25 页）"
+                )
 
         # Scan all pages for CJK, placeholders and unresolved ??
         cjk_pages = []
@@ -514,6 +851,43 @@ def run_preflight(root: Path | str, pdf_path: Path | str | None = None) -> dict:
                         hard.append(f"[MCM-S-09] 交付文书 {did} 实占 {cnt} 页，少于题面要求的 min_pages={lo}")
                     if hi is not None and cnt > hi:
                         hard.append(f"[MCM-S-09] 交付文书 {did} 实占 {cnt} 页，超过题面上限 max_pages={hi}")
+
+                    # Physical page isolation: deliverable must not share start/end page with Evaluation/References/etc.
+                    start_p1 = st_n + 1
+                    end_p1 = en_n + 1
+                    reported_overlap: set[tuple[int, str]] = set()
+                    non_deliv_kinds = {"references", "appendix", "ai_statement", "summary", "contents"}
+                    for pg in (start_p1, end_p1):
+                        pk = kinds.get(pg)
+                        if pk in non_deliv_kinds and (pg, pk) not in reported_overlap:
+                            reported_overlap.add((pg, pk))
+                            hard.append(
+                                f"[MCM-O-05] 交付文书 {did} 与非文书分区（{pk}）共享物理第 {pg} 页——"
+                                "交付文书首尾必须加 \\clearpage 独立成页，不得与 Evaluation 或 References 共页"
+                            )
+                    sec_events = budget_info.get("sections") or []
+                    for idx_ev, ev in enumerate(sec_events):
+                        ev_page = int(ev.get("page") or 0)
+                        ev_bucket = str(ev.get("bucket") or "")
+                        if ev_bucket != "deliverable" and ev_page in (start_p1, end_p1):
+                            if (ev_page, ev_bucket) not in reported_overlap:
+                                reported_overlap.add((ev_page, ev_bucket))
+                                hard.append(
+                                    f"[MCM-O-05] 交付文书 {did} 与「{ev.get('title') or ev_bucket}」（{ev_bucket}）"
+                                    f"共享物理第 {ev_page} 页——请在文书首尾使用 \\clearpage 独立起页与收尾"
+                                )
+                        elif ev_bucket == "deliverable" and ev_page == start_p1 and idx_ev > 0:
+                            frac_on_page = float(ev.get("pos", 0.0)) - (start_p1 - 1)
+                            prev_ev = sec_events[idx_ev - 1]
+                            prev_bucket = str(prev_ev.get("bucket") or "")
+                            if frac_on_page >= 0.12 and prev_bucket != "deliverable":
+                                if (start_p1, prev_bucket) not in reported_overlap:
+                                    reported_overlap.add((start_p1, prev_bucket))
+                                    hard.append(
+                                        f"[MCM-O-05] 交付文书 {did} 起始于物理第 {start_p1} 页中下部，"
+                                        f"与前序章节「{prev_ev.get('title') or prev_bucket}」（{prev_bucket}）共享同页——"
+                                        "请在文书前加 \\clearpage 独立起页"
+                                    )
 
     report["issues"] = hard
     report["warnings"] = warn

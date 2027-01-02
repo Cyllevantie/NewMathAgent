@@ -1,33 +1,40 @@
-## U5-EN-02 Summary Sheet (Page 1, hard one-page limit)
+## U5-EN-02 Summary Sheet (Page 1, Deductive BLUF Storytelling)
 
-Five proven organizations (all pass checks when task claims and numbers are present; never copy wording verbatim from past O papers):
-1. **Model-named blocks**: start each task paragraph with the named model (best for 2–3 strong distinct models).
-2. **First / Second / Finally sequence**: clear process flow when tasks are sequential.
-3. **For Task 1 / For Problem 2 direct mapping**: fastest for judges checking prompt alignment on multi-question problems.
-4. **Inline short labels**: e.g. `Background.` / `Model.` / `Results.` lead-ins when task evidence types differ widely.
-5. **Named-framework opening**: give an original framework name only if immediately explained in plain words (never let branding obscure methods).
+The Summary Sheet is the single highest-leverage page in an MCM/ICM submission (judges decide whether a paper enters O/F contention here within 90 seconds). Write it **LAST**, strictly inside **1 physical page** (~380–480 words), using **Deductive BLUF** structure:
 
-Per-task movement (one paragraph per task):
-`task tension/difficulty → model/method with brief selection reason → 1–2 quantified results (value + unit + scope/baseline, use \ResultValue) → validation/sensitivity finding → takeaway/decision implication`.
+1. **Paragraph 1 — Real-World Hook & Unifying Framework (2–3 sentences)**:
+   - Open with the concrete, high-stakes tension or counter-intuitive challenge (97% of O-award papers open with real-world stakes — NEVER `"With the rapid development of..."` or `"This paper solves Task 1 to Task 4"`).
+   - Immediately name our unifying framework and explain in plain English what it integrates.
+2. **Body Paragraphs (2–4 thematic blocks) — Insights & Quantified Evidence First**:
+   - Organize around our 2–4 thematic models (NOT a mechanical `"For Task 1... For Task 2... For Task 3..."` laundry list!). Every prompt task must remain clearly identifiable via its model/domain label and its **own distinct quantified metrics** (`\ResultValue{...}` + unit + baseline/scope).
+   - Put the **headline finding or structural discovery first**, followed immediately by the method that established it and its real-world scale interpretation (e.g., *"limiting peak visitors to **13,993/day (~5 cruise ships)** cuts infrastructure strain by **28.4%** while preserving **94.1%** of local tourism revenue"*).
+   - Use active voice (`We develop...`, `Our model reveals...`) and crisp visual scanning cues (bold key model names, headline figures, and bottom-line verdicts — ~12–22 short bold spans across the page, never bolding entire sentences).
+3. **Final Paragraph — Verification, Policy Priorities & Operating Boundary**:
+   - Report the highest-impact policy/parameter levers from sensitivity analysis, ground-truth validation agreement, and the explicit operating boundary where recommendations hold (`closing_boundary`).
+4. **Keywords**: 3–6 domain + methodological keywords at the bottom matching `outline.summary_plan.keywords`.
 
-Hard & advisory rules:
-- **Hard (FAIL)**: must fit on physical page 1 alone (no spill onto page 2); every task in `outline.summary_plan.task_claims` must be identifiable by task number or model name and carry quantified results (missing task coverage or missing Keywords fails `summary_contract_check`); NO equations (`$...$`), figures, tables, `\cite`, `\ref` or `\cref` cross-references; no Chinese characters; bold ≤3 items per paragraph and never whole sentences.
-- **Advisory (not FAIL)**: word count ~380–480 target (280–560 broad advisory band — never auto-FAIL outside 280–560); opening should be concrete tension rather than `With the rapid development…` or `This paper will solve…`; close with validity boundary/operating range and practical value rather than vague future work (`summary_plan.closing_boundary`); Keywords 3–6 matching `summary_plan.keywords` and body model names.
+Hard & advisory gates:
+- **Hard (FAIL)**: fits strictly on physical page 1; every chapter/task identifiable; distinct `\ResultValue` keys matching frozen registry (zero metric cloning!); zero equations (`$...$`), figures, tables, `\cite`, `\ref`, or `\cref`; zero Chinese characters; `Keywords:` line present.
+- **Advisory**: ~380–480 words target; concrete opening tension; explicit closing boundary & action priority.
 
-## U5-EN-03 Introduction & Our Work
+## U5-EN-03 Introduction & Section 1.1 Background Visual (Target 1.5–2.2 Pages)
 
-- **Problem Background**: one concrete decision setting plus one concrete information/decision gap in 2–3 paragraphs; avoid generic macro-history openings and do not copy the problem statement verbatim. A background figure, if used, illustrates the study object/scene (never an algorithm flowchart).
-- **Restatement / Clarification**: for each task write `object + action verb + criterion/required output` in fresh words (judges can map each sentence to a task deliverable).
-- **Literature / Prior Work (optional)**: at most one short gap-driven paragraph (`prior approach → unmet assumption/feature → what our model adds`); never list paper names without synthesis.
-- **Our Work**: one-paragraph roadmap stating inputs/outputs between tasks + a full-width workflow/dependency figure (`fig:framework` or roadmap figure) whose nodes correspond to tasks and models; never substitute a table-of-contents-like bullet list for the roadmap. Mention `Firstly` sparingly or not at all — it is a style preference, not a hard failure.
+- **1.1 Problem Background**:
+  - Open with vivid, concrete domain stakes and the exact decision gap in 2–3 tight paragraphs (no macro-history clichés, no verbatim prompt copy).
+  - **Authentic Background Visual (72% of O-award papers)**: When U1 fetched and U4 approved a real-world open-licensed photograph (from Wikimedia Commons / NASA / Openverse, saved via `figures/registry.json`), insert it here with `\paperfigure` and **cite its license/source in `references.tex` (`\cite{...}`)** so the reader visually grasps the physical system immediately. For abstract problems or offline runs, insert U4's 2.5D domain conceptual diagram (never an algorithm flowchart in Section 1.1).
+- **1.2 Restatement of the Problem**:
+  - Synthesize the prompt's scattered requirements into concise analytical goals and stakeholder deliverables in your own words, showing clearly how all prompt tasks map onto our 2–4 thematic chapters.
+- **1.3 Our Work**:
+  - Present the named unifying framework in one crisp narrative paragraph explaining how outputs flow from Model I → Model II → Model III → Policy/Memo, paired with a full-width workflow/architecture figure (`fig_roadmap` / `fig_framework`). Avoid bullet-list repetition of the TOC.
 
-## U5-EN-04 Assumptions, Justifications & Notation
+## U5-EN-04 Assumptions, Justifications & Notation (Target 1.0–1.8 Pages Combined)
 
-Four-piece assumption pattern (reason in the SAME or NEXT sentence — claim-evidence adjacency):
-```
-Assumption N: [specific modeling assumption]. [Justification: data evidence / mechanism / magnitude / literature];
-[scope/when it holds], used in [Task/Section/equation].
-```
-- Budget: 4–7 load-bearing assumptions (advisory band 3–7 in lint, never FAIL on count alone).
-- Must be referenced in model sections (`Assumption 2` / `\ref`); never write empty placeholders like `We assume data are accurate and reliable`.
-- Notations: three-line table `Symbol | Description | Unit`, one symbol one meaning, unit column explicit, every symbol defined in the table or at first use / `where …` paragraph, consistent subscript conventions.
+- **Front-matter budget discipline**: Front Matter (Introduction + Assumptions + Notations) MUST stay **≤ 5.0 pages** (target **2.8–4.2p**). Whenever global symbols are compact (≤ 18 core symbols), set `outline.assumptions_notations_layout = "merged_section"` and place `\subsection{Notations}` inside `sections/2_assumptions.tex` to save ~1.5 pages for core modeling!
+- **Structured Assumptions (`\assumptionitem`)**: Use 4–7 load-bearing modeling assumptions formatted via:
+  ```latex
+  \begin{enumerate}[label=\textbf{Assumption \arabic*.},leftmargin=*]
+    \assumptionitem{State the concrete physical/behavioral simplification.}{Cite empirical evidence, physical law, or literature justifying why it holds at this scale, and specify which model chapter relies on it.}
+  \end{enumerate}
+  ```
+  Never write vacuous filler like *"We assume the official dataset is accurate and reliable."*
+- **Global Notations Table**: Clean booktabs three-line table (`Symbol | Description | Unit`) listing ONLY globally reused symbols (local variables are introduced inline at first use). If a complex multi-physics model requires > 25 symbols, list the top 12–15 core symbols here and place the full dictionary in an Appendix table (remembering appendices count toward 25p).

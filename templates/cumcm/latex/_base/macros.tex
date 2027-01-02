@@ -1,25 +1,16 @@
 % ---------- 自定义命令 ----------
 \newcommand{\papertitle}[1]{%
-  % 行距相关的设置放在这里，而不是 \AtBeginDocument——
-  % ctex 自己的 \AtBeginDocument 钩子会在其后执行并覆盖这些值，
-  % 导致段首行多 1.05pt、含深下标的行少 1.05pt（20.41 / 18.31 vs 19.36）。
   \setlength{\parskip}{0pt}%
-  \setlength{\lineskip}{0pt}%
-  \setlength{\lineskiplimit}{-20pt}%
-  \setlength{\rigidbaselineskip}{\baselineskip}%
-  \setlength{\baselineskip}{\rigidbaselineskip}%
-  % 公式上下间距也在这里设：ctex 的 \AtBeginDocument 钩子会覆盖前言里设的值，
-  % 导致 6pt/14pt 都无效、两行高的公式与其下正文重叠（p10 公式(9) 压 7.64pt）。
-  \setlength{\abovedisplayskip}{14pt}%
-  \setlength{\belowdisplayskip}{14pt}%
-  \setlength{\abovedisplayshortskip}{14pt}%
-  \setlength{\belowdisplayshortskip}{14pt}%
+  \setlength{\lineskiplimit}{1pt}%
+  \setlength{\lineskip}{2pt}%
+  \setlength{\abovedisplayskip}{10pt plus 2pt minus 2pt}%
+  \setlength{\belowdisplayskip}{10pt plus 2pt minus 2pt}%
+  \setlength{\abovedisplayshortskip}{8pt plus 2pt minus 1pt}%
+  \setlength{\belowdisplayshortskip}{10pt plus 2pt minus 2pt}%
   \thispagestyle{plain}%   首页恢复页码
   \begin{center}
     {\fontsize{17.3pt}{22pt}\bfseries #1}
   \end{center}
-  % 标题与「摘要」之间的间距：收到最小，好让摘要整页装下；
-  % 但不能收到 −1.6em——那样标题的字符框会与「摘要」重叠（15.9pt）。
   \vspace{-0.7em}
 }
 \newcommand{\abstractcn}[2]{%
@@ -50,16 +41,35 @@
 % 用法：`\appendixAcn[附录]{A1_appendix}`（正文附录节，补充推导 / 补充图表 / 补充结果），
 % 以及支撑材料清单表 `\input{sections/A1_materials}`（由 U5 收尾据 SUBMISSION_MANIFEST.json 生成）。
 % #1（可选）目录项标题，默认「补充材料」；#2 节文件名（不含路径，位于 sections/）。
-% 附录内的编号一律带 A 前缀（图 A1、式 A.1、节 A.1）—— format 阶段负责核对。
+% 附录内的编号一律带 A 前缀（图 A1、表 A1、式 A.1、节 A.1）—— 排版复核负责核对。
 %
 % 附录只排补充材料；代码以散装 `.py` 提交，在附录末页的清单表里逐项登记。
+\def\nma@app@default{附录}
 \newcommand{\appendixAcn}[2][补充材料]{%
   \section*{附录}\phantomsection\label{sec:appendix}%
-  \addcontentsline{toc}{section}{附录 A\texorpdfstring{\quad}{ }#1}%
+  \def\nma@app@arg{#1}%
+  \if\relax\detokenize{#1}\relax
+    \addcontentsline{toc}{section}{附录 A}%
+  \else
+    \ifx\nma@app@arg\nma@app@default
+      \addcontentsline{toc}{section}{附录 A}%
+    \else
+      \addcontentsline{toc}{section}{附录 A\texorpdfstring{\quad}{ }#1}%
+    \fi
+  \fi
   \setcounter{figure}{0}\renewcommand{\thefigure}{A\arabic{figure}}%
+  \setcounter{table}{0}\renewcommand{\thetable}{A\arabic{table}}%
   \input{sections/#2}%
 }
 \makeatother
+
+% 国赛纯净白底可选章首结论提要（上下细黑线，无彩色花哨底纹，仿 2026 D049 风格；仅重型多章模型按需选用）
+\newcommand{\chaptertakeaway}[2][本节核心结论]{%
+  \par\addvspace{0.5\baselineskip}\noindent%
+  \rule{\textwidth}{0.6pt}\par\nopagebreak\vspace{0.25\baselineskip}%
+  \noindent{\bfseries #1：}#2\par\nopagebreak\vspace{0.25\baselineskip}%
+  \noindent\rule{\textwidth}{0.6pt}\par\addvspace{0.5\baselineskip}%
+}
 
 % 「表题 + 表体」锁成一块：
 %   题注与表体分处两页（题在页末、体在次页）是逐页目检要抓的版式事故 —— 正文 p6 的
@@ -67,11 +77,9 @@
 %   本身不可断，但题注是它前面的一个普通段落，TeX 可以在两者之间分页。minipage 整体
 %   不可断：装不下就连题带表一起推到下一页。这是定点改动，不改字号、列宽与表内行距。
 %
-%   这条补丁必须留在模板里（判据：`grep tableblock skills/` 不为空）——
-%   只留在产物里会永久丢失，下一轮 ⑭ 要重踩同一个事故。
+%   该封装保留在模板中以保证任意高度三线表的表题与表体永不跨页分离；
 %   内部锁定 \lineskiplimit=0pt、底部 \par\kern0pt 消除 [c] minipage 深度，
-%   退出时 \addvspace{0.6\baselineskip}\nointerlineskip 阻断全局 \lineskiplimit=-20pt
-%   对矮表（单行表头 + 单行数据）的负行距回拉，保证任意高度三线表上下净距对称且永不压字。
+%   退出时 \addvspace{0.6\baselineskip}\nointerlineskip 维持任意高度三线表上下净距对称且不压字。
 \newenvironment{tableblock}%
   {\par\addvspace{0.6\baselineskip}\nointerlineskip\noindent\begin{minipage}[b]{\textwidth}\centering\setlength{\lineskiplimit}{0pt}\setlength{\lineskip}{2pt}}%
   {\par\kern0pt\end{minipage}\par\addvspace{0.6\baselineskip}\nointerlineskip}

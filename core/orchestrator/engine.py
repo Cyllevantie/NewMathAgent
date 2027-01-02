@@ -789,13 +789,21 @@ class OrchestratorEngine:
             max_rounds=ticket.max_rounds,
         )
         decision = route_msg.recovery or choose_recovery_level(rec, rapid_refill=refill)
+        mirror_sync_note = (
+            "\nMirror-sync requirement: whenever a repair edits any equation, sign, direction, "
+            "unit, or validity condition in a body section, grep and synchronize all corresponding "
+            "mirrors across Abstract/Summary, result tables, figure captions, and Evaluation/Conclusion "
+            "so no cross-section drift remains on the next round."
+            if unit == "U5"
+            else ""
+        )
 
         if not fresh and decision.level in (1, 2) and decision.session_id:
             home = self.sessions.get_home_dir(agent_id)
             return self._execute_turn(
                 unit=unit,
                 role_key=None,
-                prompt=route_msg.delta_prompt,
+                prompt=route_msg.delta_prompt + mirror_sync_note,
                 agent_id=agent_id,
                 active_ticket=ticket, scope_allowlist=focus_scope,
                 resume_session_id=decision.session_id,
@@ -816,7 +824,8 @@ class OrchestratorEngine:
         prompt = self._assemble_prompt(
             unit,
             task_instruction=(f"Resolve active repair ticket {ticket.ticket_id} cleanly."
-                              + ("\n" + intake_progress(self.ws) if unit == "U1" else "")),
+                              + ("\n" + intake_progress(self.ws) if unit == "U1" else "")
+                              + mirror_sync_note),
             handoff_markdown=handoff_path.read_text(encoding="utf-8"),
             focus_patch_scope=focus_scope,
             repair_ticket=ticket,

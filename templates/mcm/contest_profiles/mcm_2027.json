@@ -21,6 +21,7 @@
   "project_policies": {
     "keep_contents": true,
     "toc_mode": "project_policy",
+    "toc_max_pages": 1,
     "summary_header_mode": "empty",
     "page_numbering_mode": "continuous_physical",
     "references_max_pages": 1,
@@ -32,6 +33,13 @@
     "summary_word_band_advisory": [
       280,
       560
-    ]
+    ],
+    "phase_page_budgets": {
+      "front_matter_max": 5.0,
+      "core_modeling_min_ratio": 0.55,
+      "sensitivity_max": 2.2,
+      "sensitivity_explicit_task_max": 3.0,
+      "evaluation_max": 2.2
+    }
   }
 }

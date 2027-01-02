@@ -51,58 +51,23 @@
 \else
   \usepackage{amsmath}
 \fi
-% 行间公式的上下文间距按正文紧凑化（不改字号、不改页边距，仅收紧公式前后的空白）
-%
-% 下面几条事实由受控探针（paper/_probe*.tex，用完即删）量出，改这里前先看：
-%
-% ① 公式前面有没有空行，决定了这个参数管不管用。
-%    TeX 只在"公式紧接上文（同一段落）"时才插 `\abovedisplayskip`；公式自己起一段
-%    （前面空一行）时完全不插，净空只剩段间行距 ≈ `\baselineskip`（19.9pt）。
-%    同一份探针：紧接上文 → 净空 13.2pt；前面空一行 → 23.1pt（且把 skip 从 14pt
-%    改到 2pt 也纹丝不动，因为压根没用到它）。**本项目 91% 的公式前面都有空行**，
-%    所以"公式离上面的字非常远"主要来自这里 —— 修法在源文件：公式紧跟引出它的
-%    那句话，不要在中间留空行（规则见 skills/_references/writing_craft.md「公式的三种间距」）。
-%
-% ② `align` 那种多行对齐还有一段额外的上方空档，与 ①②两个参数都无关（把 skip
-%    设成 0、把 \jot 设成 0 都不动它，恒为 28.8pt）。症结是正文那套刚性行距
-%    `\lineskiplimit=-20pt`/`\lineskip=0pt` —— 它在追加对齐盒子时让 TeX 算不出正确的
-%    行间胶。显示公式里那套 hack 本来就无用，故在环境内局部恢复成正常值（见下），
-%    同一处 28.8 → 8.8pt。
-%
-% ③ `\jot` 只管多行公式内部相邻两行的附加间距；`align`/`gather` 内部的基线间距只有
-%    12.1pt（≈ 字号），`\jot=0` 时高行互相压住（净空 -4.4 ~ -19pt）。抬到 14pt ⇒
-%    26.1pt，与正文 19.9pt 同档。
-%
-% ④ 刚性行距还会让公式盒之后的行间胶算错（四值同取的
-%    `\jot`/skip 与 ② 的显示环境保护都治不了它）：末行以分式分母收尾的公式，字形实际
-%    下探到末行基线以下 9.4pt，而 TeX 按刚性行距算出的净空只有 −8.36pt ⇒ 与后续正文叠印
-%    （交付件式(14)，逐页目检可见分式横线穿过正文）。对照实验（沙箱副本、只改全局参数）：
-%    把 `\lineskiplimit` 全局恢复 0pt 后同一处净空变 **+11.14pt** ⇒ 病根是刚性行距，
-%    不是公式写错；所以不能靠改本节全局参数修 —— 那会推翻「全文统一行距」这条硬要求。
-%    修法：在那一式之后补一个定点位移；三种写法的位移不同，别写错：
-%      · `\vspace{Xpt}` 直接跟在 `\end{equation}` 后（仍是横向模式）⇒ 位移 = X + 19.9
-%        （TeX 另补一条 \baselineskip）。代价大得多：8.5pt 就让正文多出一页；
-%      · `\par\vspace{Xpt}` ⇒ 位移恰好 X（现行做法：式(14) 取 9pt ⇒ 墨迹净空 +0.60pt，
-%        与正文相邻两行常规墨迹净空 ≈2.7pt 同量级）；
-%      · 再加一句 `\nointerlineskip` 会退回 X + 19.5，更糟。
-%    另一条零代价路子是把高行排在非末行（末行矮就不会溢出）。
-%    这类补偿只治"末行带深下探"的那一式，别推广成全局加间距。
-%
-% 三处净空的验收标准（同一页里应当落在同一条带内，18.7~21.6pt）：
-%    文字→公式 / 公式→公式 / 公式→文字 ≈ 20pt。量法见 skills/_references/writing_craft.md。
+% 行间公式上下文间距采用弹性参数（10pt±2pt / 短行 8pt / 多行 \jot=8pt），
+% 在不改字号与页边距的前提下保持公式与正文行距自然衔接：
+% ① 公式紧接引出句（中间不留空行），TeX 才会生效 \abovedisplayskip；公式前留空行会多出整行段距。
+% ② 多行对齐环境（equation/align/gather/multline）内显式维持弹性行距 \lineskiplimit=1pt \lineskip=2.5pt，
+%    避免高分式与相邻行或后续正文发生粘连/叠印。
 \AtBeginDocument{%
-  \setlength{\abovedisplayskip}{12pt}%
-  \setlength{\belowdisplayskip}{14pt}%
-  \setlength{\abovedisplayshortskip}{12pt}%
-  \setlength{\belowdisplayshortskip}{14pt}%
-  \setlength{\jot}{14pt}%
-  % 显示公式内部恢复行距保护（病因见上面 ②；\setlength 在环境内是局部的，出环境自动还原）
-  \AtBeginEnvironment{equation}{\lineskiplimit=0pt \lineskip=3pt}%
-  \AtBeginEnvironment{equation*}{\lineskiplimit=0pt \lineskip=3pt}%
-  \AtBeginEnvironment{align}{\lineskiplimit=0pt \lineskip=3pt}%
-  \AtBeginEnvironment{align*}{\lineskiplimit=0pt \lineskip=3pt}%
-  \AtBeginEnvironment{gather}{\lineskiplimit=0pt \lineskip=3pt}%
-  \AtBeginEnvironment{multline}{\lineskiplimit=0pt \lineskip=3pt}%
+  \setlength{\abovedisplayskip}{10pt plus 2pt minus 2pt}%
+  \setlength{\belowdisplayskip}{10pt plus 2pt minus 2pt}%
+  \setlength{\abovedisplayshortskip}{8pt plus 2pt minus 1pt}%
+  \setlength{\belowdisplayshortskip}{10pt plus 2pt minus 2pt}%
+  \setlength{\jot}{8pt}%
+  \AtBeginEnvironment{equation}{\lineskiplimit=1pt \lineskip=2.5pt}%
+  \AtBeginEnvironment{equation*}{\lineskiplimit=1pt \lineskip=2.5pt}%
+  \AtBeginEnvironment{align}{\lineskiplimit=1pt \lineskip=2.5pt}%
+  \AtBeginEnvironment{align*}{\lineskiplimit=1pt \lineskip=2.5pt}%
+  \AtBeginEnvironment{gather}{\lineskiplimit=1pt \lineskip=2.5pt}%
+  \AtBeginEnvironment{multline}{\lineskiplimit=1pt \lineskip=2.5pt}%
 }
 \ifNMAempheq \usepackage{empheq} \fi
 \input{_base/math-style.tex}
@@ -237,34 +202,17 @@
 \linespread{1.375}
 \ifNMAsetspace
   \usepackage{setspace}
-  % 中文赛主行距由上方 \linespread{1.375} 与刚性 \baselineskip 决定，禁止 \setstretch 覆盖，
-  % 否则 setspace 的伸缩基线会打散模板的 19.9pt 刚性行距校准。
 \fi
 \setlength{\parindent}{2em}
 \setlength{\parskip}{0pt}
-% 关键：让每一行的基线距都严格等于 \baselineskip。
-% 默认 \lineskiplimit=0 时，含下标/上下标的行(行内公式)一旦超高，TeX 就改用 \lineskip(1pt)
-% 而不是 \baselineskip，导致该行被挤紧——同一段里出现 19.4pt 与 15.0pt(=1.25 倍) 两种行距，
-% 这就是"不同行的段前段后间距不一样"的来源。把下限设成足够负即可强制统一。
-\setlength{\lineskiplimit}{-20pt}
-\setlength{\lineskip}{0pt}
-% ctexart 默认 \flushbottom（双面排版）会把页内胶水拉伸/压缩以填满版心，
-% 于是同一段里出现 18.3pt 与 20.4pt 这类"成对"偏差（两者之和 ≈ 2×行距）。
-% 改成 \raggedbottom 后每行严格等于 \baselineskip，页尾自然留白。
+% 使用标准弹性行距保护，防止分式、上下标或长表与相邻正文发生行间碰撞。
+\setlength{\lineskiplimit}{1pt}
+\setlength{\lineskip}{2pt}
 \raggedbottom
-% ctex 会在 \AtBeginDocument 阶段重设 \parskip（前言里设的会被覆盖），
-% 故这里再设一次；同时把 \baselineskip 固定为无伸缩的值，
-% 否则段首行会比正文行多 1.05pt、含深下标的行会少 1.05pt（20.41 / 18.31 vs 19.36）。
-\newlength{\rigidbaselineskip}
 \AtBeginDocument{%
   \setlength{\parskip}{0pt}%
-  % 先把当前自然行距读进一个长度寄存器（\setlength 取的是自然宽度，丢掉 plus/minus），
-  % 再写回 \baselineskip，从而保留 \linespread 的缩放又去掉伸缩量。
-  % 不能直接写死 19.36pt——那会把 \linespread 整个覆盖掉。
-  \setlength{\rigidbaselineskip}{\baselineskip}%
-  \setlength{\baselineskip}{\rigidbaselineskip}%
-  \setlength{\lineskip}{0pt}%
-  \setlength{\lineskiplimit}{-20pt}%
+  \setlength{\lineskiplimit}{1pt}%
+  \setlength{\lineskip}{2pt}%
 }
 
 % ---------- 标题编号 ----------
@@ -382,7 +330,6 @@
   numbers=left,
   numberstyle=\tiny\color{black!55},
   numbersep=8pt,
-  language=Python,
   % 缺字形映射改由导言区的 newunicodechar 全局处理（见"字体"一节）
   language=Python
 }

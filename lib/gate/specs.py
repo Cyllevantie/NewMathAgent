@@ -235,6 +235,14 @@ CHECKER_SPECS: tuple[Spec, ...] = (
     ),
     _v2_check("defensive_writing_scan", "U5", "lib.gate.checks.u5_checks", "defensive_writing_scan", phase="write"),
     _v2_check("prose_lint", "U5", "lib.gate.checks.u5_checks", "prose_lint", phase="write"),
+    _s(
+        "cjk_quotes_write",
+        "U5",
+        ("-m", "lib.gate.checks.cjk_quotes", "--root", ".", "--dry-run"),
+        phase="write",
+        exit_meaning=((0, "pass"), (1, "fail"), (2, "needs_input")),
+        requires=("paper",),
+    ),
 
     # ---- U5 phase=verify: Tail typesetting verification and delivery packaging ----
     _v2_check("latex_references", "U5", "lib.gate.checks.u5_checks", "latex_references", phase="verify"),

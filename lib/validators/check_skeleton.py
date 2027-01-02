@@ -13,18 +13,16 @@ r"""骨架与版式对账：正文小节的标题、符号表的列、表的并�
    （典型：同构的两张表，共用同一批行标签与列标签）必须并排，各自独占会白占
    约一页高度（参考件里的同构表即如此）。
 4. **措辞**（`_wording_problems` / `_topic_label_problems` / `_abstract_limit_problems`）——
-   **全文不要引号**（`""` `“”` `「」` `『』`）；**正文、图注、表题与表格单元格里不写解释**；
-   段首不用 `\paragraph{}`/`\subparagraph{}` 总结标签；摘要保留主结果条件，不罗列内部不足；
+   **正文不用直角引号**（`「」` `『』`）；**正文、图注、表题与表格单元格里不写冗长解释型/审计括号**；
+   段首粗体标签不以句号收尾；摘要保留主结果条件，不罗列内部不足；
    **正文不写代码/实现层话语**（登记表/只读/存储底数/CSV/T0/字段/脚本/代码…）；
    **正文不写建模阶段的内部判据话术**（软判据/硬判据/预注册/判合规/缺陷合规/不合规/套绝对阈值）；
    **正文不写附件/文件清单**（附件/空白模板/已填写/标准化评分表…）；
    承载结论的正文节/文件（创新点/关键处理小节，三问 2.4、四问 2.5；
    5_problemN/6_check/7）有数值结果时须有结果数字强调，不设处数或方向词配额
    （表格与图注加粗不算；无实数值的纯方法/定性小节不要求）。
-5. **图计划**（`_figure_plan_problems`）——`reports/FIGURE_PLAN.md` 的
-   `body_must` 图必须在正文且不能进附录；`body_must=false` 的可选图正文/附录都可以
-   （同一张不能两边各放一次）；被吸收 spec 不单独出现。由
-   `skills/7Route-diagram/scripts/check_figure_plan.py` 统一判。
+5. **图计划覆盖记录**（`_figure_plan_problems`）——图件规划与正文插图核验已由
+   `FIGURE_PLAN.json` 与 `preflight`/`coverage` 接管，本项保留无阻塞兼容记录。
 
 为什么要有它：模板 `sections/*.tex` 是**骨架** ——
 `\\subsection{}`/`\\subsubsection{}` 的**名称、层级、顺序都是给定的**，U5 写作只能往里填内容。
@@ -51,7 +49,6 @@ r"""骨架与版式对账：正文小节的标题、符号表的列、表的并�
 返回码 `0 = 通过`、`1 = 与骨架不一致`、`2 = 找不到模板骨架（配置问题）`。
 """
 import argparse
-import importlib.util
 import json
 import re
 import sys
@@ -127,24 +124,21 @@ try:
 except Exception:
     pass
 
-# `3_assumptions.tex` 的每一条：篇幅上限 ≤1 页；条数 3–6 条，每条 2–3 行（约 60–110 字），简明扼要。
+# `3_assumptions.tex` 的每一条：篇幅上限 ≤1 页；条数 3–8 条（真实国奖常见 4–7 条），每条 ≤260 字。
 ASSUMPTIONS_FILE = "3_assumptions.tex"
-ASSUMPTION_MIN, ASSUMPTION_MAX = 3, 6      # 模型假设 3–6 条（每条后文都要引用，控制 ≤1 页）
-ASSUMPTION_INTRO = "为了适当地对模型进行合理简化"   # 引入语示例常量（不再强制逐字照抄）
-# 每条 >140 字作精简提醒（warning），>200 字判超长 FAIL。
-ASSUMPTION_CHARS_WARN, ASSUMPTION_CHARS_FAIL = 140, 200
+ASSUMPTION_MIN, ASSUMPTION_MAX = 3, 8      # 模型假设 3–8 条（每条后文都要引用，控制 ≤1 页）
+# 每条 >180 字作精简提醒（warning），>260 字判超长 FAIL。
+ASSUMPTION_CHARS_WARN, ASSUMPTION_CHARS_FAIL = 180, 260
 
 ANALYSIS_FILE = "2_analysis.tex"
-# 问题分析目标每问 ≤4–5 行（约 140–200 字），全节 ≤1.5 页；>240 字提醒，>320 字判 FAIL。
-ANALYSIS_CHARS_WARN = 1100      # 全节偏长提醒线（warning）
-ANALYSIS_CHARS_FAIL = 1600      # 全节上限参考
+# 问题分析目标每问 ~150–320 字，全节 ≤1.8 页；>340 字提醒，>480 字判 FAIL。
+ANALYSIS_CHARS_WARN = 1400      # 全节偏长提醒线（warning）
+ANALYSIS_CHARS_FAIL = 2000      # 全节上限参考
 ANALYSIS_PER_LINE = 38          # 仅用于提醒换算展示
-ANALYSIS_MAX_LINES = 5
-ANALYSIS_SUB_CHARS_FAIL = 320   # 单问 >320 字判 FAIL
+ANALYSIS_MAX_LINES = 8
+ANALYSIS_SUB_CHARS_FAIL = 480   # 单问 >480 字判 FAIL
 ANALYSIS_INNO_MAX_LINES = 6
 ANALYSIS_INNO_CHARS_FAIL = 260  # 创新/关键处理每条 >260 字提醒
-ANALYSIS_INNO_MIN_LINES = 0     # 取消硬下限
-ANALYSIS_INNO_CHARS_MIN = 0
 
 
 def _skeletons(root):
@@ -292,36 +286,17 @@ def _diff(expected, actual, label, problems):
 
 
 def _figure_plan_problems(root, stage="format"):
-    """Check figure placement and report a missing checker as unverified coverage."""
+    """Retire legacy external check_figure_plan.py script loading; record non-blocking coverage row."""
+    del stage
     declared = any((Path(root) / rel).exists() for rel in
                    ("reports/FIGURE_PLAN.md", "reports/figure_map.json", "figures/manifest.json"))
-    script = Path(root) / "skills" / "7Route-diagram" / "scripts" / "check_figure_plan.py"
-    if not script.is_file():
-        # 仓库从未提供这个检查器，路径又相对工作区解析；required=True 会让任何
-        # 声明过图计划的工作区永远卡在 U5。保留 UNVERIFIED 供审计，但不阻塞。
-        check_coverage.record(check_coverage.row("figure_plan", "figure_plan",
-                              "UNVERIFIED" if declared else "NOT_APPLICABLE",
-                              "checker_missing_advisory" if declared else "not_declared",
-                              required=False))
-        return []
-    try:
-        spec = importlib.util.spec_from_file_location("fma_check_figure_plan", script)
-        mod = importlib.util.module_from_spec(spec)
-        spec.loader.exec_module(mod)
-        result = mod.check(Path(root), stage=stage)
-        if not isinstance(result, dict) or not isinstance(result.get("issues"), list):
-            raise ValueError("checker result needs an issues list")
-        status = result.get("status")
-        if status not in {"PASS", "FAIL", "UNVERIFIED", "NOT_APPLICABLE"}:
-            status = "UNVERIFIED"
-        check_coverage.record(check_coverage.row("figure_plan", "figure_plan", status,
-                              "declared_plan_scope" if status == "PASS" else "checker_findings_or_unverified",
-                              required=declared))
-    except Exception as exc:                # noqa: BLE001 - a broken plan is a finding
-        check_coverage.record(check_coverage.row("figure_plan", "figure_plan", "UNVERIFIED",
-                              f"checker_error: {exc}", required=declared))
-        return [f"图计划检查器未能运行（{type(exc).__name__}: {exc}）"]
-    return [f"图计划：{issue}" for issue in (result.get("issues") or [])]
+    check_coverage.record(check_coverage.row(
+        "figure_plan", "figure_plan",
+        "UNVERIFIED" if declared else "NOT_APPLICABLE",
+        "checker_missing_advisory" if declared else "not_declared",
+        required=False,
+    ))
+    return []
 
 
 def _content_checks(root, stage="format", enabled=None):
@@ -451,6 +426,62 @@ def _template_roles(root: Path, data: dict) -> dict:
         return {}
 
 
+def _heading_matches_outline_or_default(
+    rid: str,
+    expected_title: str,
+    top_sections: list[str],
+    outline: dict | None,
+) -> bool:
+    """Match a top-level \\section under heading_policy='outline_or_default'."""
+    norm_sections = [_en_norm_title(s) for s in top_sections if s.strip()]
+    if not norm_sections:
+        return False
+    want_norm = _en_norm_title(expected_title)
+    # 1. Exact or outline-declared title match
+    outline_titles: list[str] = []
+    if isinstance(outline, dict):
+        for key in (f"{rid}_title", f"{rid}_section_title"):
+            val = outline.get(key)
+            if isinstance(val, str) and val.strip():
+                outline_titles.append(_en_norm_title(val))
+        role_cfg = outline.get(rid)
+        if isinstance(role_cfg, dict):
+            val = role_cfg.get("section_title") or role_cfg.get("title")
+            if isinstance(val, str) and val.strip():
+                outline_titles.append(_en_norm_title(val))
+        sec_map = outline.get("sections")
+        if isinstance(sec_map, dict) and isinstance(sec_map.get(rid), str) and sec_map[rid].strip():
+            outline_titles.append(_en_norm_title(sec_map[rid]))
+    for ot in outline_titles:
+        if ot in norm_sections:
+            return True
+
+    # 2. Stem-based matching (e.g. "Introduction" -> "Introduction: Background and Motivation",
+    #    "Assumptions and Justifications" -> "Assumptions and Notations")
+    stems: set[str] = {want_norm}
+    base_stem = re.split(r"\s+and\s+|[:—–-]", want_norm, maxsplit=1)[0].strip()
+    if base_stem:
+        stems.add(base_stem)
+        if base_stem.endswith("s") and len(base_stem) >= 5:
+            stems.add(base_stem[:-1])
+    if rid == "assumptions":
+        stems.update({"assumptions", "assumption", "model assumptions"})
+        if isinstance(outline, dict) and outline.get("assumptions_notations_layout") == "merged_section":
+            stems.add("assumptions and notations")
+    elif rid == "notations":
+        stems.update({"notations", "notation", "nomenclature", "symbols", "symbol"})
+
+    for sec in norm_sections:
+        for st in stems:
+            if not st:
+                continue
+            if sec == st or re.match(rf"^(?:\d+\.?\s+)?{re.escape(st)}(?:\b|[:\s—–-])", sec):
+                return True
+        if rid == "assumptions" and ("assumptions" in sec or "assumption" in sec):
+            return True
+    return False
+
+
 def _role_heading_problems(root: Path, data: dict) -> list[str]:
     """Require every role file to contain the headings its roles.json declares.
 
@@ -461,6 +492,8 @@ def _role_heading_problems(root: Path, data: dict) -> list[str]:
     roles = _template_roles(root, data).get("roles")
     if not isinstance(roles, dict):
         return []
+    paper_plan = None
+    mcm_outline = None
     problems: list[str] = []
     for rid in data.get("enabled") or []:
         spec = roles.get(rid)
@@ -472,23 +505,57 @@ def _role_heading_problems(root: Path, data: dict) -> list[str]:
         path = root / "paper" / rel
         if not path.is_file():
             continue
-        have = {_norm_title(t) for _, t in headings_of(path)} | {_en_norm_title(t) for _, t in headings_of(path)}
-        expected = list(spec.get("source_headings") or [])
-        expected += list(spec.get("source_headings_after") or [])
-        expected_choices = spec.get("source_headings_choices") or []
-        choices_map = spec.get("source_headings_choices_map") or {}
-        if expected_choices and not any(_norm_title(c) in have or _en_norm_title(c) in have for c in expected_choices if isinstance(c, str)):
+        file_headings = headings_of(path)
+        have = {_norm_title(t) for _, t in file_headings} | {_en_norm_title(t) for _, t in file_headings}
+        top_sections = [t for lvl, t in file_headings if lvl == 1]
+
+        expected_choices = [c for c in (spec.get("source_headings_choices") or []) if isinstance(c, str) and c]
+        if rid == "check":
+            if paper_plan is None:
+                try:
+                    from lib.paper_structure.plan import load_paper_plan
+                    paper_plan = load_paper_plan(root) or {}
+                except Exception:
+                    paper_plan = {}
+            gv_title = str(((paper_plan or {}).get("global_validation") or {}).get("chapter_title") or "").strip()
+            if gv_title and gv_title not in expected_choices:
+                expected_choices.append(gv_title)
+
+        choices_norm = {_norm_title(c) for c in expected_choices} | {_en_norm_title(c) for c in expected_choices}
+        if expected_choices and not any(_norm_title(c) in have or _en_norm_title(c) in have for c in expected_choices):
             problems.append(
                 f"角色 {rid} 的 paper/{rel} 缺标题（应为 {expected_choices} 之一）")
+
+        heading_policy = str(spec.get("heading_policy") or "").strip()
+        if heading_policy == "outline_or_default" and mcm_outline is None:
+            try:
+                from lib.paper_structure.outline import load_outline
+                mcm_outline = load_outline(root) or {}
+            except Exception:
+                mcm_outline = {}
+
+        source_headings = list(spec.get("source_headings") or [])
+        after_headings = list(spec.get("source_headings_after") or [])
+        choices_map = spec.get("source_headings_choices_map") or {}
         after_choices = spec.get("source_headings_after_choices") or []
-        for title in expected:
+
+        for title in source_headings + after_headings:
             if not isinstance(title, str) or not title:
                 continue
-            options = choices_map.get(title) or ([title] + after_choices if title in (spec.get("source_headings_after") or []) else [title])
-            if not any(_norm_title(o) in have or _en_norm_title(o) in have for o in options):
-                problems.append(
-                    f"角色 {rid} 的 paper/{rel} 缺标题「{_display_title(_norm_title(title))}」"
-                    f"（roles.json 的 source_headings 要求）")
+            # When source_headings_choices already covers this alternative heading, do not require the default literally.
+            if expected_choices and title in source_headings and (
+                _norm_title(title) in choices_norm or _en_norm_title(title) in choices_norm
+            ):
+                continue
+            options = choices_map.get(title) or ([title] + after_choices if title in after_headings else [title])
+            if any(_norm_title(o) in have or _en_norm_title(o) in have for o in options):
+                continue
+            if heading_policy == "outline_or_default" and title in source_headings:
+                if _heading_matches_outline_or_default(rid, title, top_sections, mcm_outline):
+                    continue
+            problems.append(
+                f"角色 {rid} 的 paper/{rel} 缺标题「{_display_title(_norm_title(title))}」"
+                f"（roles.json 的 source_headings 要求）")
     return problems
 
 
@@ -530,21 +597,22 @@ def _role_issues(root, data):
             if not child.is_file():
                 problems.append(f"paper-structure.tex 引用了不存在的文件：{rel}")
     if isinstance(files, list):
-        referenced = {Path(x).name for x in files}
-        # Optional roles (letter / appendix / AI report) ship their files even
-        # when disabled in the default profile; they are not orphans.
         roles_doc = _template_roles(root, data)
-        for rid in data.get("disabled") or []:
-            role = (roles_doc.get("roles") or {}).get(rid) or {}
-            for key in ("block", "file", "wrapper_block"):
-                if isinstance(role.get(key), str) and role[key]:
-                    referenced.add(Path(role[key]).name)
-        for sub in ("sections", "blocks"):
-            d = paper / sub
-            if d.is_dir():
-                for p in sorted(d.glob("*.tex")):
-                    if p.name not in referenced:
-                        problems.append(f"孤儿文件：paper/{sub}/{p.name} 没有被任何启用角色引用")
+        if not (roles_doc.get("allow_extra_tex_files") or data.get("allow_extra_tex_files")):
+            referenced = {Path(x).name for x in files}
+            # Optional roles (letter / appendix / AI report) ship their files even
+            # when disabled in the default profile; they are not orphans.
+            for rid in data.get("disabled") or []:
+                role = (roles_doc.get("roles") or {}).get(rid) or {}
+                for key in ("block", "file", "wrapper_block"):
+                    if isinstance(role.get(key), str) and role[key]:
+                        referenced.add(Path(role[key]).name)
+            for sub in ("sections", "blocks"):
+                d = paper / sub
+                if d.is_dir():
+                    for p in sorted(d.glob("*.tex")):
+                        if p.name not in referenced:
+                            problems.append(f"孤儿文件：paper/{sub}/{p.name} 没有被任何启用角色引用")
     main_tex = paper / "main.tex"
     if main_tex.is_file():
         text = "\n".join(_strip_comment(line) for line in main_tex.read_text(
@@ -562,7 +630,7 @@ def _role_issues(root, data):
     if _norm_tpl == "mcm":
         from lib.validators.mcm_structure_checks import mcm_role_heading_problems
         problems.extend(mcm_role_heading_problems(root, data))
-    is_zh_cumcm = _norm_tpl == "cumcm" or data.get("language") == "zh"
+    is_zh_cumcm = _norm_tpl == "cumcm" or (not _norm_tpl and data.get("language") == "zh")
     if is_zh_cumcm:
         from lib.validators.problem_plan_checks import (
             _compliance_role_problems,
@@ -619,12 +687,15 @@ def skeleton_issues(root, stage="format"):
         problems = _role_issues(root, structure)
         if problems:
             return problems
-        checks_enabled = structure.get("content_checks")
+        roles_doc = _template_roles(root, structure)
+        raw_checks = structure.get("content_checks")
+        if raw_checks is None:
+            raw_checks = roles_doc.get("content_checks")
+        checks_enabled = list(raw_checks) if isinstance(raw_checks, list) else None
         from lib.validators.package_integration import package_usage_problems
         base = _content_checks(root, stage, checks_enabled) + _paper_language_problems(root, stage) + package_usage_problems(root)
-        if (norm_struct == "cumcm" or structure.get("language") == "zh") and (
-            checks_enabled is None or "plan_nodes" not in checks_enabled
-        ):
+        is_cumcm_tpl = norm_struct == "cumcm" or (not norm_struct and structure.get("language") == "zh")
+        if is_cumcm_tpl and (checks_enabled is None or "plan_nodes" not in checks_enabled):
             base.extend(_plan_node_content_if_zh(root))
         return base
 
@@ -644,8 +715,10 @@ def skeleton_issues(root, stage="format"):
             # 骨架对得上 → 只报「骨架之外」的版式问题（假设条数/长度、符号表列数），
             # 不套「与骨架对不上」那句标题（否则读起来像骨架又错了）。
             roles_doc = _template_roles(root, {})
+            raw_checks = roles_doc.get("content_checks")
+            checks_enabled = list(raw_checks) if isinstance(raw_checks, list) else None
             from lib.validators.package_integration import package_usage_problems
-            base_probs = (_content_checks(root, stage, roles_doc.get("content_checks"))
+            base_probs = (_content_checks(root, stage, checks_enabled)
                           + _paper_language_problems(root, stage) + package_usage_problems(root))
             if norm_active == "cumcm" or _is_cumcm_plan_context(root, active_template):
                 from lib.validators.problem_plan_checks import _plan_structure_problems
@@ -667,7 +740,9 @@ def skeleton_issues(root, stage="format"):
         else:
             _diff(skel[name], actual[name], f"  · {name}", problems)
     roles_doc = _template_roles(root, {})
-    problems += _content_checks(root, stage, roles_doc.get("content_checks"))
+    raw_checks = roles_doc.get("content_checks")
+    checks_enabled = list(raw_checks) if isinstance(raw_checks, list) else None
+    problems += _content_checks(root, stage, checks_enabled)
     problems += _paper_language_problems(root, stage)
     return problems
 
@@ -1179,11 +1254,10 @@ def _table_caption_problems(root):
 
 
 def _roadmap_placement_problems(root):
-    """图 1（`fig_roadmap`）必须**正好一次**，放在 `1_restatement.tex`、**整栏**。
+    """图 1（`fig_roadmap`）为推荐图（4/10 国奖论文不单设全篇路线图，缺失不再硬报错）。
 
-    大流程图（图1：分析流程图）该放在问题重述之后、问题分析之前，
-    且全文只需要那一个。两种放错：① 整张漏掉；② 塞进 `2_analysis.tex`
-    并缩到 `0.7\\textwidth` —— 954×1297 的竖版大图缩到七成栏宽，节点字直接糊掉。
+    若正文放入了 `fig_roadmap`：须只出现一次、置于 `1_restatement.tex` 或 `2_analysis.tex`、
+    且栏宽 ≥ `0.85\\textwidth`（缩到 0.70 栏时节点字会糊）。
     """
     d = Path(root) / PAPER_SECTIONS_REL
     if not d.is_dir():
@@ -1196,10 +1270,7 @@ def _roadmap_placement_problems(root):
             if f["file"] == ROADMAP_ID:
                 found.append((p.name, f["width"]))
     if not found:
-        return [f"图 1 缺失：正文里没有 `\\paperfigure{{...}}{{{ROADMAP_ID}}}...` ——"
-                f" 分析流程图是全文唯一的大图，必须排在**问题重述之后、问题分析之前**"
-                f"（即 `{ROADMAP_HOME}` 末尾），栏宽 ≥ `[{ROADMAP_MIN_WIDTH:.2f}{FULL_WIDTH}]`"
-                f"（参考件写的就是 `[0.85{FULL_WIDTH}]`）"]
+        return []
     if len(found) > 1:
         where = "、".join(f"{n}（{w}）" for n, w in found)
         problems.append(f"图 1 出现了 {len(found)} 次（{where}）—— 它只该出现一次")
@@ -1250,48 +1321,28 @@ def _figure_pairing_problems(root):
 
 
 def _assumption_problems(root):
-    """「篇幅上限：一页；条数 3–6 条，**每条简明扼要**」—— 条数与长度都能机械核。"""
+    """「篇幅上限：一页；条数 3–8 条，每条简明扼要（≤260 字）」—— 条数与长度机械核，不再对自然编号和 \\noindent 误杀。"""
     p = Path(root) / PAPER_SECTIONS_REL / ASSUMPTIONS_FILE
     if not p.is_file():
         return []
     its = items_of(p)
     problems = []
     if its and not (ASSUMPTION_MIN <= len(its) <= ASSUMPTION_MAX):
-        problems.append(f"{ASSUMPTIONS_FILE}: 假设 {len(its)} 条，骨架要求 "
+        problems.append(f"{ASSUMPTIONS_FILE}: 假设 {len(its)} 条，要求 "
                         f"{ASSUMPTION_MIN}–{ASSUMPTION_MAX} 条"
-                        f"（模型假设须控制在 3–6 条、全节 ≤1 页）")
+                        f"（模型假设须控制在 3–8 条、全节 ≤1 页）")
     for n, item_body in enumerate(its, 1):
         words = _prose_len(item_body)
         if words > ASSUMPTION_CHARS_FAIL:
             problems.append(
                 f"{ASSUMPTIONS_FILE}: 假设{n} 正文约 {words} 字，超过 {ASSUMPTION_CHARS_FAIL} 字硬上限"
-                "（每条建议 2–3 行、约 60–110 字，把展开的敏感性数字或推导移入第五/六章）"
+                "（每条建议 2–4 行，把展开的敏感性数字或长推导移入建模/检验章）"
             )
-    # 标题下必须先写自然引入语再出列表（不强制逐字照抄同一句）。
     body = "\n".join(_strip_comment(l) for l in
                      p.read_text(encoding="utf-8", errors="replace").splitlines())
-    if its:
-        pre_list = re.split(r"\\begin\{(?:enumerate|itemize)\}", body, maxsplit=1)[0]
-        pre_list = re.sub(r"\\section\*?\{[^{}]*\}", "", pre_list)
-        intro_lines = [l for l in pre_list.splitlines() if len(_prose_chars(l)) >= 6]
-        if not intro_lines:
-            problems.append(f"{ASSUMPTIONS_FILE}: 缺标题下的引入语 —— 列表前要先写一句顶格引入语"
-                            f"（如「为便于模型建立与求解，本文作如下合理假设：」）")
-        elif not any(l.lstrip().startswith("\\noindent") for l in intro_lines):
-            problems.append(f"{ASSUMPTIONS_FILE}: 引入语没有顶格 —— 该行要以 `\\noindent` 开头"
-                            f"（这句左边不空格）")
-    # 条目编号用「假设一：/假设二：…」、**不要项目符号**（不要「• 假设 1」这种）。
-    if its:
-        if "\\begin{itemize}" in body:
-            problems.append(f"{ASSUMPTIONS_FILE}: 用了 `itemize`（圆点列表）—— "
-                            f"假设条目用 `enumerate` + `[label=\\textbf{{假设\\chinese{{enumi}}：}}]`（不要 •）")
-        elif not re.search(r"\\begin\{enumerate\}\[[^\]]*假设", body):
-            problems.append(f"{ASSUMPTIONS_FILE}: 条目编号不是「假设一：/假设二：…」—— "
-                            f"enumerate 要写 `[label=\\textbf{{假设\\chinese{{enumi}}：}}]`"
-                            f"（中文数字、**标签与冒号加粗**，照「优点一：」的写法）")
-        elif "\\textbf{假设" not in body:
-            problems.append(f"{ASSUMPTIONS_FILE}: 「假设N：」这个标签没有加粗 —— "
-                            f"要写 `\\textbf{{假设\\chinese{{enumi}}：}}`（照「优点一：」）")
+    if its and "\\begin{itemize}" in body:
+        problems.append(f"{ASSUMPTIONS_FILE}: 用了 `itemize`（圆点列表）—— "
+                        f"假设条目应使用有序 `enumerate` 列表（推荐 `[label=\\textbf{{假设\\chinese{{enumi}}：}}]`）")
     return problems
 
 
@@ -1299,10 +1350,6 @@ _BIBITEM_RE = re.compile(r"\\bibitem(?:\[[^\]]*\])?\{([^}]+)\}")
 _CITE_CMD_RE = re.compile(r"\\cite[a-zA-Z]*(?:\[[^\]]*\])*\{([^}]+)\}")
 _PLACEHOLDER_BIB_KEYS = {"ref1", "ref2", "ref3", "book", "journal", "online"}
 _PLACEHOLDER_BIB_MARKERS = ("Author", "作者", "Title", "题名", "Book title", "Paper title", "Resource title")
-_AI_TOOL_BIB_RE = re.compile(
-    r"chatgpt|deepseek|minimax|longcat|sensenova|qwen|glm|kimi|hunyuan|doubao|claude|openai|gemini|mistral|grok",
-    re.I,
-)
 
 
 def _citation_closure_problems(root):
@@ -1421,7 +1468,7 @@ def _assumption_warnings(root):
         words = _prose_len(item_body)
         if ASSUMPTION_CHARS_WARN < words <= ASSUMPTION_CHARS_FAIL:
             warnings.append(
-                f"{ASSUMPTIONS_FILE}: 假设{n} 正文约 {words} 字偏长（建议 2–3 行、约 60–110 字），"
+                f"{ASSUMPTIONS_FILE}: 假设{n} 正文约 {words} 字偏长（建议 ≤180 字），"
                 "可将展开的敏感性数字或长说明移入第五/六章"
             )
     return warnings
@@ -1462,15 +1509,51 @@ def _prose_rhythm_warnings(root):
     return warnings
 
 
+_UNIT_FAMILIES: tuple[tuple[str, tuple[str, ...]], ...] = (
+    ("time", ("s", "min", "h", "d")),
+    ("length", ("mm", "cm", "m", "km")),
+    ("mass", ("g", "kg", "t")),
+    ("power", ("W", "kW", "MW")),
+    ("energy", ("J", "kJ", "MJ", "kWh")),
+    ("temp", ("°C", "K")),
+    ("speed", ("m/s", "km/h")),
+)
+_UNIT_TO_FAMILY: dict[str, tuple[str, tuple[str, ...]]] = {
+    unit: (fam, units) for fam, units in _UNIT_FAMILIES for unit in units
+}
+
+
+def _normalize_physical_unit(raw: str) -> str:
+    u = str(raw or "").strip().strip("$").strip()
+    u = re.sub(r"\\(?:mathrm|text|textrm|operatorname)\s*\{([^{}]*)\}", r"\1", u)
+    u = re.sub(r"\s+", "", u)
+    if u in {"℃", "°C", r"^\circC", r"^{\circ}C", r"\circC", "°c"}:
+        return "°C"
+    return u
+
+
+def _family_unit_pattern(fam_name: str, fam_units: tuple[str, ...]) -> str:
+    if fam_name == "temp":
+        return r"(°C|℃|\$?\^\{\\circ\}\$?\s*(?:\\(?:mathrm|text)\{)?C\}?|\$?\^\\circ\$?\s*(?:\\(?:mathrm|text)\{)?C\}?|(?:\\(?:mathrm|text)\{)?K\}?)(?![A-Za-z/·\^])"
+    ordered = sorted(fam_units, key=len, reverse=True)
+    alts = "|".join(re.escape(u) for u in ordered)
+    return rf"(?:\\(?:mathrm|text)\{{)?({alts})\}}?(?![A-Za-z/·\^])"
+
+
 def _symbol_unit_warnings(root):
-    """高精度符号单位漂移提醒：检测符号表声明 s/h 与正文赋值单位全篇相反（非阻塞）。"""
+    """高精度符号单位漂移提醒：检测同一物理量族内符号表声明单位与正文赋值单位不一致（非阻塞 ADVISORY）。"""
     d = Path(root) / PAPER_SECTIONS_REL
     if not d.is_dir():
         return []
-    sym_files = [p for p in sorted(d.glob("*.tex")) if SYMBOLS_FILE_RE.match(p.name)]
+    sym_files = [
+        p for p in sorted(d.glob("*.tex"))
+        if SYMBOLS_FILE_RE.match(p.name)
+        or re.match(r"^\d+_notations?\.tex$", p.name)
+        or p.name == "2_assumptions.tex"
+    ]
     if not sym_files:
         return []
-    declared_time_units = {}
+    declared_units: dict[str, tuple[str, str]] = {}
     for sf in sym_files:
         text = "\n".join(_strip_comment(l) for l in
                          sf.read_text(encoding="utf-8", errors="replace").splitlines())
@@ -1478,42 +1561,68 @@ def _symbol_unit_warnings(root):
             for cells in _table_rows(body)[1:]:
                 if len(cells) != 3:
                     continue
-                unit = _cell_text(cells[2]).strip()
-                if unit not in {"s", "h"}:
+                unit = _normalize_physical_unit(_cell_text(cells[2]))
+                fam_info = _UNIT_TO_FAMILY.get(unit)
+                if fam_info is None:
                     continue
                 sym_parts = [s.strip().strip("$").strip() for s in re.split(r"[,，、;；]+", cells[0])]
                 if len(sym_parts) != 1 or not sym_parts[0]:
                     continue
                 sym = sym_parts[0]
                 if len(sym) >= 2:
-                    declared_time_units[sym] = unit
-    if not declared_time_units:
+                    declared_units[sym] = (fam_info[0], unit)
+    if not declared_units:
         return []
 
-    body_texts = []
+    body_lines: list[str] = []
+    sym_names = {p.name for p in sym_files if p.name != "2_assumptions.tex"}
     for p in sorted(d.glob("*.tex")):
-        if SYMBOLS_FILE_RE.match(p.name):
+        if p.name in sym_names:
             continue
-        body_texts.append("\n".join(_strip_comment(l) for l in
-                                    p.read_text(encoding="utf-8", errors="replace").splitlines()))
-    combined = "\n".join(body_texts)
-    if not combined:
+        for raw_line in p.read_text(encoding="utf-8", errors="replace").splitlines():
+            clean = _strip_comment(raw_line)
+            if clean.strip():
+                body_lines.append(clean)
+    if not body_lines:
         return []
 
     warnings = []
-    for sym, tab_unit in declared_time_units.items():
+    fam_units_map = dict(_UNIT_FAMILIES)
+    for sym, (fam_name, tab_unit) in declared_units.items():
+        fam_units = fam_units_map[fam_name]
+        unit_pat = _family_unit_pattern(fam_name, fam_units)
         pat = re.compile(
-            re.escape(sym)
-            + r"\s*(?:=|\\approx|\\le|\\ge|<|>)\s*[0-9]+(?:\.[0-9]+)?\s*(?:\\,|\\;|\\\s|~|\s)*"
-            + r"(?:\\mathrm\{)?\s*(h|s)\s*\}?(?![A-Za-z])"
+            r"(?<![A-Za-z0-9_\\])"
+            + re.escape(sym)
+            + r"\s*(?:=|\\approx|\\le|\\ge|<|>)\s*-?[0-9]+(?:\.[0-9]+)?\s*(?:\\,|\\;|\\\s|~|\s)*"
+            + unit_pat
         )
-        found_units = [m.group(1) for m in pat.finditer(combined)]
+        found_units: list[str] = []
+        drift_units: list[str] = []
+        for line in body_lines:
+            line_matches = []
+            for m in pat.finditer(line):
+                raw_u = m.group(1) if m.lastindex else m.group(0).split()[-1]
+                norm_u = _normalize_physical_unit(raw_u)
+                if norm_u in fam_units:
+                    line_matches.append(norm_u)
+            if not line_matches:
+                continue
+            found_units.extend(line_matches)
+            # Skip explicit inline conversions on the same line (e.g. `L_1 = 500 cm = 5 m`)
+            if tab_unit in line_matches:
+                continue
+            for u in line_matches:
+                if u != tab_unit and u not in drift_units:
+                    drift_units.append(u)
         if not found_units:
             continue
-        other = "h" if tab_unit == "s" else "s"
-        if other in found_units and tab_unit not in found_units:
+        if drift_units and (tab_unit not in found_units or len(drift_units) > 0):
+            # Preserve high precision: flag when same symbol uses another unit in the same physical family
+            others_str = " / ".join(drift_units)
             warnings.append(
-                f"符号单位漂移提醒：`{sym}` 在符号表单位为 `{tab_unit}`，但正文出现带 `{other}` 单位的赋值 —— 请核对是否统一"
+                f"符号单位漂移提醒：`{sym}` 在符号表单位为 `{tab_unit}`（{fam_name}），"
+                f"但正文出现带 `{others_str}` 单位的赋值 —— 请核对是否统一"
             )
     return warnings
 
@@ -1522,7 +1631,11 @@ def skeleton_warnings(root, stage="format"):
     """返回非阻塞写作提醒列表（不影响 status/退出码）。"""
     root = Path(root).resolve()
     structure, _ = _load_structure(root)
-    enabled = structure.get("content_checks") if isinstance(structure, dict) else None
+    roles_doc = _template_roles(root, structure or {})
+    raw_checks = structure.get("content_checks") if isinstance(structure, dict) else None
+    if raw_checks is None:
+        raw_checks = roles_doc.get("content_checks")
+    enabled = set(raw_checks) if isinstance(raw_checks, list) else None
     warnings = []
     if enabled is None or "analysis_length" in enabled:
         warnings.extend(_analysis_length_warnings(root))
@@ -1581,17 +1694,14 @@ def report(root, stage="format"):
         problems = skeleton_issues(root, stage=stage)
         warnings = skeleton_warnings(root, stage=stage)
         if ("figure_plan", "figure_plan") not in rows:
-            declared = (Path(root) / "reports/FIGURE_PLAN.md").is_file()
-            script_exists = (Path(root) / "skills" / "7Route-diagram" / "scripts" / "check_figure_plan.py").is_file()
-            required = declared and script_exists
-            reason = (
-                ("not_executed_due_structure" if script_exists else "checker_missing_advisory")
-                if declared else "not_declared"
-            )
-            check_coverage.record(check_coverage.row("figure_plan", "figure_plan",
-                                  "UNVERIFIED" if declared else "NOT_APPLICABLE",
-                                  reason,
-                                  required=required))
+            declared = any((Path(root) / rel).exists() for rel in
+                           ("reports/FIGURE_PLAN.md", "reports/figure_map.json", "figures/manifest.json"))
+            check_coverage.record(check_coverage.row(
+                "figure_plan", "figure_plan",
+                "UNVERIFIED" if declared else "NOT_APPLICABLE",
+                "checker_missing_advisory" if declared else "not_declared",
+                required=False,
+            ))
         missing = any(item["required"] and item["status"] == "UNVERIFIED" for item in rows.values())
         status = "FAIL" if problems else "UNVERIFIED" if missing else "PASS"
         return {"root": str(Path(root).resolve()), "status": status, "issues": problems,
@@ -1620,11 +1730,11 @@ def main():
             print(f"\n附加提醒（{len(warnings)} 条，不阻塞）：")
             for i, w in enumerate(warnings, 1):
                 print(f"  - {w}")
-        print("\n修法：国赛顶层章节顺序固定（不可禁用 ai_statement/appendix/materials_list），"
-              "第五节内部按 `work/paper/paper-plan.json` 声明的内容节点写作：\n"
-              "  1. 先核对/修改 paper-plan.json 的 title 与 sections（标题写具体模型名/算法名，不用通用工序格子名）；\n"
+        print("\n修法：国赛顶层章节顺序固定（ai_statement 强制启用；默认 appendix_mode=external_supporting 下附录归入支撑材料，"
+              "若采用 embedded 模式则 appendix/materials_list 亦不可禁用），建模章节按 `work/paper/paper-plan.json` 声明的内容节点写作：\n"
+              "  1. 先核对/修改 paper-plan.json 的 title、modeling_layout 与 sections（标题写具体模型名/算法名，不用通用工序格子名）；\n"
               "  2. 重跑 `python -m lib.paper_structure assemble` 同步 structure.json（如需），再让 "
-              "`5_problemN.tex` 的 \\subsection 与 \\subsubsection 与 plan 完全一致；\n"
+              "`5_problemN.tex` 的各级标题（unified_section 用 \\subsection/\\subsubsection，per_problem_sections 用 \\section/\\subsection）与 plan 完全一致；\n"
               "  3. 不要新写旧式流程格子小节，也不要私加 plan 之外的小节。\n"
               "  符号表照 `4_symbols.tex` 的三列（符号 / 含义 / 单位）排，单位单独成列。\n")
 

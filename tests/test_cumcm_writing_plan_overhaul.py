@@ -319,19 +319,19 @@ def test_analysis_length_not_hard_fail_at_190(tmp_path: Path) -> None:
     rep = check_skeleton.report(work, stage="write")
     assert rep["status"] == "PASS", [i for i in rep["issues"] if "analysis" in i or "2_analysis" in i]
 
-    # ~270 chars -> warning only (240 < n <= 320), not hard FAIL
-    text270 = ("本问需要给出完整的车辆调度计划并核对成本变化与约束可行域边界。" * 9)[:270]
-    out_warn = [text270 if l.startswith("问题一要求给出基准配送方案并核算") else l for l in out]
+    # ~380 chars -> warning only (340 < n <= 480), not hard FAIL
+    text380 = ("本问需要给出完整的车辆调度计划并核对成本变化与约束可行域边界。" * 13)[:380]
+    out_warn = [text380 if l.startswith("问题一要求给出基准配送方案并核算") else l for l in out]
     an_path.write_text("\n".join(out_warn), encoding="utf-8")
     from lib.validators.problem_plan_checks import analysis_length_warnings_new
-    assert analysis_length_warnings_new(work), "expected >240 char advisory warning"
+    assert analysis_length_warnings_new(work), "expected >340 char advisory warning"
     assert check_skeleton._analysis_length_problems(work) == []
 
-    # >320 chars -> hard FAIL (catches verbose 400+ char problem analysis)
-    text360 = ("本问需要给出完整的车辆调度计划并核对成本变化与约束可行域边界。" * 13)[:360]
-    out_fail = [text360 if l.startswith("问题一要求给出基准配送方案并核算") else l for l in out]
+    # >480 chars -> hard FAIL (catches bloated >500-char problem analysis)
+    text520 = ("本问需要给出完整的车辆调度计划并核对成本变化与约束可行域边界。" * 18)[:520]
+    out_fail = [text520 if l.startswith("问题一要求给出基准配送方案并核算") else l for l in out]
     an_path.write_text("\n".join(out_fail), encoding="utf-8")
-    assert check_skeleton._analysis_length_problems(work), ">320 char bloated analysis must FAIL"
+    assert check_skeleton._analysis_length_problems(work), ">480 char bloated analysis must FAIL"
 
     # Near-empty hollow analysis (<35 chars) -> flagged
     an_path.write_text("\\section{问题分析}\n\\subsection{问题一的分析}\n问题一是优化问题。\n\\subsection{问题二的分析}\n" + text210, encoding="utf-8")
@@ -341,7 +341,7 @@ def test_analysis_length_not_hard_fail_at_190(tmp_path: Path) -> None:
 def test_assumptions_tightened_count_and_length_and_ai_clearpage(tmp_path: Path) -> None:
     work = _make_clean_paper(tmp_path, n=2)
     asmp = work / "paper/sections/3_assumptions.tex"
-    # 7 items exceeds 3-6 cap -> FAIL
+    # 7 items is within the 3-8 empirical CUMCM range -> PASS
     seven_items = "\n".join(f"  \\item 简化约定第{i}条。依据：基于题面口径设定，影响边界评估。" for i in range(1, 8))
     asmp.write_text(
         "\\section{模型假设}\n\\noindent 为保证模型适定，作如下简化：\n"
@@ -349,11 +349,21 @@ def test_assumptions_tightened_count_and_length_and_ai_clearpage(tmp_path: Path)
         + seven_items + "\n\\end{enumerate}\n",
         encoding="utf-8",
     )
-    assert check_skeleton._assumption_problems(work), "7 assumptions must exceed 3-6 ceiling"
+    assert check_skeleton._assumption_problems(work) == [], "7 assumptions should pass within 3-8 range"
 
-    # Single assumption >200 chars -> FAIL
-    long_item = "本条假设将环境与系统参数固定为稳态均值并忽略高阶非线性扰动项，依据是历史观测数据显示该项波动量级远低于主控因子。" * 4
-    assert len(long_item) > 200
+    # 9 items exceeds 3-8 cap -> FAIL
+    nine_items = "\n".join(f"  \\item 简化约定第{i}条。依据：基于题面口径设定，影响边界评估。" for i in range(1, 10))
+    asmp.write_text(
+        "\\section{模型假设}\n\\noindent 为保证模型适定，作如下简化：\n"
+        "\\begin{enumerate}[label=\\textbf{假设\\chinese{enumi}：}]\n"
+        + nine_items + "\n\\end{enumerate}\n",
+        encoding="utf-8",
+    )
+    assert check_skeleton._assumption_problems(work), "9 assumptions must exceed 3-8 ceiling"
+
+    # Single assumption >260 chars -> FAIL
+    long_item = "本条假设将环境与系统参数固定为稳态均值并忽略高阶非线性扰动项，依据是历史观测数据显示该项波动量级远低于主控因子。" * 6
+    assert len(long_item) > 260
     asmp.write_text(
         "\\section{模型假设}\n\\noindent 为保证模型适定，作如下简化：\n"
         "\\begin{enumerate}[label=\\textbf{假设\\chinese{enumi}：}]\n"
@@ -363,7 +373,7 @@ def test_assumptions_tightened_count_and_length_and_ai_clearpage(tmp_path: Path)
         "\\end{enumerate}\n",
         encoding="utf-8",
     )
-    assert any("200" in i for i in check_skeleton._assumption_problems(work))
+    assert any("260" in i for i in check_skeleton._assumption_problems(work))
 
     # Template ai_statement.tex begins with \clearpage before \section{AI工具使用声明}
     ai_tpl = (TPL_LATEX / "blocks/ai_statement.tex").read_text(encoding="utf-8")
@@ -435,9 +445,20 @@ def test_abstract_allows_flexible_label(tmp_path: Path) -> None:
 
 
 def test_compliance_roles_cannot_be_disabled(tmp_path: Path) -> None:
+    # 1) Default 2026 CUMCM mode (appendix_mode='external_supporting'):
+    #    - appendix & materials_list are moved to external supporting materials (0p embedded appendix)
+    #    - ai_statement remains strictly non-disablable in ALL modes
+    work_2026 = _make_clean_paper(tmp_path / "mode_2026", n=2)
+    st_2026 = json.loads((work_2026 / "paper/structure.json").read_text(encoding="utf-8"))
+    assert st_2026["appendix_mode"] == "external_supporting"
+    assert "appendix" not in st_2026["enabled"] and "materials_list" not in st_2026["enabled"]
+    assert "ai_statement" in st_2026["enabled"]
+    assert zh_compliance_issues(work_2026) == []
+
+    # 2) In embedded appendix mode, ALL three compliance roles cannot be disabled; ai_statement cannot be disabled in ANY mode
     for rid in ("ai_statement", "appendix", "materials_list"):
-        # A) assemble() must refuse when profile disables the role (disablable=false in roles.json)
         prof = json.loads((REPO / "templates/cumcm/structure.default.json").read_text(encoding="utf-8"))
+        prof["appendix_mode"] = "embedded"
         prof["structure"]["disabled"] = [rid]
         pp = tmp_path / f"prof_{rid}.json"
         pp.write_text(json.dumps(prof, ensure_ascii=False), encoding="utf-8")
@@ -447,8 +468,9 @@ def test_compliance_roles_cannot_be_disabled(tmp_path: Path) -> None:
         with pytest.raises(Exception):
             assemble(w, profile_path=pp, template="cumcm", out_dir=w / "paper")
 
-        # B) check_skeleton + paper_checks + delivery check must FAIL when structure.json disables role
-        work = _make_clean_paper(tmp_path / f"gate_{rid}", n=2)
+        plan_emb = _default_plan(n=2)
+        plan_emb["appendix_mode"] = "embedded"
+        work = _make_clean_paper(tmp_path / f"gate_{rid}", plan=plan_emb, n=2)
         st_p = work / "paper/structure.json"
         st = json.loads(st_p.read_text(encoding="utf-8"))
         st["disabled"] = [rid]
@@ -460,11 +482,9 @@ def test_compliance_roles_cannot_be_disabled(tmp_path: Path) -> None:
         from lib.paper_checks import content_issues
         ci = content_issues(work, st)
         assert any(rid in i for i in ci)
-        # Delivery check reports it even when deliverables dir doesn't exist
         from lib.delivery.checks import check as deliv_check
         di = deliv_check(work, tmp_path / f"nonexistent_out_{rid}")
         assert any(rid in i for i in di)
-        # Package refuses
         from lib.delivery.core import package
         with pytest.raises(ValueError):
             package(work, output_dir=tmp_path / f"pkg_{rid}")
@@ -502,12 +522,13 @@ def test_writing_rules_single_source() -> None:
             if h.endswith("}"):
                 assert "\\subsubsection{" + h not in t, f"legacy subsubsection in 5_problem{n}.tex: {h}"
 
-    # roles.json source_subheadings removed; compliance disablable=False
+    # roles.json source_subheadings removed; ai_statement always disablable=False, compliance roles tagged
     roles = json.loads((REPO / "templates/cumcm/roles.json").read_text(encoding="utf-8"))["roles"]
     assert "source_subheadings" not in roles["model"]["repeat"]
     assert "optional_subheadings" not in roles["model"]["repeat"]
+    assert roles["ai_statement"]["disablable"] is False
     for rid in ("ai_statement", "appendix", "materials_list"):
-        assert roles[rid]["disablable"] is False
+        assert roles[rid]["official_compliance"] is True
 
     # Gates.py Chinese Wave 2 prompt no longer mandates per-question four subsections or ±20%
     gates_src = (REPO / "core/orchestrator/gates.py").read_text(encoding="utf-8")

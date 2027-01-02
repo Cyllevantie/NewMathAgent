@@ -17,7 +17,7 @@ from core.context.pin_anchors import refresh_pin_anchors
 from core.contracts.schemas import ConfirmMode, RepairTicket, UnitId
 from core.orchestrator import checkpoints
 from core.orchestrator.errors import UnitCancelledError
-from core.orchestrator.formula_review import FormulaLayoutError, review_final_formulas
+from core.orchestrator.formula_review import FormulaLayoutError, review_final_formulas, uninspected_key_pages
 from core.orchestrator.gates import (
     MechanicalGateResult,
     is_transient_model_request_failure,
@@ -248,6 +248,8 @@ def _reset_u4_for_full_rerun(ws: Any) -> int:
     fig_dir = getattr(ws, "figures_dir", None)
     if fig_dir is not None and Path(fig_dir).is_dir():
         for entry in list(Path(fig_dir).iterdir()):
+            if entry.name == "_bg_candidates":
+                continue
             try:
                 if entry.is_dir():
                     _rmtree_safe(entry)
@@ -1001,12 +1003,26 @@ class UnitExecution:
                 digest = reviews[-1].subject_digest if reviews else checkpoints.output_hash(self.ws, unit)
                 if not self._retry_layout:
                     layout_review.begin(self.ws.work_dir, source_digest=digest, author_receipts=[])
+                from lib.paper_profile import resolve_contest_identity
+
+                tpl_id, lang_id = resolve_contest_identity(
+                    self.ws.work_dir, project_json=self.ws.project_json, default_lang="zh"
+                )
+                is_en_layout = lang_id == "en" or tpl_id in ("mcm", "apmcm") or (
+                    (self.ws.paper_dir / "base" / "macros.tex").is_file()
+                    and not (self.ws.paper_dir / "_base" / "macros.tex").is_file()
+                )
+                macros_rel = "base/macros.tex" if is_en_layout else "_base/macros.tex"
                 self._produce_artifact(
                     self.ws.paper_dir / "main.pdf", "U5:layout",
                     "Run mcp_compile_tex and mcp_check_pdf_page for final layout polish. "
                     "Only adjust layout. Do not edit reviewed content, formulas or values. "
-                    "Do not edit _base/macros.tex; for figure cropping or float spacing use "
+                    f"Do not edit {macros_rel}; for figure cropping or float spacing use "
                     "\\includegraphics[width=...,trim=...,clip], \\needspace, \\vspace, or \\setlength{\\@fptop}{...}. "
+                    "Visually inspect high-risk pages with mcp_check_pdf_page: Page 1 (Abstract/Summary), "
+                    "TOC page (if present), last body page, plus any page containing \\multirow/\\cmidrule "
+                    "two-line headers (verify zero baseline/rule overlap), side-by-side figures/tables, "
+                    "or Overfull \\hbox warnings in main.log. "
                     "Do not sign formula-review.json. The author checks the final pages after compilation. "
                     "Stop on repeated identical errors. Do not re-audit the paper or package it.",
                 )
@@ -1046,6 +1062,14 @@ class UnitExecution:
             if reviewed:
                 self._review_log(f"已核对最终 PDF 的 {reviewed} 项公式，复核记录已绑定当前文件。")
                 self.engine.ledger.update(unit, final_check_hash=self._final_snapshot(self._review_id))
+            elif not self.skip_ai:
+                missing_pages = uninspected_key_pages(self.ws)
+                if missing_pages:
+                    self._review_log(
+                        "提示：当前最终 PDF 无待复核公式项，但关键页 "
+                        + ", ".join(str(p) for p in missing_pages)
+                        + " 尚未留下 mcp_check_pdf_page 抽页记录；建议在排版环节抽查首页、目录页与末正文页。"
+                    )
             self._review_log("正在临时目录核验论文和交付文件，通过后更新产物。")
             package = self.engine._package_deliverables_zero_token(self._verify_final, self._commit_delivery)
             if not package.get("ok"):

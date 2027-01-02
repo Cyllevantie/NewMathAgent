@@ -8,7 +8,6 @@
     "table_pairing",
     "nested_cell",
     "figure_pairing",
-    "figure_plan",
     "citation_closure",
     "math_exposition"
   ],
@@ -91,8 +90,8 @@
       "label": "Notations",
       "placement": "file",
       "file": "sections/3_notations.tex",
-      "required": true,
-      "disablable": false,
+      "required": false,
+      "disablable": true,
       "mode": "section",
       "numbering": "section",
       "page_kind": "body",
@@ -102,7 +101,7 @@
       "heading_policy": "outline_or_default"
     },
     "model": {
-      "label": "Task model sections (one section per top-level task)",
+      "label": "Thematic model chapters (2-4 chapters covering 100% of problem tasks)",
       "placement": "file",
       "file": "sections/4_model.tex",
       "required": true,
@@ -119,7 +118,7 @@
       "label": "Sensitivity, Robustness, and Error Analysis",
       "placement": "file",
       "file": "sections/5_sensitivity.tex",
-      "required": true,
+      "required": false,
       "disablable": true,
       "mode": "section",
       "numbering": "section",

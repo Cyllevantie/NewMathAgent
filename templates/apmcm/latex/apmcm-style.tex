@@ -16,11 +16,14 @@
   commentstyle=\color{apmcmcodegreen},
   stringstyle=\color{apmcmcodemauve},
 }
+% Keep APMCM captions and header rules crisp black instead of inheriting MCM blue/gray.
+\captionsetup{font=small,labelfont=bf,labelsep=colon}
 % The official listing caption stays at 10.5 pt even though body text is 11 pt.
 \DeclareCaptionFont{apmcmlisting}{\fontsize{10.5pt}{12.6pt}\selectfont}
 \captionsetup[lstlisting]{font=apmcmlisting}
 \AtBeginDocument{\setlength{\headwidth}{\textwidth}}
 \renewcommand{\headrulewidth}{0.4pt}
+\renewcommand{\headrule}{\hbox to\headwidth{\color{black}\leaders\hrule height \headrulewidth\hfill}}
 % Template default: keep the visible "#" placeholder so a forgotten problem
 % choice is caught before submission.  The submitted paper replaces it with
 % Team <problem><team>, e.g. "Team Aapmcm26300001 Page 10 of 25".
@@ -38,6 +41,7 @@
 }
 \setcounter{secnumdepth}{3}
 \setcounter{tocdepth}{3}
+\renewcommand{\thesection}{\Roman{section}}
 \renewcommand{\thesubsection}{\arabic{section}\texorpdfstring{\thinspace.\thinspace}{.}\arabic{subsection}}
 \renewcommand{\thesubsubsection}{\thesubsection\texorpdfstring{\thinspace.\thinspace}{.}\arabic{subsubsection}}
 

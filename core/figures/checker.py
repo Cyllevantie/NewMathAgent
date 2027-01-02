@@ -586,10 +586,17 @@ def inspect_figure(
 
     # Continuous-field washout audit (catches PowerNorm / pale-yellow field flattening across >62% of plot ink)
     planned_meta = _lookup_planned_figure_meta(ws, fig_id)
+    is_web_photo = (
+        str(track).strip().lower() == "web_photo"
+        or str(planned_meta.get("track") or "").strip().lower() == "web_photo"
+    )
     is_field_like = (
-        str(planned_meta.get("matched_chart_family") or "") == "空间与3D场"
-        or str(planned_meta.get("matched_chart_scope") or "") == "cmap"
-        or any(k in f"{fig_id} {src_path or ''}".lower() for k in ("field", "contour", "heatmap", "surface", "phase"))
+        not is_web_photo
+        and (
+            str(planned_meta.get("matched_chart_family") or "") == "空间与3D场"
+            or str(planned_meta.get("matched_chart_scope") or "") == "cmap"
+            or any(k in f"{fig_id} {src_path or ''}".lower() for k in ("field", "contour", "heatmap", "surface", "phase"))
+        )
     )
     if is_field_like and png_path.is_file():
         try:
@@ -645,7 +652,7 @@ def inspect_figure(
 
     if src_path is not None and src_path.is_file():
         issues.extend(scan_script_text_budget(src_path))
-        if not is_mechanism:
+        if not is_mechanism and not is_web_photo:
             issues.extend(scan_script_for_hardcoded_arrays(src_path))
         issues.extend(
             check_template_fidelity(

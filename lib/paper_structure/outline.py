@@ -127,17 +127,56 @@ def recipe_matches(recipe_name: str, subsections: list[str], optional_extra: lis
     return True, ""
 
 
+_SUBSECTION_SYNONYMS: tuple[frozenset[str], ...] = (
+    frozenset({"formulation", "framework", "model", "equations", "governing", "architecture", "methodology", "method", "design", "approach", "mechanism"}),
+    frozenset({"results", "findings", "outcomes", "output", "performance", "insights", "evaluation", "impact", "implications"}),
+    frozenset({"validation", "calibration", "verification", "checks", "testing", "robustness", "sensitivity", "benchmark", "backtest"}),
+    frozenset({"criteria", "objectives", "metrics", "stakeholders", "rules", "indicators", "targets"}),
+    frozenset({"comparison", "comparative", "baseline", "scenario", "scenarios", "ablation", "tradeoffs", "feasibility"}),
+    frozenset({"analysis", "statement", "definition", "boundary", "motivation", "intuition", "context", "background"}),
+    frozenset({"recommendation", "recommendations", "policy", "conclusion", "conclusions", "summary", "action", "strategy", "protocol"}),
+)
+
+
+def _synonym_group(word: str) -> int | None:
+    for idx, grp in enumerate(_SUBSECTION_SYNONYMS):
+        if word in grp:
+            return idx
+    return None
+
+
 def _is_related_subsection(actual: str, canonical: str) -> bool:
     a, c = normalize_heading(actual), normalize_heading(canonical)
     if a == c:
         return True
-    # Prefix/keyword overlap on content words (at least 2 shared substantive tokens or exact prefix)
-    stop = {"and", "the", "of", "for", "with", "in", "on", "to", "a", "an"}
+    stop = {"and", "the", "of", "for", "with", "in", "on", "to", "a", "an", "our", "by", "from"}
     at = {w for w in re.findall(r"[a-z]+", a) if w not in stop}
     ct = {w for w in re.findall(r"[a-z]+", c) if w not in stop}
     if not ct or not at:
         return False
-    return len(at & ct) >= min(2, len(ct))
+    # Exact token overlap (at least 1 substantive word) or shared semantic role group
+    if at & ct:
+        return True
+    a_groups = {g for w in at if (g := _synonym_group(w)) is not None}
+    c_groups = {g for w in ct if (g := _synonym_group(w)) is not None}
+    return bool(a_groups & c_groups)
+
+
+def get_model_chapters(outline: dict | None) -> list[dict]:
+    """Return thematic model_chapters if present, otherwise legacy tasks."""
+    if not isinstance(outline, dict):
+        return []
+    mc = outline.get("model_chapters")
+    if isinstance(mc, list) and mc:
+        return [c for c in mc if isinstance(c, dict)]
+    tasks = outline.get("tasks")
+    if isinstance(tasks, list) and tasks:
+        return [t for t in tasks if isinstance(t, dict)]
+    return []
+
+
+def uses_thematic_chapters(outline: dict | None) -> bool:
+    return bool(isinstance(outline, dict) and isinstance(outline.get("model_chapters"), list) and outline["model_chapters"])
 
 
 def _has_matching(c: str, subs: list[str]) -> bool:
@@ -148,8 +187,8 @@ def is_generic_model_section(title: str) -> bool:
     n = normalize_heading(title)
     if n in GENERIC_MODEL_TITLES:
         return True
-    # Task N without real model name (e.g. "Task 1", "Task 1: Name", "Task 1: Model Building")
-    m = re.match(r"^(?:task|problem)\s*\d+\s*:?\s*(.*)$", n)
+    # Bare Task/Problem/Model N without real model/domain title
+    m = re.match(r"^(?:task|problem|model)\s*(?:\d+|[ivx]+)\s*:?\s*(.*)$", n)
     if m:
         rest = m.group(1).strip()
         if not rest or rest in ("name", "model", "model building", "model formulation", "title", "<name>"):
@@ -279,52 +318,87 @@ def validate_outline_data(
     elif isinstance(cands, list) and normalize_heading(chosen) not in [normalize_heading(c) for c in cands if isinstance(c, str)]:
         issues.append("chosen_title 必须来自 title_candidates 之一（保持一致性）")
 
-    # Tasks
-    tasks = outline.get("tasks")
-    if not isinstance(tasks, list) or not tasks:
-        return issues + ["outline.tasks 必须是非空数组"]
-    if expected_task_count is not None and len(tasks) != expected_task_count:
+    # Optional assumptions/notations layout policy
+    an_layout = outline.get("assumptions_notations_layout")
+    if an_layout is not None and an_layout not in ("merged_section", "separate_sections", "notations_in_appendix"):
         issues.append(
-            f"outline.tasks 数量为 {len(tasks)}，与 TASK_CONTRACT/problem_count={expected_task_count} 不一致"
+            f"outline.assumptions_notations_layout={an_layout!r} 非法"
+            "（可选：'merged_section' / 'separate_sections' / 'notations_in_appendix'）"
         )
+
+    # Model chapters (thematic v2) OR legacy tasks (backward compatible)
+    thematic = uses_thematic_chapters(outline)
+    tasks = outline.get("model_chapters") if thematic else outline.get("tasks")
+    if not isinstance(tasks, list) or not tasks:
+        return issues + ["outline 必须提供非空的 model_chapters（推荐 2–4 个主题建模章）或 tasks 数组"]
+
+    if thematic:
+        max_chapters = max(5, expected_task_count or 5)
+        if expected_task_count is not None and expected_task_count >= 2 and len(tasks) > 5:
+            issues.append(
+                f"outline.model_chapters 数量为 {len(tasks)}，过多（美赛 O 奖推荐聚合为 2–4 个主题建模大章，硬上限 ≤5 章）"
+            )
+        covered_tasks: list[str] = []
+        for idx, ch in enumerate(tasks, 1):
+            if not isinstance(ch, dict):
+                continue
+            ct = ch.get("covers_tasks")
+            if not isinstance(ct, list) or not ct or not all(str(x).strip() for x in ct):
+                issues.append(f"model_chapters[{idx}] 必须声明非空 covers_tasks 列表（如 ['Q1', 'Q2']）以确保 100% 覆盖题面任务")
+            else:
+                covered_tasks.extend(str(x).strip() for x in ct)
+        unique_covered = list(dict.fromkeys(covered_tasks))
+        if expected_task_count is not None and unique_covered and len(unique_covered) < expected_task_count:
+            issues.append(
+                f"model_chapters.covers_tasks 仅覆盖 {len(unique_covered)} 个任务（{unique_covered}），"
+                f"少于 TASK_CONTRACT/problem_count={expected_task_count}"
+            )
+    else:
+        if expected_task_count is not None and len(tasks) != expected_task_count:
+            issues.append(
+                f"outline.tasks 数量为 {len(tasks)}，与 TASK_CONTRACT/problem_count={expected_task_count} 不一致"
+            )
 
     tids: list[str] = []
     data_owners: list[str] = []
+    all_unit_rkeys: list[tuple[str, list[str]]] = []
     for idx, t in enumerate(tasks, 1):
         if not isinstance(t, dict):
-            issues.append(f"tasks[{idx}] 不是对象")
+            issues.append(f"{'model_chapters' if thematic else 'tasks'}[{idx}] 不是对象")
             continue
-        tid = str(t.get("id") or f"T{idx}").strip()
+        tid = str(t.get("id") or (f"M{idx}" if thematic else f"T{idx}")).strip()
         tids.append(tid)
         pv = str(t.get("prompt_verb") or "").strip()
         recipe = str(t.get("recipe") or "").strip()
-        if pv not in PROMPT_VERB_TO_RECIPE and pv not in RECIPES:
-            issues.append(f"{tid} 的 prompt_verb={pv!r} 不在标准动词类别内（如 design_optimize/predict_classify/evaluate/estimate 等）")
-        expected_recipe = PROMPT_VERB_TO_RECIPE.get(pv, pv if pv in RECIPES else "generic")
-        mix = re.fullmatch(r"mixed\(\s*([a-z_]+)\s*,\s*([a-z_]+)\s*\)", recipe)
-        if recipe not in RECIPES and not mix:
-            issues.append(f"{tid} 的 recipe={recipe!r} 非法（必须为 8 类之一或 mixed(a,b)）")
-        elif recipe == "generic" and not str(t.get("generic_reason") or "").strip():
-            issues.append(f"{tid} 使用 generic recipe 时必须在 generic_reason 中说明无法归入具体题型的原因")
-        if (not mix and recipe in RECIPES and pv in PROMPT_VERB_TO_RECIPE
-                and expected_recipe != recipe and not str(t.get("recipe_override_reason") or "").strip()):
-            issues.append(
-                f"{tid} 的 prompt_verb={pv!r} 对应 recipe={expected_recipe!r}，但填写 recipe={recipe!r}；"
-                "两者不一致时必须在 recipe_override_reason 写明理由"
-            )
-        if mix:
-            m1, m2 = mix.group(1), mix.group(2)
-            if m1 == m2 or "generic" in (m1, m2) or m1 not in RECIPES or m2 not in RECIPES:
-                issues.append(f"{tid} 的 recipe={recipe!r} 非法：mixed 须为两个不同的非 generic recipe")
+        if not thematic:
+            if pv not in PROMPT_VERB_TO_RECIPE and pv not in RECIPES:
+                issues.append(f"{tid} 的 prompt_verb={pv!r} 不在标准动词类别内（如 design_optimize/predict_classify/evaluate/estimate 等）")
+            expected_recipe = PROMPT_VERB_TO_RECIPE.get(pv, pv if pv in RECIPES else "generic")
+            mix = re.fullmatch(r"mixed\(\s*([a-z_]+)\s*,\s*([a-z_]+)\s*\)", recipe)
+            if recipe not in RECIPES and not mix:
+                issues.append(f"{tid} 的 recipe={recipe!r} 非法（必须为 8 类之一或 mixed(a,b)）")
+            elif recipe == "generic" and not str(t.get("generic_reason") or "").strip():
+                issues.append(f"{tid} 使用 generic recipe 时必须在 generic_reason 中说明无法归入具体题型的原因")
+            if (not mix and recipe in RECIPES and pv in PROMPT_VERB_TO_RECIPE
+                    and expected_recipe != recipe and not str(t.get("recipe_override_reason") or "").strip()):
+                issues.append(
+                    f"{tid} 的 prompt_verb={pv!r} 对应 recipe={expected_recipe!r}，但填写 recipe={recipe!r}；"
+                    "两者不一致时必须在 recipe_override_reason 写明理由"
+                )
+            if mix:
+                m1, m2 = mix.group(1), mix.group(2)
+                if m1 == m2 or "generic" in (m1, m2) or m1 not in RECIPES or m2 not in RECIPES:
+                    issues.append(f"{tid} 的 recipe={recipe!r} 非法：mixed 须为两个不同的非 generic recipe")
+        else:
+            mix = re.fullmatch(r"mixed\(\s*([a-z_]+)\s*,\s*([a-z_]+)\s*\)", recipe) if recipe else None
+            if recipe and recipe not in RECIPES and not mix:
+                issues.append(f"{tid} 的 recipe={recipe!r} 非法（可选留空，或填 8 类之一 / mixed(a,b)）")
 
         stitle = str(t.get("section_title") or "").strip()
-        if is_generic_model_section(stitle) or normalize_heading(stitle) in GENERIC_MODEL_TITLES:
+        if not stitle or is_generic_model_section(stitle) or normalize_heading(stitle) in GENERIC_MODEL_TITLES:
             issues.append(
-                f"{tid} 的 section_title={stitle!r} 是通用标题；应为“Task {idx}: <Model> for <Object>”等含模型/对象信息的标题"
+                f"{tid} 的 section_title={stitle!r} 是通用标题；应使用具体主题/模型标题（如 'Model {idx}: <Framework> for <Domain>'）"
             )
-        elif normalize_heading(stitle) != normalize_heading(f"Task {idx}: ") and not re.match(r"^(?:task|problem)\s*\d+\s*:", stitle, re.I) and not stitle.lower().startswith("model for task"):
-            # Enforce numbered task label so judges and page markers can map task index unambiguously
-            issues.append(f"{tid} 的 section_title 建议以 'Task {idx}:' 或 'Model for Task {idx}:' 开头以便评委与页码边界定位")
 
         mname = str(t.get("model_name") or "").strip()
         if not mname or normalize_heading(mname) in ("model", "optimization model", "prediction model"):
@@ -335,29 +409,43 @@ def validate_outline_data(
 
         subs = t.get("subsections")
         if not isinstance(subs, list):
-            issues.append(f"{tid} 的 subsections 必须是列表；空列表 [] 表示该任务不设子节、以连续正文行文")
+            issues.append(f"{tid} 的 subsections 必须是列表；空列表 [] 表示该章不设子节、以连续正文行文")
             subs = []
         subs_list = [str(s).strip() for s in subs if str(s).strip()]
         if len(subs_list) != len(subs) or len(subs_list) != len(set(subs_list)):
             issues.append(f"{tid} 的 subsections 含空标题或重复标题")
+        if thematic and len(subs_list) > 6:
+            issues.append(f"{tid} 的 subsections 共 {len(subs_list)} 个，过多（每章建议 2–5 个聚焦子节以防目录溢出 1 页）")
         for s in subs_list:
             if is_generic_subsection(s):
                 issues.append(
-                    f"{tid} 的子节标题 {s!r} 是模板通用工序占位名，请按本题 recipe 改写为内容化标题（或在 recipe 基础上具体化）"
+                    f"{tid} 的子节标题 {s!r} 是模板通用工序占位名，请改写为本题领域化子节标题"
                 )
-        if (recipe in RECIPES or mix) and subs_list:
+        if not thematic and (recipe in RECIPES or mix) and subs_list:
             ok, why = recipe_matches(recipe, subs_list)
             if not ok:
                 issues.append(f"{tid} 子节与 recipe 不匹配：{why}")
-            # Data preprocessing subsection only on data_owner task
             has_data_sub = any("preprocess" in normalize_heading(s) or "data collection" in normalize_heading(s) or "data auditing" in normalize_heading(s) for s in subs_list)
             if has_data_sub and not t.get("data_owner"):
-                issues.append(f"{tid} 含数据预处理子节但 data_owner=false；数据处理放在首次实质使用它的 data_owner 任务中")
+                issues.append(f"{tid} 含数据预处理子节但 data_owner=false；数据处理放在首次实质使用它的 data_owner 章节中")
+
+        rkeys = [str(k).strip() for k in (t.get("result_keys") or []) if str(k).strip()]
+        all_unit_rkeys.append((tid, rkeys))
 
     if len(data_owners) > 1:
-        issues.append(f"data_owner=true 的任务最多一个（当前 {data_owners}），后续任务应回指数据来源")
+        issues.append(f"data_owner=true 的章节最多一个（当前 {data_owners}），后续章节应回指数据来源")
     if len(tids) != len(set(tids)):
-        issues.append(f"tasks 的 id 存在重复：{tids}")
+        issues.append(f"{'model_chapters' if thematic else 'tasks'} 的 id 存在重复：{tids}")
+
+    # Anti-clone result_keys guard across chapters/tasks
+    non_empty_rkey_units = [(tid, rk) for tid, rk in all_unit_rkeys if rk]
+    if len(non_empty_rkey_units) >= 3:
+        union_keys = {k for _, rk in non_empty_rkey_units for k in rk}
+        if len(union_keys) == 1:
+            issues.append(
+                f"全部 {len(non_empty_rkey_units)} 个建模单元均复用了同一个单一 result_key={next(iter(union_keys))!r}；"
+                "每个任务/主题模型必须声明各自独立的量化结果键"
+            )
 
     # Requested documents
     docs = outline.get("requested_documents", [])
@@ -420,15 +508,20 @@ def validate_outline_data(
             f"sensitivity.placement 须为 'separate_section' / 'per_task' / 'integrated'（当前 {(sens or {}).get('placement')!r}）"
         )
 
-    # Evaluation subsections
+    # Evaluation subsections (accept Strengths, Limitations/Weaknesses, Further Discussion/Conclusions)
     ev = outline.get("evaluation") or {}
     if not isinstance(ev, dict) or not isinstance(ev.get("required_subsections"), list) or not ev.get("required_subsections"):
-        issues.append("outline.evaluation.required_subsections 必须为非空标题列表（如 Strengths/Limitations/Further Discussion）")
+        issues.append("outline.evaluation.required_subsections 必须为非空标题列表（如 Strengths/Weaknesses/Further Discussion）")
     else:
         subs_n = [normalize_heading(s) for s in ev["required_subsections"]]
-        for required_kw in ("strengths", "limitations", "discussion"):
-            if not any(required_kw in s for s in subs_n):
-                issues.append(f"evaluation.required_subsections 须覆盖 Strengths/Limitations/Further Discussion 三类（缺 {required_kw}）")
+        req_groups = (
+            ("strength", ("strength",)),
+            ("limitations/weaknesses", ("limitation", "weakness")),
+            ("discussion/conclusion", ("discussion", "conclusion", "extension", "future")),
+        )
+        for label, kws in req_groups:
+            if not any(any(kw in s for kw in kws) for s in subs_n):
+                issues.append(f"evaluation.required_subsections 须覆盖 Strengths / Limitations(Weaknesses) / Further Discussion(Conclusions) 三类（缺 {label}）")
 
     # summary_plan
     sp = outline.get("summary_plan")

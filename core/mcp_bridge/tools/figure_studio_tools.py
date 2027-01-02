@@ -284,6 +284,19 @@ def handle_render_html_figure(ctx: MCPBridgeContext, args: dict[str, Any]) -> di
         respect_env=True,
     )
 
+    bg_candidate_ids = args.get("bg_candidate_ids")
+    if isinstance(bg_candidate_ids, list) and bg_candidate_ids:
+        from core.figures.background_photo import compose_background_photo_pdf
+
+        res_bg = compose_background_photo_pdf(
+            ctx.ws,
+            [str(cid) for cid in bg_candidate_ids if str(cid).strip()],
+            fig_id=out_pdf.stem,
+            width_mm=width_mm,
+            max_height_mm=float(height_mm) if height_mm is not None else 105.0,
+        )
+        return res_bg
+
     tikz_code = str(args.get("tikz_code") or "").strip()
     tikz_rel = str(args.get("tikz_path") or "").strip()
     if tikz_code or tikz_rel:
@@ -686,7 +699,7 @@ def get_tool_specs() -> list[ToolSpec]:
         ),
         ToolSpec(
             name="mcp_render_html_figure",
-            description="Render a DiagramScene v1 JSON, HTML file, standalone XeLaTeX/TikZ schematic (tikz_code/tikz_path), or built-in template_id to vector PDF, PNG, and audit.",
+            description="Render a DiagramScene v1 JSON, HTML file, standalone XeLaTeX/TikZ schematic (tikz_code/tikz_path), MCM Section 1.1 background photos (bg_candidate_ids), or built-in template_id to vector PDF, PNG, and audit.",
             input_schema={
                 "type": "object",
                 "properties": {
@@ -695,6 +708,7 @@ def get_tool_specs() -> list[ToolSpec]:
                     "html_path": {"type": "string"},
                     "tikz_code": {"type": "string"},
                     "tikz_path": {"type": "string"},
+                    "bg_candidate_ids": {"type": "array", "items": {"type": "string"}, "description": "MCM/ICM Section 1.1 ONLY: 1 or 2 staged candidate_ids from work/figures/_bg_candidates/candidates.json to compose into a clean print-ready PDF+PNG."},
                     "lang": {"type": "string", "description": "Optional language override ('zh' or 'en'); auto-detected from workspace contract when omitted."},
                     "template_id": {"type": "string"},
                     "out_pdf": {"type": "string"},
@@ -763,7 +777,7 @@ def get_tool_specs() -> list[ToolSpec]:
                     "caption": {"type": "string"},
                     "placement": {"type": "string", "enum": ["main", "appendix"]},
                     "template_id": {"type": "string"},
-                    "track": {"type": "string", "enum": ["html_katex", "matplotlib", "tikz", "mechanism", "physical3d", "spec_ai"], "default": "matplotlib"},
+                    "track": {"type": "string", "enum": ["html_katex", "matplotlib", "tikz", "mechanism", "physical3d", "spec_ai", "web_photo"], "default": "matplotlib"},
                     "width_mm": {"type": "number"},
                 },
                 "required": ["fig_id", "pdf"],
